@@ -21,6 +21,7 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
 import 'package:memex/ui/todo/widgets/active_assistant_sheet.dart';
+import 'package:memex/ui/todo/widgets/reminder_diagnosis_page.dart';
 import 'package:memex/ui/todo/widgets/todo_add_button.dart';
 import 'package:memex/ui/todo/widgets/todo_done_circle.dart';
 import 'package:memex/ui/todo/widgets/todo_priority_style.dart';
@@ -288,6 +289,23 @@ class _TodoScreenState extends State<TodoScreen>
           ),
         ),
         actions: [
+          IconButton(
+            key: const ValueKey('todo_open_reminder_diagnosis'),
+            tooltip: l10n.reminderDiagnosisTitle,
+            icon: const Icon(Icons.notifications_outlined),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => ReminderDiagnosisPage(
+                  items: widget.viewModel.allItems,
+                  syncKnown: true,
+                  syncFailed: widget.viewModel.syncStatus.state ==
+                      TodoSyncBadgeState.error,
+                  isSynced: (id) =>
+                      widget.viewModel.syncStatus.isItemSynced(id),
+                ),
+              ),
+            ),
+          ),
           IconButton(
             key: const ValueKey('todo_open_active_assistant'),
             tooltip: l10n.activeAssistantTitle,

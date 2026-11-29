@@ -1,6 +1,6 @@
 # STATE — ponto de retomada
 
-**Atualizado:** 2026-11-28 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.22 (2026-11-28, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
+**Atualizado:** 2026-11-29 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.22 (2026-11-28, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
 
 Este arquivo guarda só o estado atual, a próxima ação e as evidências recentes. O estado de cada fase está no [ROADMAP](ROADMAP.md). Evidências antigas ficam em [docs/arquivadas/state/](docs/arquivadas/state/).
 
@@ -39,6 +39,13 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### Toque do Assistente Ativo e diagnóstico de lembrete (2026-11-29)
+
+- O toque de `aa:task`, `aa:suggestion` e `aa:briefing:{data}:{manhã|tarde}` abre o painel naquele item. `ActiveAssistantLaunch.take()` consome o payload uma vez. Alvo ausente, concluído, dispensado ou payload `aa:` incompleto abre o painel geral com a explicação e não substitui outro item. `aa:assistant` abre o painel geral sem essa explicação. Canal, worker e alertas de agentes do PC (D-085) não mudaram.
+- Em Tarefas, **Conferir lembretes** lista origem (local ou recebida), horário conhecido, alarme agendado e notificação já entregue. O que a plataforma não afirma fica "Não foi possível verificar". **Testar lembrete** publica um aviso sintético no canal `todo_reminders` (id 7, payload `todoAlarmTest`), cancelável, sem criar tarefa, sem sync, sem IA e sem pedir permissão. A orientação cita só o bloqueio lido (notificação, canal ou alarme exato).
+- `flutter test --no-pub` nos arquivos desta entrega: foco do assistente, diagnóstico, alarme, sync e a página de diagnóstico. S25 `NOT_RUN` (toque na bandeja e aviso de teste na tela bloqueada).
+- A configuração OAuth que continua com o dono foi acrescentada em `docs/fases/F13-google-agenda-oauth.md`. A F13 segue `BLOCKED`. Escrita, leitura no S25 e oitavo dia: `NOT_RUN`. O estudo do Memex em `docs/upstream/review-memex.md` já estava na `main` e é mais completo que o rascunho; nenhum commit do upstream entrou.
 
 ### Release 1.0.22: avisos, Google Agenda só leitura e revisão Memex (2026-11-28)
 

@@ -5507,4 +5507,90 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get googleAgendaDisconnect => 'Desvincular';
+
+  @override
+  String get reminderDiagnosisTitle => 'Conferir lembretes';
+
+  @override
+  String get reminderNotificationsLabel => 'Notificações';
+
+  @override
+  String get reminderChannelLabel => 'Canal de lembretes de tarefas';
+
+  @override
+  String get reminderExactLabel => 'Alarmes exatos';
+
+  @override
+  String get reminderStateOn => 'Ligadas';
+
+  @override
+  String get reminderStateOff => 'Desligadas';
+
+  @override
+  String get reminderStateUnverified => 'Não foi possível verificar';
+
+  @override
+  String get reminderUnsupported =>
+      'Este aparelho não mostra o estado do lembrete.';
+
+  @override
+  String get reminderGuideReady => 'Os lembretes podem ser agendados.';
+
+  @override
+  String get reminderGuideNotifications => 'Ligue as notificações deste app.';
+
+  @override
+  String get reminderGuideChannel => 'Ligue o canal Lembretes de tarefas.';
+
+  @override
+  String get reminderGuideExact =>
+      'Ligue os alarmes exatos para um lembrete real tocar no horário.';
+
+  @override
+  String get reminderSyncFailed =>
+      'A sincronização falhou. Uma tarefa só aparece como recebida se este celular já a tiver.';
+
+  @override
+  String get reminderOriginLocal => 'Tarefa local';
+
+  @override
+  String get reminderOriginReceived => 'Recebida do outro aparelho';
+
+  @override
+  String get reminderScheduleNone => 'Nenhum alarme agendado';
+
+  @override
+  String get reminderScheduleUnverified =>
+      'Não foi possível verificar o alarme';
+
+  @override
+  String reminderScheduleAt(String time) {
+    return 'Alarme agendado para $time';
+  }
+
+  @override
+  String get reminderDelivered => 'A notificação está na bandeja';
+
+  @override
+  String get reminderNotDelivered => 'A notificação ainda não foi entregue';
+
+  @override
+  String get reminderDeliveryUnverified =>
+      'Não foi possível verificar a bandeja';
+
+  @override
+  String get reminderTestButton => 'Testar lembrete';
+
+  @override
+  String get reminderTestCancel => 'Cancelar teste';
+
+  @override
+  String get reminderTestPosted =>
+      'Aviso de teste publicado. Não é uma tarefa.';
+
+  @override
+  String get reminderTestTitle => 'Teste de lembrete';
+
+  @override
+  String get reminderTestBody => 'Aviso sintético. Isto não é uma tarefa.';
 }

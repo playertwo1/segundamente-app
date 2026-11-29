@@ -5460,4 +5460,87 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get googleAgendaDisconnect => 'Disconnect';
+
+  @override
+  String get reminderDiagnosisTitle => 'Reminder check';
+
+  @override
+  String get reminderNotificationsLabel => 'Notifications';
+
+  @override
+  String get reminderChannelLabel => 'Task reminders channel';
+
+  @override
+  String get reminderExactLabel => 'Exact alarms';
+
+  @override
+  String get reminderStateOn => 'On';
+
+  @override
+  String get reminderStateOff => 'Off';
+
+  @override
+  String get reminderStateUnverified => 'Could not check';
+
+  @override
+  String get reminderUnsupported => 'This device cannot show reminder state.';
+
+  @override
+  String get reminderGuideReady => 'Reminders can be scheduled.';
+
+  @override
+  String get reminderGuideNotifications =>
+      'Turn on notifications for this app.';
+
+  @override
+  String get reminderGuideChannel => 'Turn on the Task reminders channel.';
+
+  @override
+  String get reminderGuideExact =>
+      'Turn on exact alarms so a real reminder can fire on time.';
+
+  @override
+  String get reminderSyncFailed =>
+      'Sync failed. A task is not marked as received unless this phone already has it.';
+
+  @override
+  String get reminderOriginLocal => 'Local task';
+
+  @override
+  String get reminderOriginReceived => 'Received from the other device';
+
+  @override
+  String get reminderScheduleNone => 'No alarm scheduled';
+
+  @override
+  String get reminderScheduleUnverified => 'Could not check the alarm';
+
+  @override
+  String reminderScheduleAt(String time) {
+    return 'Alarm scheduled for $time';
+  }
+
+  @override
+  String get reminderDelivered => 'Notification is in the tray';
+
+  @override
+  String get reminderNotDelivered => 'Notification has not been delivered';
+
+  @override
+  String get reminderDeliveryUnverified => 'Could not check the tray';
+
+  @override
+  String get reminderTestButton => 'Test reminder';
+
+  @override
+  String get reminderTestCancel => 'Cancel test';
+
+  @override
+  String get reminderTestPosted => 'Test notice posted. It is not a task.';
+
+  @override
+  String get reminderTestTitle => 'Reminder test';
+
+  @override
+  String get reminderTestBody => 'Synthetic notice. This is not a task.';
 }

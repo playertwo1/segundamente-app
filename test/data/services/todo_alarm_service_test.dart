@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/domain/use_cases/reminder_diagnosis.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -52,8 +53,21 @@ class _FakeTodoAlarmBackend implements TodoAlarmBackend {
   Future<TodoAlarmStatus> readStatus({required String channelId}) async =>
       alarmStatus;
 
+  bool? notificationsEnabled = true;
+  bool? channelEnabledValue = true;
+  bool? exactAlarms = true;
+  Object? pendingError;
+  final List<({int id, String title, String payload})> shown = [];
+
   @override
-  Future<bool?> areNotificationsEnabled() async => true;
+  Future<bool?> areNotificationsEnabled() async => notificationsEnabled;
+
+  @override
+  Future<bool?> exactAlarmsEnabled() async => exactAlarms;
+
+  @override
+  Future<bool?> channelEnabled({required String channelId}) async =>
+      channelEnabledValue;
 
   @override
   Future<bool?> openAppNotificationSettings() async => true;
@@ -65,8 +79,10 @@ class _FakeTodoAlarmBackend implements TodoAlarmBackend {
   Future<bool?> requestExactAlarmsPermission() async => true;
 
   @override
-  Future<List<PendingNotificationRequest>> pendingNotificationRequests() async =>
-      pending.values.toList(growable: false);
+  Future<List<PendingNotificationRequest>> pendingNotificationRequests() async {
+    if (pendingError != null) throw pendingError!;
+    return pending.values.toList(growable: false);
+  }
 
   @override
   Future<List<ActiveNotification>> getActiveNotifications() async {
@@ -74,6 +90,18 @@ class _FakeTodoAlarmBackend implements TodoAlarmBackend {
       throw getActiveError!;
     }
     return active.values.toList(growable: false);
+  }
+
+  @override
+  Future<void> show({
+    required int id,
+    required String title,
+    required String body,
+    required NotificationDetails notificationDetails,
+    required String payload,
+  }) async {
+    operations.add('show:$id');
+    shown.add((id: id, title: title, payload: payload));
   }
 
   @override
@@ -302,7 +330,8 @@ void main() {
     expect(backend.cancelledIds, [activeTaskId]);
   });
 
-  test('T05: snoozed task cancels prior notification before rescheduling snooze',
+  test(
+      'T05: snoozed task cancels prior notification before rescheduling snooze',
       () async {
     final task = _makeTask(id: 'task-snooze-1');
     await service.synchronize([task]);
@@ -338,7 +367,8 @@ void main() {
   test('unsupported platform returns unsupported without touching backend',
       () async {
     backend.supported = false;
-    final status = await service.synchronize([_makeTask(id: 'task-unsupported')]);
+    final status =
+        await service.synchronize([_makeTask(id: 'task-unsupported')]);
     expect(status, TodoAlarmStatus.unsupported);
     expect(backend.scheduledCalls, isEmpty);
     expect(backend.cancelledIds, isEmpty);
@@ -361,7 +391,8 @@ void main() {
     expect(backend.pending, isEmpty);
   });
 
-  test('cancels active task whose due time already passed even without pending request',
+  test(
+      'cancels active task whose due time already passed even without pending request',
       () async {
     final futureTask = _makeTask(
       id: 'task-expired',
@@ -471,5 +502,44 @@ void main() {
     expect(backend.cancelledIds, containsAll([id1, id2]));
     expect(backend.active.containsKey(id1), isFalse);
     expect(backend.pending.containsKey(id2), isFalse);
+  });
+
+  test('test reminder posts a labeled notice and does not ask permission',
+      () async {
+    final result = await service.postTestReminder(
+      title: 'Teste de lembrete',
+      body: 'Aviso sintético',
+    );
+
+    expect(result, ReminderTestResult.posted);
+    expect(backend.shown.single.id, TodoAlarmService.testNotificationId);
+    expect(backend.shown.single.payload, TodoAlarmService.testPayload);
+    expect(backend.shown.single.title, 'Teste de lembrete');
+    expect(backend.scheduledCalls, isEmpty);
+    expect(backend.operations, ['show:${TodoAlarmService.testNotificationId}']);
+  });
+
+  test('test reminder stays off when the channel is blocked', () async {
+    backend.channelEnabledValue = false;
+
+    final result = await service.postTestReminder(
+      title: 'Teste',
+      body: 'Aviso',
+    );
+
+    expect(result, ReminderTestResult.blocked);
+    expect(backend.shown, isEmpty);
+    expect(backend.operations, isEmpty);
+  });
+
+  test('test reminder reports unverified when the tray cannot be read',
+      () async {
+    backend.notificationsEnabled = null;
+
+    expect(
+      await service.postTestReminder(title: 'Teste', body: 'Aviso'),
+      ReminderTestResult.unverified,
+    );
+    expect(backend.shown, isEmpty);
   });
 }

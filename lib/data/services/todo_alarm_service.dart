@@ -6,6 +6,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:logging/logging.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/domain/use_cases/reminder_diagnosis.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -31,6 +32,12 @@ abstract interface class TodoAlarmBackend {
 
   Future<bool?> areNotificationsEnabled();
 
+  Future<bool?> exactAlarmsEnabled();
+
+  /// Null when the platform cannot list channels. True when the channel is
+  /// missing: it has not been created, so it is not blocked.
+  Future<bool?> channelEnabled({required String channelId});
+
   Future<bool?> openAppNotificationSettings();
 
   Future<bool?> requestNotificationsPermission();
@@ -42,6 +49,14 @@ abstract interface class TodoAlarmBackend {
   Future<List<ActiveNotification>> getActiveNotifications();
 
   Future<void> cancel({required int id});
+
+  Future<void> show({
+    required int id,
+    required String title,
+    required String body,
+    required NotificationDetails notificationDetails,
+    required String payload,
+  });
 
   Future<void> zonedSchedule({
     required int id,
@@ -107,6 +122,24 @@ class _PluginTodoAlarmBackend implements TodoAlarmBackend {
       _androidNotifications?.areNotificationsEnabled();
 
   @override
+  Future<bool?> exactAlarmsEnabled() async =>
+      _androidNotifications?.canScheduleExactNotifications();
+
+  @override
+  Future<bool?> channelEnabled({required String channelId}) async {
+    final android = _androidNotifications;
+    if (android == null) return null;
+    final channels = await android.getNotificationChannels();
+    if (channels == null) return null;
+    for (final channel in channels) {
+      if (channel.id == channelId) {
+        return channel.importance != Importance.none;
+      }
+    }
+    return true;
+  }
+
+  @override
   Future<bool?> openAppNotificationSettings() async =>
       _androidNotifications?.openAppNotificationSettings();
 
@@ -128,6 +161,22 @@ class _PluginTodoAlarmBackend implements TodoAlarmBackend {
 
   @override
   Future<void> cancel({required int id}) => _notifications.cancel(id: id);
+
+  @override
+  Future<void> show({
+    required int id,
+    required String title,
+    required String body,
+    required NotificationDetails notificationDetails,
+    required String payload,
+  }) =>
+      _notifications.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: notificationDetails,
+        payload: payload,
+      );
 
   @override
   Future<void> zonedSchedule({
@@ -165,6 +214,8 @@ class TodoAlarmService {
 
   static final TodoAlarmService instance = TodoAlarmService._();
   static const _payloadPrefix = 'todoAlarm:';
+  static const testPayload = 'todoAlarmTest';
+  static const testNotificationId = 7;
   static const _channelId = 'todo_reminders';
   static const _notificationIdBase = 1000000000;
   static const _notificationIdRange = 1000000000;
@@ -424,6 +475,142 @@ class TodoAlarmService {
         stackTrace,
       );
       return const [];
+    }
+  }
+
+  Future<ReminderPlatformFacts> inspect(Iterable<String> taskIds) async {
+    if (!_backend.isSupported) return const ReminderPlatformFacts.unsupported();
+    try {
+      await initialize();
+      final notifications = await _readBool(_backend.areNotificationsEnabled);
+      final channel = await _readBool(
+        () => _backend.channelEnabled(channelId: _channelId),
+      );
+      final exact = await _readBool(_backend.exactAlarmsEnabled);
+      final pending = await _readPendingTaskIds();
+      final active = await _readDeliveredTaskIds(taskIds);
+      return ReminderPlatformFacts(
+        supported: true,
+        notificationsEnabled: notifications,
+        channelEnabled: channel,
+        exactAlarmsEnabled: exact,
+        pendingTaskIds: pending.ids,
+        pendingReadable: pending.readable,
+        deliveredTaskIds: active.ids,
+        activeReadable: active.readable,
+      );
+    } catch (error, stackTrace) {
+      _logger.warning('Could not inspect Todo reminders', error, stackTrace);
+      return const ReminderPlatformFacts(
+        supported: true,
+        notificationsEnabled: null,
+        channelEnabled: null,
+        exactAlarmsEnabled: null,
+        pendingTaskIds: {},
+        pendingReadable: false,
+        deliveredTaskIds: {},
+        activeReadable: false,
+      );
+    }
+  }
+
+  /// Posts a labeled synthetic notice. Does not create a task, sync, or ask
+  /// for a permission.
+  Future<ReminderTestResult> postTestReminder({
+    required String title,
+    required String body,
+  }) async {
+    final facts = await inspect(const []);
+    if (!facts.supported) return ReminderTestResult.unsupported;
+    if (facts.notificationsEnabled == null || facts.channelEnabled == null) {
+      return ReminderTestResult.unverified;
+    }
+    if (facts.notificationsEnabled != true || facts.channelEnabled != true) {
+      return ReminderTestResult.blocked;
+    }
+    try {
+      await _backend.show(
+        id: testNotificationId,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _channelId,
+            UserStorage.l10n.todoAlarmChannelName,
+            channelDescription: UserStorage.l10n.todoAlarmChannelDescription,
+            icon: 'ic_todo_notification',
+            importance: Importance.high,
+            priority: Priority.high,
+            category: AndroidNotificationCategory.reminder,
+            visibility: NotificationVisibility.private,
+          ),
+        ),
+        payload: testPayload,
+      );
+      return ReminderTestResult.posted;
+    } catch (error, stackTrace) {
+      _logger.warning('Could not post the reminder test', error, stackTrace);
+      return ReminderTestResult.unverified;
+    }
+  }
+
+  Future<void> cancelTestReminder() async {
+    if (!_backend.isSupported) return;
+    try {
+      await initialize();
+      await _backend.cancel(id: testNotificationId);
+    } catch (error, stackTrace) {
+      _logger.warning('Could not cancel the reminder test', error, stackTrace);
+    }
+  }
+
+  Future<bool?> _readBool(Future<bool?> Function() read) async {
+    try {
+      return await read();
+    } catch (error, stackTrace) {
+      _logger.fine('Reminder fact unavailable', error, stackTrace);
+      return null;
+    }
+  }
+
+  Future<({Set<String> ids, bool readable})> _readPendingTaskIds() async {
+    try {
+      final pending = await _backend.pendingNotificationRequests();
+      return (
+        readable: true,
+        ids: {
+          for (final request in pending)
+            if (request.payload?.startsWith(_payloadPrefix) == true)
+              request.payload!.substring(_payloadPrefix.length),
+        },
+      );
+    } catch (error, stackTrace) {
+      _logger.fine('Pending Todo alarms unavailable', error, stackTrace);
+      return (ids: const <String>{}, readable: false);
+    }
+  }
+
+  Future<({Set<String> ids, bool readable})> _readDeliveredTaskIds(
+    Iterable<String> taskIds,
+  ) async {
+    try {
+      final active = await _backend.getActiveNotifications();
+      final onChannel = {
+        for (final notification in active)
+          if (notification.channelId == _channelId && notification.id != null)
+            notification.id!,
+      };
+      final taskByNotification = notificationIdsForTaskIds(taskIds);
+      return (
+        readable: true,
+        ids: {
+          for (final entry in taskByNotification.entries)
+            if (onChannel.contains(entry.value)) entry.key,
+        },
+      );
+    } catch (error, stackTrace) {
+      _logger.fine('Active Todo notifications unavailable', error, stackTrace);
+      return (ids: const <String>{}, readable: false);
     }
   }
 

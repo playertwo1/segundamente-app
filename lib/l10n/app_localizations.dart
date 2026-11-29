@@ -9644,6 +9644,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disconnect'**
   String get googleAgendaDisconnect;
+
+  /// No description provided for @reminderDiagnosisTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder check'**
+  String get reminderDiagnosisTitle;
+
+  /// No description provided for @reminderNotificationsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get reminderNotificationsLabel;
+
+  /// No description provided for @reminderChannelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Task reminders channel'**
+  String get reminderChannelLabel;
+
+  /// No description provided for @reminderExactLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact alarms'**
+  String get reminderExactLabel;
+
+  /// No description provided for @reminderStateOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get reminderStateOn;
+
+  /// No description provided for @reminderStateOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get reminderStateOff;
+
+  /// No description provided for @reminderStateUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check'**
+  String get reminderStateUnverified;
+
+  /// No description provided for @reminderUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This device cannot show reminder state.'**
+  String get reminderUnsupported;
+
+  /// No description provided for @reminderGuideReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders can be scheduled.'**
+  String get reminderGuideReady;
+
+  /// No description provided for @reminderGuideNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on notifications for this app.'**
+  String get reminderGuideNotifications;
+
+  /// No description provided for @reminderGuideChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on the Task reminders channel.'**
+  String get reminderGuideChannel;
+
+  /// No description provided for @reminderGuideExact.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on exact alarms so a real reminder can fire on time.'**
+  String get reminderGuideExact;
+
+  /// No description provided for @reminderSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed. A task is not marked as received unless this phone already has it.'**
+  String get reminderSyncFailed;
+
+  /// No description provided for @reminderOriginLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local task'**
+  String get reminderOriginLocal;
+
+  /// No description provided for @reminderOriginReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received from the other device'**
+  String get reminderOriginReceived;
+
+  /// No description provided for @reminderScheduleNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No alarm scheduled'**
+  String get reminderScheduleNone;
+
+  /// No description provided for @reminderScheduleUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check the alarm'**
+  String get reminderScheduleUnverified;
+
+  /// No description provided for @reminderScheduleAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm scheduled for {time}'**
+  String reminderScheduleAt(String time);
+
+  /// No description provided for @reminderDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification is in the tray'**
+  String get reminderDelivered;
+
+  /// No description provided for @reminderNotDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification has not been delivered'**
+  String get reminderNotDelivered;
+
+  /// No description provided for @reminderDeliveryUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check the tray'**
+  String get reminderDeliveryUnverified;
+
+  /// No description provided for @reminderTestButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Test reminder'**
+  String get reminderTestButton;
+
+  /// No description provided for @reminderTestCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel test'**
+  String get reminderTestCancel;
+
+  /// No description provided for @reminderTestPosted.
+  ///
+  /// In en, this message translates to:
+  /// **'Test notice posted. It is not a task.'**
+  String get reminderTestPosted;
+
+  /// No description provided for @reminderTestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder test'**
+  String get reminderTestTitle;
+
+  /// No description provided for @reminderTestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthetic notice. This is not a task.'**
+  String get reminderTestBody;
 }
 
 class _AppLocalizationsDelegate

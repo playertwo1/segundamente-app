@@ -175,8 +175,11 @@ class _FakeRelayMailbox {
         if (request.method == 'GET' && action == 'messages') {
           listCount++;
           final recipient = request.url.queryParameters['for'];
-          final after = int.tryParse(request.url.queryParameters['after'] ?? '0') ?? 0;
-          final limit = int.tryParse(request.url.queryParameters['limit'] ?? '100') ?? 100;
+          final after =
+              int.tryParse(request.url.queryParameters['after'] ?? '0') ?? 0;
+          final limit =
+              int.tryParse(request.url.queryParameters['limit'] ?? '100') ??
+                  100;
           if (recipient != 'phone') {
             return http.Response(jsonEncode({'error': 'bad_role'}), 400);
           }
@@ -350,6 +353,12 @@ class _FakeSyncAlarmBackend implements TodoAlarmBackend {
   Future<bool?> areNotificationsEnabled() async => true;
 
   @override
+  Future<bool?> exactAlarmsEnabled() async => true;
+
+  @override
+  Future<bool?> channelEnabled({required String channelId}) async => true;
+
+  @override
   Future<bool?> openAppNotificationSettings() async => true;
 
   @override
@@ -359,12 +368,22 @@ class _FakeSyncAlarmBackend implements TodoAlarmBackend {
   Future<bool?> requestExactAlarmsPermission() async => true;
 
   @override
-  Future<List<PendingNotificationRequest>> pendingNotificationRequests() async =>
-      pending.values.toList(growable: false);
+  Future<List<PendingNotificationRequest>>
+      pendingNotificationRequests() async =>
+          pending.values.toList(growable: false);
 
   @override
   Future<List<ActiveNotification>> getActiveNotifications() async =>
       active.values.toList(growable: false);
+
+  @override
+  Future<void> show({
+    required int id,
+    required String title,
+    required String body,
+    required NotificationDetails notificationDetails,
+    required String payload,
+  }) async {}
 
   @override
   Future<void> cancel({required int id}) async {
@@ -501,7 +520,8 @@ void main() {
     expect(networkCalls, 0);
   });
 
-  test('2. paired offline mutations queue outbox and coalesce preserving base_version',
+  test(
+      '2. paired offline mutations queue outbox and coalesce preserving base_version',
       () async {
     final pairing = _makeTestPairing();
     await savePairing(pairing);
@@ -563,7 +583,8 @@ void main() {
 
     final statusOffline = await sync.loadStatus(userId: userId);
     expect(statusOffline.state, TodoSyncBadgeState.savedOnDevice);
-    expect(statusOffline.pendingOutbox, 3); // task-coalesce, task-rec, nextOccurrence
+    expect(statusOffline.pendingOutbox,
+        3); // task-coalesce, task-rec, nextOccurrence
     expect(statusOffline.isItemSynced(task.id), isFalse);
 
     final syncFile = File(p.join(files.getTodoPath(userId), todoSyncFileName));
@@ -574,13 +595,15 @@ void main() {
     expect(syncFileRaw.contains(pairing.access), isFalse);
 
     final syncJson = jsonDecode(syncFileRaw) as Map<String, dynamic>;
-    final outboxList = (syncJson['outbox'] as List).cast<Map<String, dynamic>>();
+    final outboxList =
+        (syncJson['outbox'] as List).cast<Map<String, dynamic>>();
     final coalEntry = outboxList.firstWhere(
       (e) => (e['envelope'] as Map)['entity_id'] == task.id,
     );
     final coalEnv = coalEntry['envelope'] as Map<String, dynamic>;
     expect(coalEnv['base_version'], 1);
-    expect(coalEnv['new_version'], 6); // v1 -> v2 -> v3 -> snooze v4 -> remove v5 -> restore v6
+    expect(coalEnv['new_version'],
+        6); // v1 -> v2 -> v3 -> snooze v4 -> remove v5 -> restore v6
     expect((coalEnv['payload'] as Map)['text'], 'Texto v3');
     expect((coalEnv['payload'] as Map)['deleted_at'], isNull);
 
@@ -600,7 +623,8 @@ void main() {
     expect(TodoItem.fromJson(wireEmptyDue).due, reportDueUnknown);
   });
 
-  test('3. push -> pull -> ack -> stats pendingPc=0 before synced state', () async {
+  test('3. push -> pull -> ack -> stats pendingPc=0 before synced state',
+      () async {
     final pairing = _makeTestPairing();
     await savePairing(pairing);
     final relay = _FakeRelayMailbox(pairing);
@@ -653,7 +677,8 @@ void main() {
     expect(secondStatus.isItemSynced('pc-task-1'), isTrue);
   });
 
-  test('4. T06 replay & remote recurring completion are idempotent without extra nextOccurrence',
+  test(
+      '4. T06 replay & remote recurring completion are idempotent without extra nextOccurrence',
       () async {
     final pairing = _makeTestPairing();
     await savePairing(pairing);
@@ -755,7 +780,8 @@ void main() {
     expect(pcMessages.last['payload']['deleted_at'], isNotNull);
   });
 
-  test('6. concurrent text edits create pending_review conflict and resolveConflict resolves it',
+  test(
+      '6. concurrent text edits create pending_review conflict and resolveConflict resolves it',
       () async {
     final pairing = _makeTestPairing();
     await savePairing(pairing);
@@ -841,7 +867,8 @@ void main() {
     expect(pushed.last['payload']['subtasks'][0]['text'], 'Passo PC');
   });
 
-  test('7. quarantines unknown entities/versions and drops poison after 3 failed pulls',
+  test(
+      '7. quarantines unknown entities/versions and drops poison after 3 failed pulls',
       () async {
     final pairing = _makeTestPairing();
     await savePairing(pairing);
@@ -938,7 +965,8 @@ void main() {
     expect(localTasks.map((t) => t.id), [keptTask.id]);
   });
 
-  test('8b. network failure (status 0) is offline and keeps local tasks pending',
+  test(
+      '8b. network failure (status 0) is offline and keeps local tasks pending',
       () async {
     final pairing = _makeTestPairing(roomSeed: 'room-offline');
     await savePairing(pairing);
@@ -1003,7 +1031,8 @@ void main() {
     }
 
     final syncLines = records
-        .where((r) => r.loggerName == 'TodoSyncService' && r.level == Level.INFO)
+        .where(
+            (r) => r.loggerName == 'TodoSyncService' && r.level == Level.INFO)
         .map((r) => r.message)
         .toList();
     expect(syncLines, [
@@ -1018,7 +1047,8 @@ void main() {
     );
   });
 
-  test('9. remote done, remove, and snooze trigger TodoService.alarmSynchronizer',
+  test(
+      '9. remote done, remove, and snooze trigger TodoService.alarmSynchronizer',
       () async {
     final pairing = _makeTestPairing();
     await savePairing(pairing);
@@ -1266,7 +1296,8 @@ void main() {
       remote: remote,
       remoteExtras: const {'pc_only_b': 2},
       remoteUpdatedAt: '2026-11-15T12:00:00Z',
-      remoteDeviceId: 'dev-z', // ties timestamp; 'dev-z' > 'dev-a' -> remote wins
+      remoteDeviceId:
+          'dev-z', // ties timestamp; 'dev-z' > 'dev-a' -> remote wins
       remoteNewVersion: 2,
     );
 
@@ -1306,7 +1337,8 @@ void main() {
     expect(await todos.load(userId), hasLength(105));
   });
 
-  test('11. switching room resets cursor and snapshots active tasks + <90d tombstones',
+  test(
+      '11. switching room resets cursor and snapshots active tasks + <90d tombstones',
       () async {
     final pairingA = _makeTestPairing(roomSeed: 'room-switch-A');
     await savePairing(pairingA);
@@ -1317,8 +1349,8 @@ void main() {
     final todos = TodoService(fileService: files, syncService: syncA);
 
     await todos.add(userId: userId, id: 'keep-me', text: 'Ativa');
-    final recentDel =
-        await todos.add(userId: userId, id: 'del-recent', text: 'Recent delete');
+    final recentDel = await todos.add(
+        userId: userId, id: 'del-recent', text: 'Recent delete');
     await todos.remove(userId: userId, id: recentDel.id);
 
     // Sync on room A first.
@@ -1328,7 +1360,8 @@ void main() {
 
     // Inject an expired (>90 days) tombstone directly in storage to ensure pruning on snapshot.
     final v2File = File(files.getTodoV2FilePath(userId));
-    final v2Json = jsonDecode(await v2File.readAsString()) as Map<String, dynamic>;
+    final v2Json =
+        jsonDecode(await v2File.readAsString()) as Map<String, dynamic>;
     final list = (v2Json['items'] as List).cast<Map<String, dynamic>>();
     list.add(
       const TodoItem(
@@ -1643,8 +1676,9 @@ void main() {
 
       // Local snooze cancels prior tray notification, reschedules locally, and queues outbox.
       final snoozeBase = fakeNow;
-      final expectedSnoozeUtc =
-          snoozeBase.toUtc().add(const Duration(minutes: todoAlarmSnoozeMinutes));
+      final expectedSnoozeUtc = snoozeBase
+          .toUtc()
+          .add(const Duration(minutes: todoAlarmSnoozeMinutes));
       await todos.snooze(userId: userId, id: task.id, now: snoozeBase);
       await TodoService.waitForAlarmSync();
 
