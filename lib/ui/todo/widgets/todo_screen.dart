@@ -13,6 +13,7 @@ import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
+import 'package:memex/domain/use_cases/active_assistant_focus.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/chat/widgets/session_report_screen.dart';
@@ -124,35 +125,24 @@ class _TodoScreenState extends State<TodoScreen>
 
   void _onAssistantLaunch() {
     if (!_tasksReady || !mounted) return;
-    final request = ActiveAssistantLaunch.pending.value;
-    if (request == null) return;
-    ActiveAssistantLaunch.pending.value = null;
-    final missing = !_assistantTargetExists(request.payload);
-    if (missing) {
+    final payload = ActiveAssistantLaunch.take();
+    if (payload == null) return;
+    final focus = resolveActiveAssistantFocus(
+      payload: payload,
+      items: widget.viewModel.allItems,
+      state: widget.viewModel.activeAssistantState,
+    );
+    if (focus.missing) {
       ToastHelper.showInfo(
         context,
         UserStorage.l10n.activeAssistantMissingItem,
       );
     }
-    showActiveAssistantSheet(context: context, viewModel: widget.viewModel);
-  }
-
-  bool _assistantTargetExists(String payload) {
-    if (payload.startsWith('aa:task:')) {
-      final id = payload.substring('aa:task:'.length);
-      return widget.viewModel.allItems.any(
-        (item) => item.id == id && !item.done && !item.isTombstoned,
-      );
-    }
-    if (payload.startsWith('aa:suggestion:')) {
-      final id = payload.substring('aa:suggestion:'.length);
-      return widget.viewModel.activeAssistantState.personaSuggestions
-          .any((suggestion) => suggestion.id == id);
-    }
-    if (payload.startsWith('aa:briefing:')) {
-      return widget.viewModel.activeAssistantState.briefing != null;
-    }
-    return true;
+    showActiveAssistantSheet(
+      context: context,
+      viewModel: widget.viewModel,
+      focus: focus,
+    );
   }
 
   /// Upcoming has no tab of its own; it shows inside the all tab.

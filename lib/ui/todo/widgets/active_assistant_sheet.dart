@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/domain/models/persona_task_suggestion.dart';
+import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/domain/use_cases/active_assistant_focus.dart';
 import 'package:memex/domain/use_cases/daily_briefing_builder.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/todo/view_models/todo_proposal_viewmodel.dart';
@@ -13,6 +16,7 @@ Future<void> showActiveAssistantSheet({
   required TodoViewModel viewModel,
   MemexRouter? router,
   TodoProposalViewModel? proposalViewModel,
+  ActiveAssistantFocus? focus,
 }) {
   return showModalBottomSheet(
     context: context,
@@ -25,6 +29,7 @@ Future<void> showActiveAssistantSheet({
       viewModel: viewModel,
       router: router,
       proposalViewModel: proposalViewModel,
+      focus: focus,
     ),
   );
 }
@@ -35,11 +40,13 @@ class ActiveAssistantSheet extends StatefulWidget {
     required this.viewModel,
     this.router,
     this.proposalViewModel,
+    this.focus,
   });
 
   final TodoViewModel viewModel;
   final MemexRouter? router;
   final TodoProposalViewModel? proposalViewModel;
+  final ActiveAssistantFocus? focus;
 
   @override
   State<ActiveAssistantSheet> createState() => _ActiveAssistantSheetState();
@@ -162,8 +169,7 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                               await widget.viewModel
                                   .refreshActiveAssistantState();
                             } else {
-                              await widget.viewModel
-                                  .silenceActiveAssistantFor(
+                              await widget.viewModel.silenceActiveAssistantFor(
                                 const Duration(hours: 12),
                               );
                             }
@@ -205,6 +211,53 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                       padding: const EdgeInsets.all(16),
                       shrinkWrap: true,
                       children: [
+                        if (widget.focus?.missing == true)
+                          Container(
+                            key: const ValueKey(
+                              'active_assistant_missing_banner',
+                            ),
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.warning),
+                            ),
+                            child: Text(
+                              l10n.activeAssistantMissingItem,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        if (widget.focus?.kind ==
+                                ActiveAssistantFocusKind.task &&
+                            widget.focus?.id != null)
+                          _FocusLine(
+                            key: ValueKey(
+                              'active_assistant_focus_task_${widget.focus!.id}',
+                            ),
+                            text: _focusText(
+                              widget.viewModel.allItems,
+                              widget.focus!.id!,
+                            ),
+                          ),
+                        if (widget.focus?.kind ==
+                                ActiveAssistantFocusKind.suggestion &&
+                            widget.focus?.id != null)
+                          _FocusLine(
+                            key: ValueKey(
+                              'active_assistant_focus_suggestion_${widget.focus!.id}',
+                            ),
+                            text: _suggestionText(
+                              personaSuggestions,
+                              widget.focus!.id!,
+                            ),
+                          ),
                         if (isSilenced)
                           Container(
                             key: const ValueKey(
@@ -242,9 +295,23 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                           ),
                         if (briefing != null)
                           Container(
-                            key: const ValueKey(
-                              'active_assistant_briefing_card',
+                            key: ValueKey(
+                              _briefingFocused(widget.focus, briefing)
+                                  ? 'active_assistant_focus_briefing'
+                                  : 'active_assistant_briefing_card',
                             ),
+                            foregroundDecoration: _briefingFocused(
+                              widget.focus,
+                              briefing,
+                            )
+                                ? BoxDecoration(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: AppColors.primary,
+                                      width: 2,
+                                    ),
+                                  )
+                                : null,
                             margin: const EdgeInsets.only(bottom: 16),
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
@@ -337,8 +404,7 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  for (final task
-                                      in briefing.todayCommitments)
+                                  for (final task in briefing.todayCommitments)
                                     Padding(
                                       padding: const EdgeInsets.symmetric(
                                         vertical: 2,
@@ -635,6 +701,52 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
           ),
         );
       },
+    );
+  }
+
+  bool _briefingFocused(ActiveAssistantFocus? focus, DailyBriefing briefing) =>
+      focus?.kind == ActiveAssistantFocusKind.briefing &&
+      focus?.dateKey == briefing.dateKey &&
+      focus?.period == briefing.period;
+
+  String _focusText(List<TodoItem> items, String id) {
+    for (final item in items) {
+      if (item.id == id) return item.text;
+    }
+    return id;
+  }
+
+  String _suggestionText(List<PersonaTaskSuggestion> suggestions, String id) {
+    for (final suggestion in suggestions) {
+      if (suggestion.id == id) return suggestion.message;
+    }
+    return id;
+  }
+}
+
+class _FocusLine extends StatelessWidget {
+  const _FocusLine({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.primary, width: 2),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ),
+      ),
     );
   }
 }

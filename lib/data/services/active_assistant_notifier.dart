@@ -55,6 +55,14 @@ class ActiveAssistantLaunch {
   static void ask(String payload) {
     pending.value = ActiveAssistantLaunchRequest(payload);
   }
+
+  /// One tap, one open. A second read before the next [ask] returns null.
+  static String? take() {
+    final payload = pending.value?.payload;
+    if (payload == null) return null;
+    pending.value = null;
+    return payload;
+  }
 }
 
 class ActiveAssistantNotifier {
@@ -152,7 +160,8 @@ class ActiveAssistantNotifier {
     }
   }
 
-  static _NoticeText _text(ActiveAssistantNotice notice, AppLocalizations l10n) {
+  static _NoticeText _text(
+      ActiveAssistantNotice notice, AppLocalizations l10n) {
     return switch (notice.kind) {
       ActiveAssistantNoticeKind.briefingMorning => _NoticeText(
           l10n.activeAssistantMorningBriefing,
@@ -205,7 +214,10 @@ class _PrefsPostedStore implements ActiveAssistantPostedStore {
     if (raw == null || raw.isEmpty) return {};
     final decoded = jsonDecode(raw);
     if (decoded is! List) return {};
-    return {for (final item in decoded) if (item is String) item};
+    return {
+      for (final item in decoded)
+        if (item is String) item
+    };
   }
 
   @override
