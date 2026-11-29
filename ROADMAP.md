@@ -34,6 +34,12 @@ O lado desktop (Lumen) tem roadmap próprio no repositório `playertwo1/coucou`.
 | [F16 — Ponte Bluetooth LE com a placa ESP32-S3 AMOLED](docs/roadmap/F16-ponte-placa-esp32.md) | Pareamento PIN, sync de tarefas, notificações e config da placa via BLE GATT | CANCELLED (D-082): a placa saiu do BLE; substituída pela F17 |
 | [F17 — Placa por MQTT](docs/roadmap/F17-placa-por-mqtt.md) | Tarefas e notificações com a placa e o Lumen por broker MQTT cifrado, em qualquer rede; alerta e resposta de agentes do PC (D-083); remove o BLE do app | IN_PROGRESS (D-082, D-084): F17-01 a F17-06 DONE; falta o broker do dono para a F17-07 |
 
+## Definições concluídas com implementação pendente
+
+| Plano | Estado |
+|---|---|
+| [Google Agenda e Google Tasks com o Bento](docs/fases/google-agenda-tasks-bento.md) | Definição de integração encerrada em 29/11/2026. Implementação e aceite entre os três produtos pendentes. |
+
 Ideias aprovadas para pensar depois, sem autorização de implementação: [docs/roadmap/IDEIAS-FUTURAS.md](docs/roadmap/IDEIAS-FUTURAS.md).
 
 ## Fases concluídas (arquivadas)
