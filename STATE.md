@@ -1,6 +1,6 @@
 # STATE — ponto de retomada
 
-**Atualizado:** 2026-11-28 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.21 (2026-11-28, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
+**Atualizado:** 2026-11-28 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.22 (2026-11-28, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
 
 Este arquivo guarda só o estado atual, a próxima ação e as evidências recentes. O estado de cada fase está no [ROADMAP](ROADMAP.md). Evidências antigas ficam em [docs/arquivadas/state/](docs/arquivadas/state/).
 
@@ -39,6 +39,11 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### Release 1.0.22: avisos, Google Agenda só leitura e revisão Memex (2026-11-28)
+
+- APK `segundamente_global_1.0.22_158.apk` (`129427007` bytes, SHA-256 `334f7fa304351144f938365fd4b01f311a71a70f2734e900b5ab8a34363837f5`), `versionCode` `158` / `versionName` `1.0.22`. Certificado `216c29ff…ee05f`, igual ao da `1.0.21`. `flutter test` +2355 ~2, 0 falhas. Notas em [docs/releases/v1.0.22.md](docs/releases/v1.0.22.md).
+- `NOT_RUN`: S25 (notificação com a tela bloqueada), leitura real da Google, oitavo dia e escrita. F13 segue `BLOCKED`. F14 segue `REVIEW`.
 
 ### Assistente Ativo na bandeja, Google Agenda só leitura e revisão Memex (2026-11-28)
 
