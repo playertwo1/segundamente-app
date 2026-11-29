@@ -1,6 +1,6 @@
 # STATE — ponto de retomada
 
-**Atualizado:** 2026-11-29 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.22 (2026-11-28, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
+**Atualizado:** 2026-11-29 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.23 (2026-11-29, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
 
 Este arquivo guarda só o estado atual, a próxima ação e as evidências recentes. O estado de cada fase está no [ROADMAP](ROADMAP.md). Evidências antigas ficam em [docs/arquivadas/state/](docs/arquivadas/state/).
 
@@ -39,6 +39,12 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### Release 1.0.23: toque do assistente e diagnóstico de lembrete (2026-11-29)
+
+- APK `segundamente_global_1.0.23_159.apk` (`129427011` bytes, SHA-256 `d6914b085696268dcb8e5bb11a8f4078231a8452a67e09a7778b1fb391c7e580`), `versionCode` `159` / `versionName` `1.0.23`. Certificado `216c29ff…ee05f`, igual ao da `1.0.22`. `flutter test --no-pub` +2368 ~2, 0 falhas. Notas em [docs/releases/v1.0.23.md](docs/releases/v1.0.23.md).
+- A pasta `secrets/segundamente-app` não apareceu no Drive e `COMPILEDRIVEGIT_SECRETS_PASSWORD` não estava definida. A assinatura usou a keystore local já conferida nas releases anteriores (`C:/Users/notefael/.segundamente-signing/segundamente.jks`). O backup dessa chave no Drive continua pendente.
+- `NOT_RUN`: S25 (toque na bandeja e aviso de teste com a tela bloqueada), leitura real da Google, oitavo dia e escrita. F13 segue `BLOCKED`. F14 segue `REVIEW`.
 
 ### Toque do Assistente Ativo e diagnóstico de lembrete (2026-11-29)
 
