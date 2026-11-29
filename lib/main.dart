@@ -72,6 +72,7 @@ import 'package:memex/ui/chat/widgets/open_super_agent_dialog.dart';
 import 'package:quick_actions/quick_actions.dart';
 import 'package:memex/data/services/app_action_link_service.dart';
 import 'package:memex/data/services/app_action_service.dart';
+import 'package:memex/data/services/active_assistant_notifier.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
 import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_agent_alerts.dart';
@@ -99,6 +100,14 @@ Future<void> _handleTodoAlarmResponse(NotificationResponse response) async {
     return;
   }
   // Persona messages share the plugin, so their taps arrive here too.
+  if (payload != null && payload.startsWith('aa:')) {
+    ActiveAssistantLaunch.ask(payload);
+    AppActionService.instance.handleAction(
+      AppActionService.openTodoAction,
+      source: 'active_assistant',
+    );
+    return;
+  }
   if (payload != null && payload.startsWith('persona:')) {
     AppActionService.instance.handleAction(
       '${AppActionService.openPersonaChatPrefix}'
@@ -187,6 +196,13 @@ void main() async {
         frequency: const Duration(hours: 1),
         existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
         constraints: Constraints(networkType: NetworkType.connected),
+      );
+      await Workmanager().registerPeriodicTask(
+        activeAssistantNoticeTask,
+        activeAssistantNoticeTask,
+        frequency: const Duration(hours: 1),
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+        constraints: Constraints(networkType: NetworkType.notRequired),
       );
     } catch (error, stackTrace) {
       getLogger('TodoSyncService')

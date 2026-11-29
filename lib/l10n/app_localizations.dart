@@ -9572,6 +9572,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'error'**
   String get esp32AgentStateError;
+
+  /// No description provided for @activeAssistantStalledMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} stalled tasks'**
+  String activeAssistantStalledMany(int count);
+
+  /// No description provided for @activeAssistantNotifPermissionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Assistant notices use their own channel. If they are blocked, turn notifications on in Android settings. The task list stays either way.'**
+  String get activeAssistantNotifPermissionHint;
+
+  /// No description provided for @activeAssistantMissingItem.
+  ///
+  /// In en, this message translates to:
+  /// **'That notice is no longer in the Active Assistant. The list is open instead.'**
+  String get activeAssistantMissingItem;
+
+  /// No description provided for @googleAgendaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Agenda'**
+  String get googleAgendaTitle;
+
+  /// No description provided for @googleAgendaCalendarName.
+  ///
+  /// In en, this message translates to:
+  /// **'primary'**
+  String get googleAgendaCalendarName;
+
+  /// No description provided for @googleAgendaNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Agenda is not configured on this phone yet. The owner\'s Google project has to allow this Android app. That setup stays out of the repository.'**
+  String get googleAgendaNotConfigured;
+
+  /// No description provided for @googleAgendaNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected.'**
+  String get googleAgendaNotConnected;
+
+  /// No description provided for @googleAgendaReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect Google Agenda.'**
+  String get googleAgendaReconnect;
+
+  /// No description provided for @googleAgendaOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection to Google Agenda.'**
+  String get googleAgendaOffline;
+
+  /// No description provided for @googleAgendaEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No events.'**
+  String get googleAgendaEmpty;
+
+  /// No description provided for @googleAgendaConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get googleAgendaConnect;
+
+  /// No description provided for @googleAgendaDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get googleAgendaDisconnect;
 }
 
 class _AppLocalizationsDelegate

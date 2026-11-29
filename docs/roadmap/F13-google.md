@@ -4,6 +4,8 @@
 
 **Estado:** BLOCKED até o dono criar o projeto Google Cloud (D-055).
 
+Leitura do calendário principal no Android está no app (escopo só de leitura, cliente fora do Git). Isso não fecha a F13: falta o projeto em produção, o teste no S25 e a criação de evento depois dessa leitura. Drive continua de fora.
+
 **Objetivo:** um login Google próprio do app (produção sem verificação, uso pessoal), usado para backup semanal no Drive e para o Google Calendar, no celular e no Lumen.
 
 **Limites:** escopos mínimos; credenciais e client IDs fora do repositório; login do Gemini (D-013) não é base. Calendar: nunca apagar/alterar evento sem confirmação, nunca convidar terceiros. NotebookLM fica na F8 (pós-MVP).

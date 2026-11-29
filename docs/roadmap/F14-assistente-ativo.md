@@ -4,6 +4,8 @@
 
 **Estado:** REVIEW (`D-074`, 2026-11-15 — código e testes locais de `F14-01` a `F14-03` prontos; falta validação física no Galaxy S25 Ultra e acoplamentos posteriores de Calendar `F13-04` e Lumen `F12-06`).
 
+Avisos do Assistente Ativo também saem no canal Android `active_assistant` (resumo, uma notificação para tarefas paradas e sugestão do dia). A lista permanece. S25 `NOT_RUN`. D-085 e a conversa da persona não mudaram.
+
 **Objetivo:** o assistente puxa a conversa: resumo de manhã e de tarde, cobrança de tarefas paradas há dias e sugestões das personas ao longo do dia; no Lumen pode falar.
 
 **Limites:** horários e silêncio configuráveis; nada que o usuário confirmou é escondido; sugestão nunca vira tarefa sem confirmação (D-051); resumo não inventa fatos.

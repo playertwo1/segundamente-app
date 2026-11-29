@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/calendar/view_models/calendar_viewmodel.dart';
+import 'package:memex/ui/calendar/widgets/google_agenda_section.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
@@ -30,6 +31,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: 1000);
+    widget.viewModel.refreshGoogle();
   }
 
   @override
@@ -229,35 +231,43 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Widget _buildDayList(BuildContext context, CalendarViewModel vm) {
     final cards = vm.getSelectedDayCards();
-
-    if (vm.isLoading) {
-      return const Center(child: const AgentLogoLoading());
-    }
-
-    if (cards.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.calendar_today_outlined,
-                size: 48, color: AppColors.divider),
-            const SizedBox(height: 16),
-            Text(
-              UserStorage.l10n.noRecordsOnDate(
-                DateFormat.MMMd(UserStorage.l10n.localeName)
-                    .format(vm.selectedDate),
-              ),
-              style: const TextStyle(color: AppColors.textTertiary),
-            ),
-          ],
-        ),
-      );
-    }
-
+    final localCount = vm.isLoading || cards.isEmpty ? 1 : cards.length;
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: cards.length,
+      itemCount: localCount + 1,
       itemBuilder: (context, index) {
+        if (index == localCount) {
+          return GoogleAgendaSection(
+            snapshot: vm.googleSnapshot,
+            onConnect: vm.connectGoogle,
+            onDisconnect: vm.disconnectGoogle,
+          );
+        }
+        if (vm.isLoading) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: AgentLogoLoading()),
+          );
+        }
+        if (cards.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Column(
+              children: [
+                const Icon(Icons.calendar_today_outlined,
+                    size: 48, color: AppColors.divider),
+                const SizedBox(height: 16),
+                Text(
+                  UserStorage.l10n.noRecordsOnDate(
+                    DateFormat.MMMd(UserStorage.l10n.localeName)
+                        .format(vm.selectedDate),
+                  ),
+                  style: const TextStyle(color: AppColors.textTertiary),
+                ),
+              ],
+            ),
+          );
+        }
         final card = cards[index];
         final time = DateTime.fromMillisecondsSinceEpoch(card.timestamp * 1000)
             .toLocal();

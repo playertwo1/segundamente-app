@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/active_assistant_notifier.dart';
 import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/native_action_service.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
@@ -58,6 +59,7 @@ class TodoViewModel extends ChangeNotifier {
     Future<String?> Function()? userIdResolver,
     bool autoSyncOnLoad = true,
     ActiveAssistantService? activeAssistantService,
+    ActiveAssistantNotifier? assistantNotifier,
     Future<String?> Function(ImageSource source)? pickPhoto,
   })  : _router = router,
         _now = now ?? DateTime.now,
@@ -67,6 +69,8 @@ class TodoViewModel extends ChangeNotifier {
         _autoSyncOnLoad = autoSyncOnLoad,
         _activeAssistantService =
             activeAssistantService ?? ActiveAssistantService.instance,
+        _assistantNotifier =
+            assistantNotifier ?? ActiveAssistantNotifier.instance,
         _pickPhoto = pickPhoto ?? _systemPickPhoto {
     _syncService.statusNotifier.addListener(_onSyncStatusChanged);
   }
@@ -85,6 +89,7 @@ class TodoViewModel extends ChangeNotifier {
   final Future<String?> Function() _userIdResolver;
   final bool _autoSyncOnLoad;
   final ActiveAssistantService _activeAssistantService;
+  final ActiveAssistantNotifier _assistantNotifier;
   ActiveAssistantService get activeAssistantService => _activeAssistantService;
   final Future<String?> Function(ImageSource source) _pickPhoto;
   final Set<TodoSectionKey> _collapsedSections = {};
@@ -530,6 +535,7 @@ class TodoViewModel extends ChangeNotifier {
       if (_disposed) return;
       activeAssistantState = state;
       notifyListeners();
+      unawaited(_assistantNotifier.publish(state, now: _now()));
     } catch (e, st) {
       _logger.warning('Failed to refresh active assistant state', e, st);
     }

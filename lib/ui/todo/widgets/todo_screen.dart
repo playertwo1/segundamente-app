@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:memex/data/services/active_assistant_notifier.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
 import 'package:memex/domain/models/calendar_slot.dart';
 import 'package:memex/domain/models/explicit_due.dart';
@@ -74,6 +75,7 @@ class _TodoScreenState extends State<TodoScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   AppLifecycleState? _lastLifecycleState;
   late final TabController _tabController;
+  var _tasksReady = false;
 
   @override
   void initState() {
@@ -85,9 +87,13 @@ class _TodoScreenState extends State<TodoScreen>
       initialIndex: _tabIndexOf(widget.viewModel.section),
     )..addListener(_onTabChanged);
     widget.viewModel.addListener(_syncTabControllerFromViewModel);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    ActiveAssistantLaunch.pending.addListener(_onAssistantLaunch);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      widget.viewModel.load();
+      await widget.viewModel.load();
+      if (!mounted) return;
+      _tasksReady = true;
+      _onAssistantLaunch();
     });
   }
 
@@ -107,12 +113,46 @@ class _TodoScreenState extends State<TodoScreen>
 
   @override
   void dispose() {
+    ActiveAssistantLaunch.pending.removeListener(_onAssistantLaunch);
     widget.viewModel.removeListener(_syncTabControllerFromViewModel);
     _tabController
       ..removeListener(_onTabChanged)
       ..dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _onAssistantLaunch() {
+    if (!_tasksReady || !mounted) return;
+    final request = ActiveAssistantLaunch.pending.value;
+    if (request == null) return;
+    ActiveAssistantLaunch.pending.value = null;
+    final missing = !_assistantTargetExists(request.payload);
+    if (missing) {
+      ToastHelper.showInfo(
+        context,
+        UserStorage.l10n.activeAssistantMissingItem,
+      );
+    }
+    showActiveAssistantSheet(context: context, viewModel: widget.viewModel);
+  }
+
+  bool _assistantTargetExists(String payload) {
+    if (payload.startsWith('aa:task:')) {
+      final id = payload.substring('aa:task:'.length);
+      return widget.viewModel.allItems.any(
+        (item) => item.id == id && !item.done && !item.isTombstoned,
+      );
+    }
+    if (payload.startsWith('aa:suggestion:')) {
+      final id = payload.substring('aa:suggestion:'.length);
+      return widget.viewModel.activeAssistantState.personaSuggestions
+          .any((suggestion) => suggestion.id == id);
+    }
+    if (payload.startsWith('aa:briefing:')) {
+      return widget.viewModel.activeAssistantState.briefing != null;
+    }
+    return true;
   }
 
   /// Upcoming has no tab of its own; it shows inside the all tab.

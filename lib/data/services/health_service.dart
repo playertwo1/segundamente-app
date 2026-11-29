@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart'; // Added for debugPrint
 import 'package:memex/data/services/agent_queue_background_worker.dart';
 import 'package:memex/data/services/agent_queue_drain_scheduler.dart';
 import 'package:memex/data/services/file_logger_service.dart'; // Added
+import 'package:memex/data/services/active_assistant_notifier.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
 import 'health_strategies.dart';
 import 'package:memex/utils/logger.dart';
@@ -344,12 +345,15 @@ void callbackDispatcher() {
     if (TodoSyncService.isPeriodicSyncTask(task)) {
       return TodoSyncService.runBackgroundSyncTask();
     }
+    if (task == activeAssistantNoticeTask) {
+      return await ActiveAssistantNotifier.publishLoaded();
+    }
 
     try {
       logger.severe('Background task triggered (1h periodic)');
       await PedometerFetcher.backgroundCallbackLogic();
       logger.severe('Background task completed successfully');
-      return Future.value(true);
+      return true;
     } catch (e) {
       logger.severe('Error in background task execution: $e');
       return Future.value(false); // Retry if needed

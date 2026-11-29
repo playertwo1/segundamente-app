@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/google_agenda_service.dart';
 import 'package:memex/ui/memory/view_models/memory_viewmodel.dart';
 import 'package:memex/ui/media_library/view_models/media_library_viewmodel.dart';
 import 'package:memex/ui/media_library/widgets/media_library_screen.dart';
@@ -262,6 +263,7 @@ GoRouter createAppRouter(
           final vm = CalendarViewModel(
             router: context.read<MemexRouter>(),
             initialDate: initialDate,
+            googleAgenda: GoogleAgendaService.instance,
           );
           vm.fetchMonthData(DateTime(initialDate.year, initialDate.month));
           return CalendarScreen(initialDate: initialDate, viewModel: vm);

@@ -40,6 +40,12 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Evidências recentes
 
+### Assistente Ativo na bandeja, Google Agenda só leitura e revisão Memex (2026-11-28)
+
+- Avisos do Assistente Ativo vão para o canal `active_assistant`, além da lista. Worker de hora em hora sem rede. Várias tarefas paradas viram um aviso. Toque abre o painel; item ausente explica e abre a lista. S25 `NOT_RUN`.
+- Google Agenda aparece no calendário, separado dos cards, só leitura do calendário principal. Sem client id no Git. Escrita, Drive e mudança na conta Google ficaram de fora. F13 continua `BLOCKED`. Leitura real e oitavo dia: `NOT_RUN`.
+- A revisão do Memex ficou em `docs/upstream/review-memex.md`. Nenhum commit do upstream entrou: a captura local já não depende de rede, e os outros dois itens mudariam fila, servidor ou navegação.
+
 ### F17-09: alerta com o app fechado (2026-11-28, D-085)
 
 - O dono escolheu a opção (a), só com o app aberto. A D-085 passou de `PROPOSED` para `ACCEPTED`, com o limite documentado: com o app fechado, não há alerta; o pedido retido aparece ao abrir o app enquanto não vencer, e até 60 s depois de o app sair da tela o alerta ainda chega.

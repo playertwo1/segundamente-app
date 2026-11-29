@@ -5466,4 +5466,45 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get esp32AgentStateError => 'erro';
+
+  @override
+  String activeAssistantStalledMany(int count) {
+    return '$count tarefas paradas';
+  }
+
+  @override
+  String get activeAssistantNotifPermissionHint =>
+      'Os avisos do Assistente Ativo usam um canal próprio. Se estiverem bloqueados, ative as notificações nas configurações do Android. A lista de tarefas continua igual.';
+
+  @override
+  String get activeAssistantMissingItem =>
+      'Esse aviso não está mais no Assistente Ativo. A lista foi aberta no lugar.';
+
+  @override
+  String get googleAgendaTitle => 'Google Agenda';
+
+  @override
+  String get googleAgendaCalendarName => 'principal';
+
+  @override
+  String get googleAgendaNotConfigured =>
+      'O Google Agenda ainda não está configurado neste aparelho. O projeto do dono precisa autorizar este app Android. Essa configuração fica fora do repositório.';
+
+  @override
+  String get googleAgendaNotConnected => 'Não conectado.';
+
+  @override
+  String get googleAgendaReconnect => 'Reconecte o Google Agenda.';
+
+  @override
+  String get googleAgendaOffline => 'Sem conexão com o Google Agenda.';
+
+  @override
+  String get googleAgendaEmpty => 'Sem eventos.';
+
+  @override
+  String get googleAgendaConnect => 'Conectar';
+
+  @override
+  String get googleAgendaDisconnect => 'Desvincular';
 }

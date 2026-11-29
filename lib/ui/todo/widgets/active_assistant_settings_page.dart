@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:memex/data/services/active_assistant_notifier.dart';
 import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -313,6 +314,15 @@ class _ActiveAssistantSettingsPageState
                     ))
                 .toList(),
           ),
+        ),
+        const Divider(color: AppColors.divider),
+        ListTile(
+          key: const ValueKey('active_assistant_notification_settings'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.activeAssistantTitle),
+          subtitle: Text(l10n.activeAssistantNotifPermissionHint),
+          onTap: () =>
+              ActiveAssistantNotifier.instance.openNotificationSettings(),
         ),
         const Divider(color: AppColors.divider),
         _sectionTitle(l10n.activeAssistantQuietHoursLabel),

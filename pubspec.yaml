@@ -27,6 +27,7 @@ dependencies:
 
   # Network & API
   http: ^1.1.2
+  google_sign_in: ^6.2.2
   dio: ^5.4.0
   web_socket_channel: ^3.0.1
 

@@ -2222,5 +2222,18 @@
   "esp32AgentsNoneActive": "Nenhum agente ativo agora.",
   "esp32AgentStateWorking": "trabalhando",
   "esp32AgentStateWaiting": "esperando você",
-  "esp32AgentStateError": "erro"
+  "esp32AgentStateError": "erro",
+  "activeAssistantStalledMany": "{count} tarefas paradas",
+  "@activeAssistantStalledMany": {"placeholders": {"count": {"type": "int"}}},
+  "activeAssistantNotifPermissionHint": "Os avisos do Assistente Ativo usam um canal próprio. Se estiverem bloqueados, ative as notificações nas configurações do Android. A lista de tarefas continua igual.",
+  "activeAssistantMissingItem": "Esse aviso não está mais no Assistente Ativo. A lista foi aberta no lugar.",
+  "googleAgendaTitle": "Google Agenda",
+  "googleAgendaCalendarName": "principal",
+  "googleAgendaNotConfigured": "O Google Agenda ainda não está configurado neste aparelho. O projeto do dono precisa autorizar este app Android. Essa configuração fica fora do repositório.",
+  "googleAgendaNotConnected": "Não conectado.",
+  "googleAgendaReconnect": "Reconecte o Google Agenda.",
+  "googleAgendaOffline": "Sem conexão com o Google Agenda.",
+  "googleAgendaEmpty": "Sem eventos.",
+  "googleAgendaConnect": "Conectar",
+  "googleAgendaDisconnect": "Desvincular"
 }

@@ -5419,4 +5419,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get esp32AgentStateError => 'error';
+
+  @override
+  String activeAssistantStalledMany(int count) {
+    return '$count stalled tasks';
+  }
+
+  @override
+  String get activeAssistantNotifPermissionHint =>
+      'Active Assistant notices use their own channel. If they are blocked, turn notifications on in Android settings. The task list stays either way.';
+
+  @override
+  String get activeAssistantMissingItem =>
+      'That notice is no longer in the Active Assistant. The list is open instead.';
+
+  @override
+  String get googleAgendaTitle => 'Google Agenda';
+
+  @override
+  String get googleAgendaCalendarName => 'primary';
+
+  @override
+  String get googleAgendaNotConfigured =>
+      'Google Agenda is not configured on this phone yet. The owner\'s Google project has to allow this Android app. That setup stays out of the repository.';
+
+  @override
+  String get googleAgendaNotConnected => 'Not connected.';
+
+  @override
+  String get googleAgendaReconnect => 'Reconnect Google Agenda.';
+
+  @override
+  String get googleAgendaOffline => 'No connection to Google Agenda.';
+
+  @override
+  String get googleAgendaEmpty => 'No events.';
+
+  @override
+  String get googleAgendaConnect => 'Connect';
+
+  @override
+  String get googleAgendaDisconnect => 'Disconnect';
 }

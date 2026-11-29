@@ -2231,5 +2231,18 @@
   "esp32AgentsNoneActive": "No active agent right now.",
   "esp32AgentStateWorking": "working",
   "esp32AgentStateWaiting": "waiting for you",
-  "esp32AgentStateError": "error"
+  "esp32AgentStateError": "error",
+  "activeAssistantStalledMany": "{count} stalled tasks",
+  "@activeAssistantStalledMany": {"placeholders": {"count": {"type": "int"}}},
+  "activeAssistantNotifPermissionHint": "Active Assistant notices use their own channel. If they are blocked, turn notifications on in Android settings. The task list stays either way.",
+  "activeAssistantMissingItem": "That notice is no longer in the Active Assistant. The list is open instead.",
+  "googleAgendaTitle": "Google Agenda",
+  "googleAgendaCalendarName": "primary",
+  "googleAgendaNotConfigured": "Google Agenda is not configured on this phone yet. The owner's Google project has to allow this Android app. That setup stays out of the repository.",
+  "googleAgendaNotConnected": "Not connected.",
+  "googleAgendaReconnect": "Reconnect Google Agenda.",
+  "googleAgendaOffline": "No connection to Google Agenda.",
+  "googleAgendaEmpty": "No events.",
+  "googleAgendaConnect": "Connect",
+  "googleAgendaDisconnect": "Disconnect"
 }

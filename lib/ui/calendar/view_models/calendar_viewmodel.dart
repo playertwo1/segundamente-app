@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
+import 'package:memex/data/services/google_agenda_service.dart';
 import 'package:memex/domain/models/calendar_model.dart';
+import 'package:memex/domain/models/google_agenda.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/utils/result.dart';
 
@@ -18,11 +20,15 @@ class CalendarViewModel extends ChangeNotifier {
   CalendarViewModel({
     required MemexRouter router,
     required DateTime initialDate,
+    GoogleAgendaService? googleAgenda,
   })  : _router = router,
+        _google = googleAgenda,
         _selectedDate = initialDate,
         _focusedMonth = DateTime(initialDate.year, initialDate.month);
 
   final MemexRouter _router;
+  final GoogleAgendaService? _google;
+  int _googleGeneration = 0;
 
   DateTime _selectedDate;
   DateTime _focusedMonth;
@@ -30,6 +36,7 @@ class CalendarViewModel extends ChangeNotifier {
   /// Cache: 'yyyy-MM' -> List<CalendarDay>
   final Map<String, List<CalendarDay>> monthDataCache = {};
   bool isLoading = false;
+  GoogleAgendaSnapshot googleSnapshot = GoogleAgendaSnapshot.notConnected;
 
   DateTime get selectedDate => _selectedDate;
   DateTime get focusedMonth => _focusedMonth;
@@ -38,6 +45,7 @@ class CalendarViewModel extends ChangeNotifier {
     if (_selectedDate == date) return;
     _selectedDate = date;
     notifyListeners();
+    refreshGoogle();
   }
 
   void setFocusedMonth(DateTime month) {
@@ -49,7 +57,37 @@ class CalendarViewModel extends ChangeNotifier {
     if (_selectedDate.year != month.year ||
         _selectedDate.month != month.month) {
       _selectedDate = DateTime(month.year, month.month, 1);
+      refreshGoogle();
     }
+    notifyListeners();
+  }
+
+  Future<void> refreshGoogle() async {
+    final service = _google;
+    if (service == null) return;
+    final generation = ++_googleGeneration;
+    final snapshot = await service.snapshotForDay(_selectedDate);
+    if (generation != _googleGeneration) return;
+    googleSnapshot = snapshot;
+    notifyListeners();
+  }
+
+  Future<void> connectGoogle() async {
+    final service = _google;
+    if (service == null) return;
+    final generation = ++_googleGeneration;
+    final snapshot = await service.connectForDay(_selectedDate);
+    if (generation != _googleGeneration) return;
+    googleSnapshot = snapshot;
+    notifyListeners();
+  }
+
+  Future<void> disconnectGoogle() async {
+    final service = _google;
+    if (service == null) return;
+    _googleGeneration++;
+    await service.disconnect();
+    googleSnapshot = GoogleAgendaSnapshot.notConnected;
     notifyListeners();
   }
 
