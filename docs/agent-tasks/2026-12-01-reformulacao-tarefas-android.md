@@ -23,7 +23,25 @@ Evidência: [rota dos dois avisos](https://github.com/playertwo1/segundamente-ap
 | [TickTick — listas inteligentes](https://help.ticktick.com/articles/7055782283059396608) e [lembretes](https://help.ticktick.com/articles/7055782395743567872) | Entrada clara para próximas datas; distinguir concluir, adiar e dispensar; ações no contexto | Matriz, hábitos, Pomodoro na aba e alarmes invasivos |
 | [Android — comportamento de notificações](https://developer.android.com/design/ui/mobile/guides/home-screen/notifications) e [alvos de toque](https://developer.android.com/guide/topics/ui/accessibility/apps) | Toque leva ao destino real; ações proporcionais à entidade; foco, rótulos de leitor de tela e alvos de pelo menos 48 dp | Ações destrutivas na notificação, alteração silenciosa e dependência de gestos |
 
-As referências informam o comportamento, não o visual. Preservar a direção AMOLED e consultar as [pranchas F11 aprovadas](../reviews/F11-todo-referencias/REFERENCIAS.md). Capturar a versão atual com tarefas fictícias no aparelho ou emulador antes de alterar a composição; comparar atual e proposta na mesma dimensão. Não regravar as imagens aprovadas. Se o novo desenho alterar uma decisão aprovada, solicitar aceite visual antes da troca.
+As referências informam o comportamento e, conforme solicitado pelo Rafael, também a composição visual. Preservar a direção AMOLED e consultar as [pranchas F11 aprovadas](../reviews/F11-todo-referencias/REFERENCIAS.md). Capturar a versão atual com tarefas fictícias no aparelho ou emulador antes de alterar a composição; comparar atual e proposta na mesma dimensão. Não regravar as imagens aprovadas. Se o novo desenho alterar uma decisão aprovada, solicitar aceite visual antes da troca.
+
+## Direção visual da proposta
+
+Adapte a **composição** das referências: ordem da informação, densidade, posição dos controles e como os detalhes aparecem. Não copiar telas completas, cores, fontes, ícones, ilustrações ou marca de outro app. [DESIGN.md](../../DESIGN.md) e [pranchas F11 aprovadas](../reviews/F11-todo-referencias/REFERENCIAS.md) têm precedência.
+
+| Superfície | Ideia visual e tradução para Segunda Mente |
+| --- | --- |
+| **Hoje** | [Things](https://culturedcode.com/things/blog/2025/09/things-for-os-26/): hierarquia tipográfica e pouco contorno; usar o cabeçalho Tarefas, três seletores textuais internos e agrupamentos com divisores finos. Um aviso “Assistente · 2 sugestões” ocupa uma única linha discreta, inspirado na separação de sugestões do [Microsoft To Do](https://support.microsoft.com/en-us/todo/my-day-and-suggestions). |
+| **Próximas** | [Todoist — tela Android](https://www.todoist.com/help/todoist/get-started/plan-your-week-with-the-upcoming-view-OKOg1mR8): cabeçalhos de data fáceis de localizar e lista em ordem cronológica. Nesta proposta, usar datas em texto e filas simples, sem importar a barra de navegação nem exigir calendário mensal. |
+| **Todas e busca** | Manter o padrão de lista do app: círculo de conclusão à esquerda, título no centro em até duas linhas, segunda linha só para data e metadados úteis. Mostrar filtros ativos em uma linha própria; sem cartões para cada tarefa, sem etiquetas demais. |
+| **Captura** | [TickTick — inclusão rápida](https://help.ticktick.com/articles/7055782422935240704): título em primeiro plano e atalhos opcionais. Usar superfície curta com campo focado, chips textuais e botão Salvar; abrir o mesmo editor completo só por Mais opções. |
+| **Detalhe e aviso** | Usar a hierarquia editorial do app: título, estado, prazo, lembrete, subtarefas. **Editar** e **Concluir** com texto, sem esconder no menu. Avisos continuam nativos do Android, sem componente visual próprio. |
+
+### Composição inicial para validar
+
+Em Hoje, a primeira dobra mostra: cabeçalho e busca → Hoje / Próximas / Todas → Assistente discreto, somente se relevante → primeira seção de tarefas. Exemplo sintético: “Atrasadas · 1” → “Revisar orçamento”; “Com horário” → “15h · Ligar para fornecedor”; “Sem data · 3” como seção recolhível no fim. Manter o controle **Nova tarefa** existente alcançável, sem cobrir a última linha. No detalhe, usar um único bloco de ações: Editar secundária, Concluir em destaque quando aplicável.
+
+Aplicar `AppTheme` e `AppColors`: preto AMOLED `#000000`, marfim `#F3EEE6`, cinza quente `#AAA6A0`, divisores `#33312E` e âmbar `#E99A3D` só para seleção, confirmação ou ação principal; manter Inter. Sem azul novo, gradiente, vidro, sombra pesada ou barra inferior global. Manter alvos de 48 dp, estado/tratamento de atraso também por texto e layouts que cedem à escala de fonte. Capturar com o app real: Hoje normal e vazio, Próximas, captura com teclado, detalhe aberto por aviso e 320 dp/fonte ampliada. O comparativo deve mostrar que as ações ficaram mais fáceis de encontrar e que ainda parece a Segunda Mente.
 
 ## Etapa 1 — Tornar notificações acionáveis
 
