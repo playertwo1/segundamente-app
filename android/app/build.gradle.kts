@@ -97,6 +97,14 @@ android {
                 signingConfig = signingConfigs.getByName("globalRelease")
             }
         }
+        create("globalEarly") {
+            dimension = "market"
+            applicationId = globalEarlyApplicationId
+            manifestPlaceholders["appLabel"] = "Segunda Mente Early"
+            if (hasEarlyKeystore) {
+                signingConfig = signingConfigs.getByName("earlyRelease")
+            }
+        }
         create("globalDev") {
             dimension = "market"
             applicationId = globalDevApplicationId
