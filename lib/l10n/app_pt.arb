@@ -2285,6 +2285,8 @@
   "todoSourceOriginLabel": "Origem",
   "todoTodayTabOverdueSemantics": "{count, plural, one{Hoje, {count} tarefa atrasada} other{Hoje, {count} tarefas atrasadas}}",
   "@todoTodayTabOverdueSemantics": {"placeholders": {"count": {"type": "int"}}},
+  "todoTodayTabOverdueTotalSemantics": "{count, plural, one{Hoje, {count} tarefa atrasada no total} other{Hoje, {count} tarefas atrasadas no total}}",
+  "@todoTodayTabOverdueTotalSemantics": {"placeholders": {"count": {"type": "int"}}},
   "todoSectionHeaderWithCount": "{title} · {count}",
   "@todoSectionHeaderWithCount": {"placeholders": {"title": {"type": "String"}, "count": {"type": "int"}}},
   "todoSectionCountSuffix": " · {count}",

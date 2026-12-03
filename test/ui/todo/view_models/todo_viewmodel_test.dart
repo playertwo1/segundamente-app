@@ -213,18 +213,17 @@ void main() {
       ['upcoming', 'completed'],
     );
 
-    // Main list priority filter does not restrict global search silently.
+    // Global priority filter restricts both tabs and global search.
     viewModel.setPriorityFilter(TodoPriority.urgent);
     expect(viewModel.itemsFor(TodoListSection.upcoming).single.id, 'upcoming');
     expect(
       viewModel.searchResults('relatorio').map((item) => item.id),
-      ['upcoming', 'completed'],
-    );
-    expect(
-      viewModel
-          .searchResults('relatorio', priority: TodoPriority.urgent)
-          .map((item) => item.id),
       ['upcoming'],
+    );
+    viewModel.setPriorityFilter(null);
+    expect(
+      viewModel.searchResults('relatorio').map((item) => item.id),
+      ['upcoming', 'completed'],
     );
     viewModel.dispose();
   });
@@ -648,6 +647,104 @@ void main() {
     );
     viewModel.clearAllFilters();
     expect(viewModel.hasActiveAllFilters, isFalse);
+  });
+
+  test(
+      'priority filter applies across Hoje, Próximas, Todas, and search while overdueCount stays global',
+      () async {
+    final router = _FakeRouter([
+      _item('late-norm', 'Atrasada normal', date: '2026-11-12'),
+      _item(
+        'late-urg',
+        'Atrasada urgente',
+        date: '2026-11-12',
+        priority: TodoPriority.urgent,
+      ),
+      _item(
+        'timed-high',
+        'Reunião alta',
+        date: '2026-11-13',
+        time: '16:00',
+        priority: TodoPriority.high,
+      ),
+      _item(
+        'timed-urg',
+        'Reunião urgente',
+        date: '2026-11-13',
+        time: '17:00',
+        priority: TodoPriority.urgent,
+      ),
+      _item('untimed-norm', 'Sem horário normal', date: '2026-11-13'),
+      _item('undated-low', 'Sem data baixa', priority: TodoPriority.low),
+      _item(
+        'undated-urg',
+        'Sem data urgente',
+        priority: TodoPriority.urgent,
+      ),
+      _item('up-norm', 'Futura normal', date: '2026-11-14'),
+      _item(
+        'up-urg',
+        'Futura urgente',
+        date: '2026-11-15',
+        priority: TodoPriority.urgent,
+      ),
+      _item('done-norm', 'Concluída urgente texto', done: true),
+    ]);
+    final viewModel = TodoViewModel(
+      router: router,
+      now: () => DateTime.utc(2026, 11, 13, 15),
+    );
+    addTearDown(viewModel.dispose);
+    await viewModel.load();
+
+    expect(viewModel.overdueCount, 2);
+    expect(viewModel.hasActivePriorityFilter, isFalse);
+
+    viewModel.setPriorityFilter(TodoPriority.urgent);
+    expect(viewModel.hasActivePriorityFilter, isTrue);
+    expect(viewModel.overdueCount, 2);
+
+    expect(
+      viewModel.todaySections
+          .map((g) => '${g.key.name}:${g.items.map((i) => i.id).join(',')}')
+          .toList(),
+      [
+        'overdue:late-urg',
+        'timed:timed-urg',
+        'undated:undated-urg',
+      ],
+    );
+    expect(
+      viewModel.upcomingDateGroups
+          .map((g) => '${g.dateKey}:${g.items.map((i) => i.id).join(',')}')
+          .toList(),
+      ['2026-11-15:up-urg'],
+    );
+    expect(
+      viewModel.allSections.expand((g) => g.items).map((i) => i.id).toList(),
+      ['late-urg', 'timed-urg', 'up-urg', 'undated-urg'],
+    );
+    expect(
+      viewModel.searchResults('urgente').map((i) => i.id).toList(),
+      ['late-urg', 'timed-urg', 'up-urg', 'undated-urg'],
+    );
+
+    viewModel.setPriorityFilter(TodoPriority.high);
+    expect(
+      viewModel.todaySections
+          .map((g) => '${g.key.name}:${g.items.map((i) => i.id).join(',')}')
+          .toList(),
+      ['timed:timed-high'],
+    );
+    expect(viewModel.upcomingDateGroups, isEmpty);
+
+    viewModel.setPriorityFilter(null);
+    expect(viewModel.hasActivePriorityFilter, isFalse);
+    expect(viewModel.upcomingDateGroups, hasLength(2));
+    expect(
+      viewModel.searchResults('urgente').map((i) => i.id).toList(),
+      ['late-urg', 'timed-urg', 'up-urg', 'undated-urg', 'done-norm'],
+    );
   });
 
   test('photo picks come from the injected picker', () async {

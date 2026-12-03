@@ -9921,6 +9921,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{Today, {count} overdue task} other{Today, {count} overdue tasks}}'**
   String todoTodayTabOverdueSemantics(int count);
 
+  /// No description provided for @todoTodayTabOverdueTotalSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Today, {count} overdue task in total} other{Today, {count} overdue tasks in total}}'**
+  String todoTodayTabOverdueTotalSemantics(int count);
+
   /// No description provided for @todoSectionHeaderWithCount.
   ///
   /// In en, this message translates to:

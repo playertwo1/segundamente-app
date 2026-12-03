@@ -2981,4 +2981,238 @@ void main() {
       expect(saved.attachments, ['fs://comprovante.jpg']);
     });
   });
+
+  group('global priority filter across Hoje, Próximas, Todas, and search', () {
+    testWidgets(
+      'priority filter applies across all tabs and search, shows active bar everywhere, and clears back to all tasks',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'language': 'pt'});
+        await UserStorage.initL10n();
+        final l10n = UserStorage.l10n;
+
+        await pump(tester, [
+          _item('late-norm', 'Atrasada normal', due: '2026-11-12'),
+          _item('late-urg', 'Atrasada urgente', due: '2026-11-12')
+              .copyWith(priority: TodoPriority.urgent),
+          _item('today-high', 'Reunião hoje alta', due: '2026-11-13 16:00')
+              .copyWith(priority: TodoPriority.high),
+          _item('today-urg', 'Entrega hoje urgente', due: '2026-11-13')
+              .copyWith(priority: TodoPriority.urgent),
+          _item('undated-low', 'Ideia sem data baixa')
+              .copyWith(priority: TodoPriority.low),
+          _item('undated-urg', 'Ideia sem data urgente')
+              .copyWith(priority: TodoPriority.urgent),
+          _item('up-norm', 'Viagem futura normal', due: '2026-11-15'),
+          _item('up-urg', 'Viagem futura urgente', due: '2026-11-16')
+              .copyWith(priority: TodoPriority.urgent),
+          _item('done-norm', 'Arquivo urgente concluído', done: true),
+        ]);
+
+        // Unfiltered Hoje semantics shows total overdue count without "no total".
+        expect(
+          tester
+              .getSemantics(find.widgetWithText(Tab, l10n.todoTabToday))
+              .getSemanticsData()
+              .label,
+          contains(l10n.todoTodayTabOverdueSemantics(2)),
+        );
+
+        // Select Urgent from the header button directly on Hoje.
+        await tester.tap(find.byKey(const ValueKey('todo_priority_filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.todoPriorityUrgent).last);
+        await tester.pumpAndSettle();
+
+        // Active filter bar is visible in Hoje and only Urgent tasks appear.
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('${l10n.todoPriorityLabel}: ${l10n.todoPriorityUrgent}'),
+          findsOneWidget,
+        );
+        expect(find.text('Atrasada urgente'), findsOneWidget);
+        expect(find.text('Entrega hoje urgente'), findsOneWidget);
+        expect(find.text('Ideia sem data urgente'), findsOneWidget);
+        expect(find.text('Atrasada normal'), findsNothing);
+        expect(find.text('Reunião hoje alta'), findsNothing);
+        expect(find.text('Ideia sem data baixa'), findsNothing);
+
+        // Filtered Hoje tab semantics clarifies the overdue count is total across priorities.
+        expect(
+          tester
+              .getSemantics(find.widgetWithText(Tab, l10n.todoTabToday))
+              .getSemanticsData()
+              .label,
+          contains(l10n.todoTodayTabOverdueTotalSemantics(2)),
+        );
+
+        // Switch to Próximas: active filter bar remains visible and filters date groups.
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabUpcoming));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsOneWidget,
+        );
+        expect(find.text('Viagem futura urgente'), findsOneWidget);
+        expect(find.text('Viagem futura normal'), findsNothing);
+
+        // Switch to Todas: active filter bar remains visible and filters sections.
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabAll));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsOneWidget,
+        );
+        expect(find.text('Atrasada urgente'), findsOneWidget);
+        expect(find.text('Viagem futura urgente'), findsOneWidget);
+        expect(find.text('Atrasada normal'), findsNothing);
+        expect(find.text('Viagem futura normal'), findsNothing);
+
+        // Global search shares the exact same priority filter.
+        await tester.tap(find.byKey(const ValueKey('todo_open_search')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_search_active_filter_bar')),
+          findsOneWidget,
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('todo_search')),
+          'urgente',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Atrasada urgente'), findsOneWidget);
+        expect(find.text('Arquivo urgente concluído'), findsNothing);
+
+        // Changing priority inside search updates the shared ViewModel filter.
+        await tester.tap(
+          find.byKey(const ValueKey('todo_search_priority_filter')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.todoPriorityHigh).last);
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        // Back on Todas, the High filter is active; clear it from Hoje.
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabToday));
+        await tester.pumpAndSettle();
+        expect(find.text('Reunião hoje alta'), findsOneWidget);
+        expect(find.text('Atrasada urgente'), findsNothing);
+
+        await tester.tap(
+          find.byKey(const ValueKey('todo_clear_priority_filter')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsNothing,
+        );
+        expect(find.text('Atrasada normal'), findsOneWidget);
+        expect(find.text('Atrasada urgente'), findsOneWidget);
+        expect(find.text('Reunião hoje alta'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabUpcoming));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsNothing,
+        );
+        expect(find.text('Viagem futura normal'), findsOneWidget);
+        expect(find.text('Viagem futura urgente'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'empty states in Hoje, Próximas, and global search explain active priority filter and offer clear action',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'language': 'pt'});
+        await UserStorage.initL10n();
+        final l10n = UserStorage.l10n;
+
+        await pump(tester, [
+          _item('today-norm', 'Revisar contrato', due: '2026-11-13'),
+          _item('up-low', 'Enviar relatório', due: '2026-11-15')
+              .copyWith(priority: TodoPriority.low),
+        ]);
+
+        // Turn on Urgent filter (no Urgent tasks exist).
+        await tester.tap(find.byKey(const ValueKey('todo_priority_filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.todoPriorityUrgent).last);
+        await tester.pumpAndSettle();
+
+        final expectedFilterText =
+            '${l10n.todoPriorityLabel}: ${l10n.todoPriorityUrgent}';
+
+        // Hoje empty state mentions filter and offers Clear.
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.todoFilterEmptyDetail(expectedFilterText)),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('todo_empty_clear_filter')),
+          findsOneWidget,
+        );
+
+        // Próximas empty state mentions filter and offers Clear.
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabUpcoming));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.todoFilterEmptyDetail(expectedFilterText)),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('todo_empty_clear_filter')),
+          findsOneWidget,
+        );
+
+        // Search empty state mentions filter and clearing restores match.
+        await tester.tap(find.byKey(const ValueKey('todo_open_search')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('todo_search')),
+          'contrato',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(l10n.todoFilterEmptyDetail(expectedFilterText)),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('todo_search_empty_clear_filter')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Revisar contrato'), findsOneWidget);
+
+        // Re-apply Urgent inside search, return to Próximas, and clear via empty-state button.
+        await tester.tap(
+          find.byKey(const ValueKey('todo_search_priority_filter')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.todoPriorityUrgent).last);
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('todo_empty_clear_filter')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsNothing,
+        );
+        expect(find.text('Enviar relatório'), findsOneWidget);
+      },
+    );
+  });
 }

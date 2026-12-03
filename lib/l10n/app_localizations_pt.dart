@@ -5669,6 +5669,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String todoTodayTabOverdueTotalSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hoje, $count tarefas atrasadas no total',
+      one: 'Hoje, $count tarefa atrasada no total',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String todoSectionHeaderWithCount(String title, int count) {
     return '$title · $count';
   }

@@ -2294,6 +2294,8 @@
   "todoSourceOriginLabel": "Origin",
   "todoTodayTabOverdueSemantics": "{count, plural, one{Today, {count} overdue task} other{Today, {count} overdue tasks}}",
   "@todoTodayTabOverdueSemantics": {"placeholders": {"count": {"type": "int"}}},
+  "todoTodayTabOverdueTotalSemantics": "{count, plural, one{Today, {count} overdue task in total} other{Today, {count} overdue tasks in total}}",
+  "@todoTodayTabOverdueTotalSemantics": {"placeholders": {"count": {"type": "int"}}},
   "todoSectionHeaderWithCount": "{title} · {count}",
   "@todoSectionHeaderWithCount": {"placeholders": {"title": {"type": "String"}, "count": {"type": "int"}}},
   "todoSectionCountSuffix": " · {count}",
