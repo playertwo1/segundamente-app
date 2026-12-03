@@ -2309,5 +2309,21 @@
   "activeAssistantRescheduleToLabel": "To",
   "activeAssistantRescheduleChange": "{from} → {to}",
   "@activeAssistantRescheduleChange": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}},
-  "activeAssistantRescheduleConfirm": "Move to today"
+  "activeAssistantRescheduleConfirm": "Move to today",
+  "todoQuickMoreOptions": "More options",
+  "todoQuickDateChip": "Date",
+  "todoQuickClearDate": "No date",
+  "todoQuickSuggestionApply": "Use date: {date}",
+  "@todoQuickSuggestionApply": {"placeholders": {"date": {"type": "String"}}},
+  "todoQuickSuggestionDismiss": "Dismiss date suggestion",
+  "todoEditorScheduleSection": "Date and time",
+  "todoEditorReminderSection": "Reminder",
+  "todoEditorRepeatSection": "Repeat",
+  "todoEditorAdvancedSection": "Advanced options",
+  "todoEditorAdvancedSummary": "Priority and subtasks",
+  "todoAlertOccurrenceNote": "Applies to this occurrence ({date}) and kept for future occurrences in the series.",
+  "@todoAlertOccurrenceNote": {"placeholders": {"date": {"type": "String"}}},
+  "activeAssistantPersonaSubtitle": "New suggestions — nothing is added to your tasks until you confirm.",
+  "activeAssistantSuggestionAccept": "Accept",
+  "activeAssistantSuggestionIgnore": "Ignore"
 }

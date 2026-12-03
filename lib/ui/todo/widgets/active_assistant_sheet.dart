@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/persona_task_suggestion.dart';
 import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/domain/use_cases/active_assistant_focus.dart';
 import 'package:memex/domain/use_cases/daily_briefing_builder.dart';
@@ -104,7 +105,7 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
     final l10n = UserStorage.l10n;
 
     return ListenableBuilder(
-      listenable: widget.viewModel,
+      listenable: Listenable.merge([widget.viewModel, _proposalViewModel]),
       builder: (context, _) {
         final state = widget.viewModel.activeAssistantState;
         final briefing = state.briefing;
@@ -540,8 +541,17 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                             ),
                         ],
                         if (personaSuggestions.isNotEmpty) ...[
+                          if (briefing != null || stalledNudges.isNotEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: AppColors.divider,
+                              ),
+                            ),
                           Padding(
-                            padding: const EdgeInsets.only(top: 8, bottom: 8),
+                            padding: const EdgeInsets.only(top: 8, bottom: 4),
                             child: Text(
                               l10n.activeAssistantPersonaSection,
                               style: const TextStyle(
@@ -551,77 +561,18 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                               ),
                             ),
                           ),
-                          for (final suggestion in personaSuggestions)
-                            Container(
-                              key: ValueKey(
-                                'active_assistant_suggestion_${suggestion.id}',
-                              ),
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.divider),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.person_outline,
-                                        size: 18,
-                                        color: AppColors.primary,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          suggestion.characterName,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.bold,
-                                            color: AppColors.primary,
-                                          ),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        key: ValueKey(
-                                          'suggestion_dismiss_${suggestion.id}',
-                                        ),
-                                        tooltip: l10n.activeAssistantDismiss,
-                                        icon: const Icon(
-                                          Icons.close,
-                                          size: 18,
-                                        ),
-                                        constraints: const BoxConstraints(
-                                          minWidth: 48,
-                                          minHeight: 48,
-                                        ),
-                                        onPressed: () => widget.viewModel
-                                            .dismissPersonaSuggestion(
-                                          suggestion.id,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (suggestion.message.isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      suggestion.message,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 10),
-                                  TodoProposalCard(
-                                    proposal: suggestion.proposal,
-                                    viewModel: _proposalViewModel,
-                                  ),
-                                ],
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Text(
+                              l10n.activeAssistantPersonaSubtitle,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
                               ),
                             ),
+                          ),
+                          for (final suggestion in personaSuggestions)
+                            _personaSuggestionCard(context, l10n, suggestion),
                         ],
                         if (briefing == null &&
                             stalledNudges.isEmpty &&
@@ -667,6 +618,124 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
         );
       },
     );
+  }
+
+  Widget _personaSuggestionCard(
+    BuildContext context,
+    AppLocalizations l10n,
+    PersonaTaskSuggestion suggestion,
+  ) {
+    final proposal = suggestion.proposal;
+    final existing = _proposalViewModel.taskFor(proposal.id);
+    final canDirectAccept = existing == null &&
+        proposal.dateState != TodoProposalDateState.ambiguous &&
+        proposal.timeState != TodoProposalTimeState.ambiguous;
+
+    return Container(
+      key: ValueKey('active_assistant_suggestion_${suggestion.id}'),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.person_outline,
+                size: 18,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  suggestion.characterName,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              TextButton(
+                key: ValueKey('suggestion_dismiss_${suggestion.id}'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textSecondary,
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                onPressed: () =>
+                    widget.viewModel.dismissPersonaSuggestion(suggestion.id),
+                child: Text(l10n.activeAssistantSuggestionIgnore),
+              ),
+            ],
+          ),
+          if (suggestion.message.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              suggestion.message,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          TodoProposalCard(
+            proposal: proposal,
+            viewModel: _proposalViewModel,
+          ),
+          if (canDirectAccept) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FilledButton.icon(
+                key: ValueKey('suggestion_accept_${suggestion.id}'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.onPrimary,
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                onPressed: () => _acceptSuggestionDirectly(suggestion),
+                icon: const Icon(Icons.check, size: 18),
+                label: Text(l10n.activeAssistantSuggestionAccept),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _acceptSuggestionDirectly(
+    PersonaTaskSuggestion suggestion,
+  ) async {
+    if (_proposalViewModel.settings == null) {
+      await _proposalViewModel.load();
+    }
+    final settings = _proposalViewModel.settings;
+    if (settings == null || !mounted) return;
+    final proposal = suggestion.proposal;
+    final due = switch ((proposal.dueDate, proposal.dueTime)) {
+      (final d?, final t?) => '$d $t',
+      (final d?, null) => d,
+      _ => '',
+    };
+    await _proposalViewModel.confirm(
+      proposal: proposal,
+      text: proposal.title,
+      due: due,
+      priority: TodoPriority.normal,
+      subtasks: const [],
+      alertMinutes: settings.defaultAlertMinutes,
+    );
+    await _proposalViewModel.load();
+    await widget.viewModel.load();
   }
 
   Future<void> _confirmScheduleForToday(

@@ -523,4 +523,55 @@ void main() {
     expect(router.items.single.due, '2026-11-16 09:30');
     expect(router.items.single.dueDate, '2026-11-16');
   });
+
+  testWidgets(
+      'Persona suggestion shows separated section, Ignore and direct Accept actions',
+      (tester) async {
+    final suggestion = PersonaTaskSuggestion(
+      id: 'sug-direct',
+      characterId: 'yaoyao',
+      characterName: 'Yaoyao',
+      message: 'Vale separar o material antes de sair.',
+      proposal: TodoProposal(
+        id: 'prop-mat',
+        title: 'Separar material',
+        dateState: TodoProposalDateState.explicit,
+        dueDate: '2026-11-20',
+        timeState: TodoProposalTimeState.unspecified,
+      ),
+      createdAt: fixedMorning.toUtc().toIso8601String(),
+    );
+    personaSuggestionsRaw = jsonEncode([suggestion.toJson()]);
+
+    final router = _FakeTodoRouter([]);
+    final service = createAssistantService();
+    final viewModel = TodoViewModel(
+      router: router,
+      activeAssistantService: service,
+      now: () => fixedMorning,
+    );
+
+    await tester.pumpWidget(createTestApp(TodoScreen(viewModel: viewModel)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('todo_active_assistant_bar')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(UserStorage.l10n.activeAssistantPersonaSubtitle),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('suggestion_dismiss_sug-direct')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('suggestion_accept_sug-direct')),
+        findsOneWidget);
+    expect(router.addedTexts, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('suggestion_accept_sug-direct')));
+    await tester.pumpAndSettle();
+
+    expect(router.addedTexts, ['Separar material']);
+    expect(find.byKey(const ValueKey('suggestion_accept_sug-direct')),
+        findsNothing);
+  });
 }

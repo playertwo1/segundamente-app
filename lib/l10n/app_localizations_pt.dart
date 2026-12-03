@@ -5711,4 +5711,51 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get activeAssistantRescheduleConfirm => 'Mover para hoje';
+
+  @override
+  String get todoQuickMoreOptions => 'Mais opções';
+
+  @override
+  String get todoQuickDateChip => 'Data';
+
+  @override
+  String get todoQuickClearDate => 'Sem data';
+
+  @override
+  String todoQuickSuggestionApply(String date) {
+    return 'Usar data: $date';
+  }
+
+  @override
+  String get todoQuickSuggestionDismiss => 'Ignorar sugestão de data';
+
+  @override
+  String get todoEditorScheduleSection => 'Data e horário';
+
+  @override
+  String get todoEditorReminderSection => 'Lembrete';
+
+  @override
+  String get todoEditorRepeatSection => 'Repetição';
+
+  @override
+  String get todoEditorAdvancedSection => 'Opções avançadas';
+
+  @override
+  String get todoEditorAdvancedSummary => 'Prioridade e subtarefas';
+
+  @override
+  String todoAlertOccurrenceNote(String date) {
+    return 'Válido para esta ocorrência ($date) e mantido nas próximas da série.';
+  }
+
+  @override
+  String get activeAssistantPersonaSubtitle =>
+      'Sugestões novas — nada entra nas suas tarefas até você confirmar.';
+
+  @override
+  String get activeAssistantSuggestionAccept => 'Aceitar';
+
+  @override
+  String get activeAssistantSuggestionIgnore => 'Ignorar';
 }

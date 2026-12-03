@@ -19,6 +19,7 @@ import 'package:memex/ui/todo/widgets/reminder_diagnosis_page.dart';
 import 'package:memex/ui/todo/widgets/todo_add_button.dart';
 import 'package:memex/ui/todo/widgets/todo_editor_page.dart';
 import 'package:memex/ui/todo/widgets/todo_labels.dart';
+import 'package:memex/ui/todo/widgets/todo_quick_capture_sheet.dart';
 import 'package:memex/ui/todo/widgets/todo_search_screen.dart';
 import 'package:memex/ui/todo/widgets/todo_task_row.dart';
 import 'package:memex/utils/toast_helper.dart';
@@ -267,7 +268,39 @@ class _TodoScreenState extends State<TodoScreen>
     _lastLifecycleState = state;
   }
 
-  Future<void> _addOrEdit([TodoItem? item]) async {
+  Future<void> _addOrEdit([TodoItem? item, TodoDraft? initialDraft]) async {
+    if (item == null && initialDraft == null) {
+      final quick = await showTodoQuickCaptureSheet(
+        context: context,
+        now: () => widget.viewModel.currentNow,
+      );
+      if (quick == null || !mounted) return;
+      switch (quick) {
+        case TodoQuickCaptureSaved():
+          await widget.viewModel.add(
+            text: quick.text,
+            due: quick.due,
+            priority: quick.priority,
+          );
+          return;
+        case TodoQuickCaptureMoreOptions():
+          await widget.viewModel.refreshShortcutSettings();
+          if (!mounted) return;
+          return _addOrEdit(
+            null,
+            (
+              text: quick.text,
+              due: quick.due,
+              recurrence: null,
+              priority: quick.priority,
+              subtasks: const [],
+              alertMinutes: widget.viewModel.shortcutSettings.defaultAlertMinutes,
+              attachments: const [],
+            ),
+          );
+      }
+    }
+
     _activeEditorTaskId = item?.id;
     try {
       await widget.viewModel.refreshShortcutSettings();
@@ -275,6 +308,7 @@ class _TodoScreenState extends State<TodoScreen>
       final saved = await showTodoEditorDialog(
         context: context,
         item: item,
+        initialDraft: initialDraft,
         settings: widget.viewModel.shortcutSettings,
         photos: widget.viewModel,
       );

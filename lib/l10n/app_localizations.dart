@@ -9992,6 +9992,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Move to today'**
   String get activeAssistantRescheduleConfirm;
+
+  /// No description provided for @todoQuickMoreOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get todoQuickMoreOptions;
+
+  /// No description provided for @todoQuickDateChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get todoQuickDateChip;
+
+  /// No description provided for @todoQuickClearDate.
+  ///
+  /// In en, this message translates to:
+  /// **'No date'**
+  String get todoQuickClearDate;
+
+  /// No description provided for @todoQuickSuggestionApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Use date: {date}'**
+  String todoQuickSuggestionApply(String date);
+
+  /// No description provided for @todoQuickSuggestionDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss date suggestion'**
+  String get todoQuickSuggestionDismiss;
+
+  /// No description provided for @todoEditorScheduleSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Date and time'**
+  String get todoEditorScheduleSection;
+
+  /// No description provided for @todoEditorReminderSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder'**
+  String get todoEditorReminderSection;
+
+  /// No description provided for @todoEditorRepeatSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get todoEditorRepeatSection;
+
+  /// No description provided for @todoEditorAdvancedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced options'**
+  String get todoEditorAdvancedSection;
+
+  /// No description provided for @todoEditorAdvancedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority and subtasks'**
+  String get todoEditorAdvancedSummary;
+
+  /// No description provided for @todoAlertOccurrenceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to this occurrence ({date}) and kept for future occurrences in the series.'**
+  String todoAlertOccurrenceNote(String date);
+
+  /// No description provided for @activeAssistantPersonaSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New suggestions — nothing is added to your tasks until you confirm.'**
+  String get activeAssistantPersonaSubtitle;
+
+  /// No description provided for @activeAssistantSuggestionAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get activeAssistantSuggestionAccept;
+
+  /// No description provided for @activeAssistantSuggestionIgnore.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore'**
+  String get activeAssistantSuggestionIgnore;
 }
 
 class _AppLocalizationsDelegate

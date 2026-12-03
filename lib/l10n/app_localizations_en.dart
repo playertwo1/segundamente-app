@@ -5659,4 +5659,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get activeAssistantRescheduleConfirm => 'Move to today';
+
+  @override
+  String get todoQuickMoreOptions => 'More options';
+
+  @override
+  String get todoQuickDateChip => 'Date';
+
+  @override
+  String get todoQuickClearDate => 'No date';
+
+  @override
+  String todoQuickSuggestionApply(String date) {
+    return 'Use date: $date';
+  }
+
+  @override
+  String get todoQuickSuggestionDismiss => 'Dismiss date suggestion';
+
+  @override
+  String get todoEditorScheduleSection => 'Date and time';
+
+  @override
+  String get todoEditorReminderSection => 'Reminder';
+
+  @override
+  String get todoEditorRepeatSection => 'Repeat';
+
+  @override
+  String get todoEditorAdvancedSection => 'Advanced options';
+
+  @override
+  String get todoEditorAdvancedSummary => 'Priority and subtasks';
+
+  @override
+  String todoAlertOccurrenceNote(String date) {
+    return 'Applies to this occurrence ($date) and kept for future occurrences in the series.';
+  }
+
+  @override
+  String get activeAssistantPersonaSubtitle =>
+      'New suggestions — nothing is added to your tasks until you confirm.';
+
+  @override
+  String get activeAssistantSuggestionAccept => 'Accept';
+
+  @override
+  String get activeAssistantSuggestionIgnore => 'Ignore';
 }

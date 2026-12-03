@@ -2300,5 +2300,21 @@
   "activeAssistantRescheduleToLabel": "Para",
   "activeAssistantRescheduleChange": "{from} → {to}",
   "@activeAssistantRescheduleChange": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}},
-  "activeAssistantRescheduleConfirm": "Mover para hoje"
+  "activeAssistantRescheduleConfirm": "Mover para hoje",
+  "todoQuickMoreOptions": "Mais opções",
+  "todoQuickDateChip": "Data",
+  "todoQuickClearDate": "Sem data",
+  "todoQuickSuggestionApply": "Usar data: {date}",
+  "@todoQuickSuggestionApply": {"placeholders": {"date": {"type": "String"}}},
+  "todoQuickSuggestionDismiss": "Ignorar sugestão de data",
+  "todoEditorScheduleSection": "Data e horário",
+  "todoEditorReminderSection": "Lembrete",
+  "todoEditorRepeatSection": "Repetição",
+  "todoEditorAdvancedSection": "Opções avançadas",
+  "todoEditorAdvancedSummary": "Prioridade e subtarefas",
+  "todoAlertOccurrenceNote": "Válido para esta ocorrência ({date}) e mantido nas próximas da série.",
+  "@todoAlertOccurrenceNote": {"placeholders": {"date": {"type": "String"}}},
+  "activeAssistantPersonaSubtitle": "Sugestões novas — nada entra nas suas tarefas até você confirmar.",
+  "activeAssistantSuggestionAccept": "Aceitar",
+  "activeAssistantSuggestionIgnore": "Ignorar"
 }
