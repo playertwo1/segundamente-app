@@ -7,6 +7,7 @@ import 'package:memex/domain/models/session_report.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
+import 'package:memex/domain/use_cases/complete_todo_task.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -42,6 +43,8 @@ Future<TodoDraft?> showTodoEditorDialog({
   TodoProposal? proposal,
   Widget? notice,
   TodoViewModel? photos,
+  Future<CompleteTodoResult> Function(TodoItem item)? onComplete,
+  Future<bool> Function(TodoItem item)? onReopen,
 }) =>
     showGeneralDialog<TodoDraft>(
       context: context,
@@ -52,6 +55,8 @@ Future<TodoDraft?> showTodoEditorDialog({
         settings: settings,
         notice: notice,
         photos: photos,
+        onComplete: onComplete,
+        onReopen: onReopen,
       ),
     );
 
@@ -137,6 +142,8 @@ class _TodoEditorPage extends StatefulWidget {
     required this.settings,
     this.notice,
     this.photos,
+    this.onComplete,
+    this.onReopen,
   }) : assert(item == null || proposal == null);
 
   final TodoItem? item;
@@ -144,6 +151,8 @@ class _TodoEditorPage extends StatefulWidget {
   final TodoShortcutSettings settings;
   final Widget? notice;
   final TodoViewModel? photos;
+  final Future<CompleteTodoResult> Function(TodoItem item)? onComplete;
+  final Future<bool> Function(TodoItem item)? onReopen;
 
   @override
   State<_TodoEditorPage> createState() => _TodoEditorPageState();
@@ -170,6 +179,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
   late final List<String> _photos = [...?widget.item?.attachments];
   final Map<String, Future<String?>> _photoPaths = {};
   bool _saving = false;
+  bool _togglingDone = false;
   late TodoPriority _priority = widget.item?.priority ?? TodoPriority.normal;
   late TodoRepeatFrequency? _frequency = widget.item?.recurrence?.frequency;
   late final Set<int> _weekdays =
@@ -250,15 +260,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
             if (itemState != null) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-                child: Text(
-                  '${l10n.todoStatusLabel}: ${todoTaskStateLabel(l10n, itemState)}',
-                  key: const ValueKey('todo_editor_status'),
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: itemState == TodoTaskState.overdue
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
-                      ),
-                ),
+                child: _detailHeaderRow(context, l10n, itemState),
               ),
             ] else
               const SizedBox(height: 24),
@@ -328,6 +330,131 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
       ),
       bottomNavigationBar: _bottomPill(context, l10n, hasTitle),
     );
+  }
+
+  Widget _detailHeaderRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    TodoTaskState itemState,
+  ) {
+    final item = widget.item!;
+    final canComplete = !item.done &&
+        (widget.onComplete != null || widget.photos != null) &&
+        !item.isTombstoned;
+    final canReopen = item.done &&
+        (widget.onReopen != null || widget.photos != null) &&
+        !item.isTombstoned;
+    final statusText = Text(
+      '${l10n.todoStatusLabel}: ${todoTaskStateLabel(l10n, itemState)}',
+      key: const ValueKey('todo_editor_status'),
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: itemState == TodoTaskState.overdue
+                ? AppColors.primary
+                : AppColors.textSecondary,
+          ),
+    );
+    if (!canComplete && !canReopen) return statusText;
+
+    final actionButton = item.done
+        ? Semantics(
+            button: true,
+            label: l10n.todoReopenTask,
+            child: OutlinedButton.icon(
+              key: const ValueKey('todo_detail_complete'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.primary),
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              onPressed: _togglingDone ? null : _toggleDone,
+              icon: _togglingDone
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.replay, size: 18),
+              label: Text(l10n.todoDetailReopenAction),
+            ),
+          )
+        : Semantics(
+            button: true,
+            label: l10n.todoMarkDone,
+            child: FilledButton.icon(
+              key: const ValueKey('todo_detail_complete'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              onPressed: _togglingDone ? null : _toggleDone,
+              icon: _togglingDone
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.onPrimary,
+                      ),
+                    )
+                  : const Icon(Icons.check_circle_outline, size: 18),
+              label: Text(l10n.todoDetailCompleteAction),
+            ),
+          );
+
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
+      children: [
+        statusText,
+        actionButton,
+      ],
+    );
+  }
+
+  Future<void> _toggleDone() async {
+    final item = widget.item;
+    if (item == null || _togglingDone || _saving) return;
+    final l10n = UserStorage.l10n;
+    setState(() => _togglingDone = true);
+    try {
+      if (!item.done) {
+        final complete = widget.onComplete ?? widget.photos?.completeFromDetail;
+        if (complete == null) return;
+        final result = await complete(item);
+        if (!mounted) return;
+        switch (result.status) {
+          case CompleteTodoStatus.completed:
+          case CompleteTodoStatus.alreadyCompleted:
+            Navigator.of(context).pop();
+            return;
+          case CompleteTodoStatus.missing:
+            ToastHelper.showError(context, l10n.todoNotificationUnavailable);
+          case CompleteTodoStatus.loadFailed:
+          case CompleteTodoStatus.writeFailed:
+            ToastHelper.showError(
+              context,
+              l10n.todoNotificationCompleteFailed,
+            );
+        }
+      } else {
+        final reopen = widget.onReopen ?? widget.photos?.reopenFromDetail;
+        if (reopen == null) return;
+        final ok = await reopen(item);
+        if (!mounted) return;
+        if (ok) {
+          Navigator.of(context).pop();
+          return;
+        }
+        ToastHelper.showError(context, l10n.todoDetailReopenFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _togglingDone = false);
+    }
   }
 
   Widget _editorBlock(

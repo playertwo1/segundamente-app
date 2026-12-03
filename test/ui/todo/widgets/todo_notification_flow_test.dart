@@ -620,4 +620,43 @@ void main() {
     expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
     expect(find.text('14:00'), findsOneWidget);
   });
+
+  testWidgets(
+      'notification launch opens shared detail with Concluir that completes recurring task via CompleteTodoTask',
+      (tester) async {
+    final recurring = _task(
+      'task-rec',
+      text: 'Tomar remédio',
+      recurrence: TodoRecurrence.daily(),
+    );
+    final router = _FakeFlowRouter([recurring]);
+    final vm = TodoViewModel(
+      router: router,
+      activeAssistantService: assistantService(),
+      now: () => fixedNow,
+      autoSyncOnLoad: false,
+    );
+
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(payload: 'aa:task:task-rec')!,
+    );
+
+    await tester.pumpWidget(buildApp(vm));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('todo_detail_complete')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('todo_text')), findsNothing);
+    expect(router.doneCalls, [(id: 'task-rec', done: true)]);
+    expect(
+      router.stored.singleWhere((i) => i.id == 'task-rec').done,
+      isTrue,
+    );
+    expect(
+      router.stored.where((i) => i.seriesId == 'series-task-rec' && !i.done),
+      hasLength(1),
+    );
+  });
 }

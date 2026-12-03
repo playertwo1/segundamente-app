@@ -45,6 +45,7 @@ class _FakeRouter implements MemexRouter {
   TodoAlarmStatus? requestedAlarmStatus;
   String? damagedLegacyFileName;
   bool failLoad = false;
+  bool failDone = false;
   var _next = 0;
 
   @override
@@ -169,6 +170,9 @@ class _FakeRouter implements MemexRouter {
     required String id,
     required bool done,
   }) async {
+    if (failDone) {
+      return Error<void>(StateError('synthetic Todo done failure'));
+    }
     if (done) doneWrites++;
     for (var index = 0; index < _stored.length; index++) {
       final item = _stored[index];
@@ -2542,6 +2546,112 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(ReminderDiagnosisPage), findsOneWidget);
+    });
+
+    testWidgets(
+        'shared detail completes task via CompleteTodoTask from list and search, and reopens completed tasks',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      final l10n = UserStorage.l10n;
+      final router = await pump(tester, [
+        _item('t1', 'Revisar contrato', due: '2026-11-13'),
+        _item('t2', 'Pagar boleto', due: '2026-11-13'),
+      ]);
+
+      // 1) Complete from list detail
+      await tester.tap(find.byKey(const ValueKey('todo_t1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
+      expect(find.text(l10n.todoDetailCompleteAction), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('todo_detail_complete')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_text')), findsNothing);
+      expect(router.doneWrites, 1);
+      expect(router.items.singleWhere((i) => i.id == 't1').done, isTrue);
+
+      // 2) Reopen completed task from Todas -> Concluídas
+      await tester.tap(find.widgetWithText(Tab, l10n.todoTabAll));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('todo_filter_status_completed')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_t1')));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.todoDetailReopenAction), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('todo_detail_complete')));
+      await tester.pumpAndSettle();
+      expect(router.items.singleWhere((i) => i.id == 't1').done, isFalse);
+
+      // 3) Complete from Global Search detail
+      await tester.tap(find.byKey(const ValueKey('todo_open_search')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('todo_search')),
+        'boleto',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pagar boleto'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
+
+      // Write failure stays open and does not complete
+      router.failDone = true;
+      await tester.tap(find.byKey(const ValueKey('todo_detail_complete')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
+      expect(router.items.singleWhere((i) => i.id == 't2').done, isFalse);
+
+      router.failDone = false;
+      await tester.tap(find.byKey(const ValueKey('todo_detail_complete')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_text')), findsNothing);
+      expect(router.doneWrites, 2);
+      expect(router.items.singleWhere((i) => i.id == 't2').done, isTrue);
+    });
+
+    testWidgets(
+        'Hoje tab exposes overdueCount via Semantics and clears when resolved',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      final l10n = UserStorage.l10n;
+      await pump(tester, [
+        _item('late-1', 'Atrasada 1', due: '2026-11-11'),
+        _item('late-2', 'Atrasada 2', due: '2026-11-12'),
+        _item('today-1', 'Hoje 1', due: '2026-11-13'),
+      ]);
+
+      expect(
+        tester
+            .getSemantics(find.widgetWithText(Tab, l10n.todoTabToday))
+            .getSemanticsData()
+            .label,
+        contains(l10n.todoTodayTabOverdueSemantics(2)),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('todo_done_late-1')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .getSemantics(find.widgetWithText(Tab, l10n.todoTabToday))
+            .getSemanticsData()
+            .label,
+        contains(l10n.todoTodayTabOverdueSemantics(1)),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('todo_done_late-2')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .getSemantics(find.widgetWithText(Tab, l10n.todoTabToday))
+            .getSemanticsData()
+            .label,
+        isNot(contains('atrasada')),
+      );
     });
   });
 }

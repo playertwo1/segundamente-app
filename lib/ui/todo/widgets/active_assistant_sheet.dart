@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/persona_task_suggestion.dart';
 import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/domain/use_cases/active_assistant_focus.dart';
 import 'package:memex/domain/use_cases/daily_briefing_builder.dart';
+import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
+import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/todo/view_models/todo_proposal_viewmodel.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
 import 'package:memex/ui/todo/widgets/active_assistant_settings_page.dart';
+import 'package:memex/ui/todo/widgets/todo_labels.dart';
 import 'package:memex/ui/todo/widgets/todo_proposal_card.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -518,8 +523,10 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                                         key: ValueKey(
                                           'stalled_do_today_${nudge.task.id}',
                                         ),
-                                        onPressed: () => widget.viewModel
-                                            .scheduleStalledTaskForToday(
+                                        onPressed: () =>
+                                            _confirmScheduleForToday(
+                                          context,
+                                          l10n,
                                           nudge.task,
                                         ),
                                         child: Text(
@@ -660,6 +667,97 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
         );
       },
     );
+  }
+
+  Future<void> _confirmScheduleForToday(
+    BuildContext context,
+    AppLocalizations l10n,
+    TodoItem item,
+  ) async {
+    final locale = Localizations.localeOf(context).toString();
+    final today = TodoScheduleCalculator.dateForShortcut(
+      TodoDateShortcut.today,
+      now: widget.viewModel.currentNow,
+      timeZone: item.timeZone,
+    );
+    final todayLabel = DateFormat.yMMMd(locale).format(today);
+    final fromBase = item.dueDate == null
+        ? l10n.todoStatusNoDate
+        : todoFormatScheduleDate(item, context);
+    final fromLabel = item.dueTime != null && item.dueDate != null
+        ? '$fromBase · ${item.dueTime}'
+        : fromBase;
+    final toBase = '${l10n.todoShortcutToday} ($todayLabel)';
+    final toLabel =
+        item.dueTime != null ? '$toBase · ${item.dueTime}' : toBase;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('stalled_reschedule_confirm_dialog'),
+        backgroundColor: AppColors.surface,
+        title: Text(l10n.activeAssistantRescheduleTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.text,
+              style: Theme.of(dialogContext).textTheme.titleSmall?.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '${l10n.activeAssistantRescheduleFromLabel}: $fromLabel',
+              style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${l10n.activeAssistantRescheduleToLabel}: $toLabel',
+              style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.activeAssistantRescheduleChange(fromLabel, toLabel),
+              key: const ValueKey('stalled_reschedule_diff'),
+              style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('stalled_reschedule_cancel'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('stalled_reschedule_confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
+              minimumSize: const Size(48, 48),
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.activeAssistantRescheduleConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await widget.viewModel.scheduleStalledTaskForToday(item);
+    }
   }
 
   bool _briefingFocused(ActiveAssistantFocus? focus, DailyBriefing briefing) =>

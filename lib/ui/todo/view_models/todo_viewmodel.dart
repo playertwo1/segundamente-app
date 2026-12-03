@@ -926,6 +926,18 @@ class TodoViewModel extends ChangeNotifier {
     await _change(_router.setTodoDone(id: item.id, done: false));
   }
 
+  /// Explicitly completes [item] from the shared task detail/editor using
+  /// [CompleteTodoTask] and reloads the list.
+  Future<CompleteTodoResult> completeFromDetail(TodoItem item) async {
+    final result = await _completeTodoTask.markDone(item);
+    await _applyCompleteResult(result);
+    return result;
+  }
+
+  /// Reopens a completed [item] from the shared task detail/editor.
+  Future<bool> reopenFromDetail(TodoItem item) =>
+      _change(_router.setTodoDone(id: item.id, done: false));
+
   /// Completes [item] from its card. The write happens at once; the card keeps
   /// its section for [exitDuration] so its animation can finish. A second call
   /// for the same task while it is completing does nothing.

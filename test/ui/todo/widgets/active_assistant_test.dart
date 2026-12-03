@@ -404,4 +404,123 @@ void main() {
     expect(loadedAfterClear.silencedUntilIso, isNull);
     expect(find.text('Silenciar hoje'), findsOneWidget);
   });
+
+  testWidgets(
+      'Active Assistant uses single entry below Hoje header only and is absent from overflow menu and other tabs',
+      (tester) async {
+    const stalledTask = TodoItem(
+      id: 'task-stalled',
+      text: 'Revisar notas antigas',
+      due: '',
+      done: false,
+      createdAt: '2026-11-11T10:00:00.000Z',
+    );
+    final router = _FakeTodoRouter([stalledTask]);
+    final service = createAssistantService();
+    final viewModel = TodoViewModel(
+      router: router,
+      activeAssistantService: service,
+      now: () => fixedMorning,
+    );
+
+    await tester.pumpWidget(createTestApp(TodoScreen(viewModel: viewModel)));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('todo_active_assistant_bar')),
+      findsOneWidget,
+    );
+
+    // Overflow menu has no duplicate Active Assistant entry.
+    await tester.tap(find.byKey(const ValueKey('todo_more_menu')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('todo_menu_active_assistant')),
+      findsNothing,
+    );
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    // Switching to Próximas or Todas does not repeat the assistant banner.
+    final l10n = UserStorage.l10n;
+    await tester.tap(find.widgetWithText(Tab, l10n.todoTabUpcoming));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('todo_active_assistant_bar')),
+      findsNothing,
+    );
+
+    await tester.tap(find.widgetWithText(Tab, l10n.todoTabAll));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('todo_active_assistant_bar')),
+      findsNothing,
+    );
+
+    await tester.tap(find.widgetWithText(Tab, l10n.todoTabToday));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('todo_active_assistant_bar')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'Stalled task Do today shows from -> to confirmation before updating due date',
+      (tester) async {
+    const stalledTask = TodoItem(
+      id: 'task-stalled-confirm',
+      text: 'Enviar relatório trimestral',
+      due: '2026-11-10 09:30',
+      dueDate: '2026-11-10',
+      dueTime: '09:30',
+      done: false,
+      createdAt: '2026-11-08T10:00:00.000Z',
+    );
+    final router = _FakeTodoRouter([stalledTask]);
+    final service = createAssistantService();
+    final viewModel = TodoViewModel(
+      router: router,
+      activeAssistantService: service,
+      now: () => fixedMorning,
+    );
+
+    await tester.pumpWidget(createTestApp(TodoScreen(viewModel: viewModel)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('todo_active_assistant_bar')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('stalled_do_today_task-stalled-confirm')),
+    );
+    await tester.pumpAndSettle();
+
+    // Confirmation dialog shows from -> to diff without saving yet.
+    expect(
+      find.byKey(const ValueKey('stalled_reschedule_confirm_dialog')),
+      findsOneWidget,
+    );
+    final diffText = tester
+        .widget<Text>(find.byKey(const ValueKey('stalled_reschedule_diff')))
+        .data!;
+    expect(diffText, contains('→'));
+    expect(router.items.single.due, '2026-11-10 09:30');
+
+    // Cancel keeps original due date.
+    await tester.tap(find.byKey(const ValueKey('stalled_reschedule_cancel')));
+    await tester.pumpAndSettle();
+    expect(router.items.single.due, '2026-11-10 09:30');
+
+    // Confirm moves due date to today (2026-11-16) preserving time.
+    await tester.tap(
+      find.byKey(const ValueKey('stalled_do_today_task-stalled-confirm')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('stalled_reschedule_confirm')));
+    await tester.pumpAndSettle();
+
+    expect(router.items.single.due, '2026-11-16 09:30');
+    expect(router.items.single.dueDate, '2026-11-16');
+  });
 }

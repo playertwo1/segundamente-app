@@ -29,7 +29,7 @@ export 'package:memex/ui/todo/widgets/todo_editor_page.dart'
 export 'package:memex/ui/todo/widgets/todo_task_row.dart'
     show todoCompleteExit, todoReducedExit;
 
-enum _TodoOverflowAction { reminderDiagnosis, activeAssistant, syncNow }
+enum _TodoOverflowAction { reminderDiagnosis, syncNow }
 
 class TodoScreen extends StatefulWidget {
   const TodoScreen({super.key, required this.viewModel});
@@ -381,14 +381,28 @@ class _TodoScreenState extends State<TodoScreen>
         title: Text(l10n.todoTitle),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(kTextTabBarHeight),
-          child: TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [
-              for (final section in todoTabSections)
-                Tab(text: _tabLabel(l10n, section)),
-            ],
+          child: ListenableBuilder(
+            listenable: widget.viewModel,
+            builder: (context, _) {
+              final overdueCount = widget.viewModel.overdueCount;
+              return TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: [
+                  for (final section in todoTabSections)
+                    if (section == TodoListSection.today && overdueCount > 0)
+                      Semantics(
+                        container: true,
+                        label: l10n.todoTodayTabOverdueSemantics(overdueCount),
+                        excludeSemantics: true,
+                        child: Tab(text: _tabLabel(l10n, section)),
+                      )
+                    else
+                      Tab(text: _tabLabel(l10n, section)),
+                ],
+              );
+            },
           ),
         ),
         actions: [
@@ -410,8 +424,6 @@ class _TodoScreenState extends State<TodoScreen>
                   switch (action) {
                     case _TodoOverflowAction.reminderDiagnosis:
                       _openReminderDiagnosis();
-                    case _TodoOverflowAction.activeAssistant:
-                      unawaited(_openAssistantSheet());
                     case _TodoOverflowAction.syncNow:
                       unawaited(widget.viewModel.syncNow());
                   }
@@ -425,17 +437,6 @@ class _TodoScreenState extends State<TodoScreen>
                         const Icon(Icons.notifications_outlined, size: 20),
                         const SizedBox(width: 12),
                         Flexible(child: Text(l10n.reminderDiagnosisTitle)),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem(
-                    key: const ValueKey('todo_menu_active_assistant'),
-                    value: _TodoOverflowAction.activeAssistant,
-                    child: Row(
-                      children: [
-                        const Icon(Icons.assistant_outlined, size: 20),
-                        const SizedBox(width: 12),
-                        Flexible(child: Text(l10n.activeAssistantTitle)),
                       ],
                     ),
                   ),
@@ -491,8 +492,6 @@ class _TodoScreenState extends State<TodoScreen>
                 ..._systemAlertsWidgets(l10n, viewModel, context),
                 if (viewModel.conflicts.isNotEmpty)
                   _conflictsBanner(l10n, viewModel, context),
-                if (viewModel.activeAssistantItemCount > 0)
-                  _activeAssistantSummaryBar(l10n, viewModel, context),
               ];
               return Column(
                 children: [
@@ -1069,38 +1068,57 @@ class _TodoScreenState extends State<TodoScreen>
   /// Tab 1 — Hoje (execution view: Overdue, Timed, Untimed, collapsible Undated).
   Widget _todayBody(TodoViewModel viewModel, AppLocalizations l10n) {
     final groups = viewModel.todaySections;
+    final assistantBar = viewModel.activeAssistantItemCount > 0
+        ? _activeAssistantSummaryBar(l10n, viewModel, context)
+        : null;
     if (groups.isEmpty) {
-      return _emptyBody(
-        viewModel,
-        l10n,
-        l10n.todoEmptyToday,
-        showAdd: true,
-        isFiltered: false,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (assistantBar != null) assistantBar,
+          Expanded(
+            child: _emptyBody(
+              viewModel,
+              l10n,
+              l10n.todoEmptyToday,
+              showAdd: true,
+              isFiltered: false,
+            ),
+          ),
+        ],
       );
     }
-    return ListView(
-      key: const PageStorageKey('todo_scroll_today'),
-      padding: const EdgeInsets.only(bottom: 96),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        KeyedSubtree(
-          key: const ValueKey('todo_section_today'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        if (assistantBar != null) assistantBar,
+        Expanded(
+          child: ListView(
+            key: const PageStorageKey('todo_scroll_today'),
+            padding: const EdgeInsets.only(bottom: 96),
             children: [
-              for (final (index, group) in groups.indexed)
-                Column(
-                  key: ValueKey('todo_today_section_${group.key.name}'),
+              KeyedSubtree(
+                key: const ValueKey('todo_section_today'),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: EdgeInsets.only(top: index == 0 ? 0 : 12),
-                      child: _todaySectionHeader(viewModel, l10n, group),
-                    ),
-                    if (!viewModel.isTodaySectionCollapsed(group.key))
-                      for (final item in group.items)
-                        _taskRow(item, l10n, viewModel),
+                    for (final (index, group) in groups.indexed)
+                      Column(
+                        key: ValueKey('todo_today_section_${group.key.name}'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.only(top: index == 0 ? 0 : 12),
+                            child: _todaySectionHeader(viewModel, l10n, group),
+                          ),
+                          if (!viewModel.isTodaySectionCollapsed(group.key))
+                            for (final item in group.items)
+                              _taskRow(item, l10n, viewModel),
+                        ],
+                      ),
                   ],
                 ),
+              ),
             ],
           ),
         ),
@@ -1126,7 +1144,7 @@ class _TodoScreenState extends State<TodoScreen>
       expanded: !collapsed,
       label: isOverdue
           ? l10n.todoOverdueTabSemantics(count)
-          : '$title · $count',
+          : l10n.todoSectionHeaderWithCount(title, count),
       excludeSemantics: true,
       child: InkWell(
         key: ValueKey('todo_today_toggle_${group.key.name}'),
@@ -1151,7 +1169,7 @@ class _TodoScreenState extends State<TodoScreen>
                       ),
                       children: [
                         TextSpan(
-                          text: ' · $count',
+                          text: l10n.todoSectionCountSuffix(count),
                           style: textTheme.labelLarge?.copyWith(
                             color: isOverdue
                                 ? AppColors.primary
@@ -1340,7 +1358,7 @@ class _TodoScreenState extends State<TodoScreen>
                         ),
                       ),
                       Text(
-                        ' · ${group.items.length}',
+                        l10n.todoSectionCountSuffix(group.items.length),
                         style: textTheme.labelLarge?.copyWith(
                           color: AppColors.textTertiary,
                           fontSize: 13,
@@ -1372,7 +1390,10 @@ class _TodoScreenState extends State<TodoScreen>
         ? DateFormat.MMMEd(locale).format(date)
         : DateFormat.yMMMEd(locale).format(date);
     if (date == tomorrow) {
-      return '${l10n.todoShortcutTomorrow} · $shortDate';
+      return l10n.todoUpcomingTomorrowHeader(
+        l10n.todoShortcutTomorrow,
+        shortDate,
+      );
     }
     return shortDate;
   }
@@ -1682,7 +1703,7 @@ class _TodoScreenState extends State<TodoScreen>
           '${l10n.todoFilterOriginLabel}: ${l10n.todoFilterOriginManual}',
         );
     }
-    return parts.join(' · ');
+    return parts.join(l10n.todoInlineSeparator);
   }
 
   Widget _activeFilterBar(
@@ -1744,7 +1765,7 @@ class _TodoScreenState extends State<TodoScreen>
       container: true,
       button: true,
       expanded: !collapsed,
-      label: '$title · $count',
+      label: l10n.todoSectionHeaderWithCount(title, count),
       excludeSemantics: true,
       child: InkWell(
         key: ValueKey('todo_section_toggle_${group.key.name}'),
@@ -1788,7 +1809,7 @@ class _TodoScreenState extends State<TodoScreen>
                           child: ExcludeSemantics(
                             key: ValueKey(count),
                             child: Text(
-                              ' · $count',
+                              l10n.todoSectionCountSuffix(count),
                               style: textTheme.labelLarge?.copyWith(
                                 color: AppColors.textTertiary,
                                 fontSize: 13,
