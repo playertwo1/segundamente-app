@@ -488,7 +488,7 @@ class TodoAlarmService {
       );
       final exact = await _readBool(_backend.exactAlarmsEnabled);
       final pending = await _readPendingTaskIds();
-      final active = await _readDeliveredTaskIds(taskIds);
+      final active = await _readActiveTaskIds(taskIds);
       return ReminderPlatformFacts(
         supported: true,
         notificationsEnabled: notifications,
@@ -496,7 +496,7 @@ class TodoAlarmService {
         exactAlarmsEnabled: exact,
         pendingTaskIds: pending.ids,
         pendingReadable: pending.readable,
-        deliveredTaskIds: active.ids,
+        activeTaskIds: active.ids,
         activeReadable: active.readable,
       );
     } catch (error, stackTrace) {
@@ -508,7 +508,7 @@ class TodoAlarmService {
         exactAlarmsEnabled: null,
         pendingTaskIds: {},
         pendingReadable: false,
-        deliveredTaskIds: {},
+        activeTaskIds: {},
         activeReadable: false,
       );
     }
@@ -590,7 +590,10 @@ class TodoAlarmService {
     }
   }
 
-  Future<({Set<String> ids, bool readable})> _readDeliveredTaskIds(
+  /// Returns task IDs currently present in the Android notification tray on
+  /// [_channelId]. `getActiveNotifications` excludes dismissed or cancelled
+  /// notifications, so absence only means not active in the tray right now.
+  Future<({Set<String> ids, bool readable})> _readActiveTaskIds(
     Iterable<String> taskIds,
   ) async {
     try {

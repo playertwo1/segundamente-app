@@ -5521,13 +5521,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get reminderDelivered => 'Notification is in the tray';
+  String get reminderInTray => 'Notification is in the tray';
 
   @override
-  String get reminderNotDelivered => 'Notification has not been delivered';
+  String get reminderNotInTray => 'Notification is not in the tray';
 
   @override
-  String get reminderDeliveryUnverified => 'Could not check the tray';
+  String get reminderTrayUnverified => 'Could not check the tray';
 
   @override
   String get reminderTestButton => 'Test reminder';

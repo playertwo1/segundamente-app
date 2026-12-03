@@ -542,4 +542,71 @@ void main() {
     );
     expect(backend.shown, isEmpty);
   });
+
+  test('inspect separates active tray presence from pending scheduled alarms',
+      () async {
+    final scheduledTask = _makeTask(id: 'task-inspect-pending');
+    final activeTask = _makeTask(id: 'task-inspect-active');
+    await service.synchronize([scheduledTask, activeTask]);
+
+    final activeId = backend.scheduledCalls
+        .firstWhere((c) => c.payload == 'todoAlarm:task-inspect-active')
+        .id;
+    backend.simulateFiredNotification(activeId, keepInTray: true);
+
+    // Unrelated channel notification must not count as active reminder.
+    backend.active[777777] = const ActiveNotification(
+      id: 777777,
+      channelId: 'agent_background',
+      title: 'Outro canal',
+      body: 'Ignorar',
+    );
+
+    final facts =
+        await service.inspect([scheduledTask.id, activeTask.id]);
+
+    expect(facts.supported, isTrue);
+    expect(facts.pendingReadable, isTrue);
+    expect(facts.pendingTaskIds, {scheduledTask.id});
+    expect(facts.activeReadable, isTrue);
+    expect(facts.activeTaskIds, {activeTask.id});
+  });
+
+  test(
+      'inspect keeps activeReadable true with empty activeTaskIds after notification is dismissed',
+      () async {
+    final task = _makeTask(id: 'task-inspect-dismissed');
+    await service.synchronize([task]);
+    final id = backend.scheduledCalls.single.id;
+    backend.simulateFiredNotification(id, keepInTray: true);
+
+    final whileInTray = await service.inspect([task.id]);
+    expect(whileInTray.activeReadable, isTrue);
+    expect(whileInTray.activeTaskIds, {task.id});
+
+    // User swipes away the notification without completing the task.
+    backend.active.remove(id);
+
+    final afterDismiss = await service.inspect([task.id]);
+    expect(afterDismiss.activeReadable, isTrue);
+    expect(afterDismiss.activeTaskIds, isEmpty);
+    expect(afterDismiss.pendingReadable, isTrue);
+    expect(afterDismiss.pendingTaskIds, isEmpty);
+  });
+
+  test(
+      'inspect reports activeReadable false when tray check fails while keeping pending alarms',
+      () async {
+    final task = _makeTask(id: 'task-inspect-unreadable');
+    await service.synchronize([task]);
+    backend.getActiveError = StateError('tray unavailable');
+
+    final facts = await service.inspect([task.id]);
+
+    expect(facts.supported, isTrue);
+    expect(facts.pendingReadable, isTrue);
+    expect(facts.pendingTaskIds, {task.id});
+    expect(facts.activeReadable, isFalse);
+    expect(facts.activeTaskIds, isEmpty);
+  });
 }

@@ -5569,14 +5569,13 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get reminderDelivered => 'A notificação está na bandeja';
+  String get reminderInTray => 'A notificação está na bandeja';
 
   @override
-  String get reminderNotDelivered => 'A notificação ainda não foi entregue';
+  String get reminderNotInTray => 'A notificação não está na bandeja';
 
   @override
-  String get reminderDeliveryUnverified =>
-      'Não foi possível verificar a bandeja';
+  String get reminderTrayUnverified => 'Não foi possível verificar a bandeja';
 
   @override
   String get reminderTestButton => 'Testar lembrete';
