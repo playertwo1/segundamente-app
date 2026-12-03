@@ -212,9 +212,9 @@ void main() {
     expect(find.byKey(const ValueKey('todo_active_assistant_bar')),
         findsOneWidget);
 
-    // Open sheet
+    // Open sheet via the single assistant entry below header
     await tester
-        .tap(find.byKey(const ValueKey('todo_open_active_assistant')));
+        .tap(find.byKey(const ValueKey('todo_active_assistant_bar')));
     await tester.pumpAndSettle();
 
     // Check briefing card
@@ -267,9 +267,9 @@ void main() {
     await tester.pumpWidget(createTestApp(TodoScreen(viewModel: viewModel)));
     await tester.pumpAndSettle();
 
-    // Open sheet
+    // Open sheet via the single assistant entry below header
     await tester
-        .tap(find.byKey(const ValueKey('todo_open_active_assistant')));
+        .tap(find.byKey(const ValueKey('todo_active_assistant_bar')));
     await tester.pumpAndSettle();
 
     // Nudge is shown with 5d parada
@@ -331,9 +331,9 @@ void main() {
     await tester.pumpWidget(createTestApp(TodoScreen(viewModel: viewModel)));
     await tester.pumpAndSettle();
 
-    // Open sheet
+    // Open sheet via the single assistant entry below header
     await tester
-        .tap(find.byKey(const ValueKey('todo_open_active_assistant')));
+        .tap(find.byKey(const ValueKey('todo_active_assistant_bar')));
     await tester.pumpAndSettle();
 
     // Verify persona suggestion

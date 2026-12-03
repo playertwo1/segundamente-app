@@ -16,9 +16,12 @@ import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
+import 'package:memex/domain/use_cases/todo_notification_route.dart';
+import 'package:memex/data/services/active_assistant_notifier.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
+import 'package:memex/ui/todo/widgets/reminder_diagnosis_page.dart';
 import 'package:memex/ui/todo/widgets/todo_screen.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -403,11 +406,11 @@ void main() {
 
   testWidgets('shows an empty message and no items', (tester) async {
     await pump(tester, []);
-    expect(find.text(UserStorage.l10n.todoEmptyAll), findsOneWidget);
-    expect(find.byType(ListTile), findsNothing);
-    await tester.tap(find.text(UserStorage.l10n.todoTabToday));
-    await tester.pumpAndSettle();
     expect(find.text(UserStorage.l10n.todoEmptyToday), findsOneWidget);
+    expect(find.byType(ListTile), findsNothing);
+    await tester.tap(find.text(UserStorage.l10n.todoTabAll));
+    await tester.pumpAndSettle();
+    expect(find.text(UserStorage.l10n.todoEmptyAll), findsOneWidget);
   });
 
   testWidgets('shows a load error separately from an empty list', (
@@ -420,7 +423,7 @@ void main() {
     router.failLoad = false;
     await tester.tap(find.byKey(const ValueKey('todo_retry')));
     await tester.pumpAndSettle();
-    expect(find.text(UserStorage.l10n.todoEmptyAll), findsOneWidget);
+    expect(find.text(UserStorage.l10n.todoEmptyToday), findsOneWidget);
   });
 
   testWidgets('shows undated tasks under the No date section without a due', (
@@ -433,8 +436,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('todo_dialog_save')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(UserStorage.l10n.todoTabToday));
-    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('todo_undated_header')), findsOneWidget);
     expect(router.items.single.dueDate, isNull);
     expect(router.items.single.due, reportDueUnknown);
@@ -450,8 +451,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('todo_dialog_save')));
     await tester.pumpAndSettle();
     expect(find.text('Pagar o seguro'), findsOneWidget);
-    await tester.tap(find.text(UserStorage.l10n.todoTabToday));
-    await tester.pumpAndSettle();
 
     final l10n = UserStorage.l10n;
     final box = find.byKey(ValueKey('todo_done_${router.items.single.id}'));
@@ -459,7 +458,9 @@ void main() {
     await tester.tap(box);
     await tester.pumpAndSettle();
     expect(find.text('Pagar o seguro'), findsNothing);
-    await tester.tap(find.text(UserStorage.l10n.todoTabCompleted));
+    await tester.tap(find.widgetWithText(Tab, l10n.todoTabAll));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('todo_filter_status_completed')));
     await tester.pumpAndSettle();
     final completedBox = find.byKey(
       ValueKey('todo_done_${router.items.single.id}'),
@@ -468,7 +469,7 @@ void main() {
     await tester.tap(completedBox);
     await tester.pumpAndSettle();
     expect(find.text('Pagar o seguro'), findsNothing);
-    await tester.tap(find.text(UserStorage.l10n.todoTabToday));
+    await tester.tap(find.widgetWithText(Tab, l10n.todoTabToday));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel(l10n.todoMarkDone), findsOneWidget);
   });
@@ -678,6 +679,8 @@ void main() {
     final router = await pump(tester, [
       _item('monthly', 'Fechar mês', due: '2027-01-31'),
     ]);
+    await tester.tap(find.widgetWithText(Tab, UserStorage.l10n.todoTabAll));
+    await tester.pumpAndSettle();
     final dialogScroll = find
         .descendant(
           of: find.byKey(const ValueKey('todo_editor_scroll')),
@@ -782,6 +785,8 @@ void main() {
         ),
       ),
     ]);
+    await tester.tap(find.widgetWithText(Tab, UserStorage.l10n.todoTabAll));
+    await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('todo_section_toggle_upcoming')),
       findsOneWidget,
@@ -826,10 +831,11 @@ void main() {
     expect(find.text(UserStorage.l10n.addToCalendar), findsNothing);
     await tester.tapAt(const Offset(12, 12));
     await tester.pumpAndSettle();
-    // The section header repeats the name, so tap the tab itself.
     await tester.tap(
-      find.widgetWithText(Tab, UserStorage.l10n.todoTabCompleted),
+      find.widgetWithText(Tab, UserStorage.l10n.todoTabAll),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('todo_filter_status_completed')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('todo_actions_t2')));
     await tester.pumpAndSettle();
@@ -883,6 +889,8 @@ void main() {
       _item('low', 'Baixa').copyWith(priority: TodoPriority.low),
       _item('urgent', 'Urgente').copyWith(priority: TodoPriority.urgent),
     ]);
+    await tester.tap(find.widgetWithText(Tab, UserStorage.l10n.todoTabAll));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('todo_priority_filter')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(UserStorage.l10n.todoPriorityUrgent).last);
@@ -906,18 +914,20 @@ void main() {
     expect(router.items, hasLength(1));
   });
 
-  testWidgets('completed items appear in the Completed tab', (tester) async {
+  testWidgets('completed items appear in the Completed filter of Todas',
+      (tester) async {
     await pump(tester, [
       _item('t1', 'Primeiro', done: true),
       _item('t2', 'Segundo', minute: 1),
     ]);
-    await tester.tap(find.text(UserStorage.l10n.todoTabToday));
-    await tester.pumpAndSettle();
     expect(find.text('Primeiro'), findsNothing);
     expect(find.text('Segundo'), findsOneWidget);
-    await tester.tap(find.text(UserStorage.l10n.todoTabCompleted));
+    await tester.tap(find.widgetWithText(Tab, UserStorage.l10n.todoTabAll));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('todo_filter_status_completed')));
     await tester.pumpAndSettle();
     expect(find.text('Primeiro'), findsOneWidget);
+    expect(find.text('Segundo'), findsNothing);
   });
 
   testWidgets('warns when task alarm permissions are denied', (tester) async {
@@ -963,6 +973,8 @@ void main() {
   testWidgets('Todo tasks are not exported to native reminders',
       (tester) async {
     await pump(tester, [_item('t1', 'Ligar', due: '2026-11-21 14:30')]);
+    await tester.tap(find.widgetWithText(Tab, UserStorage.l10n.todoTabAll));
+    await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('todo_section_toggle_upcoming')),
       findsOneWidget,
@@ -1362,7 +1374,7 @@ void main() {
           autoSyncOnLoad: false,
         );
 
-        expect(find.text(l10n.todoEmptyAll), findsOneWidget);
+        expect(find.text(l10n.todoEmptyToday), findsOneWidget);
         expect(find.byType(ListTile), findsNothing);
         expect(
           find.byKey(const ValueKey('todo_conflict_card_t1:text')),
@@ -1532,7 +1544,7 @@ void main() {
   });
 
   group('round 2: tabs, sections, add button, priority, photos', () {
-    testWidgets('tabs are Todas, Hoje, Atrasadas, Concluídas with Todas first',
+    testWidgets('tabs are Hoje, Próximas, Todas with Hoje first',
         (tester) async {
       await pump(tester, [_item('t1', 'Ligar')]);
       final l10n = UserStorage.l10n;
@@ -1541,12 +1553,11 @@ void main() {
       ];
 
       expect(labels, [
-        l10n.todoTabAll,
         l10n.todoTabToday,
-        l10n.todoTabOverdue,
-        l10n.todoTabCompleted,
+        l10n.todoTabUpcoming,
+        l10n.todoTabAll,
       ]);
-      expect(find.byKey(const ValueKey('todo_section_all')), findsOneWidget);
+      expect(find.byKey(const ValueKey('todo_section_today')), findsOneWidget);
     });
 
     testWidgets('the all tab lists sections in order and hides empty ones',
@@ -1559,6 +1570,8 @@ void main() {
         _item('today', 'Hoje', due: '2026-11-13', minute: 3),
         _item('late', 'Atrasada', due: '2026-11-10', minute: 4),
       ]);
+      await tester.tap(find.widgetWithText(Tab, l10n.todoTabAll));
+      await tester.pumpAndSettle();
 
       final headers = [
         'todo_section_toggle_overdue',
@@ -1580,6 +1593,8 @@ void main() {
     testWidgets('a section with no items does not show its header',
         (tester) async {
       await pump(tester, [_item('only', 'Só hoje', due: '2026-11-13')]);
+      await tester.tap(find.widgetWithText(Tab, UserStorage.l10n.todoTabAll));
+      await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('todo_section_toggle_today')),
           findsOneWidget);
@@ -1599,6 +1614,8 @@ void main() {
         _item('today', 'Hoje tarefa', due: '2026-11-13'),
         _item('late', 'Atrasada tarefa', due: '2026-11-10', minute: 1),
       ]);
+      await tester.tap(find.widgetWithText(Tab, UserStorage.l10n.todoTabAll));
+      await tester.pumpAndSettle();
       final toggle = find.byKey(const ValueKey('todo_section_toggle_today'));
       expect(find.text('Hoje tarefa'), findsOneWidget);
 
@@ -1747,16 +1764,25 @@ void main() {
         _item('upcoming', 'Futura tarefa', due: '2026-11-21'),
       ]);
       expect(find.text('Hoje tarefa'), findsOneWidget);
-      expect(find.text('Futura tarefa'), findsOneWidget);
+      expect(find.text('Futura tarefa'), findsNothing);
 
       await tester.drag(
-        find.byKey(const ValueKey('todo_section_all')),
+        find.byKey(const ValueKey('todo_section_today')),
         const Offset(-600, 0),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Futura tarefa'), findsNothing);
+      expect(find.text('Futura tarefa'), findsOneWidget);
+      expect(find.text('Hoje tarefa'), findsNothing);
+
+      await tester.drag(
+        find.byKey(const ValueKey('todo_section_upcoming')),
+        const Offset(-600, 0),
+      );
+      await tester.pumpAndSettle();
+
       expect(find.text('Hoje tarefa'), findsOneWidget);
+      expect(find.text('Futura tarefa'), findsOneWidget);
     });
 
     testWidgets('empty title shows inline error instead of failing silently', (
@@ -1807,19 +1833,27 @@ void main() {
     testWidgets(
       'priority filter displays active bar and clears from filtered empty state',
       (tester) async {
+        final l10n = UserStorage.l10n;
         await pump(tester, [
           _item('low', 'Baixa').copyWith(priority: TodoPriority.low),
         ]);
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabAll));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('todo_priority_filter')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text(UserStorage.l10n.todoPriorityUrgent).last);
+        await tester.tap(find.text(l10n.todoPriorityUrgent).last);
         await tester.pumpAndSettle();
 
         expect(
           find.byKey(const ValueKey('todo_active_filter_bar')),
           findsOneWidget,
         );
-        expect(find.text(UserStorage.l10n.todoFilterEmpty), findsOneWidget);
+        final expectedFilterText =
+            '${l10n.todoPriorityLabel}: ${l10n.todoPriorityUrgent}';
+        expect(
+          find.text(l10n.todoFilterEmptyDetail(expectedFilterText)),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const ValueKey('todo_empty_clear_filter')),
           findsOneWidget,
@@ -2022,7 +2056,12 @@ void main() {
   });
 
   group('card, motion and add button', () {
-    Finder inSection(String key, String text) => find.descendant(
+    Finder inTodaySection(String key, String text) => find.descendant(
+          of: find.byKey(ValueKey('todo_today_section_$key')),
+          matching: find.text(text),
+        );
+
+    Finder inAllSection(String key, String text) => find.descendant(
           of: find.byKey(ValueKey('todo_all_section_$key')),
           matching: find.text(text),
         );
@@ -2106,25 +2145,30 @@ void main() {
       );
     });
 
-    testWidgets('the overdue tab shows its count in amber with a readable label',
+    testWidgets(
+        'the overdue section in Hoje shows its count in amber with a readable label',
         (tester) async {
       final l10n = UserStorage.l10n;
       await pump(tester, [_item('late', 'Atrasada', due: '2026-11-10')]);
 
-      // The tab node reads "Atrasadas, 1 tarefa" for screen readers.
+      // The section header reads "Atrasadas, 1 tarefa" for screen readers.
       expect(
         find.bySemanticsLabel(l10n.todoOverdueTabSemantics(1)),
         findsOneWidget,
       );
-      final count = find.descendant(
-        of: find.byType(TabBar),
-        matching: find.text('1'),
+      final countText = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('todo_today_toggle_overdue')),
+          matching: find.byType(Text),
+        ),
       );
-      expect(count, findsOneWidget);
-      expect(tester.widget<Text>(count).style?.color, AppColors.primary);
+      final span = countText.textSpan! as TextSpan;
+      final countSpan = span.children!.single as TextSpan;
+      expect(countSpan.text, ' · 1');
+      expect(countSpan.style?.color, AppColors.primary);
     });
 
-    testWidgets('the overdue tab has no count when nothing is overdue',
+    testWidgets('the overdue section is hidden when nothing is overdue',
         (tester) async {
       final l10n = UserStorage.l10n;
       await pump(tester, [_item('t1', 'Ligar')]);
@@ -2132,7 +2176,7 @@ void main() {
       expect(find.bySemanticsLabel(l10n.todoOverdueTabSemantics(1)),
           findsNothing);
       expect(
-        find.descendant(of: find.byType(TabBar), matching: find.text('0')),
+        find.byKey(const ValueKey('todo_today_toggle_overdue')),
         findsNothing,
       );
     });
@@ -2164,11 +2208,13 @@ void main() {
       expect(router.doneWrites, 1);
 
       await tester.pump(const Duration(milliseconds: 300));
-      expect(inSection('today', 'Ligar'), findsOneWidget);
+      expect(inTodaySection('untimed', 'Ligar'), findsOneWidget);
 
       await tester.pumpAndSettle();
-      expect(inSection('today', 'Ligar'), findsNothing);
-      expect(inSection('completed', 'Ligar'), findsOneWidget);
+      expect(inTodaySection('untimed', 'Ligar'), findsNothing);
+      await tester.tap(find.widgetWithText(Tab, UserStorage.l10n.todoTabAll));
+      await tester.pumpAndSettle();
+      expect(inAllSection('completed', 'Ligar'), findsOneWidget);
       expect(router.doneWrites, 1);
     });
 
@@ -2186,8 +2232,10 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(router.doneWrites, 1);
       expect(router.items.single.done, isTrue);
-      expect(inSection('completed', 'Ligar'), findsOneWidget);
-      expect(inSection('today', 'Ligar'), findsNothing);
+      expect(inTodaySection('untimed', 'Ligar'), findsNothing);
+      await tester.tap(find.widgetWithText(Tab, UserStorage.l10n.todoTabAll));
+      await tester.pumpAndSettle();
+      expect(inAllSection('completed', 'Ligar'), findsOneWidget);
     });
 
     testWidgets('reduced motion: the completed card only fades out in 150 ms',
@@ -2204,7 +2252,7 @@ void main() {
       expect(find.byKey(const ValueKey('todo_card_t1')), findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 300));
-      expect(inSection('today', 'Ligar'), findsNothing);
+      expect(inTodaySection('untimed', 'Ligar'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -2254,6 +2302,246 @@ void main() {
       await tester.pumpAndSettle();
       expect(rowOpacity().opacity, 1);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('etapa 2: Hoje, Próximas, Todas e editor único', () {
+    List<TodoItem> etapa2Fixtures() => [
+          _item('late', 'Revisar orçamento', due: '2026-11-12 09:00'),
+          _item('timed', 'Ligar para fornecedor', due: '2026-11-13 15:00')
+              .copyWith(
+            subtasks: const [TodoSubtask(id: 'sub1', text: 'Confirmar CNPJ')],
+          ),
+          _item('untimed', 'Organizar mesa', due: '2026-11-13'),
+          _item('undated', 'Ler artigo'),
+          _item('rec-tomorrow', 'Tomar vitamina', due: '2026-11-14 08:00')
+              .copyWith(
+            recurrence: TodoRecurrence.daily(),
+            seriesId: 'series-vit',
+          ),
+          _item('next-week', 'Consulta médica', due: '2026-11-18 10:30'),
+          _item(
+            'later-note',
+            'Preparar pauta',
+            due: '2026-11-28',
+            source: const TodoSource(
+              sessionId: 'sess-9',
+              itemId: 'item-9',
+              excerpt: 'Definir pauta da diretoria',
+              clock: '14:20',
+            ),
+          ),
+          _item('done', 'Pagar internet', due: '2026-11-11', done: true),
+        ];
+
+    testWidgets(
+        'renders Hoje, Próximas and Todas accurately with synthetic fixtures',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      final l10n = UserStorage.l10n;
+      await pump(tester, etapa2Fixtures());
+
+      // 1. Hoje (default tab): Overdue, Timed, Untimed, collapsible Undated.
+      expect(find.byKey(const ValueKey('todo_section_today')), findsOneWidget);
+      final sectionOrder = [
+        'todo_today_section_overdue',
+        'todo_today_section_timed',
+        'todo_today_section_untimed',
+        'todo_today_section_undated',
+      ].map((k) => tester.getTopLeft(find.byKey(ValueKey(k))).dy).toList();
+      expect(sectionOrder, [...sectionOrder]..sort());
+
+      expect(find.text('Revisar orçamento'), findsOneWidget);
+      expect(find.text('Ligar para fornecedor'), findsOneWidget);
+      expect(find.text('Confirmar CNPJ'), findsOneWidget);
+      expect(find.text('Organizar mesa'), findsOneWidget);
+      expect(find.text('Ler artigo'), findsOneWidget);
+      expect(find.text('Tomar vitamina'), findsNothing);
+      expect(find.text('Pagar internet'), findsNothing);
+
+      // Collapsing Sem data hides its item without losing it.
+      await tester.tap(find.byKey(const ValueKey('todo_today_toggle_undated')));
+      await tester.pumpAndSettle();
+      expect(find.text('Ler artigo'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('todo_today_toggle_undated')));
+      await tester.pumpAndSettle();
+      expect(find.text('Ler artigo'), findsOneWidget);
+
+      // 2. Próximas: grouped chronologically by date with Later separator and Hoje button.
+      await tester.tap(find.widgetWithText(Tab, l10n.todoTabUpcoming));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('todo_section_upcoming')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('todo_upcoming_date_2026-11-14')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('todo_upcoming_date_2026-11-18')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('todo_upcoming_later_header')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('todo_upcoming_date_2026-11-28')),
+        findsOneWidget,
+      );
+      expect(find.text('Tomar vitamina'), findsOneWidget);
+      expect(find.text('Consulta médica'), findsOneWidget);
+      expect(find.text('Preparar pauta'), findsOneWidget);
+
+      // Quick return to Hoje works.
+      await tester.tap(find.byKey(const ValueKey('todo_upcoming_go_today')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_section_today')), findsOneWidget);
+
+      // Review undated shortcut jumps directly to Todas filtered to Sem data.
+      await tester.tap(find.byKey(const ValueKey('todo_review_undated_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_section_all')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('todo_active_filter_bar')),
+        findsOneWidget,
+      );
+      expect(find.text('Ler artigo'), findsOneWidget);
+      expect(find.text('Revisar orçamento'), findsNothing);
+
+      // Clear filter restores all sections including Concluídas.
+      await tester.tap(find.byKey(const ValueKey('todo_clear_priority_filter')));
+      await tester.pumpAndSettle();
+      expect(find.text('Pagar internet'), findsOneWidget);
+
+      // Origin filter isolates report-sourced task; global search stays unrestricted.
+      await tester.tap(find.byKey(const ValueKey('todo_origin_filter')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.todoFilterOriginSource));
+      await tester.pumpAndSettle();
+      expect(find.text('Preparar pauta'), findsOneWidget);
+      expect(find.text('Revisar orçamento'), findsNothing);
+
+      // Global search still finds completed task even with active origin filter in Todas.
+      await tester.tap(find.byKey(const ValueKey('todo_open_search')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('todo_search')), 'internet');
+      await tester.pumpAndSettle();
+      expect(find.text('Pagar internet'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('todo_status_date_done')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+        'list, global search and notification launch open the same single editor',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      TodoNotificationLaunch.resetForTesting();
+      final l10n = UserStorage.l10n;
+      final router = await pump(tester, etapa2Fixtures());
+
+      // 1) Open from Hoje list (tap task title so it does not hit subtask checkbox)
+      await tester.tap(find.text('Ligar para fornecedor'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
+      expect(find.byKey(const ValueKey('todo_editor_status')), findsOneWidget);
+      expect(
+        find.text('${l10n.todoStatusLabel}: ${l10n.todoStatusToday}'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('todo_dialog_cancel')));
+      await tester.pumpAndSettle();
+
+      // 2) Open from Global Search
+      await tester.tap(find.byKey(const ValueKey('todo_open_search')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('todo_search')),
+        'fornecedor',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ligar para fornecedor'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
+      expect(
+        find.text('${l10n.todoStatusLabel}: ${l10n.todoStatusToday}'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('todo_dialog_cancel')));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // 3) Open from Notification launch (same editor, updates exact task)
+      TodoNotificationLaunch.askScreenTarget(
+        parseTodoNotificationIntent(payload: 'todoAlarm:timed')!,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
+      expect(
+        find.text('${l10n.todoStatusLabel}: ${l10n.todoStatusToday}'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('todo_text')),
+        'Ligar para fornecedor novo',
+      );
+      await tester.tap(find.byKey(const ValueKey('todo_dialog_save')));
+      await tester.pumpAndSettle();
+      expect(
+        router.items.singleWhere((i) => i.id == 'timed').text,
+        'Ligar para fornecedor novo',
+      );
+    });
+
+    testWidgets(
+        'overflow menu opens reminder diagnosis and grouped recoverable alerts fit 320dp',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final fakeSync = _FakeTodoSyncService(
+        initialStatus: TodoSyncStatus(
+          state: TodoSyncBadgeState.offline,
+          paired: true,
+          deviceId: 'dev-1',
+          pendingOutbox: 1,
+        ),
+      );
+      await pump(
+        tester,
+        etapa2Fixtures(),
+        alarmStatus: TodoAlarmStatus.notificationsDenied,
+        syncService: fakeSync,
+        autoSyncOnLoad: false,
+        viewport: const Size(320, 720),
+      );
+
+      expect(
+        find.byKey(const ValueKey('todo_system_alerts_group')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('todo_alarm_permission_banner')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('todo_sync_status_bar')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byKey(const ValueKey('todo_more_menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('todo_menu_reminder_diagnosis')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ReminderDiagnosisPage), findsOneWidget);
     });
   });
 }

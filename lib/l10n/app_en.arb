@@ -2278,5 +2278,21 @@
   "todoNotificationUnavailable": "This task was deleted or is no longer available.",
   "todoNotificationCompleteFailed": "Could not complete the task.",
   "todoNotificationSnoozed": "Reminder snoozed for 10 min.",
-  "todoNotificationSnoozeFailed": "Could not snooze the reminder."
+  "todoNotificationSnoozeFailed": "Could not snooze the reminder.",
+  "todoTodayTimedSection": "Scheduled time",
+  "todoTodayUntimedSection": "Anytime",
+  "todoTodayReviewUndated": "Review",
+  "todoUpcomingNextWeek": "Next 7 days",
+  "todoUpcomingLaterSection": "Later",
+  "todoUpcomingGoToday": "Go to Today",
+  "todoMoreMenuTooltip": "More options",
+  "todoFilterStatusLabel": "Status",
+  "todoFilterOriginLabel": "Origin",
+  "todoFilterOriginAll": "All origins",
+  "todoFilterOriginSource": "From entry",
+  "todoFilterOriginManual": "Manual",
+  "todoFilterEmptyDetail": "No tasks match the filter: {filters}.",
+  "@todoFilterEmptyDetail": {"placeholders": {"filters": {"type": "String"}}},
+  "todoStatusLabel": "Status",
+  "todoSourceOriginLabel": "Origin"
 }

@@ -5566,4 +5566,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get todoNotificationSnoozeFailed => 'Could not snooze the reminder.';
+
+  @override
+  String get todoTodayTimedSection => 'Scheduled time';
+
+  @override
+  String get todoTodayUntimedSection => 'Anytime';
+
+  @override
+  String get todoTodayReviewUndated => 'Review';
+
+  @override
+  String get todoUpcomingNextWeek => 'Next 7 days';
+
+  @override
+  String get todoUpcomingLaterSection => 'Later';
+
+  @override
+  String get todoUpcomingGoToday => 'Go to Today';
+
+  @override
+  String get todoMoreMenuTooltip => 'More options';
+
+  @override
+  String get todoFilterStatusLabel => 'Status';
+
+  @override
+  String get todoFilterOriginLabel => 'Origin';
+
+  @override
+  String get todoFilterOriginAll => 'All origins';
+
+  @override
+  String get todoFilterOriginSource => 'From entry';
+
+  @override
+  String get todoFilterOriginManual => 'Manual';
+
+  @override
+  String todoFilterEmptyDetail(String filters) {
+    return 'No tasks match the filter: $filters.';
+  }
+
+  @override
+  String get todoStatusLabel => 'Status';
+
+  @override
+  String get todoSourceOriginLabel => 'Origin';
 }

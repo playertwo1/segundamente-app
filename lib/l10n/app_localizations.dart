@@ -9842,6 +9842,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not snooze the reminder.'**
   String get todoNotificationSnoozeFailed;
+
+  /// No description provided for @todoTodayTimedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled time'**
+  String get todoTodayTimedSection;
+
+  /// No description provided for @todoTodayUntimedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Anytime'**
+  String get todoTodayUntimedSection;
+
+  /// No description provided for @todoTodayReviewUndated.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get todoTodayReviewUndated;
+
+  /// No description provided for @todoUpcomingNextWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Next 7 days'**
+  String get todoUpcomingNextWeek;
+
+  /// No description provided for @todoUpcomingLaterSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get todoUpcomingLaterSection;
+
+  /// No description provided for @todoUpcomingGoToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Today'**
+  String get todoUpcomingGoToday;
+
+  /// No description provided for @todoMoreMenuTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get todoMoreMenuTooltip;
+
+  /// No description provided for @todoFilterStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get todoFilterStatusLabel;
+
+  /// No description provided for @todoFilterOriginLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Origin'**
+  String get todoFilterOriginLabel;
+
+  /// No description provided for @todoFilterOriginAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All origins'**
+  String get todoFilterOriginAll;
+
+  /// No description provided for @todoFilterOriginSource.
+  ///
+  /// In en, this message translates to:
+  /// **'From entry'**
+  String get todoFilterOriginSource;
+
+  /// No description provided for @todoFilterOriginManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get todoFilterOriginManual;
+
+  /// No description provided for @todoFilterEmptyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'No tasks match the filter: {filters}.'**
+  String todoFilterEmptyDetail(String filters);
+
+  /// No description provided for @todoStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get todoStatusLabel;
+
+  /// No description provided for @todoSourceOriginLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Origin'**
+  String get todoSourceOriginLabel;
 }
 
 class _AppLocalizationsDelegate
