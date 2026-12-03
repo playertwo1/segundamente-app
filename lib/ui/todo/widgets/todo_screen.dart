@@ -14,7 +14,6 @@ import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/domain/use_cases/active_assistant_focus.dart';
-import 'package:memex/domain/use_cases/complete_todo_task.dart';
 import 'package:memex/domain/use_cases/todo_notification_route.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/l10n/app_localizations.dart';
@@ -204,29 +203,6 @@ class _TodoScreenState extends State<TodoScreen>
               unawaited(_addOrEdit(item));
           }
         case TodoNotificationActionKind.completeTask:
-          final result = await widget.viewModel.completeTaskById(
-            intent.taskId ?? '',
-          );
-          if (!mounted) return;
-          final l10n = UserStorage.l10n;
-          switch (result.status) {
-            case CompleteTodoStatus.completed:
-              ScaffoldMessenger.of(context).hideCurrentSnackBar();
-              ToastHelper.showSuccess(context, l10n.todoNotificationCompleted);
-            case CompleteTodoStatus.alreadyCompleted:
-              _showNotificationInfo(l10n.todoNotificationAlreadyCompleted);
-            case CompleteTodoStatus.missing:
-              _showNotificationInfo(l10n.todoNotificationUnavailable);
-            case CompleteTodoStatus.loadFailed:
-              ScaffoldMessenger.of(context).hideCurrentSnackBar();
-              ToastHelper.showError(context, l10n.todoLoadFailed);
-            case CompleteTodoStatus.writeFailed:
-              ScaffoldMessenger.of(context).hideCurrentSnackBar();
-              ToastHelper.showError(
-                context,
-                l10n.todoNotificationCompleteFailed,
-              );
-          }
         case TodoNotificationActionKind.snoozeAlarm:
           return;
       }

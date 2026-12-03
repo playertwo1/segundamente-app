@@ -11,6 +11,7 @@ import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/domain/use_cases/todo_notification_route.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/main.dart' show AppActionReadiness, TodoNotificationGate;
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
 import 'package:memex/ui/todo/widgets/todo_screen.dart';
 import 'package:memex/utils/result.dart';
@@ -23,7 +24,26 @@ class _FakeFlowRouter implements MemexRouter {
   final List<TodoItem> stored;
   final List<String> editedIds = [];
   final List<({String id, bool done})> doneCalls = [];
+  final List<String> snoozeCalls = [];
   bool failLoad = false;
+
+  @override
+  Future<void> ensureInitialized() async {}
+
+  @override
+  Future<Result<void>> snoozeTodo(
+    String id, {
+    int minutes = todoAlarmSnoozeMinutes,
+  }) async {
+    snoozeCalls.add(id);
+    final index = stored.indexWhere((item) => item.id == id);
+    if (index < 0) return Error(StateError('not found: $id'));
+    stored[index] = stored[index].copyWith(
+      snoozedUntil: '2026-12-01T15:10:00.000Z',
+      version: stored[index].version + 1,
+    );
+    return const Ok.v();
+  }
 
   @override
   Future<Result<List<TodoItem>>> loadTodos(
@@ -319,7 +339,7 @@ void main() {
   });
 
   testWidgets(
-      'complete action from individual notice completes recurring task once and generates next occurrence',
+      'complete action from individual notice via queue completes recurring task once and generates next occurrence',
       (tester) async {
     final recurring = _task(
       'rec-1',
@@ -333,11 +353,35 @@ void main() {
       now: () => fixedNow,
       autoSyncOnLoad: false,
     );
+    final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
-    await tester.pumpWidget(buildApp(vm));
+    await tester.pumpWidget(
+      MaterialApp(
+        scaffoldMessengerKey: messengerKey,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('pt'),
+        home: AppActionReadiness(
+          canHandleActions: true,
+          child: TodoNotificationGate(
+            router: router,
+            scaffoldMessengerKey: messengerKey,
+            onOpenTodoScreen: () {},
+            cancelNotice: (_) async {},
+            ensureInitialized: false,
+            child: TodoScreen(viewModel: vm),
+          ),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    TodoNotificationLaunch.askScreenTarget(
+    TodoNotificationLaunch.enqueue(
       parseTodoNotificationIntent(
         payload: 'aa:task:rec-1',
         actionId: 'complete',
@@ -350,7 +394,7 @@ void main() {
     expect(router.stored.where((i) => i.id == 'rec-1-next'), hasLength(1));
 
     // Repeated complete tap does not write again or create a 2nd successor.
-    TodoNotificationLaunch.askScreenTarget(
+    TodoNotificationLaunch.enqueue(
       parseTodoNotificationIntent(
         payload: 'aa:task:rec-1',
         actionId: 'complete',
@@ -360,6 +404,125 @@ void main() {
 
     expect(router.doneCalls, hasLength(1));
     expect(router.stored.where((i) => !i.done), hasLength(1));
+  });
+
+  testWidgets(
+      'notification actions queued while locked execute only after app unlocks',
+      (tester) async {
+    final task1 = _task('t-lock-1', text: 'Pagar luz');
+    final task2 = _task('t-lock-2', text: 'Confirmar consulta');
+    final router = _FakeFlowRouter([task1, task2]);
+    final messengerKey = GlobalKey<ScaffoldMessengerState>();
+    var openCount = 0;
+
+    Widget buildLockedShell(bool locked) => MaterialApp(
+          scaffoldMessengerKey: messengerKey,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('pt'),
+          home: AppActionReadiness(
+            canHandleActions: !locked,
+            child: TodoNotificationGate(
+              router: router,
+              scaffoldMessengerKey: messengerKey,
+              onOpenTodoScreen: () => openCount++,
+              cancelNotice: (_) async {},
+              ensureInitialized: false,
+              child: const Scaffold(body: Text('locked-shell')),
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(buildLockedShell(true));
+    await tester.pumpAndSettle();
+
+    TodoNotificationLaunch.enqueue(
+      parseTodoNotificationIntent(
+        payload: 'aa:task:t-lock-1',
+        actionId: 'complete',
+      )!,
+    );
+    TodoNotificationLaunch.enqueue(
+      parseTodoNotificationIntent(
+        payload: 'todoAlarm:t-lock-2',
+        actionId: 'open',
+      )!,
+    );
+    await tester.pumpAndSettle();
+
+    // While locked, nothing is executed or drained.
+    expect(router.doneCalls, isEmpty);
+    expect(openCount, 0);
+    expect(TodoNotificationLaunch.hasPending, isTrue);
+    expect(TodoNotificationLaunch.pendingScreenTarget.value, isNull);
+
+    // Unlocking drains and executes the queued actions.
+    await tester.pumpWidget(buildLockedShell(false));
+    await tester.pumpAndSettle();
+
+    expect(TodoNotificationLaunch.hasPending, isFalse);
+    expect(router.doneCalls, [(id: 't-lock-1', done: true)]);
+    expect(openCount, 1);
+    expect(TodoNotificationLaunch.takeScreenTarget()?.taskId, 't-lock-2');
+  });
+
+  testWidgets('alarm snooze action via queue snoozes task and refreshes screen',
+      (tester) async {
+    final task = _task('snooze-1', text: 'Tomar remédio');
+    final router = _FakeFlowRouter([task]);
+    final vm = TodoViewModel(
+      router: router,
+      activeAssistantService: assistantService(),
+      now: () => fixedNow,
+      autoSyncOnLoad: false,
+    );
+    final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        scaffoldMessengerKey: messengerKey,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('pt'),
+        home: AppActionReadiness(
+          canHandleActions: true,
+          child: TodoNotificationGate(
+            router: router,
+            scaffoldMessengerKey: messengerKey,
+            onOpenTodoScreen: () {},
+            cancelNotice: (_) async {},
+            ensureInitialized: false,
+            child: TodoScreen(viewModel: vm),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    TodoNotificationLaunch.enqueue(
+      parseTodoNotificationIntent(
+        payload: 'todoAlarm:snooze-1',
+        actionId: 'snooze',
+      )!,
+    );
+    await tester.pumpAndSettle();
+
+    expect(router.snoozeCalls, ['snooze-1']);
+    expect(
+      vm.allItems.singleWhere((i) => i.id == 'snooze-1').snoozedUntil,
+      isNotNull,
+    );
+    expect(find.text(UserStorage.l10n.todoNotificationSnoozed), findsOneWidget);
   });
 
   testWidgets(

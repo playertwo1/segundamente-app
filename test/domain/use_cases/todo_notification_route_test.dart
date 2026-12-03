@@ -175,6 +175,19 @@ void main() {
       }
     });
 
+    test('ignores todoAlarm with empty id regardless of action', () {
+      for (final action in [null, 'open', 'edit', 'complete', 'snooze']) {
+        expect(
+          parseTodoNotificationIntent(
+            payload: 'todoAlarm:',
+            actionId: action,
+          ),
+          isNull,
+          reason: 'actionId=$action',
+        );
+      }
+    });
+
     test('leaves synthetic test reminder and unrelated payloads alone', () {
       expect(parseTodoNotificationIntent(payload: 'todoAlarmTest'), isNull);
       expect(parseTodoNotificationIntent(payload: 'persona:ana'), isNull);
