@@ -2262,5 +2262,12 @@
   "reminderTestCancel": "Cancelar teste",
   "reminderTestPosted": "Aviso de teste publicado. Não é uma tarefa.",
   "reminderTestTitle": "Teste de lembrete",
-  "reminderTestBody": "Aviso sintético. Isto não é uma tarefa."
+  "reminderTestBody": "Aviso sintético. Isto não é uma tarefa.",
+  "activeAssistantEditAction": "Editar",
+  "todoNotificationCompleted": "Tarefa concluída.",
+  "todoNotificationAlreadyCompleted": "Essa tarefa já foi concluída.",
+  "todoNotificationUnavailable": "Essa tarefa foi excluída ou não está mais disponível.",
+  "todoNotificationCompleteFailed": "Não foi possível concluir a tarefa.",
+  "todoNotificationSnoozed": "Lembrete adiado por 10 min.",
+  "todoNotificationSnoozeFailed": "Não foi possível adiar o lembrete."
 }

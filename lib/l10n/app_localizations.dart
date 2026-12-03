@@ -9800,6 +9800,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Synthetic notice. This is not a task.'**
   String get reminderTestBody;
+
+  /// No description provided for @activeAssistantEditAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get activeAssistantEditAction;
+
+  /// No description provided for @todoNotificationCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Task completed.'**
+  String get todoNotificationCompleted;
+
+  /// No description provided for @todoNotificationAlreadyCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This task is already completed.'**
+  String get todoNotificationAlreadyCompleted;
+
+  /// No description provided for @todoNotificationUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This task was deleted or is no longer available.'**
+  String get todoNotificationUnavailable;
+
+  /// No description provided for @todoNotificationCompleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the task.'**
+  String get todoNotificationCompleteFailed;
+
+  /// No description provided for @todoNotificationSnoozed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder snoozed for 10 min.'**
+  String get todoNotificationSnoozed;
+
+  /// No description provided for @todoNotificationSnoozeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not snooze the reminder.'**
+  String get todoNotificationSnoozeFailed;
 }
 
 class _AppLocalizationsDelegate

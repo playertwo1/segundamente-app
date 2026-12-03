@@ -5543,4 +5543,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reminderTestBody => 'Synthetic notice. This is not a task.';
+
+  @override
+  String get activeAssistantEditAction => 'Edit';
+
+  @override
+  String get todoNotificationCompleted => 'Task completed.';
+
+  @override
+  String get todoNotificationAlreadyCompleted =>
+      'This task is already completed.';
+
+  @override
+  String get todoNotificationUnavailable =>
+      'This task was deleted or is no longer available.';
+
+  @override
+  String get todoNotificationCompleteFailed => 'Could not complete the task.';
+
+  @override
+  String get todoNotificationSnoozed => 'Reminder snoozed for 10 min.';
+
+  @override
+  String get todoNotificationSnoozeFailed => 'Could not snooze the reminder.';
 }

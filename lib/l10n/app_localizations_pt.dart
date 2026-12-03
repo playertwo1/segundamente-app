@@ -5593,4 +5593,29 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get reminderTestBody => 'Aviso sintético. Isto não é uma tarefa.';
+
+  @override
+  String get activeAssistantEditAction => 'Editar';
+
+  @override
+  String get todoNotificationCompleted => 'Tarefa concluída.';
+
+  @override
+  String get todoNotificationAlreadyCompleted =>
+      'Essa tarefa já foi concluída.';
+
+  @override
+  String get todoNotificationUnavailable =>
+      'Essa tarefa foi excluída ou não está mais disponível.';
+
+  @override
+  String get todoNotificationCompleteFailed =>
+      'Não foi possível concluir a tarefa.';
+
+  @override
+  String get todoNotificationSnoozed => 'Lembrete adiado por 10 min.';
+
+  @override
+  String get todoNotificationSnoozeFailed =>
+      'Não foi possível adiar o lembrete.';
 }

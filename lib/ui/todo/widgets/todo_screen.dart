@@ -14,6 +14,8 @@ import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/domain/use_cases/active_assistant_focus.dart';
+import 'package:memex/domain/use_cases/complete_todo_task.dart';
+import 'package:memex/domain/use_cases/todo_notification_route.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/chat/widgets/session_report_screen.dart';
@@ -78,6 +80,10 @@ class _TodoScreenState extends State<TodoScreen>
   AppLifecycleState? _lastLifecycleState;
   late final TabController _tabController;
   var _tasksReady = false;
+  var _hasLoadedOnce = false;
+  var _handlingLaunch = false;
+  var _isAssistantSheetOpen = false;
+  String? _activeEditorTaskId;
 
   @override
   void initState() {
@@ -89,13 +95,17 @@ class _TodoScreenState extends State<TodoScreen>
       initialIndex: _tabIndexOf(widget.viewModel.section),
     )..addListener(_onTabChanged);
     widget.viewModel.addListener(_syncTabControllerFromViewModel);
-    ActiveAssistantLaunch.pending.addListener(_onAssistantLaunch);
+    ActiveAssistantLaunch.pending.addListener(_onNotificationLaunch);
+    TodoNotificationLaunch.pendingScreenTarget.addListener(
+      _onNotificationLaunch,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       await widget.viewModel.load();
       if (!mounted) return;
       _tasksReady = true;
-      _onAssistantLaunch();
+      _hasLoadedOnce = true;
+      await _handlePendingNotificationLaunch(reloadFirst: false);
     });
   }
 
@@ -115,7 +125,10 @@ class _TodoScreenState extends State<TodoScreen>
 
   @override
   void dispose() {
-    ActiveAssistantLaunch.pending.removeListener(_onAssistantLaunch);
+    ActiveAssistantLaunch.pending.removeListener(_onNotificationLaunch);
+    TodoNotificationLaunch.pendingScreenTarget.removeListener(
+      _onNotificationLaunch,
+    );
     widget.viewModel.removeListener(_syncTabControllerFromViewModel);
     _tabController
       ..removeListener(_onTabChanged)
@@ -124,26 +137,159 @@ class _TodoScreenState extends State<TodoScreen>
     super.dispose();
   }
 
-  void _onAssistantLaunch() {
-    if (!_tasksReady || !mounted) return;
-    final payload = ActiveAssistantLaunch.take();
-    if (payload == null) return;
-    final focus = resolveActiveAssistantFocus(
-      payload: payload,
-      items: widget.viewModel.allItems,
-      state: widget.viewModel.activeAssistantState,
-    );
-    if (focus.missing) {
-      ToastHelper.showInfo(
-        context,
-        UserStorage.l10n.activeAssistantMissingItem,
-      );
+  void _onNotificationLaunch() {
+    unawaited(_handlePendingNotificationLaunch(reloadFirst: _hasLoadedOnce));
+  }
+
+  TodoNotificationIntent? _takePendingLaunchIntent() {
+    final direct = TodoNotificationLaunch.takeScreenTarget();
+    if (direct != null) return direct;
+    final legacyPayload = ActiveAssistantLaunch.take();
+    if (legacyPayload == null) return null;
+    return parseTodoNotificationIntent(payload: legacyPayload);
+  }
+
+  Future<void> _handlePendingNotificationLaunch({
+    required bool reloadFirst,
+  }) async {
+    if (!_tasksReady || !mounted || _handlingLaunch) return;
+    final intent = _takePendingLaunchIntent();
+    if (intent == null) return;
+
+    _handlingLaunch = true;
+    try {
+      if (reloadFirst) {
+        await widget.viewModel.load();
+        if (!mounted) return;
+      }
+      _hasLoadedOnce = true;
+
+      switch (intent.kind) {
+        case TodoNotificationActionKind.openAssistant:
+          final focus = resolveActiveAssistantFocus(
+            payload: intent.rawPayload,
+            items: widget.viewModel.allItems,
+            state: widget.viewModel.activeAssistantState,
+          );
+          if (focus.missing) {
+            _showNotificationInfo(
+              UserStorage.l10n.activeAssistantMissingItem,
+            );
+          }
+          unawaited(_openAssistantSheet(focus: focus));
+        case TodoNotificationActionKind.openTask:
+        case TodoNotificationActionKind.editTask:
+          final resolution = resolveTodoNotificationTask(
+            taskId: intent.taskId ?? '',
+            items: widget.viewModel.allItems,
+            loadError: widget.viewModel.errorMessage,
+          );
+          switch (resolution.status) {
+            case TodoNotificationTaskStatus.loadFailed:
+              return;
+            case TodoNotificationTaskStatus.missing:
+              _showNotificationInfo(
+                UserStorage.l10n.todoNotificationUnavailable,
+              );
+            case TodoNotificationTaskStatus.alreadyCompleted:
+              _showNotificationInfo(
+                UserStorage.l10n.todoNotificationAlreadyCompleted,
+              );
+            case TodoNotificationTaskStatus.open:
+              final item = resolution.item!;
+              if (_activeEditorTaskId == item.id) return;
+              if (_isAssistantSheetOpen && mounted) {
+                Navigator.of(context).pop();
+              }
+              unawaited(_addOrEdit(item));
+          }
+        case TodoNotificationActionKind.completeTask:
+          final result = await widget.viewModel.completeTaskById(
+            intent.taskId ?? '',
+          );
+          if (!mounted) return;
+          final l10n = UserStorage.l10n;
+          switch (result.status) {
+            case CompleteTodoStatus.completed:
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              ToastHelper.showSuccess(context, l10n.todoNotificationCompleted);
+            case CompleteTodoStatus.alreadyCompleted:
+              _showNotificationInfo(l10n.todoNotificationAlreadyCompleted);
+            case CompleteTodoStatus.missing:
+              _showNotificationInfo(l10n.todoNotificationUnavailable);
+            case CompleteTodoStatus.loadFailed:
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              ToastHelper.showError(context, l10n.todoLoadFailed);
+            case CompleteTodoStatus.writeFailed:
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              ToastHelper.showError(
+                context,
+                l10n.todoNotificationCompleteFailed,
+              );
+          }
+        case TodoNotificationActionKind.snoozeAlarm:
+          return;
+      }
+    } finally {
+      _handlingLaunch = false;
+      if (mounted &&
+          (TodoNotificationLaunch.pendingScreenTarget.value != null ||
+              ActiveAssistantLaunch.pending.value != null)) {
+        _onNotificationLaunch();
+      }
     }
-    showActiveAssistantSheet(
-      context: context,
-      viewModel: widget.viewModel,
-      focus: focus,
+  }
+
+  Future<void> _openAssistantSheet({ActiveAssistantFocus? focus}) async {
+    if (_isAssistantSheetOpen && mounted) {
+      Navigator.of(context).pop();
+    }
+    _isAssistantSheetOpen = true;
+    try {
+      await showActiveAssistantSheet(
+        context: context,
+        viewModel: widget.viewModel,
+        focus: focus,
+        onOpenTask: _openTaskFromAssistant,
+      );
+    } finally {
+      _isAssistantSheetOpen = false;
+    }
+  }
+
+  void _showNotificationInfo(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ToastHelper.showInfo(context, message);
+  }
+
+  Future<void> _openTaskFromAssistant(TodoItem task) async {
+    if (!mounted) return;
+    if (_isAssistantSheetOpen) {
+      Navigator.of(context).pop();
+    }
+    final resolution = resolveTodoNotificationTask(
+      taskId: task.id,
+      items: widget.viewModel.allItems,
+      loadError: widget.viewModel.errorMessage,
     );
+    switch (resolution.status) {
+      case TodoNotificationTaskStatus.open:
+        if (_activeEditorTaskId == resolution.item!.id) return;
+        await _addOrEdit(resolution.item!);
+      case TodoNotificationTaskStatus.alreadyCompleted:
+        ToastHelper.showInfo(
+          context,
+          UserStorage.l10n.todoNotificationAlreadyCompleted,
+        );
+      case TodoNotificationTaskStatus.missing:
+        ToastHelper.showInfo(
+          context,
+          UserStorage.l10n.todoNotificationUnavailable,
+        );
+      case TodoNotificationTaskStatus.loadFailed:
+        return;
+    }
   }
 
   /// Upcoming has no tab of its own; it shows inside the all tab.
@@ -178,37 +324,42 @@ class _TodoScreenState extends State<TodoScreen>
   }
 
   Future<void> _addOrEdit([TodoItem? item]) async {
-    await widget.viewModel.refreshShortcutSettings();
-    if (!mounted) return;
-    final saved = await showTodoEditorDialog(
-      context: context,
-      item: item,
-      settings: widget.viewModel.shortcutSettings,
-      photos: widget.viewModel,
-    );
-    if (saved == null) return;
-    if (item == null) {
-      await widget.viewModel.add(
-        text: saved.text,
-        due: saved.due,
-        recurrence: saved.recurrence,
-        priority: saved.priority,
-        subtasks: saved.subtasks,
-        alertMinutes: saved.alertMinutes,
-        attachments: saved.attachments,
+    _activeEditorTaskId = item?.id;
+    try {
+      await widget.viewModel.refreshShortcutSettings();
+      if (!mounted) return;
+      final saved = await showTodoEditorDialog(
+        context: context,
+        item: item,
+        settings: widget.viewModel.shortcutSettings,
+        photos: widget.viewModel,
       );
-    } else {
-      await widget.viewModel.edit(
-        item,
-        text: saved.text,
-        due: saved.due,
-        recurrence: saved.recurrence,
-        clearRecurrence: saved.recurrence == null,
-        priority: saved.priority,
-        subtasks: saved.subtasks,
-        alertMinutes: saved.alertMinutes,
-        attachments: saved.attachments,
-      );
+      if (saved == null) return;
+      if (item == null) {
+        await widget.viewModel.add(
+          text: saved.text,
+          due: saved.due,
+          recurrence: saved.recurrence,
+          priority: saved.priority,
+          subtasks: saved.subtasks,
+          alertMinutes: saved.alertMinutes,
+          attachments: saved.attachments,
+        );
+      } else {
+        await widget.viewModel.edit(
+          item,
+          text: saved.text,
+          due: saved.due,
+          recurrence: saved.recurrence,
+          clearRecurrence: saved.recurrence == null,
+          priority: saved.priority,
+          subtasks: saved.subtasks,
+          alertMinutes: saved.alertMinutes,
+          attachments: saved.attachments,
+        );
+      }
+    } finally {
+      _activeEditorTaskId = null;
     }
   }
 
@@ -310,10 +461,7 @@ class _TodoScreenState extends State<TodoScreen>
             key: const ValueKey('todo_open_active_assistant'),
             tooltip: l10n.activeAssistantTitle,
             icon: const Icon(Icons.assistant_outlined),
-            onPressed: () => showActiveAssistantSheet(
-              context: context,
-              viewModel: widget.viewModel,
-            ),
+            onPressed: () => _openAssistantSheet(),
           ),
           IconButton(
             key: const ValueKey('todo_open_search'),
@@ -461,10 +609,7 @@ class _TodoScreenState extends State<TodoScreen>
         color: AppColors.surface,
         child: InkWell(
           key: const ValueKey('todo_active_assistant_bar'),
-          onTap: () => showActiveAssistantSheet(
-            context: context,
-            viewModel: widget.viewModel,
-          ),
+          onTap: () => _openAssistantSheet(),
           child: Container(
             width: double.infinity,
             constraints: const BoxConstraints(minHeight: 48),
