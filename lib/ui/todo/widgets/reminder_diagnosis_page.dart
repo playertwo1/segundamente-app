@@ -143,8 +143,8 @@ class _ReminderDiagnosisPageState extends State<ReminderDiagnosisPage> {
                     key: ValueKey('reminder_task_${row.id}_schedule'),
                   ),
                   Text(
-                    _delivered(row, l10n),
-                    key: ValueKey('reminder_task_${row.id}_delivered'),
+                    _inTray(row, l10n),
+                    key: ValueKey('reminder_task_${row.id}_in_tray'),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -223,9 +223,9 @@ String _schedule(
   };
 }
 
-String _delivered(ReminderTaskRow row, AppLocalizations l10n) =>
-    switch (row.delivered) {
-      ReminderCheck.yes => l10n.reminderDelivered,
-      ReminderCheck.no => l10n.reminderNotDelivered,
-      ReminderCheck.unverified => l10n.reminderDeliveryUnverified,
+String _inTray(ReminderTaskRow row, AppLocalizations l10n) =>
+    switch (row.inTray) {
+      ReminderCheck.yes => l10n.reminderInTray,
+      ReminderCheck.no => l10n.reminderNotInTray,
+      ReminderCheck.unverified => l10n.reminderTrayUnverified,
     };

@@ -16,7 +16,7 @@ class ReminderTaskRow {
     required this.origin,
     required this.schedule,
     required this.scheduledAt,
-    required this.delivered,
+    required this.inTray,
   });
 
   final String id;
@@ -24,7 +24,12 @@ class ReminderTaskRow {
   final ReminderOrigin origin;
   final ReminderCheck schedule;
   final DateTime? scheduledAt;
-  final ReminderCheck delivered;
+
+  /// Current presence in the notification tray (`getActiveNotifications`).
+  /// [ReminderCheck.no] means the tray was readable and the notification is
+  /// absent right now (never fired, or fired and dismissed); it does not mean
+  /// delivery failed historically.
+  final ReminderCheck inTray;
 }
 
 class ReminderPlatformFacts {
@@ -35,7 +40,7 @@ class ReminderPlatformFacts {
     required this.exactAlarmsEnabled,
     required this.pendingTaskIds,
     required this.pendingReadable,
-    required this.deliveredTaskIds,
+    required this.activeTaskIds,
     required this.activeReadable,
   });
 
@@ -46,7 +51,7 @@ class ReminderPlatformFacts {
         exactAlarmsEnabled = null,
         pendingTaskIds = const {},
         pendingReadable = false,
-        deliveredTaskIds = const {},
+        activeTaskIds = const {},
         activeReadable = false;
 
   final bool supported;
@@ -55,7 +60,11 @@ class ReminderPlatformFacts {
   final bool? exactAlarmsEnabled;
   final Set<String> pendingTaskIds;
   final bool pendingReadable;
-  final Set<String> deliveredTaskIds;
+
+  /// Task IDs whose notification is currently active in the tray on the
+  /// reminders channel (`getActiveNotifications`). Dismissed notifications are
+  /// not included.
+  final Set<String> activeTaskIds;
   final bool activeReadable;
 }
 
@@ -126,13 +135,13 @@ ReminderDiagnosis diagnoseReminders({
       schedule = ReminderCheck.no;
     }
 
-    final ReminderCheck delivered;
+    final ReminderCheck inTray;
     if (!facts.activeReadable) {
-      delivered = ReminderCheck.unverified;
-    } else if (facts.deliveredTaskIds.contains(item.id)) {
-      delivered = ReminderCheck.yes;
+      inTray = ReminderCheck.unverified;
+    } else if (facts.activeTaskIds.contains(item.id)) {
+      inTray = ReminderCheck.yes;
     } else {
-      delivered = ReminderCheck.no;
+      inTray = ReminderCheck.no;
     }
 
     rows.add(
@@ -142,7 +151,7 @@ ReminderDiagnosis diagnoseReminders({
         origin: origin,
         schedule: schedule,
         scheduledAt: scheduledAt,
-        delivered: delivered,
+        inTray: inTray,
       ),
     );
   }

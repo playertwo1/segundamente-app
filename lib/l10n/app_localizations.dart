@@ -9753,23 +9753,23 @@ abstract class AppLocalizations {
   /// **'Alarm scheduled for {time}'**
   String reminderScheduleAt(String time);
 
-  /// No description provided for @reminderDelivered.
+  /// No description provided for @reminderInTray.
   ///
   /// In en, this message translates to:
   /// **'Notification is in the tray'**
-  String get reminderDelivered;
+  String get reminderInTray;
 
-  /// No description provided for @reminderNotDelivered.
+  /// No description provided for @reminderNotInTray.
   ///
   /// In en, this message translates to:
-  /// **'Notification has not been delivered'**
-  String get reminderNotDelivered;
+  /// **'Notification is not in the tray'**
+  String get reminderNotInTray;
 
-  /// No description provided for @reminderDeliveryUnverified.
+  /// No description provided for @reminderTrayUnverified.
   ///
   /// In en, this message translates to:
   /// **'Could not check the tray'**
-  String get reminderDeliveryUnverified;
+  String get reminderTrayUnverified;
 
   /// No description provided for @reminderTestButton.
   ///

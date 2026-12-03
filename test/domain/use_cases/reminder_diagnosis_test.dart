@@ -20,7 +20,7 @@ ReminderPlatformFacts _facts({
   bool? exact = true,
   Set<String> pending = const {},
   bool pendingReadable = true,
-  Set<String> delivered = const {},
+  Set<String> active = const {},
   bool activeReadable = true,
 }) =>
     ReminderPlatformFacts(
@@ -30,7 +30,7 @@ ReminderPlatformFacts _facts({
       exactAlarmsEnabled: exact,
       pendingTaskIds: pending,
       pendingReadable: pendingReadable,
-      deliveredTaskIds: delivered,
+      activeTaskIds: active,
       activeReadable: activeReadable,
     );
 
@@ -61,19 +61,45 @@ void main() {
     expect(run(_facts(supported: false)).canTest, isFalse);
   });
 
-  test('separates a known alarm from a delivered notice', () {
-    final row = run(
-      _facts(pending: {'local'}, delivered: {'remote'}),
-    ).tasks.firstWhere((task) => task.id == 'local');
-    final other = run(
-      _facts(pending: {'local'}, delivered: {'remote'}),
-    ).tasks.firstWhere((task) => task.id == 'remote');
+  test('separates a known alarm from current tray presence', () {
+    final diagnosis = run(
+      _facts(pending: {'local'}, active: {'remote'}),
+    );
+    final row = diagnosis.tasks.firstWhere((task) => task.id == 'local');
+    final other = diagnosis.tasks.firstWhere((task) => task.id == 'remote');
 
     expect(row.schedule, ReminderCheck.yes);
     expect(row.scheduledAt, isNotNull);
-    expect(row.delivered, ReminderCheck.no);
+    expect(row.inTray, ReminderCheck.no);
     expect(other.schedule, ReminderCheck.no);
-    expect(other.delivered, ReminderCheck.yes);
+    expect(other.inTray, ReminderCheck.yes);
+  });
+
+  test('readable empty tray reports absent rather than unverified', () {
+    final diagnosis = run(
+      _facts(pending: const {}, active: const {}, activeReadable: true),
+    );
+    final row = diagnosis.tasks.firstWhere((task) => task.id == 'local');
+
+    expect(row.schedule, ReminderCheck.no);
+    expect(row.inTray, ReminderCheck.no);
+  });
+
+  test('unavailable tray query stays unverified without masking scheduled alarm',
+      () {
+    final diagnosis = run(
+      _facts(
+        pending: {'local'},
+        pendingReadable: true,
+        active: const {},
+        activeReadable: false,
+      ),
+    );
+    final row = diagnosis.tasks.firstWhere((task) => task.id == 'local');
+
+    expect(row.schedule, ReminderCheck.yes);
+    expect(row.scheduledAt, isNotNull);
+    expect(row.inTray, ReminderCheck.unverified);
   });
 
   test('sync failure does not mark an unsynced task as received', () {
@@ -105,7 +131,7 @@ void main() {
     expect(diagnosis.channel, ReminderTri.unverified);
     expect(row.origin, ReminderOrigin.unverified);
     expect(row.schedule, ReminderCheck.unverified);
-    expect(row.delivered, ReminderCheck.unverified);
+    expect(row.inTray, ReminderCheck.unverified);
     expect(diagnosis.canTest, isFalse);
   });
 }
