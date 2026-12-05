@@ -5617,4 +5617,51 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get todoNotificationSnoozeFailed =>
       'Não foi possível adiar o lembrete.';
+
+  @override
+  String get todoTodayTimedSection => 'Com horário';
+
+  @override
+  String get todoTodayUntimedSection => 'Sem horário';
+
+  @override
+  String get todoTodayReviewUndated => 'Revisar';
+
+  @override
+  String get todoUpcomingNextWeek => 'Próxima semana';
+
+  @override
+  String get todoUpcomingLaterSection => 'Mais adiante';
+
+  @override
+  String get todoUpcomingGoToday => 'Ir para Hoje';
+
+  @override
+  String get todoMoreMenuTooltip => 'Mais opções';
+
+  @override
+  String get todoFilterStatusLabel => 'Situação';
+
+  @override
+  String get todoFilterOriginLabel => 'Origem';
+
+  @override
+  String get todoFilterOriginAll => 'Todas as origens';
+
+  @override
+  String get todoFilterOriginSource => 'De registro';
+
+  @override
+  String get todoFilterOriginManual => 'Manual';
+
+  @override
+  String todoFilterEmptyDetail(String filters) {
+    return 'Nenhuma tarefa corresponde ao filtro: $filters.';
+  }
+
+  @override
+  String get todoStatusLabel => 'Estado';
+
+  @override
+  String get todoSourceOriginLabel => 'Origem';
 }

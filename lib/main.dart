@@ -546,7 +546,7 @@ class _MemexAppState extends State<MemexApp> with WidgetsBindingObserver {
           locale: locale,
           routerConfig: widget.router,
           builder: (context, child) {
-            return _AppActionReadiness(
+            return AppActionReadiness(
               canHandleActions: !_isLocked,
               child: Stack(
                 children: [
@@ -579,8 +579,9 @@ class _MemexAppState extends State<MemexApp> with WidgetsBindingObserver {
   }
 }
 
-class _AppActionReadiness extends InheritedWidget {
-  const _AppActionReadiness({
+class AppActionReadiness extends InheritedWidget {
+  const AppActionReadiness({
+    super.key,
     required this.canHandleActions,
     required super.child,
   });
@@ -589,15 +590,190 @@ class _AppActionReadiness extends InheritedWidget {
 
   static bool of(BuildContext context) {
     return context
-            .dependOnInheritedWidgetOfExactType<_AppActionReadiness>()
+            .dependOnInheritedWidgetOfExactType<AppActionReadiness>()
             ?.canHandleActions ??
         true;
   }
 
   @override
-  bool updateShouldNotify(_AppActionReadiness oldWidget) {
+  bool updateShouldNotify(AppActionReadiness oldWidget) {
     return canHandleActions != oldWidget.canHandleActions;
   }
+}
+
+/// Drains [TodoNotificationLaunch] intents only when [AppActionReadiness] allows
+/// handling actions (i.e. after the app lock overlay is unlocked).
+class TodoNotificationGate extends StatefulWidget {
+  const TodoNotificationGate({
+    super.key,
+    required this.router,
+    required this.scaffoldMessengerKey,
+    required this.onOpenTodoScreen,
+    this.cancelNotice,
+    this.ensureInitialized = true,
+    required this.child,
+  });
+
+  final MemexRouter router;
+  final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey;
+  final VoidCallback onOpenTodoScreen;
+  final Future<void> Function(String taskId)? cancelNotice;
+  final bool ensureInitialized;
+  final Widget child;
+
+  @override
+  State<TodoNotificationGate> createState() => _TodoNotificationGateState();
+}
+
+class _TodoNotificationGateState extends State<TodoNotificationGate>
+    with WidgetsBindingObserver {
+  final Logger _logger = getLogger('TodoNotificationGate');
+  bool _canHandleActions = false;
+  bool _isProcessing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    TodoNotificationLaunch.pendingRevision.addListener(_consumeIfReady);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _canHandleActions = AppActionReadiness.of(context);
+    if (_canHandleActions) {
+      _consumeIfReady();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _canHandleActions &&
+        TodoNotificationLaunch.hasPending) {
+      _consumeIfReady();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    TodoNotificationLaunch.pendingRevision.removeListener(_consumeIfReady);
+    super.dispose();
+  }
+
+  void _consumeIfReady() {
+    if (!mounted || !_canHandleActions || _isProcessing) return;
+    if (!TodoNotificationLaunch.hasPending) return;
+    _isProcessing = true;
+    unawaited(_drain());
+  }
+
+  Future<void> _drain() async {
+    try {
+      while (mounted && _canHandleActions) {
+        final intent = TodoNotificationLaunch.takeNext();
+        if (intent == null) break;
+        await _handleIntent(intent);
+      }
+    } finally {
+      _isProcessing = false;
+      if (mounted && _canHandleActions && TodoNotificationLaunch.hasPending) {
+        _consumeIfReady();
+      }
+    }
+  }
+
+  Future<void> _handleIntent(TodoNotificationIntent intent) async {
+    switch (intent.kind) {
+      case TodoNotificationActionKind.openTask:
+      case TodoNotificationActionKind.editTask:
+      case TodoNotificationActionKind.openAssistant:
+        TodoNotificationLaunch.askScreenTarget(intent);
+        widget.onOpenTodoScreen();
+        return;
+      case TodoNotificationActionKind.completeTask:
+        if (widget.ensureInitialized) {
+          await widget.router.ensureInitialized();
+        }
+        final result = await CompleteTodoTask(
+          router: widget.router,
+          cancelNotice:
+              widget.cancelNotice ?? ActiveAssistantNotifier.instance.cancelTaskNotice,
+        ).completeById(intent.taskId ?? '');
+        if (!mounted) return;
+        final l10n = UserStorage.l10n;
+        switch (result.status) {
+          case CompleteTodoStatus.completed:
+            TodoNotificationLaunch.notifyMutation();
+            ToastHelper.showSuccessWithKey(
+              widget.scaffoldMessengerKey,
+              l10n.todoNotificationCompleted,
+            );
+          case CompleteTodoStatus.alreadyCompleted:
+            ToastHelper.showInfoWithKey(
+              widget.scaffoldMessengerKey,
+              l10n.todoNotificationAlreadyCompleted,
+            );
+          case CompleteTodoStatus.missing:
+            ToastHelper.showInfoWithKey(
+              widget.scaffoldMessengerKey,
+              l10n.todoNotificationUnavailable,
+            );
+          case CompleteTodoStatus.loadFailed:
+            _logger.warning(
+              'Could not load Todo before notification completion (${intent.source.name})',
+              result.error,
+            );
+            ToastHelper.showErrorWithKey(
+              widget.scaffoldMessengerKey,
+              l10n.todoLoadFailed,
+            );
+          case CompleteTodoStatus.writeFailed:
+            _logger.warning(
+              'Could not complete Todo from notification (${intent.source.name})',
+              result.error,
+            );
+            ToastHelper.showErrorWithKey(
+              widget.scaffoldMessengerKey,
+              l10n.todoNotificationCompleteFailed,
+            );
+        }
+        return;
+      case TodoNotificationActionKind.snoozeAlarm:
+        if (widget.ensureInitialized) {
+          await widget.router.ensureInitialized();
+        }
+        final result = await widget.router.snoozeTodo(intent.taskId ?? '');
+        if (!mounted) return;
+        final l10n = UserStorage.l10n;
+        result.when(
+          onOk: (_) {
+            TodoNotificationLaunch.notifyMutation();
+            ToastHelper.showInfoWithKey(
+              widget.scaffoldMessengerKey,
+              l10n.todoNotificationSnoozed,
+            );
+          },
+          onError: (error, stackTrace) {
+            _logger.warning(
+              'Could not snooze Todo alarm from notification',
+              error,
+              stackTrace,
+            );
+            ToastHelper.showErrorWithKey(
+              widget.scaffoldMessengerKey,
+              l10n.todoNotificationSnoozeFailed,
+            );
+          },
+        );
+        return;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class MainScreen extends StatefulWidget {
@@ -652,7 +828,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   bool _canHandleAppActions = false;
   bool _hasRequestedInitialAppActionCheck = false;
   bool _isAppActionCheckScheduled = false;
-  bool _isProcessingTodoNotification = false;
 
   // Agent Button Position - REMOVED (Moved to Main App)
 
@@ -726,9 +901,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _appActionSubscription = AppActionService.instance.actionStream.listen((_) {
       _consumeAppActionIfReady(waitForLateAction: false);
     });
-    TodoNotificationLaunch.pendingRevision.addListener(
-      _consumeTodoNotificationIfReady,
-    );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_checkHomeClipboardPreview());
@@ -739,11 +911,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final canHandleActions = _AppActionReadiness.of(context);
+    final canHandleActions = AppActionReadiness.of(context);
     _canHandleAppActions = canHandleActions;
 
     if (!_canHandleAppActions) return;
-    _consumeTodoNotificationIfReady();
     if (!_hasRequestedInitialAppActionCheck) {
       _hasRequestedInitialAppActionCheck = true;
       _consumeAppActionIfReady(waitForLateAction: true);
@@ -1222,9 +1393,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _memoryButtonTapTimer?.cancel();
     _knowledgeBaseButtonTapTimer?.cancel();
     _appActionSubscription?.cancel();
-    TodoNotificationLaunch.pendingRevision.removeListener(
-      _consumeTodoNotificationIfReady,
-    );
     AppActionService.instance.detach();
     _shareIntentHandler.dispose();
     _eventBus.removeHandler(
@@ -1501,134 +1669,21 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  void _consumeTodoNotificationIfReady() {
-    if (!mounted || !_canHandleAppActions || _isProcessingTodoNotification) {
-      return;
-    }
-    if (!TodoNotificationLaunch.hasPending) return;
-    _isProcessingTodoNotification = true;
-    unawaited(_drainTodoNotifications());
-  }
-
-  Future<void> _drainTodoNotifications() async {
-    try {
-      while (mounted && _canHandleAppActions) {
-        final intent = TodoNotificationLaunch.takeNext();
-        if (intent == null) break;
-        await _handleTodoNotificationIntent(intent);
-      }
-    } finally {
-      _isProcessingTodoNotification = false;
-      if (mounted &&
-          _canHandleAppActions &&
-          TodoNotificationLaunch.hasPending) {
-        _consumeTodoNotificationIfReady();
-      }
-    }
-  }
-
-  Future<void> _handleTodoNotificationIntent(
-    TodoNotificationIntent intent,
-  ) async {
-    switch (intent.kind) {
-      case TodoNotificationActionKind.openTask:
-      case TodoNotificationActionKind.editTask:
-      case TodoNotificationActionKind.openAssistant:
-        TodoNotificationLaunch.askScreenTarget(intent);
-        final router = GoRouter.of(context);
-        final matches = router.routerDelegate.currentConfiguration;
-        final top = matches.matches.lastOrNull;
-        final current =
-            top is ImperativeRouteMatch ? top.matches.uri : matches.uri;
-        if (current.path != AppRoutes.todo) {
-          unawaited(context.push(AppRoutes.todo));
-        }
-        return;
-      case TodoNotificationActionKind.completeTask:
-        await _memexRouter.ensureInitialized();
-        final result = await CompleteTodoTask(
-          router: _memexRouter,
-          cancelNotice: ActiveAssistantNotifier.instance.cancelTaskNotice,
-        ).completeById(intent.taskId ?? '');
-        if (!mounted) return;
-        final l10n = UserStorage.l10n;
-        switch (result.status) {
-          case CompleteTodoStatus.completed:
-            TodoNotificationLaunch.notifyMutation();
-            ToastHelper.showSuccessWithKey(
-              rootScaffoldMessengerKey,
-              l10n.todoNotificationCompleted,
-            );
-          case CompleteTodoStatus.alreadyCompleted:
-            ToastHelper.showInfoWithKey(
-              rootScaffoldMessengerKey,
-              l10n.todoNotificationAlreadyCompleted,
-            );
-          case CompleteTodoStatus.missing:
-            ToastHelper.showInfoWithKey(
-              rootScaffoldMessengerKey,
-              l10n.todoNotificationUnavailable,
-            );
-          case CompleteTodoStatus.loadFailed:
-            _logger.warning(
-              'Could not load Todo before notification completion (${intent.source.name})',
-              result.error,
-            );
-            ToastHelper.showErrorWithKey(
-              rootScaffoldMessengerKey,
-              l10n.todoLoadFailed,
-            );
-          case CompleteTodoStatus.writeFailed:
-            _logger.warning(
-              'Could not complete Todo from notification (${intent.source.name})',
-              result.error,
-            );
-            ToastHelper.showErrorWithKey(
-              rootScaffoldMessengerKey,
-              l10n.todoNotificationCompleteFailed,
-            );
-        }
-        return;
-      case TodoNotificationActionKind.snoozeAlarm:
-        await _memexRouter.ensureInitialized();
-        final result = await _memexRouter.snoozeTodo(intent.taskId ?? '');
-        if (!mounted) return;
-        final l10n = UserStorage.l10n;
-        result.when(
-          onOk: (_) {
-            TodoNotificationLaunch.notifyMutation();
-            ToastHelper.showInfoWithKey(
-              rootScaffoldMessengerKey,
-              l10n.todoNotificationSnoozed,
-            );
-          },
-          onError: (error, stackTrace) {
-            _logger.warning(
-              'Could not snooze Todo alarm from notification',
-              error,
-              stackTrace,
-            );
-            ToastHelper.showErrorWithKey(
-              rootScaffoldMessengerKey,
-              l10n.todoNotificationSnoozeFailed,
-            );
-          },
-        );
-        return;
+  void _openTodoRouteIfNeeded() {
+    final router = GoRouter.of(context);
+    final matches = router.routerDelegate.currentConfiguration;
+    final top = matches.matches.lastOrNull;
+    final current =
+        top is ImperativeRouteMatch ? top.matches.uri : matches.uri;
+    if (current.path != AppRoutes.todo) {
+      unawaited(context.push(AppRoutes.todo));
     }
   }
 
   void _handleAppAction(String? action) {
     if (action == null) return;
     if (action == AppActionService.openTodoAction) {
-      final router = GoRouter.of(context);
-      final matches = router.routerDelegate.currentConfiguration;
-      final top = matches.matches.lastOrNull;
-      final current =
-          top is ImperativeRouteMatch ? top.matches.uri : matches.uri;
-      if (current.path != AppRoutes.todo) {
-        context.push(AppRoutes.todo);
-      }
+      _openTodoRouteIfNeeded();
       return;
     }
     if (action.startsWith(AppActionService.openPersonaChatPrefix)) {
@@ -1967,9 +2022,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       // Consume any app action that arrived while in background. Use a
       // synchronous check because platform callbacks normally fire before
       // resumed; foreground link events are handled by actionStream.
-      if (_canHandleAppActions && TodoNotificationLaunch.hasPending) {
-        _consumeTodoNotificationIfReady();
-      }
       if (_canHandleAppActions && AppActionService.instance.hasPendingAction) {
         _consumeAppActionIfReady(waitForLateAction: false);
       } else {
@@ -2070,7 +2122,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    return TodoNotificationGate(
+      router: _memexRouter,
+      scaffoldMessengerKey: rootScaffoldMessengerKey,
+      onOpenTodoScreen: _openTodoRouteIfNeeded,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarDividerColor: Colors.transparent,
@@ -2170,6 +2226,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -2269,5 +2269,21 @@
   "todoNotificationUnavailable": "Essa tarefa foi excluída ou não está mais disponível.",
   "todoNotificationCompleteFailed": "Não foi possível concluir a tarefa.",
   "todoNotificationSnoozed": "Lembrete adiado por 10 min.",
-  "todoNotificationSnoozeFailed": "Não foi possível adiar o lembrete."
+  "todoNotificationSnoozeFailed": "Não foi possível adiar o lembrete.",
+  "todoTodayTimedSection": "Com horário",
+  "todoTodayUntimedSection": "Sem horário",
+  "todoTodayReviewUndated": "Revisar",
+  "todoUpcomingNextWeek": "Próxima semana",
+  "todoUpcomingLaterSection": "Mais adiante",
+  "todoUpcomingGoToday": "Ir para Hoje",
+  "todoMoreMenuTooltip": "Mais opções",
+  "todoFilterStatusLabel": "Situação",
+  "todoFilterOriginLabel": "Origem",
+  "todoFilterOriginAll": "Todas as origens",
+  "todoFilterOriginSource": "De registro",
+  "todoFilterOriginManual": "Manual",
+  "todoFilterEmptyDetail": "Nenhuma tarefa corresponde ao filtro: {filters}.",
+  "@todoFilterEmptyDetail": {"placeholders": {"filters": {"type": "String"}}},
+  "todoStatusLabel": "Estado",
+  "todoSourceOriginLabel": "Origem"
 }

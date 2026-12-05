@@ -19,17 +19,43 @@ import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
 
-/// Screens the Todo list can show. [upcoming] has no tab of its own: it is a
-/// section of [all].
+/// Screens the Todo list can show. [overdue] and [completed] are kept as
+/// logical projections / filters inside [all] and [today].
 enum TodoListSection { all, today, upcoming, overdue, completed }
 
-/// The tabs of the Todo screen, in display order.
+/// The tabs of the Todo screen, in display order (Etapa 2: Hoje, Próximas, Todas).
 const todoTabSections = [
-  TodoListSection.all,
   TodoListSection.today,
-  TodoListSection.overdue,
-  TodoListSection.completed,
+  TodoListSection.upcoming,
+  TodoListSection.all,
 ];
+
+/// Sections of the [TodoListSection.today] tab, in display order.
+enum TodoTodaySectionKey { overdue, timed, untimed, undated }
+
+class TodoTodaySectionGroup {
+  const TodoTodaySectionGroup({required this.key, required this.items});
+
+  final TodoTodaySectionKey key;
+  final List<TodoItem> items;
+}
+
+/// Date group of the [TodoListSection.upcoming] tab, sorted chronologically.
+class TodoUpcomingDateGroup {
+  const TodoUpcomingDateGroup({
+    required this.dateKey,
+    required this.date,
+    required this.isNextWeek,
+    required this.isFirstLaterGroup,
+    required this.items,
+  });
+
+  final String dateKey;
+  final DateTime date;
+  final bool isNextWeek;
+  final bool isFirstLaterGroup;
+  final List<TodoItem> items;
+}
 
 /// Sections of the [TodoListSection.all] tab, in display order.
 enum TodoSectionKey { overdue, today, upcoming, undated, completed }
@@ -40,6 +66,10 @@ class TodoSectionGroup {
   final TodoSectionKey key;
   final List<TodoItem> items;
 }
+
+enum TodoAllStatusFilter { all, overdue, undated, completed }
+
+enum TodoOriginFilter { all, fromSource, manual }
 
 enum TodoTaskState { noDate, today, upcoming, overdue, completed }
 
@@ -100,6 +130,7 @@ class TodoViewModel extends ChangeNotifier {
   ActiveAssistantService get activeAssistantService => _activeAssistantService;
   final Future<String?> Function(ImageSource source) _pickPhoto;
   final Set<TodoSectionKey> _collapsedSections = {};
+  final Set<TodoTodaySectionKey> _collapsedTodaySections = {};
 
   /// Tasks completed from a card whose exit animation is still running. Each
   /// keeps the state it had before completion, so it stays in that section
@@ -118,8 +149,10 @@ class TodoViewModel extends ChangeNotifier {
   TodoShortcutSettings shortcutSettings = TodoShortcutSettings.defaults;
   ActiveAssistantState activeAssistantState =
       ActiveAssistantState(settings: ActiveAssistantSettings.defaults);
-  TodoListSection section = TodoListSection.all;
+  TodoListSection section = TodoListSection.today;
   TodoPriority? priorityFilter;
+  TodoAllStatusFilter allStatusFilter = TodoAllStatusFilter.all;
+  TodoOriginFilter originFilter = TodoOriginFilter.all;
   bool loading = false;
   String? errorMessage;
   TodoAlarmStatus alarmStatus = TodoAlarmStatus.unsupported;
@@ -156,12 +189,28 @@ class TodoViewModel extends ChangeNotifier {
     unawaited(load());
   }
 
+  DateTime get currentNow => _now();
+
   List<TodoItem> get allItems => List.unmodifiable(_all);
 
   List<TodoItem> get items => itemsFor(section);
 
-  /// Open count of the overdue tab, shown next to its name.
-  int get overdueCount => itemsFor(TodoListSection.overdue).length;
+  /// Open count of overdue tasks.
+  int get overdueCount => [
+        for (final item in _all)
+          if (!_showsAsDone(item) &&
+              placementStateFor(item) == TodoTaskState.overdue)
+            item,
+      ].length;
+
+  /// True when at least one task carries a report/note origin.
+  bool get hasOriginSourceItems =>
+      _all.any((item) => !item.isTombstoned && item.source != null);
+
+  bool get hasActiveAllFilters =>
+      allStatusFilter != TodoAllStatusFilter.all ||
+      priorityFilter != null ||
+      originFilter != TodoOriginFilter.all;
 
   /// True while a card completed from the list is still on screen.
   bool isCompleting(TodoItem item) => _completing.containsKey(item.id);
@@ -179,6 +228,7 @@ class TodoViewModel extends ChangeNotifier {
   bool isEntering(String id) => _entering.contains(id);
 
   List<TodoItem> itemsFor(TodoListSection section) {
+    final applyAllFilters = section == TodoListSection.all;
     final items = [
       for (final item in _all)
         if ((section == TodoListSection.all ||
@@ -186,7 +236,7 @@ class TodoViewModel extends ChangeNotifier {
                     ? _showsAsDone(item)
                     : !_showsAsDone(item) &&
                         _belongsToSection(item, section))) &&
-            (priorityFilter == null || item.priority == priorityFilter))
+            (!applyAllFilters || _matchesAllFilters(item)))
           item,
     ];
     return _sortForSection(
@@ -195,11 +245,147 @@ class TodoViewModel extends ChangeNotifier {
     );
   }
 
-  /// The sections of the [TodoListSection.all] tab, in order. Empty sections
-  /// are left out.
-  List<TodoSectionGroup> get allSections {
+  bool _matchesAllFilters(TodoItem item) {
+    if (priorityFilter != null && item.priority != priorityFilter) {
+      return false;
+    }
+    switch (originFilter) {
+      case TodoOriginFilter.all:
+        break;
+      case TodoOriginFilter.fromSource:
+        if (item.source == null) return false;
+      case TodoOriginFilter.manual:
+        if (item.source != null) return false;
+    }
+    switch (allStatusFilter) {
+      case TodoAllStatusFilter.all:
+        return true;
+      case TodoAllStatusFilter.overdue:
+        return !_showsAsDone(item) &&
+            placementStateFor(item) == TodoTaskState.overdue;
+      case TodoAllStatusFilter.undated:
+        return !_showsAsDone(item) &&
+            placementStateFor(item) == TodoTaskState.noDate;
+      case TodoAllStatusFilter.completed:
+        return _showsAsDone(item);
+    }
+  }
+
+  /// Sections of the [TodoListSection.today] execution tab:
+  /// overdue (when present), timed today, untimed today, and collapsible undated
+  /// at the end.
+  List<TodoTodaySectionGroup> get todaySections {
+    final overdue = <TodoItem>[];
+    final timed = <TodoItem>[];
+    final untimed = <TodoItem>[];
+    final undated = <TodoItem>[];
+    for (final item in _all) {
+      if (_showsAsDone(item)) continue;
+      switch (placementStateFor(item)) {
+        case TodoTaskState.overdue:
+          overdue.add(item);
+        case TodoTaskState.today:
+          if (item.dueTime != null) {
+            timed.add(item);
+          } else {
+            untimed.add(item);
+          }
+        case TodoTaskState.noDate:
+          undated.add(item);
+        case TodoTaskState.upcoming:
+        case TodoTaskState.completed:
+          break;
+      }
+    }
     final groups = [
-      for (final key in TodoSectionKey.values)
+      TodoTodaySectionGroup(
+        key: TodoTodaySectionKey.overdue,
+        items: _sortForSection(overdue, null),
+      ),
+      TodoTodaySectionGroup(
+        key: TodoTodaySectionKey.timed,
+        items: _sortForSection(timed, null),
+      ),
+      TodoTodaySectionGroup(
+        key: TodoTodaySectionKey.untimed,
+        items: _sortForSection(untimed, null),
+      ),
+      TodoTodaySectionGroup(
+        key: TodoTodaySectionKey.undated,
+        items: _sortForSection(undated, null),
+      ),
+    ];
+    return [
+      for (final group in groups)
+        if (group.items.isNotEmpty) group,
+    ];
+  }
+
+  bool isTodaySectionCollapsed(TodoTodaySectionKey key) =>
+      _collapsedTodaySections.contains(key);
+
+  void toggleTodaySection(TodoTodaySectionKey key) {
+    if (!_collapsedTodaySections.remove(key)) _collapsedTodaySections.add(key);
+    notifyListeners();
+  }
+
+  /// Chronological date groups for the [TodoListSection.upcoming] tab, starting
+  /// with the next scheduled date and marking the boundary after the next 7 days.
+  List<TodoUpcomingDateGroup> get upcomingDateGroups {
+    final upcomingItems = _sortForSection([
+      for (final item in _all)
+        if (!_showsAsDone(item) &&
+            placementStateFor(item) == TodoTaskState.upcoming &&
+            item.dueDate != null)
+          item,
+    ], null);
+    if (upcomingItems.isEmpty) return const [];
+
+    final today = TodoScheduleCalculator.dateForShortcut(
+      TodoDateShortcut.today,
+      now: _now(),
+    );
+    final nextWeekEnd = today.add(const Duration(days: 7));
+    final byDate = <String, List<TodoItem>>{};
+    for (final item in upcomingItems) {
+      byDate.putIfAbsent(item.dueDate!, () => []).add(item);
+    }
+
+    var markedFirstLater = false;
+    final groups = <TodoUpcomingDateGroup>[];
+    for (final entry in byDate.entries) {
+      final parsed = _parseIsoDateOnly(entry.key);
+      if (parsed == null) continue;
+      final isNextWeek = !parsed.isAfter(nextWeekEnd);
+      var isFirstLater = false;
+      if (!isNextWeek && !markedFirstLater) {
+        isFirstLater = true;
+        markedFirstLater = true;
+      }
+      groups.add(
+        TodoUpcomingDateGroup(
+          dateKey: entry.key,
+          date: parsed,
+          isNextWeek: isNextWeek,
+          isFirstLaterGroup: isFirstLater,
+          items: entry.value,
+        ),
+      );
+    }
+    return groups;
+  }
+
+  /// The sections of the [TodoListSection.all] tab, in order. Empty sections
+  /// are left out. Respects active filters on the Todas tab.
+  List<TodoSectionGroup> get allSections {
+    final keys = switch (allStatusFilter) {
+      TodoAllStatusFilter.all => TodoSectionKey.values,
+      TodoAllStatusFilter.overdue => const [TodoSectionKey.overdue],
+      TodoAllStatusFilter.undated => const [TodoSectionKey.undated],
+      TodoAllStatusFilter.completed => const [TodoSectionKey.completed],
+    };
+    final groups = [
+      for (final key in keys)
         TodoSectionGroup(key: key, items: _sectionItems(key)),
     ];
     return [
@@ -220,9 +406,7 @@ class TodoViewModel extends ChangeNotifier {
   List<TodoItem> _sectionItems(TodoSectionKey key) {
     final items = [
       for (final item in _all)
-        if (_inSection(item, key) &&
-            (priorityFilter == null || item.priority == priorityFilter))
-          item,
+        if (_inSection(item, key) && _matchesAllFilters(item)) item,
     ];
     return _sortForSection(
       items,
@@ -243,9 +427,13 @@ class TodoViewModel extends ChangeNotifier {
     };
   }
 
-  List<TodoItem> searchResults(String query) => _sortForSection([
+  /// Searches across all open and completed tasks. Main list filters do not
+  /// restrict global search unless an explicit [priority] filter is supplied
+  /// inside the search UI itself.
+  List<TodoItem> searchResults(String query, {TodoPriority? priority}) =>
+      _sortForSection([
         for (final item in searchTodos(_all, query))
-          if (priorityFilter == null || item.priority == priorityFilter) item,
+          if (priority == null || item.priority == priority) item,
       ], null);
 
   List<TodoItem> get undatedTodayItems => [
@@ -293,6 +481,30 @@ class TodoViewModel extends ChangeNotifier {
   void setPriorityFilter(TodoPriority? value) {
     priorityFilter = value;
     notifyListeners();
+  }
+
+  void setAllStatusFilter(TodoAllStatusFilter value) {
+    allStatusFilter = value;
+    notifyListeners();
+  }
+
+  void setOriginFilter(TodoOriginFilter value) {
+    originFilter = value;
+    notifyListeners();
+  }
+
+  void clearAllFilters() {
+    allStatusFilter = TodoAllStatusFilter.all;
+    priorityFilter = null;
+    originFilter = TodoOriginFilter.all;
+    notifyListeners();
+  }
+
+  void reviewUndatedInAll() {
+    allStatusFilter = TodoAllStatusFilter.undated;
+    priorityFilter = null;
+    originFilter = TodoOriginFilter.all;
+    selectSection(TodoListSection.all);
   }
 
   Future<void> load() async {
@@ -811,7 +1023,9 @@ class TodoViewModel extends ChangeNotifier {
     return switch (section) {
       TodoListSection.all => true,
       TodoListSection.today =>
-        state == TodoTaskState.today || state == TodoTaskState.noDate,
+        state == TodoTaskState.today ||
+            state == TodoTaskState.overdue ||
+            state == TodoTaskState.noDate,
       TodoListSection.upcoming => state == TodoTaskState.upcoming,
       TodoListSection.overdue => state == TodoTaskState.overdue,
       TodoListSection.completed => false,
@@ -841,6 +1055,18 @@ class TodoViewModel extends ChangeNotifier {
     });
     return sorted;
   }
+}
+
+DateTime? _parseIsoDateOnly(String value) {
+  final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
+  if (match == null) return null;
+  final year = int.parse(match.group(1)!);
+  final month = int.parse(match.group(2)!);
+  final day = int.parse(match.group(3)!);
+  final date = DateTime.utc(year, month, day);
+  return date.year == year && date.month == month && date.day == day
+      ? date
+      : null;
 }
 
 /// Camera or gallery through the system picker, downscaled like the capture flow.

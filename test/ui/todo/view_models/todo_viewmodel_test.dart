@@ -193,6 +193,8 @@ void main() {
     await viewModel.load();
 
     expect(viewModel.itemsFor(TodoListSection.today).map((item) => item.id), [
+      'late-date',
+      'late-time',
       'today',
       'undated',
     ]);
@@ -211,11 +213,19 @@ void main() {
       ['upcoming', 'completed'],
     );
 
+    // Main list priority filter does not restrict global search silently.
     viewModel.setPriorityFilter(TodoPriority.urgent);
     expect(viewModel.itemsFor(TodoListSection.upcoming).single.id, 'upcoming');
-    expect(viewModel.searchResults('relatorio').map((item) => item.id), [
-      'upcoming',
-    ]);
+    expect(
+      viewModel.searchResults('relatorio').map((item) => item.id),
+      ['upcoming', 'completed'],
+    );
+    expect(
+      viewModel
+          .searchResults('relatorio', priority: TodoPriority.urgent)
+          .map((item) => item.id),
+      ['upcoming'],
+    );
     viewModel.dispose();
   });
 
@@ -515,7 +525,7 @@ void main() {
     );
     await viewModel.load();
 
-    expect(viewModel.section, TodoListSection.all);
+    expect(viewModel.section, TodoListSection.today);
     expect(viewModel.allSections.map((group) => group.key), [
       TodoSectionKey.overdue,
       TodoSectionKey.today,
@@ -559,6 +569,85 @@ void main() {
       TodoSectionKey.overdue,
     ]);
     viewModel.dispose();
+  });
+
+  test('todaySections and upcomingDateGroups project Etapa 2 views and filters',
+      () async {
+    final router = _FakeRouter([
+      _item('late', 'Atrasada', date: '2026-11-12'),
+      _item('timed', 'Reunião', date: '2026-11-13', time: '16:00'),
+      _item('untimed', 'Revisar', date: '2026-11-13'),
+      _item('undated', 'Sem data'),
+      _item('tomorrow', 'Amanhã', date: '2026-11-14', time: '09:00'),
+      _item('next-week', 'Semana', date: '2026-11-20'),
+      _item('later', 'Depois', date: '2026-11-25'),
+      const TodoItem(
+        id: 'from-note',
+        text: 'De registro',
+        due: '2026-11-26',
+        dueDate: '2026-11-26',
+        done: false,
+        createdAt: '2026-11-01T00:00:00Z',
+        source: TodoSource(
+          sessionId: 's1',
+          itemId: 'i1',
+          excerpt: 'trecho',
+        ),
+      ),
+      _item('done', 'Concluída', done: true),
+    ]);
+    final viewModel = TodoViewModel(
+      router: router,
+      now: () => DateTime.utc(2026, 11, 13, 15),
+    );
+    addTearDown(viewModel.dispose);
+    await viewModel.load();
+
+    expect(
+      viewModel.todaySections
+          .map((g) => '${g.key.name}:${g.items.map((i) => i.id).join(',')}')
+          .toList(),
+      [
+        'overdue:late',
+        'timed:timed',
+        'untimed:untimed',
+        'undated:undated',
+      ],
+    );
+
+    final upcoming = viewModel.upcomingDateGroups;
+    expect(upcoming.map((g) => g.dateKey), [
+      '2026-11-14',
+      '2026-11-20',
+      '2026-11-25',
+      '2026-11-26',
+    ]);
+    expect(upcoming[0].isNextWeek, isTrue);
+    expect(upcoming[1].isNextWeek, isTrue);
+    expect(upcoming[2].isNextWeek, isFalse);
+    expect(upcoming[2].isFirstLaterGroup, isTrue);
+    expect(upcoming[3].isNextWeek, isFalse);
+    expect(upcoming[3].isFirstLaterGroup, isFalse);
+
+    expect(viewModel.hasOriginSourceItems, isTrue);
+    viewModel.setOriginFilter(TodoOriginFilter.fromSource);
+    expect(
+      viewModel.allSections.expand((g) => g.items).map((i) => i.id),
+      ['from-note'],
+    );
+    // Hoje and Próximas remain unaffected by Todas filters.
+    expect(viewModel.todaySections, hasLength(4));
+    expect(viewModel.upcomingDateGroups, hasLength(4));
+
+    viewModel.reviewUndatedInAll();
+    expect(viewModel.section, TodoListSection.all);
+    expect(viewModel.allStatusFilter, TodoAllStatusFilter.undated);
+    expect(
+      viewModel.allSections.expand((g) => g.items).map((i) => i.id),
+      ['undated'],
+    );
+    viewModel.clearAllFilters();
+    expect(viewModel.hasActiveAllFilters, isFalse);
   });
 
   test('photo picks come from the injected picker', () async {

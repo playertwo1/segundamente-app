@@ -98,6 +98,7 @@ TodoNotificationIntent? parseTodoNotificationIntent({
   const alarmPrefix = 'todoAlarm:';
   if (payload.startsWith(alarmPrefix)) {
     final id = payload.substring(alarmPrefix.length);
+    if (id.isEmpty) return null;
     return switch (actionId) {
       null || 'open' => TodoNotificationIntent.openTask(
           id,
@@ -109,16 +110,12 @@ TodoNotificationIntent? parseTodoNotificationIntent({
           source: TodoNotificationSource.alarm,
           rawPayload: payload,
         ),
-      'complete' => id.isEmpty
-          ? null
-          : TodoNotificationIntent.completeTask(
-              id,
-              source: TodoNotificationSource.alarm,
-              rawPayload: payload,
-            ),
-      'snooze' => id.isEmpty
-          ? null
-          : TodoNotificationIntent.snoozeAlarm(id, rawPayload: payload),
+      'complete' => TodoNotificationIntent.completeTask(
+          id,
+          source: TodoNotificationSource.alarm,
+          rawPayload: payload,
+        ),
+      'snooze' => TodoNotificationIntent.snoozeAlarm(id, rawPayload: payload),
       _ => null,
     };
   }
