@@ -12,6 +12,7 @@ import 'package:memex/domain/models/calendar_slot.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
+import 'package:memex/domain/use_cases/complete_todo_task.dart';
 import 'package:memex/domain/use_cases/daily_briefing_builder.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/utils/logger.dart';
@@ -72,7 +73,12 @@ class TodoViewModel extends ChangeNotifier {
         _assistantNotifier =
             assistantNotifier ?? ActiveAssistantNotifier.instance,
         _pickPhoto = pickPhoto ?? _systemPickPhoto {
+    _completeTodoTask = CompleteTodoTask(
+      router: _router,
+      cancelNotice: _assistantNotifier.cancelTaskNotice,
+    );
     _syncService.statusNotifier.addListener(_onSyncStatusChanged);
+    TodoNotificationLaunch.mutationRevision.addListener(_onNotificationMutation);
   }
 
   final MemexRouter _router;
@@ -90,6 +96,7 @@ class TodoViewModel extends ChangeNotifier {
   final bool _autoSyncOnLoad;
   final ActiveAssistantService _activeAssistantService;
   final ActiveAssistantNotifier _assistantNotifier;
+  late final CompleteTodoTask _completeTodoTask;
   ActiveAssistantService get activeAssistantService => _activeAssistantService;
   final Future<String?> Function(ImageSource source) _pickPhoto;
   final Set<TodoSectionKey> _collapsedSections = {};
@@ -138,7 +145,15 @@ class TodoViewModel extends ChangeNotifier {
     }
     _exitTimers.clear();
     _syncService.statusNotifier.removeListener(_onSyncStatusChanged);
+    TodoNotificationLaunch.mutationRevision.removeListener(
+      _onNotificationMutation,
+    );
     super.dispose();
+  }
+
+  void _onNotificationMutation() {
+    if (_disposed) return;
+    unawaited(load());
   }
 
   List<TodoItem> get allItems => List.unmodifiable(_all);
@@ -692,7 +707,11 @@ class TodoViewModel extends ChangeNotifier {
   }
 
   Future<void> toggleDone(TodoItem item) async {
-    await _change(_router.setTodoDone(id: item.id, done: !item.done));
+    if (!item.done) {
+      await _applyCompleteResult(await _completeTodoTask.markDone(item));
+      return;
+    }
+    await _change(_router.setTodoDone(id: item.id, done: false));
   }
 
   /// Completes [item] from its card. The write happens at once; the card keeps
@@ -709,7 +728,29 @@ class TodoViewModel extends ChangeNotifier {
       _completing.remove(item.id);
       if (!_disposed) notifyListeners();
     });
-    await _change(_router.setTodoDone(id: item.id, done: true));
+    await _applyCompleteResult(await _completeTodoTask.markDone(item));
+  }
+
+  /// Explicitly completes the task matching [id] using the shared completion
+  /// use case (e.g. from a notification action).
+  Future<CompleteTodoResult> completeTaskById(String id) async {
+    final result = await _completeTodoTask.completeById(id);
+    if (result.succeeded || result.status == CompleteTodoStatus.alreadyCompleted) {
+      await load();
+    } else if (result.error != null && !_disposed) {
+      errorMessage = '${result.error}';
+      notifyListeners();
+    }
+    return result;
+  }
+
+  Future<void> _applyCompleteResult(CompleteTodoResult result) async {
+    await load();
+    if (_disposed) return;
+    if (result.error != null) {
+      errorMessage = '${result.error}';
+      notifyListeners();
+    }
   }
 
   Future<void> toggleSubtask(TodoItem item, TodoSubtask subtask) async {

@@ -226,6 +226,7 @@ class TodoAlarmService {
   final Map<String, tz.TZDateTime> _lastScheduledDates = {};
 
   bool _initialized = false;
+  bool get isInitialized => _initialized;
   bool _requestedNotificationPermission = false;
   NotificationResponse? _launchResponse;
   TodoAlarmActionHandler? _actionHandler;

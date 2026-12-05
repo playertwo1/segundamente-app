@@ -2271,5 +2271,12 @@
   "reminderTestCancel": "Cancel test",
   "reminderTestPosted": "Test notice posted. It is not a task.",
   "reminderTestTitle": "Reminder test",
-  "reminderTestBody": "Synthetic notice. This is not a task."
+  "reminderTestBody": "Synthetic notice. This is not a task.",
+  "activeAssistantEditAction": "Edit",
+  "todoNotificationCompleted": "Task completed.",
+  "todoNotificationAlreadyCompleted": "This task is already completed.",
+  "todoNotificationUnavailable": "This task was deleted or is no longer available.",
+  "todoNotificationCompleteFailed": "Could not complete the task.",
+  "todoNotificationSnoozed": "Reminder snoozed for 10 min.",
+  "todoNotificationSnoozeFailed": "Could not snooze the reminder."
 }

@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/active_assistant_service.dart';
+import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/active_assistant_notices.dart';
+import 'package:memex/domain/use_cases/todo_notification_route.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
@@ -14,6 +16,16 @@ import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const activeAssistantNoticeTask = 'active_assistant_notices';
+
+class ActiveAssistantNotificationAction {
+  const ActiveAssistantNotificationAction({
+    required this.id,
+    required this.label,
+  });
+
+  final String id;
+  final String label;
+}
 
 abstract class ActiveAssistantNotificationBackend {
   Future<bool> notificationsEnabled();
@@ -24,7 +36,10 @@ abstract class ActiveAssistantNotificationBackend {
     required String body,
     required String payload,
     required String channelName,
+    List<ActiveAssistantNotificationAction> actions = const [],
   });
+
+  Future<void> cancel({required int id});
 
   Future<void> requestPermission();
 
@@ -62,6 +77,55 @@ class ActiveAssistantLaunch {
     if (payload == null) return null;
     pending.value = null;
     return payload;
+  }
+}
+
+/// Coordinates notification intents between the platform response handler,
+/// `MainScreen` (which enforces app lock and avoids duplicate `/todo` routes),
+/// and `TodoScreen` / `TodoViewModel`.
+class TodoNotificationLaunch {
+  TodoNotificationLaunch._();
+
+  static final List<TodoNotificationIntent> _pendingQueue = [];
+  static final pendingRevision = ValueNotifier<int>(0);
+  static final pendingScreenTarget = ValueNotifier<TodoNotificationIntent?>(
+    null,
+  );
+  static final mutationRevision = ValueNotifier<int>(0);
+
+  static bool get hasPending => _pendingQueue.isNotEmpty;
+
+  static void enqueue(TodoNotificationIntent intent) {
+    _pendingQueue.add(intent);
+    pendingRevision.value++;
+  }
+
+  static TodoNotificationIntent? takeNext() {
+    if (_pendingQueue.isEmpty) return null;
+    return _pendingQueue.removeAt(0);
+  }
+
+  static void askScreenTarget(TodoNotificationIntent intent) {
+    pendingScreenTarget.value = intent;
+  }
+
+  /// One tap, one open. A second read before the next [askScreenTarget]
+  /// returns null.
+  static TodoNotificationIntent? takeScreenTarget() {
+    final intent = pendingScreenTarget.value;
+    if (intent == null) return null;
+    pendingScreenTarget.value = null;
+    return intent;
+  }
+
+  static void notifyMutation() {
+    mutationRevision.value++;
+  }
+
+  @visibleForTesting
+  static void resetForTesting() {
+    _pendingQueue.clear();
+    pendingScreenTarget.value = null;
   }
 }
 
@@ -110,6 +174,7 @@ class ActiveAssistantNotifier {
           body: text.body,
           payload: notice.payload,
           channelName: l10n.activeAssistantTitle,
+          actions: _actions(notice, l10n),
         );
         shown.add(notice.dedupKey);
       }
@@ -158,6 +223,38 @@ class ActiveAssistantNotifier {
     } catch (error, stack) {
       _logger.warning('Notification settings failed', error, stack);
     }
+  }
+
+  Future<void> cancelTaskNotice(String taskId) async {
+    if (!_enabled || taskId.isEmpty) return;
+    try {
+      await _backend.cancel(id: _noticeId('stalled:$taskId'));
+    } catch (error, stack) {
+      _logger.warning('Active assistant notice cancel failed', error, stack);
+    }
+  }
+
+  static List<ActiveAssistantNotificationAction> _actions(
+    ActiveAssistantNotice notice,
+    AppLocalizations l10n,
+  ) {
+    return switch (notice.kind) {
+      ActiveAssistantNoticeKind.stalledOne => [
+          ActiveAssistantNotificationAction(
+            id: 'complete',
+            label: l10n.todoAlarmCompleteAction,
+          ),
+          ActiveAssistantNotificationAction(
+            id: 'edit',
+            label: l10n.activeAssistantEditAction,
+          ),
+        ],
+      ActiveAssistantNoticeKind.briefingMorning ||
+      ActiveAssistantNoticeKind.briefingAfternoon ||
+      ActiveAssistantNoticeKind.stalledMany ||
+      ActiveAssistantNoticeKind.suggestion =>
+        const [],
+    };
   }
 
   static _NoticeText _text(
@@ -250,11 +347,15 @@ class _PluginActiveAssistantBackend
 
   Future<void> _ensureReady() async {
     if (_ready) return;
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('ic_todo_notification'),
-      ),
-    );
+    // TodoAlarmService registers the app's response callback on the shared
+    // Android plugin; re-initializing without it would clear that handler.
+    if (!TodoAlarmService.instance.isInitialized) {
+      await _plugin.initialize(
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('ic_todo_notification'),
+        ),
+      );
+    }
     _ready = true;
   }
 
@@ -271,6 +372,7 @@ class _PluginActiveAssistantBackend
     required String body,
     required String payload,
     required String channelName,
+    List<ActiveAssistantNotificationAction> actions = const [],
   }) async {
     await _ensureReady();
     await _plugin.show(
@@ -285,10 +387,24 @@ class _PluginActiveAssistantBackend
           priority: Priority.defaultPriority,
           visibility: NotificationVisibility.secret,
           category: AndroidNotificationCategory.reminder,
+          actions: [
+            for (final action in actions)
+              AndroidNotificationAction(
+                action.id,
+                action.label,
+                showsUserInterface: true,
+              ),
+          ],
         ),
       ),
       payload: payload,
     );
+  }
+
+  @override
+  Future<void> cancel({required int id}) async {
+    await _ensureReady();
+    await _plugin.cancel(id: id);
   }
 
   @override

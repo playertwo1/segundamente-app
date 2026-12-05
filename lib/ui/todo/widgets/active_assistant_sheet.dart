@@ -17,6 +17,7 @@ Future<void> showActiveAssistantSheet({
   MemexRouter? router,
   TodoProposalViewModel? proposalViewModel,
   ActiveAssistantFocus? focus,
+  Future<void> Function(TodoItem task)? onOpenTask,
 }) {
   return showModalBottomSheet(
     context: context,
@@ -30,6 +31,7 @@ Future<void> showActiveAssistantSheet({
       router: router,
       proposalViewModel: proposalViewModel,
       focus: focus,
+      onOpenTask: onOpenTask,
     ),
   );
 }
@@ -41,12 +43,14 @@ class ActiveAssistantSheet extends StatefulWidget {
     this.router,
     this.proposalViewModel,
     this.focus,
+    this.onOpenTask,
   });
 
   final TodoViewModel viewModel;
   final MemexRouter? router;
   final TodoProposalViewModel? proposalViewModel;
   final ActiveAssistantFocus? focus;
+  final Future<void> Function(TodoItem task)? onOpenTask;
 
   @override
   State<ActiveAssistantSheet> createState() => _ActiveAssistantSheetState();
@@ -360,37 +364,16 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                                   ),
                                   const SizedBox(height: 4),
                                   for (final task in briefing.overdueTasks)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 2,
+                                    _BriefingTaskRow(
+                                      task: task,
+                                      icon: const Icon(
+                                        Icons.circle,
+                                        size: 6,
+                                        color: AppColors.danger,
                                       ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.circle,
-                                            size: 6,
-                                            color: AppColors.danger,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              task.text,
-                                              style: const TextStyle(
-                                                fontSize: 14,
-                                                color: AppColors.textPrimary,
-                                              ),
-                                            ),
-                                          ),
-                                          if (task.dueTime != null)
-                                            Text(
-                                              task.dueTime!,
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.textSecondary,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
+                                      onTap: widget.onOpenTask == null
+                                          ? null
+                                          : () => widget.onOpenTask!(task),
                                     ),
                                 ],
                                 if (briefing.todayCommitments.isNotEmpty) ...[
@@ -405,37 +388,16 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                                   ),
                                   const SizedBox(height: 4),
                                   for (final task in briefing.todayCommitments)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 2,
+                                    _BriefingTaskRow(
+                                      task: task,
+                                      icon: const Icon(
+                                        Icons.access_time,
+                                        size: 14,
+                                        color: AppColors.warning,
                                       ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.access_time,
-                                            size: 14,
-                                            color: AppColors.warning,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              task.text,
-                                              style: const TextStyle(
-                                                fontSize: 14,
-                                                color: AppColors.textPrimary,
-                                              ),
-                                            ),
-                                          ),
-                                          if (task.dueTime != null)
-                                            Text(
-                                              task.dueTime!,
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.textSecondary,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
+                                      onTap: widget.onOpenTask == null
+                                          ? null
+                                          : () => widget.onOpenTask!(task),
                                     ),
                                 ],
                                 if (briefing.priorityTasks.isNotEmpty) ...[
@@ -450,29 +412,17 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                                   ),
                                   const SizedBox(height: 4),
                                   for (final task in briefing.priorityTasks)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 2,
+                                    _BriefingTaskRow(
+                                      task: task,
+                                      icon: const Icon(
+                                        Icons.flag_outlined,
+                                        size: 14,
+                                        color: AppColors.primary,
                                       ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.flag_outlined,
-                                            size: 14,
-                                            color: AppColors.primary,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              task.text,
-                                              style: const TextStyle(
-                                                fontSize: 14,
-                                                color: AppColors.textPrimary,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                      onTap: widget.onOpenTask == null
+                                          ? null
+                                          : () => widget.onOpenTask!(task),
+                                      showTime: false,
                                     ),
                                 ],
                               ],
@@ -505,39 +455,47 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          nudge.task.text,
-                                          style: const TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w500,
-                                            color: AppColors.textPrimary,
+                                  InkWell(
+                                    key: ValueKey(
+                                      'active_assistant_stalled_open_${nudge.task.id}',
+                                    ),
+                                    onTap: widget.onOpenTask == null
+                                        ? null
+                                        : () => widget.onOpenTask!(nudge.task),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            nudge.task.text,
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w500,
+                                              color: AppColors.textPrimary,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.cardBackground,
-                                          borderRadius:
-                                              BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          l10n.activeAssistantStalledDays(
-                                            nudge.stalledDays,
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
                                           ),
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.textSecondary,
+                                          decoration: BoxDecoration(
+                                            color: AppColors.cardBackground,
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            l10n.activeAssistantStalledDays(
+                                              nudge.stalledDays,
+                                            ),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textSecondary,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                   const SizedBox(height: 10),
                                   Row(
@@ -721,6 +679,56 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
       if (suggestion.id == id) return suggestion.message;
     }
     return id;
+  }
+}
+
+class _BriefingTaskRow extends StatelessWidget {
+  const _BriefingTaskRow({
+    required this.task,
+    required this.icon,
+    this.onTap,
+    this.showTime = true,
+  });
+
+  final TodoItem task;
+  final Widget icon;
+  final VoidCallback? onTap;
+  final bool showTime;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          icon,
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              task.text,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          if (showTime && task.dueTime != null)
+            Text(
+              task.dueTime!,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+        ],
+      ),
+    );
+    if (onTap == null) return row;
+    return InkWell(
+      key: ValueKey('active_assistant_briefing_task_${task.id}'),
+      onTap: onTap,
+      child: row,
+    );
   }
 }
 

@@ -1,0 +1,460 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/config/app_flavor.dart';
+import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/active_assistant_notifier.dart';
+import 'package:memex/data/services/active_assistant_service.dart';
+import 'package:memex/domain/models/active_assistant_settings.dart';
+import 'package:memex/domain/models/todo_alarm_status.dart';
+import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/domain/models/todo_shortcut_settings.dart';
+import 'package:memex/domain/use_cases/todo_notification_route.dart';
+import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
+import 'package:memex/ui/todo/widgets/todo_screen.dart';
+import 'package:memex/utils/result.dart';
+import 'package:memex/utils/user_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeFlowRouter implements MemexRouter {
+  _FakeFlowRouter(List<TodoItem> initial) : stored = [...initial];
+
+  final List<TodoItem> stored;
+  final List<String> editedIds = [];
+  final List<({String id, bool done})> doneCalls = [];
+  bool failLoad = false;
+
+  @override
+  Future<Result<List<TodoItem>>> loadTodos(
+      {bool includeDeleted = false}) async {
+    if (failLoad) return Error(StateError('synthetic load error'));
+    return Ok([
+      for (final item in stored)
+        if (includeDeleted || !item.isTombstoned) item,
+    ]);
+  }
+
+  @override
+  Future<Result<TodoShortcutSettings>> loadTodoShortcutSettings() async =>
+      Ok(TodoShortcutSettings.defaults);
+
+  @override
+  Future<Result<TodoAlarmStatus>> todoAlarmStatus() async =>
+      const Ok(TodoAlarmStatus.ready);
+
+  @override
+  Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
+
+  @override
+  Future<Result<TodoAlarmStatus>> synchronizeTodoAlarms() async =>
+      const Ok(TodoAlarmStatus.ready);
+
+  @override
+  Future<Result<void>> editTodo({
+    required String id,
+    required String text,
+    required String due,
+    String? dueDate,
+    String? dueTime,
+    String? timeZone,
+    int? alertMinutes,
+    TodoPriority? priority,
+    List<TodoSubtask>? subtasks,
+    TodoRecurrence? recurrence,
+    bool clearRecurrence = false,
+    List<String>? attachments,
+  }) async {
+    editedIds.add(id);
+    final index = stored.indexWhere((item) => item.id == id);
+    if (index < 0) return Error(StateError('not found: $id'));
+    stored[index] = stored[index].copyWith(
+      text: text.trim(),
+      due: due,
+      dueDate: dueDate ?? stored[index].dueDate,
+      dueTime: dueTime ?? stored[index].dueTime,
+      priority: priority,
+      subtasks: subtasks,
+      recurrence: recurrence,
+      clearRecurrence: clearRecurrence,
+      attachments: attachments,
+      version: stored[index].version + 1,
+    );
+    return const Ok.v();
+  }
+
+  @override
+  Future<Result<void>> setTodoDone({
+    required String id,
+    required bool done,
+  }) async {
+    doneCalls.add((id: id, done: done));
+    final index = stored.indexWhere((item) => item.id == id);
+    if (index < 0) return Error(StateError('not found: $id'));
+    final item = stored[index];
+    if (item.done == done) return const Ok.v();
+    stored[index] = item.copyWith(
+      done: done,
+      doneAt: done ? '2026-12-01T15:00:00Z' : null,
+      clearDoneAt: !done,
+      version: item.version + 1,
+    );
+    if (done && item.recurrence != null) {
+      final seriesId = item.seriesId ?? item.id;
+      final hasSuccessor = stored.any(
+        (c) => c.id != item.id && c.seriesId == seriesId && !c.done,
+      );
+      if (!hasSuccessor) {
+        stored.add(TodoItem(
+          id: '${item.id}-next',
+          text: item.text,
+          due: '2026-12-02 15:00',
+          dueDate: '2026-12-02',
+          dueTime: '15:00',
+          priority: item.priority,
+          recurrence: item.recurrence,
+          seriesId: seriesId,
+          done: false,
+          createdAt: '2026-12-01T15:00:00Z',
+        ));
+      }
+    }
+    return const Ok.v();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+TodoItem _task(
+  String id, {
+  required String text,
+  String due = '2026-12-01 15:00',
+  String? dueDate = '2026-12-01',
+  String? dueTime = '15:00',
+  TodoPriority priority = TodoPriority.normal,
+  bool done = false,
+  String? deletedAt,
+  TodoRecurrence? recurrence,
+  String createdAt = '2026-11-25T10:00:00Z',
+}) =>
+    TodoItem(
+      id: id,
+      text: text,
+      due: due,
+      dueDate: dueDate,
+      dueTime: dueTime,
+      priority: priority,
+      done: done,
+      deletedAt: deletedAt,
+      recurrence: recurrence,
+      seriesId: recurrence == null ? null : 'series-$id',
+      createdAt: createdAt,
+    );
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  // 2026-12-01 12:30 UTC = 09:30 BRT (morning briefing window)
+  final fixedNow = DateTime.utc(2026, 12, 1, 12, 30);
+
+  late ActiveAssistantSettings settings;
+
+  setUp(() async {
+    AppFlavor.init('global');
+    SharedPreferences.setMockInitialValues({'language': 'pt'});
+    await UserStorage.initL10n();
+    TodoNotificationLaunch.resetForTesting();
+    ActiveAssistantLaunch.pending.value = null;
+    settings = ActiveAssistantSettings(
+      morningBriefingEnabled: true,
+      afternoonBriefingEnabled: true,
+      stalledReminderEnabled: true,
+      stalledThresholdDays: 3,
+      personaSuggestionsEnabled: true,
+      quietHoursEnabled: false,
+    );
+  });
+
+  ActiveAssistantService assistantService() =>
+      ActiveAssistantService.forTesting(
+        clock: () => fixedNow,
+        loadSettings: () async => settings,
+        saveSettings: (s) async => settings = s,
+        loadDismissedBriefingKey: () async => null,
+        saveDismissedBriefingKey: (_) async {},
+        loadStalledSnoozeMap: () async => {},
+        saveStalledSnoozeMap: (_) async {},
+        loadPersonaSuggestionsRaw: () async => null,
+        savePersonaSuggestionsRaw: (_) async {},
+      );
+
+  Widget buildApp(TodoViewModel vm) => MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('pt'),
+        home: TodoScreen(viewModel: vm),
+      );
+
+  testWidgets(
+      'body tap and alarm Open open exact task A even with duplicate title, wrong tab, and active filter; edit updates only A',
+      (tester) async {
+    final taskA = _task(
+      'task-a',
+      text: 'Enviar orçamento',
+      due: '2026-12-01 15:00',
+      dueDate: '2026-12-01',
+      dueTime: '15:00',
+      priority: TodoPriority.normal,
+    );
+    final taskB = _task(
+      'task-b',
+      text: 'Enviar orçamento',
+      due: '2026-11-30 10:00',
+      dueDate: '2026-11-30',
+      dueTime: '10:00',
+      priority: TodoPriority.high,
+    );
+    final router = _FakeFlowRouter([taskB, taskA]);
+    final vm = TodoViewModel(
+      router: router,
+      activeAssistantService: assistantService(),
+      now: () => fixedNow,
+      autoSyncOnLoad: false,
+    )
+      ..selectSection(TodoListSection.completed)
+      ..setPriorityFilter(TodoPriority.high);
+
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(payload: 'aa:task:task-a')!,
+    );
+
+    await tester.pumpWidget(buildApp(vm));
+    await tester.pumpAndSettle();
+
+    // Editor opened for task A (15:00), not task B (10:00).
+    expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
+    expect(find.text('15:00'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('todo_text')),
+      'Enviar orçamento revisado',
+    );
+    await tester.tap(find.byKey(const ValueKey('todo_dialog_save')));
+    await tester.pumpAndSettle();
+
+    expect(router.editedIds, ['task-a']);
+    expect(router.stored.firstWhere((i) => i.id == 'task-a').text,
+        'Enviar orçamento revisado');
+    expect(router.stored.firstWhere((i) => i.id == 'task-b').text,
+        'Enviar orçamento');
+
+    // Now simulate alarm "Abrir" action for task-b while screen is already open.
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(
+        payload: 'todoAlarm:task-b',
+        actionId: 'open',
+      )!,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
+    expect(find.text('10:00'), findsOneWidget);
+
+    // Cancelling edit does not write anything.
+    await tester.enterText(
+      find.byKey(const ValueKey('todo_text')),
+      'Alteração cancelada',
+    );
+    await tester.tap(find.byKey(const ValueKey('todo_dialog_cancel')));
+    await tester.pumpAndSettle();
+
+    expect(router.editedIds, ['task-a']);
+    expect(router.stored.firstWhere((i) => i.id == 'task-b').text,
+        'Enviar orçamento');
+  });
+
+  testWidgets(
+      'Editar action opens exact task and avoids stacking duplicate editor when route already open',
+      (tester) async {
+    final taskA = _task('task-a', text: 'Revisar contrato');
+    final router = _FakeFlowRouter([taskA]);
+    final vm = TodoViewModel(
+      router: router,
+      activeAssistantService: assistantService(),
+      now: () => fixedNow,
+      autoSyncOnLoad: false,
+    );
+
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(
+        payload: 'aa:task:task-a',
+        actionId: 'edit',
+      )!,
+    );
+
+    await tester.pumpWidget(buildApp(vm));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
+
+    // Triggering a second notification for the same already-open task does not stack a second editor.
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(payload: 'todoAlarm:task-a')!,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('todo_dialog_cancel')));
+    await tester.pumpAndSettle();
+
+    // Closing once returns directly to the Todo list (only one editor was pushed).
+    expect(find.byKey(const ValueKey('todo_text')), findsNothing);
+    expect(find.text('Revisar contrato'), findsOneWidget);
+  });
+
+  testWidgets(
+      'complete action from individual notice completes recurring task once and generates next occurrence',
+      (tester) async {
+    final recurring = _task(
+      'rec-1',
+      text: 'Tomar vitamina',
+      recurrence: TodoRecurrence.daily(),
+    );
+    final router = _FakeFlowRouter([recurring]);
+    final vm = TodoViewModel(
+      router: router,
+      activeAssistantService: assistantService(),
+      now: () => fixedNow,
+      autoSyncOnLoad: false,
+    );
+
+    await tester.pumpWidget(buildApp(vm));
+    await tester.pumpAndSettle();
+
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(
+        payload: 'aa:task:rec-1',
+        actionId: 'complete',
+      )!,
+    );
+    await tester.pumpAndSettle();
+
+    expect(router.doneCalls, [(id: 'rec-1', done: true)]);
+    expect(router.stored.where((i) => i.id == 'rec-1').single.done, isTrue);
+    expect(router.stored.where((i) => i.id == 'rec-1-next'), hasLength(1));
+
+    // Repeated complete tap does not write again or create a 2nd successor.
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(
+        payload: 'aa:task:rec-1',
+        actionId: 'complete',
+      )!,
+    );
+    await tester.pumpAndSettle();
+
+    expect(router.doneCalls, hasLength(1));
+    expect(router.stored.where((i) => !i.done), hasLength(1));
+  });
+
+  testWidgets(
+      'deleted before tap, already completed, and load failure never break or substitute another task',
+      (tester) async {
+    final other = _task('other', text: 'Outra tarefa');
+    final deleted = _task(
+      'gone',
+      text: 'Apagada',
+      deletedAt: '2026-12-01T11:00:00Z',
+    );
+    final done = _task('done', text: 'Já concluída', done: true);
+    final router = _FakeFlowRouter([other, deleted, done]);
+    final vm = TodoViewModel(
+      router: router,
+      activeAssistantService: assistantService(),
+      now: () => fixedNow,
+      autoSyncOnLoad: false,
+    );
+
+    await tester.pumpWidget(buildApp(vm));
+    await tester.pumpAndSettle();
+
+    // Deleted task tap: shows message, never opens "Outra tarefa".
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(payload: 'aa:task:gone')!,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('todo_text')), findsNothing);
+    expect(
+      find.text(UserStorage.l10n.todoNotificationUnavailable),
+      findsOneWidget,
+    );
+
+    // Already completed task tap: shows clear state message, writes nothing.
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(payload: 'todoAlarm:done')!,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('todo_text')), findsNothing);
+    expect(
+      find.text(UserStorage.l10n.todoNotificationAlreadyCompleted),
+      findsOneWidget,
+    );
+    expect(router.doneCalls, isEmpty);
+
+    // Load failure: shows retry state instead of claiming task is deleted.
+    router.failLoad = true;
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(payload: 'todoAlarm:remote-only')!,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('todo_text')), findsNothing);
+    expect(find.byKey(const ValueKey('todo_error')), findsOneWidget);
+  });
+
+  testWidgets(
+      'briefing notice opens ActiveAssistantSheet without completing and tapping a task inside opens its editor',
+      (tester) async {
+    final overdue = _task(
+      'late-1',
+      text: 'Pagar boleto',
+      due: '2026-11-30 14:00',
+      dueDate: '2026-11-30',
+      dueTime: '14:00',
+    );
+    final router = _FakeFlowRouter([overdue]);
+    final vm = TodoViewModel(
+      router: router,
+      activeAssistantService: assistantService(),
+      now: () => fixedNow,
+      autoSyncOnLoad: false,
+    );
+
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(
+        payload: 'aa:briefing:2026-12-01:morning',
+      )!,
+    );
+
+    await tester.pumpWidget(buildApp(vm));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('active_assistant_focus_briefing')),
+      findsOneWidget,
+    );
+    expect(router.doneCalls, isEmpty);
+
+    await tester.tap(
+      find.byKey(const ValueKey('active_assistant_briefing_task_late-1')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
+    expect(find.text('14:00'), findsOneWidget);
+  });
+}
