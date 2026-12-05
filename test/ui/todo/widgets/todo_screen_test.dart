@@ -45,6 +45,7 @@ class _FakeRouter implements MemexRouter {
   TodoAlarmStatus? requestedAlarmStatus;
   String? damagedLegacyFileName;
   bool failLoad = false;
+  bool failDone = false;
   var _next = 0;
 
   @override
@@ -169,6 +170,9 @@ class _FakeRouter implements MemexRouter {
     required String id,
     required bool done,
   }) async {
+    if (failDone) {
+      return Error<void>(StateError('synthetic Todo done failure'));
+    }
     if (done) doneWrites++;
     for (var index = 0; index < _stored.length; index++) {
       final item = _stored[index];
@@ -432,8 +436,11 @@ void main() {
     final router = await pump(tester, []);
     await tester.tap(find.byKey(const ValueKey('todo_add')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('todo_text')), 'Ligar');
-    await tester.tap(find.byKey(const ValueKey('todo_dialog_save')));
+    await tester.enterText(
+      find.byKey(const ValueKey('todo_quick_title')),
+      'Ligar',
+    );
+    await tester.tap(find.byKey(const ValueKey('todo_quick_save')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('todo_undated_header')), findsOneWidget);
@@ -447,8 +454,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('todo_add')));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.byKey(const ValueKey('todo_text')), 'Pagar o seguro');
-    await tester.tap(find.byKey(const ValueKey('todo_dialog_save')));
+      find.byKey(const ValueKey('todo_quick_title')),
+      'Pagar o seguro',
+    );
+    await tester.tap(find.byKey(const ValueKey('todo_quick_save')));
     await tester.pumpAndSettle();
     expect(find.text('Pagar o seguro'), findsOneWidget);
 
@@ -482,17 +491,33 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('todo_add')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('todo_text')), 'Preparar');
-    await tester.tap(find.byKey(const ValueKey('todo_priority_editor')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(UserStorage.l10n.todoPriorityUrgent).last);
-    await tester.pumpAndSettle();
     final dialogScroll = find
         .descendant(
           of: find.byKey(const ValueKey('todo_editor_scroll')),
           matching: find.byType(Scrollable),
         )
         .first;
+    final advancedToggle = find.byKey(const ValueKey('todo_advanced_toggle'));
+    await tester.scrollUntilVisible(
+      advancedToggle,
+      120,
+      scrollable: dialogScroll,
+    );
+    await tester.tap(advancedToggle);
+    await tester.pumpAndSettle();
+    final priorityEditor = find.byKey(const ValueKey('todo_priority_editor'));
+    await tester.scrollUntilVisible(
+      priorityEditor,
+      120,
+      scrollable: dialogScroll,
+    );
+    await tester.tap(priorityEditor);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(UserStorage.l10n.todoPriorityUrgent).last);
+    await tester.pumpAndSettle();
     final subtaskField = find.byKey(const ValueKey('todo_subtask_new'));
     await tester.scrollUntilVisible(subtaskField, 120,
         scrollable: dialogScroll);
@@ -518,9 +543,9 @@ void main() {
     final router = await pump(tester, []);
     await tester.tap(find.byKey(const ValueKey('todo_add')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('todo_dialog_save')));
+    await tester.tap(find.byKey(const ValueKey('todo_quick_save')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
+    expect(find.byKey(const ValueKey('todo_quick_title')), findsOneWidget);
     expect(router.items, isEmpty);
   });
 
@@ -537,15 +562,17 @@ void main() {
       now: DateTime.now(),
     );
     final additionalWeekday = today.weekday == DateTime.monday ? 2 : 1;
+
+    await tester.tap(find.byKey(const ValueKey('todo_add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
+    await tester.pumpAndSettle();
     final dialogScroll = find
         .descendant(
           of: find.byKey(const ValueKey('todo_editor_scroll')),
           matching: find.byType(Scrollable),
         )
         .first;
-
-    await tester.tap(find.byKey(const ValueKey('todo_add')));
-    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('todo_text')),
       'Revisar relatório',
@@ -600,6 +627,8 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('todo_add')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('todo_date_row')));
     await tester.pumpAndSettle();
@@ -642,9 +671,19 @@ void main() {
     await pump(tester, [], viewport: const Size(320, 720));
     await tester.tap(find.byKey(const ValueKey('todo_add')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
+    await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('todo_time_row')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('todo_repeat_row')));
+    final dialogScroll = find
+        .descendant(
+          of: find.byKey(const ValueKey('todo_editor_scroll')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final repeatRow = find.byKey(const ValueKey('todo_repeat_row'));
+    await tester.scrollUntilVisible(repeatRow, 100, scrollable: dialogScroll);
+    await tester.tap(repeatRow);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('todo_repeat_monthly')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -1634,12 +1673,17 @@ void main() {
       expect(find.text('Hoje tarefa'), findsOneWidget);
     });
 
-    testWidgets('the + button opens the editor and has a labelled semantics',
+    testWidgets('the + button opens quick capture and Mais opções opens editor',
         (tester) async {
       await pump(tester, []);
       expect(find.bySemanticsLabel(UserStorage.l10n.todoAdd), findsWidgets);
 
       await tester.tap(find.byKey(const ValueKey('todo_add')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('todo_quick_title')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
@@ -1648,6 +1692,8 @@ void main() {
     testWidgets('the task text is a larger multi-line field', (tester) async {
       await pump(tester, []);
       await tester.tap(find.byKey(const ValueKey('todo_add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
       await tester.pumpAndSettle();
 
       final field = tester.widget<TextField>(
@@ -1695,6 +1741,8 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('todo_add')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('todo_text')), 'Recibo');
 
       await tester.tap(find.byKey(const ValueKey('todo_photo_gallery')));
@@ -1731,6 +1779,8 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('todo_add')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('todo_text')), 'Nota');
       await tester.tap(find.byKey(const ValueKey('todo_photo_gallery')));
       await tester.pump(const Duration(milliseconds: 400));
@@ -1748,6 +1798,8 @@ void main() {
     testWidgets('a cancelled pick adds no photo', (tester) async {
       await pump(tester, [], pickPhoto: (_) async => null);
       await tester.tap(find.byKey(const ValueKey('todo_add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('todo_photo_camera')));
@@ -1790,6 +1842,8 @@ void main() {
     ) async {
       final router = await pump(tester, []);
       await tester.tap(find.byKey(const ValueKey('todo_add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('todo_dialog_save')));
       await tester.pumpAndSettle();
@@ -1916,6 +1970,8 @@ void main() {
       final router = await pump(tester, []);
       await tester.tap(find.byKey(const ValueKey('todo_add')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('todo_text')),
         'Revisar relatório',
@@ -1940,6 +1996,8 @@ void main() {
         (tester) async {
       final router = await pump(tester, []);
       await tester.tap(find.byKey(const ValueKey('todo_add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('todo_text')),
@@ -2013,6 +2071,8 @@ void main() {
       final router = await pump(tester, []);
       await tester.tap(find.byKey(const ValueKey('todo_add')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('todo_text')),
         'Não salvar',
@@ -2049,6 +2109,8 @@ void main() {
       expect(find.byKey(const ValueKey('todo_status_date_t1')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('todo_add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
       await tester.pumpAndSettle();
       expect(find.text(UserStorage.l10n.todoNewTask), findsOneWidget);
       expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
@@ -2193,6 +2255,9 @@ void main() {
 
       await tester.tap(button);
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_quick_title')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
     });
 
@@ -2283,9 +2348,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('todo_add')));
       await tester.pumpAndSettle();
       await tester.enterText(
-          find.byKey(const ValueKey('todo_text')), 'Nova tarefa');
-      await tester.tap(find.byKey(const ValueKey('todo_dialog_save')));
-      // The editor closes first (about 200 ms); the card then starts growing.
+          find.byKey(const ValueKey('todo_quick_title')), 'Nova tarefa');
+      await tester.tap(find.byKey(const ValueKey('todo_quick_save')));
+      // The quick sheet closes first; the card then starts growing.
       await tester.pump(const Duration(milliseconds: 400));
 
       final id = router.items.firstWhere((i) => i.text == 'Nova tarefa').id;
@@ -2543,5 +2608,611 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ReminderDiagnosisPage), findsOneWidget);
     });
+
+    testWidgets(
+        'shared detail completes task via CompleteTodoTask from list and search, and reopens completed tasks',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      final l10n = UserStorage.l10n;
+      final router = await pump(tester, [
+        _item('t1', 'Revisar contrato', due: '2026-11-13'),
+        _item('t2', 'Pagar boleto', due: '2026-11-13'),
+      ]);
+
+      // 1) Complete from list detail
+      await tester.tap(find.byKey(const ValueKey('todo_t1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
+      expect(find.text(l10n.todoDetailCompleteAction), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('todo_detail_complete')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_text')), findsNothing);
+      expect(router.doneWrites, 1);
+      expect(router.items.singleWhere((i) => i.id == 't1').done, isTrue);
+
+      // 2) Reopen completed task from Todas -> Concluídas
+      await tester.tap(find.widgetWithText(Tab, l10n.todoTabAll));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('todo_filter_status_completed')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_t1')));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.todoDetailReopenAction), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('todo_detail_complete')));
+      await tester.pumpAndSettle();
+      expect(router.items.singleWhere((i) => i.id == 't1').done, isFalse);
+
+      // 3) Complete from Global Search detail
+      await tester.tap(find.byKey(const ValueKey('todo_open_search')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('todo_search')),
+        'boleto',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pagar boleto'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
+
+      // Write failure stays open and does not complete
+      router.failDone = true;
+      await tester.tap(find.byKey(const ValueKey('todo_detail_complete')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
+      expect(router.items.singleWhere((i) => i.id == 't2').done, isFalse);
+
+      router.failDone = false;
+      await tester.tap(find.byKey(const ValueKey('todo_detail_complete')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('todo_text')), findsNothing);
+      expect(router.doneWrites, 2);
+      expect(router.items.singleWhere((i) => i.id == 't2').done, isTrue);
+    });
+
+    testWidgets(
+        'Hoje tab exposes overdueCount via Semantics and clears when resolved',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      final l10n = UserStorage.l10n;
+      await pump(tester, [
+        _item('late-1', 'Atrasada 1', due: '2026-11-11'),
+        _item('late-2', 'Atrasada 2', due: '2026-11-12'),
+        _item('today-1', 'Hoje 1', due: '2026-11-13'),
+      ]);
+
+      expect(
+        tester
+            .getSemantics(find.widgetWithText(Tab, l10n.todoTabToday))
+            .getSemanticsData()
+            .label,
+        contains(l10n.todoTodayTabOverdueSemantics(2)),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('todo_done_late-1')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .getSemantics(find.widgetWithText(Tab, l10n.todoTabToday))
+            .getSemanticsData()
+            .label,
+        contains(l10n.todoTodayTabOverdueSemantics(1)),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('todo_done_late-2')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .getSemantics(find.widgetWithText(Tab, l10n.todoTabToday))
+            .getSemanticsData()
+            .label,
+        isNot(contains('atrasada')),
+      );
+    });
+  });
+
+  group('etapa 3: captura rápida, editor separado e assistente', () {
+    testWidgets(
+        'quick capture focuses title, saves with title only across tabs without hidden schedule',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      final l10n = UserStorage.l10n;
+      final router = await pump(tester, []);
+
+      // Switch to Próximas tab before adding: tab must NOT inject hidden date/time.
+      await tester.tap(find.widgetWithText(Tab, l10n.todoTabUpcoming));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('todo_add')));
+      await tester.pumpAndSettle();
+
+      final titleFinder = find.byKey(const ValueKey('todo_quick_title'));
+      expect(titleFinder, findsOneWidget);
+      expect(tester.widget<TextField>(titleFinder).autofocus, isTrue);
+
+      await tester.enterText(titleFinder, 'Comprar café');
+      await tester.tap(find.byKey(const ValueKey('todo_quick_save')));
+      await tester.pumpAndSettle();
+
+      final created = router.items.single;
+      expect(created.text, 'Comprar café');
+      expect(created.due, reportDueUnknown);
+      expect(created.dueDate, isNull);
+      expect(created.dueTime, isNull);
+      expect(created.priority, TodoPriority.normal);
+    });
+
+    testWidgets(
+        'quick capture optional chips and removable date suggestion never silently alter date or text, and fit 320dp at 2x scale',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      final l10n = UserStorage.l10n;
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final router = await pump(
+        tester,
+        [],
+        viewport: const Size(320, 720),
+      );
+
+      // 1) Typing a date word shows removable suggestion without setting due silently
+      await tester.tap(find.byKey(const ValueKey('todo_add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('todo_quick_title')),
+        'relatório de amanhã da diretoria',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('todo_quick_date_suggestion')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      // Saving directly keeps the full text and leaves due undated
+      final saveFinder = find.byKey(const ValueKey('todo_quick_save'));
+      await tester.ensureVisible(saveFinder);
+      await tester.tap(saveFinder);
+      await tester.pumpAndSettle();
+      expect(router.items.single.text, 'relatório de amanhã da diretoria');
+      expect(router.items.single.dueDate, isNull);
+      expect(router.items.single.dueTime, isNull);
+
+      // 2) Dismissing suggestion hides pill without changing text; applying suggestion sets Amanhã visibly
+      await tester.tap(find.byKey(const ValueKey('todo_add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('todo_quick_title')),
+        'relatório de amanhã da diretoria',
+      );
+      await tester.pumpAndSettle();
+      final dismissFinder =
+          find.byKey(const ValueKey('todo_quick_date_suggestion_dismiss'));
+      await tester.ensureVisible(dismissFinder);
+      await tester.tap(dismissFinder);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('todo_quick_date_suggestion')),
+        findsNothing,
+      );
+
+      // Selecting Hoje and Prioridade Alta saves with date only (no time/alarm)
+      final todayChip = find.byKey(const ValueKey('todo_quick_chip_today'));
+      await tester.ensureVisible(todayChip);
+      await tester.tap(todayChip);
+      await tester.pumpAndSettle();
+      final priorityChip =
+          find.byKey(const ValueKey('todo_quick_chip_priority'));
+      await tester.ensureVisible(priorityChip);
+      await tester.tap(priorityChip);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.todoPriorityHigh).last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(saveFinder);
+      await tester.tap(saveFinder);
+      await tester.pumpAndSettle();
+
+      final second = router.items.last;
+      expect(second.text, 'relatório de amanhã da diretoria');
+      expect(second.dueDate, isNotNull);
+      expect(second.dueTime, isNull);
+      expect(second.priority, TodoPriority.high);
+
+      // 3) Applying suggestion selects Amanhã while keeping full title intact
+      await tester.tap(find.byKey(const ValueKey('todo_add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('todo_quick_title')),
+        'relatório de amanhã da diretoria',
+      );
+      await tester.pumpAndSettle();
+      final applyFinder =
+          find.byKey(const ValueKey('todo_quick_date_suggestion_apply'));
+      await tester.ensureVisible(applyFinder);
+      await tester.tap(applyFinder);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ChoiceChip>(
+              find.byKey(const ValueKey('todo_quick_chip_tomorrow')),
+            )
+            .selected,
+        isTrue,
+      );
+      await tester.ensureVisible(saveFinder);
+      await tester.tap(saveFinder);
+      await tester.pumpAndSettle();
+
+      final third = router.items.last;
+      expect(third.text, 'relatório de amanhã da diretoria');
+      expect(third.dueDate, isNotNull);
+      expect(third.dueTime, isNull);
+    });
+
+    testWidgets(
+        'Mais opções carries draft to full editor and creates recurring task with subtask, attachment, and occurrence clarity',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      final router = await pump(
+        tester,
+        [],
+        pickPhoto: (_) async => '/fotos/comprovante.jpg',
+      );
+
+      await tester.tap(find.byKey(const ValueKey('todo_add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('todo_quick_title')),
+        'Enviar prestação de contas',
+      );
+      await tester.tap(find.byKey(const ValueKey('todo_quick_chip_today')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
+      await tester.pumpAndSettle();
+
+      // Draft text and date were carried over to the full editor
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('todo_text')))
+            .controller!
+            .text,
+        'Enviar prestação de contas',
+      );
+      expect(find.byKey(const ValueKey('todo_clear_date')), findsOneWidget);
+
+      // Cancelling editor writes nothing
+      await tester.tap(find.byKey(const ValueKey('todo_dialog_cancel')));
+      await tester.pumpAndSettle();
+      expect(router.items, isEmpty);
+
+      // Re-open via Mais opções and create recurring task with subtask + photo
+      await tester.tap(find.byKey(const ValueKey('todo_add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('todo_quick_title')),
+        'Enviar prestação de contas',
+      );
+      await tester.tap(find.byKey(const ValueKey('todo_quick_chip_today')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('todo_quick_more_options')));
+      await tester.pumpAndSettle();
+
+      final dialogScroll = find
+          .descendant(
+            of: find.byKey(const ValueKey('todo_editor_scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+
+      // Pick time + daily recurrence -> occurrence note is shown in Reminder section
+      await tester.tap(find.byKey(const ValueKey('todo_time_row')));
+      await tester.pumpAndSettle();
+      final timeShortcut = find.byKey(const ValueKey('todo_time_shortcut_0'));
+      await tester.scrollUntilVisible(
+        timeShortcut,
+        100,
+        scrollable: dialogScroll,
+      );
+      await tester.tap(timeShortcut);
+      await tester.pumpAndSettle();
+
+      final repeatRow = find.byKey(const ValueKey('todo_repeat_row'));
+      await tester.scrollUntilVisible(repeatRow, 100, scrollable: dialogScroll);
+      await tester.tap(repeatRow);
+      await tester.pumpAndSettle();
+      final daily = find.byKey(const ValueKey('todo_repeat_daily'));
+      await tester.scrollUntilVisible(daily, 100, scrollable: dialogScroll);
+      await tester.tap(daily);
+      await tester.pumpAndSettle();
+
+      final occurrenceNote = find.byKey(
+        const ValueKey('todo_alert_occurrence_note'),
+      );
+      await tester.scrollUntilVisible(
+        occurrenceNote,
+        -100,
+        scrollable: dialogScroll,
+      );
+      expect(occurrenceNote, findsOneWidget);
+
+      // Expand Advanced options and add subtask
+      final advToggle = find.byKey(const ValueKey('todo_advanced_toggle'));
+      await tester.scrollUntilVisible(advToggle, 120, scrollable: dialogScroll);
+      await tester.tap(advToggle);
+      await tester.pumpAndSettle();
+      final subtaskField = find.byKey(const ValueKey('todo_subtask_new'));
+      await tester.scrollUntilVisible(
+        subtaskField,
+        120,
+        scrollable: dialogScroll,
+      );
+      await tester.enterText(subtaskField, 'Anexar recibos');
+      await tester.tap(find.byKey(const ValueKey('todo_subtask_add')));
+      await tester.pumpAndSettle();
+
+      // Attach photo right before saving (LocalImage stays in loading state in tests)
+      final photoGallery = find.byKey(const ValueKey('todo_photo_gallery'));
+      await tester.scrollUntilVisible(
+        photoGallery,
+        -120,
+        scrollable: dialogScroll,
+      );
+      await tester.tap(photoGallery);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const ValueKey('todo_photo_0')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('todo_dialog_save')));
+      await tester.pumpAndSettle();
+
+      final saved = router.items.single;
+      expect(saved.text, 'Enviar prestação de contas');
+      expect(saved.dueTime, isNotNull);
+      expect(saved.recurrence?.frequency, TodoRepeatFrequency.daily);
+      expect(saved.subtasks.map((s) => s.text), ['Anexar recibos']);
+      expect(saved.attachments, ['fs://comprovante.jpg']);
+    });
+  });
+
+  group('global priority filter across Hoje, Próximas, Todas, and search', () {
+    testWidgets(
+      'priority filter applies across all tabs and search, shows active bar everywhere, and clears back to all tasks',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'language': 'pt'});
+        await UserStorage.initL10n();
+        final l10n = UserStorage.l10n;
+
+        await pump(tester, [
+          _item('late-norm', 'Atrasada normal', due: '2026-11-12'),
+          _item('late-urg', 'Atrasada urgente', due: '2026-11-12')
+              .copyWith(priority: TodoPriority.urgent),
+          _item('today-high', 'Reunião hoje alta', due: '2026-11-13 16:00')
+              .copyWith(priority: TodoPriority.high),
+          _item('today-urg', 'Entrega hoje urgente', due: '2026-11-13')
+              .copyWith(priority: TodoPriority.urgent),
+          _item('undated-low', 'Ideia sem data baixa')
+              .copyWith(priority: TodoPriority.low),
+          _item('undated-urg', 'Ideia sem data urgente')
+              .copyWith(priority: TodoPriority.urgent),
+          _item('up-norm', 'Viagem futura normal', due: '2026-11-15'),
+          _item('up-urg', 'Viagem futura urgente', due: '2026-11-16')
+              .copyWith(priority: TodoPriority.urgent),
+          _item('done-norm', 'Arquivo urgente concluído', done: true),
+        ]);
+
+        // Unfiltered Hoje semantics shows total overdue count without "no total".
+        expect(
+          tester
+              .getSemantics(find.widgetWithText(Tab, l10n.todoTabToday))
+              .getSemanticsData()
+              .label,
+          contains(l10n.todoTodayTabOverdueSemantics(2)),
+        );
+
+        // Select Urgent from the header button directly on Hoje.
+        await tester.tap(find.byKey(const ValueKey('todo_priority_filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.todoPriorityUrgent).last);
+        await tester.pumpAndSettle();
+
+        // Active filter bar is visible in Hoje and only Urgent tasks appear.
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('${l10n.todoPriorityLabel}: ${l10n.todoPriorityUrgent}'),
+          findsOneWidget,
+        );
+        expect(find.text('Atrasada urgente'), findsOneWidget);
+        expect(find.text('Entrega hoje urgente'), findsOneWidget);
+        expect(find.text('Ideia sem data urgente'), findsOneWidget);
+        expect(find.text('Atrasada normal'), findsNothing);
+        expect(find.text('Reunião hoje alta'), findsNothing);
+        expect(find.text('Ideia sem data baixa'), findsNothing);
+
+        // Filtered Hoje tab semantics clarifies the overdue count is total across priorities.
+        expect(
+          tester
+              .getSemantics(find.widgetWithText(Tab, l10n.todoTabToday))
+              .getSemanticsData()
+              .label,
+          contains(l10n.todoTodayTabOverdueTotalSemantics(2)),
+        );
+
+        // Switch to Próximas: active filter bar remains visible and filters date groups.
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabUpcoming));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsOneWidget,
+        );
+        expect(find.text('Viagem futura urgente'), findsOneWidget);
+        expect(find.text('Viagem futura normal'), findsNothing);
+
+        // Switch to Todas: active filter bar remains visible and filters sections.
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabAll));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsOneWidget,
+        );
+        expect(find.text('Atrasada urgente'), findsOneWidget);
+        expect(find.text('Viagem futura urgente'), findsOneWidget);
+        expect(find.text('Atrasada normal'), findsNothing);
+        expect(find.text('Viagem futura normal'), findsNothing);
+
+        // Global search shares the exact same priority filter.
+        await tester.tap(find.byKey(const ValueKey('todo_open_search')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_search_active_filter_bar')),
+          findsOneWidget,
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('todo_search')),
+          'urgente',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Atrasada urgente'), findsOneWidget);
+        expect(find.text('Arquivo urgente concluído'), findsNothing);
+
+        // Changing priority inside search updates the shared ViewModel filter.
+        await tester.tap(
+          find.byKey(const ValueKey('todo_search_priority_filter')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.todoPriorityHigh).last);
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        // Back on Todas, the High filter is active; clear it from Hoje.
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabToday));
+        await tester.pumpAndSettle();
+        expect(find.text('Reunião hoje alta'), findsOneWidget);
+        expect(find.text('Atrasada urgente'), findsNothing);
+
+        await tester.tap(
+          find.byKey(const ValueKey('todo_clear_priority_filter')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsNothing,
+        );
+        expect(find.text('Atrasada normal'), findsOneWidget);
+        expect(find.text('Atrasada urgente'), findsOneWidget);
+        expect(find.text('Reunião hoje alta'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabUpcoming));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsNothing,
+        );
+        expect(find.text('Viagem futura normal'), findsOneWidget);
+        expect(find.text('Viagem futura urgente'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'empty states in Hoje, Próximas, and global search explain active priority filter and offer clear action',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'language': 'pt'});
+        await UserStorage.initL10n();
+        final l10n = UserStorage.l10n;
+
+        await pump(tester, [
+          _item('today-norm', 'Revisar contrato', due: '2026-11-13'),
+          _item('up-low', 'Enviar relatório', due: '2026-11-15')
+              .copyWith(priority: TodoPriority.low),
+        ]);
+
+        // Turn on Urgent filter (no Urgent tasks exist).
+        await tester.tap(find.byKey(const ValueKey('todo_priority_filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.todoPriorityUrgent).last);
+        await tester.pumpAndSettle();
+
+        final expectedFilterText =
+            '${l10n.todoPriorityLabel}: ${l10n.todoPriorityUrgent}';
+
+        // Hoje empty state mentions filter and offers Clear.
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.todoFilterEmptyDetail(expectedFilterText)),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('todo_empty_clear_filter')),
+          findsOneWidget,
+        );
+
+        // Próximas empty state mentions filter and offers Clear.
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabUpcoming));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.todoFilterEmptyDetail(expectedFilterText)),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('todo_empty_clear_filter')),
+          findsOneWidget,
+        );
+
+        // Search empty state mentions filter and clearing restores match.
+        await tester.tap(find.byKey(const ValueKey('todo_open_search')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('todo_search')),
+          'contrato',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(l10n.todoFilterEmptyDetail(expectedFilterText)),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('todo_search_empty_clear_filter')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Revisar contrato'), findsOneWidget);
+
+        // Re-apply Urgent inside search, return to Próximas, and clear via empty-state button.
+        await tester.tap(
+          find.byKey(const ValueKey('todo_search_priority_filter')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.todoPriorityUrgent).last);
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('todo_empty_clear_filter')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsNothing,
+        );
+        expect(find.text('Enviar relatório'), findsOneWidget);
+      },
+    );
   });
 }

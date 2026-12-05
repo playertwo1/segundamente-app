@@ -195,7 +195,7 @@ class TodoViewModel extends ChangeNotifier {
 
   List<TodoItem> get items => itemsFor(section);
 
-  /// Open count of overdue tasks.
+  /// Open count of all overdue tasks across priorities.
   int get overdueCount => [
         for (final item in _all)
           if (!_showsAsDone(item) &&
@@ -206,6 +206,8 @@ class TodoViewModel extends ChangeNotifier {
   /// True when at least one task carries a report/note origin.
   bool get hasOriginSourceItems =>
       _all.any((item) => !item.isTombstoned && item.source != null);
+
+  bool get hasActivePriorityFilter => priorityFilter != null;
 
   bool get hasActiveAllFilters =>
       allStatusFilter != TodoAllStatusFilter.all ||
@@ -227,6 +229,9 @@ class TodoViewModel extends ChangeNotifier {
   /// True for a task that appeared in the last reload, after the first load.
   bool isEntering(String id) => _entering.contains(id);
 
+  bool _matchesPriorityFilter(TodoItem item) =>
+      priorityFilter == null || item.priority == priorityFilter;
+
   List<TodoItem> itemsFor(TodoListSection section) {
     final applyAllFilters = section == TodoListSection.all;
     final items = [
@@ -236,7 +241,9 @@ class TodoViewModel extends ChangeNotifier {
                     ? _showsAsDone(item)
                     : !_showsAsDone(item) &&
                         _belongsToSection(item, section))) &&
-            (!applyAllFilters || _matchesAllFilters(item)))
+            (applyAllFilters
+                ? _matchesAllFilters(item)
+                : _matchesPriorityFilter(item)))
           item,
     ];
     return _sortForSection(
@@ -246,7 +253,7 @@ class TodoViewModel extends ChangeNotifier {
   }
 
   bool _matchesAllFilters(TodoItem item) {
-    if (priorityFilter != null && item.priority != priorityFilter) {
+    if (!_matchesPriorityFilter(item)) {
       return false;
     }
     switch (originFilter) {
@@ -280,7 +287,7 @@ class TodoViewModel extends ChangeNotifier {
     final untimed = <TodoItem>[];
     final undated = <TodoItem>[];
     for (final item in _all) {
-      if (_showsAsDone(item)) continue;
+      if (_showsAsDone(item) || !_matchesPriorityFilter(item)) continue;
       switch (placementStateFor(item)) {
         case TodoTaskState.overdue:
           overdue.add(item);
@@ -336,7 +343,8 @@ class TodoViewModel extends ChangeNotifier {
       for (final item in _all)
         if (!_showsAsDone(item) &&
             placementStateFor(item) == TodoTaskState.upcoming &&
-            item.dueDate != null)
+            item.dueDate != null &&
+            _matchesPriorityFilter(item))
           item,
     ], null);
     if (upcomingItems.isEmpty) return const [];
@@ -427,13 +435,11 @@ class TodoViewModel extends ChangeNotifier {
     };
   }
 
-  /// Searches across all open and completed tasks. Main list filters do not
-  /// restrict global search unless an explicit [priority] filter is supplied
-  /// inside the search UI itself.
-  List<TodoItem> searchResults(String query, {TodoPriority? priority}) =>
-      _sortForSection([
+  /// Searches across all open and completed tasks, respecting [priorityFilter].
+  /// Status and origin filters from the All tab do not restrict global search.
+  List<TodoItem> searchResults(String query) => _sortForSection([
         for (final item in searchTodos(_all, query))
-          if (priority == null || item.priority == priority) item,
+          if (_matchesPriorityFilter(item)) item,
       ], null);
 
   List<TodoItem> get undatedTodayItems => [
@@ -925,6 +931,18 @@ class TodoViewModel extends ChangeNotifier {
     }
     await _change(_router.setTodoDone(id: item.id, done: false));
   }
+
+  /// Explicitly completes [item] from the shared task detail/editor using
+  /// [CompleteTodoTask] and reloads the list.
+  Future<CompleteTodoResult> completeFromDetail(TodoItem item) async {
+    final result = await _completeTodoTask.markDone(item);
+    await _applyCompleteResult(result);
+    return result;
+  }
+
+  /// Reopens a completed [item] from the shared task detail/editor.
+  Future<bool> reopenFromDetail(TodoItem item) =>
+      _change(_router.setTodoDone(id: item.id, done: false));
 
   /// Completes [item] from its card. The write happens at once; the card keeps
   /// its section for [exitDuration] so its animation can finish. A second call

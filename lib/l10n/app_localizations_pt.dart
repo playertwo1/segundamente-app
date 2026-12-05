@@ -3694,12 +3694,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get todoEmptyUpcoming => 'Nenhuma tarefa próxima.';
 
   @override
-  String get todoEmptyOverdue => 'Nenhuma tarefa atrasada.';
-
-  @override
-  String get todoEmptyCompleted => 'Nenhuma tarefa concluída.';
-
-  @override
   String get todoLoadFailed => 'Não foi possível carregar as tarefas.';
 
   @override
@@ -5640,9 +5634,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get todoMoreMenuTooltip => 'Mais opções';
 
   @override
-  String get todoFilterStatusLabel => 'Situação';
-
-  @override
   String get todoFilterOriginLabel => 'Origem';
 
   @override
@@ -5664,4 +5655,117 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get todoSourceOriginLabel => 'Origem';
+
+  @override
+  String todoTodayTabOverdueSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hoje, $count tarefas atrasadas',
+      one: 'Hoje, $count tarefa atrasada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoTodayTabOverdueTotalSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hoje, $count tarefas atrasadas no total',
+      one: 'Hoje, $count tarefa atrasada no total',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoSectionHeaderWithCount(String title, int count) {
+    return '$title · $count';
+  }
+
+  @override
+  String todoSectionCountSuffix(int count) {
+    return ' · $count';
+  }
+
+  @override
+  String todoUpcomingTomorrowHeader(String tomorrow, String date) {
+    return '$tomorrow · $date';
+  }
+
+  @override
+  String get todoInlineSeparator => ' · ';
+
+  @override
+  String get todoDetailCompleteAction => 'Concluir';
+
+  @override
+  String get todoDetailReopenAction => 'Reabrir';
+
+  @override
+  String get todoDetailReopenFailed => 'Não foi possível reabrir a tarefa.';
+
+  @override
+  String get activeAssistantRescheduleTitle => 'Mover prazo para hoje?';
+
+  @override
+  String get activeAssistantRescheduleFromLabel => 'De';
+
+  @override
+  String get activeAssistantRescheduleToLabel => 'Para';
+
+  @override
+  String activeAssistantRescheduleChange(String from, String to) {
+    return '$from → $to';
+  }
+
+  @override
+  String get activeAssistantRescheduleConfirm => 'Mover para hoje';
+
+  @override
+  String get todoQuickMoreOptions => 'Mais opções';
+
+  @override
+  String get todoQuickDateChip => 'Data';
+
+  @override
+  String get todoQuickClearDate => 'Sem data';
+
+  @override
+  String todoQuickSuggestionApply(String date) {
+    return 'Usar data: $date';
+  }
+
+  @override
+  String get todoQuickSuggestionDismiss => 'Ignorar sugestão de data';
+
+  @override
+  String get todoEditorScheduleSection => 'Data e horário';
+
+  @override
+  String get todoEditorReminderSection => 'Lembrete';
+
+  @override
+  String get todoEditorRepeatSection => 'Repetição';
+
+  @override
+  String get todoEditorAdvancedSection => 'Opções avançadas';
+
+  @override
+  String get todoEditorAdvancedSummary => 'Prioridade e subtarefas';
+
+  @override
+  String todoAlertOccurrenceNote(String date) {
+    return 'Válido para esta ocorrência ($date) e mantido nas próximas da série.';
+  }
+
+  @override
+  String get activeAssistantPersonaSubtitle =>
+      'Sugestões novas — nada entra nas suas tarefas até você confirmar.';
+
+  @override
+  String get activeAssistantSuggestionAccept => 'Aceitar';
+
+  @override
+  String get activeAssistantSuggestionIgnore => 'Ignorar';
 }

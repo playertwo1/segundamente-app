@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/persona_task_suggestion.dart';
 import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/domain/models/todo_proposal.dart';
+import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/domain/use_cases/active_assistant_focus.dart';
 import 'package:memex/domain/use_cases/daily_briefing_builder.dart';
+import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
+import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/todo/view_models/todo_proposal_viewmodel.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
 import 'package:memex/ui/todo/widgets/active_assistant_settings_page.dart';
+import 'package:memex/ui/todo/widgets/todo_labels.dart';
 import 'package:memex/ui/todo/widgets/todo_proposal_card.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -99,7 +105,7 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
     final l10n = UserStorage.l10n;
 
     return ListenableBuilder(
-      listenable: widget.viewModel,
+      listenable: Listenable.merge([widget.viewModel, _proposalViewModel]),
       builder: (context, _) {
         final state = widget.viewModel.activeAssistantState;
         final briefing = state.briefing;
@@ -518,8 +524,10 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                                         key: ValueKey(
                                           'stalled_do_today_${nudge.task.id}',
                                         ),
-                                        onPressed: () => widget.viewModel
-                                            .scheduleStalledTaskForToday(
+                                        onPressed: () =>
+                                            _confirmScheduleForToday(
+                                          context,
+                                          l10n,
                                           nudge.task,
                                         ),
                                         child: Text(
@@ -533,8 +541,17 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                             ),
                         ],
                         if (personaSuggestions.isNotEmpty) ...[
+                          if (briefing != null || stalledNudges.isNotEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: AppColors.divider,
+                              ),
+                            ),
                           Padding(
-                            padding: const EdgeInsets.only(top: 8, bottom: 8),
+                            padding: const EdgeInsets.only(top: 8, bottom: 4),
                             child: Text(
                               l10n.activeAssistantPersonaSection,
                               style: const TextStyle(
@@ -544,77 +561,18 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                               ),
                             ),
                           ),
-                          for (final suggestion in personaSuggestions)
-                            Container(
-                              key: ValueKey(
-                                'active_assistant_suggestion_${suggestion.id}',
-                              ),
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.divider),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.person_outline,
-                                        size: 18,
-                                        color: AppColors.primary,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          suggestion.characterName,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.bold,
-                                            color: AppColors.primary,
-                                          ),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        key: ValueKey(
-                                          'suggestion_dismiss_${suggestion.id}',
-                                        ),
-                                        tooltip: l10n.activeAssistantDismiss,
-                                        icon: const Icon(
-                                          Icons.close,
-                                          size: 18,
-                                        ),
-                                        constraints: const BoxConstraints(
-                                          minWidth: 48,
-                                          minHeight: 48,
-                                        ),
-                                        onPressed: () => widget.viewModel
-                                            .dismissPersonaSuggestion(
-                                          suggestion.id,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (suggestion.message.isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      suggestion.message,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 10),
-                                  TodoProposalCard(
-                                    proposal: suggestion.proposal,
-                                    viewModel: _proposalViewModel,
-                                  ),
-                                ],
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Text(
+                              l10n.activeAssistantPersonaSubtitle,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
                               ),
                             ),
+                          ),
+                          for (final suggestion in personaSuggestions)
+                            _personaSuggestionCard(context, l10n, suggestion),
                         ],
                         if (briefing == null &&
                             stalledNudges.isEmpty &&
@@ -660,6 +618,215 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
         );
       },
     );
+  }
+
+  Widget _personaSuggestionCard(
+    BuildContext context,
+    AppLocalizations l10n,
+    PersonaTaskSuggestion suggestion,
+  ) {
+    final proposal = suggestion.proposal;
+    final existing = _proposalViewModel.taskFor(proposal.id);
+    final canDirectAccept = existing == null &&
+        proposal.dateState != TodoProposalDateState.ambiguous &&
+        proposal.timeState != TodoProposalTimeState.ambiguous;
+
+    return Container(
+      key: ValueKey('active_assistant_suggestion_${suggestion.id}'),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.person_outline,
+                size: 18,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  suggestion.characterName,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              TextButton(
+                key: ValueKey('suggestion_dismiss_${suggestion.id}'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textSecondary,
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                onPressed: () =>
+                    widget.viewModel.dismissPersonaSuggestion(suggestion.id),
+                child: Text(l10n.activeAssistantSuggestionIgnore),
+              ),
+            ],
+          ),
+          if (suggestion.message.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              suggestion.message,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          TodoProposalCard(
+            proposal: proposal,
+            viewModel: _proposalViewModel,
+          ),
+          if (canDirectAccept) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FilledButton.icon(
+                key: ValueKey('suggestion_accept_${suggestion.id}'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.onPrimary,
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                onPressed: () => _acceptSuggestionDirectly(suggestion),
+                icon: const Icon(Icons.check, size: 18),
+                label: Text(l10n.activeAssistantSuggestionAccept),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _acceptSuggestionDirectly(
+    PersonaTaskSuggestion suggestion,
+  ) async {
+    if (_proposalViewModel.settings == null) {
+      await _proposalViewModel.load();
+    }
+    final settings = _proposalViewModel.settings;
+    if (settings == null || !mounted) return;
+    final proposal = suggestion.proposal;
+    final due = switch ((proposal.dueDate, proposal.dueTime)) {
+      (final d?, final t?) => '$d $t',
+      (final d?, null) => d,
+      _ => '',
+    };
+    await _proposalViewModel.confirm(
+      proposal: proposal,
+      text: proposal.title,
+      due: due,
+      priority: TodoPriority.normal,
+      subtasks: const [],
+      alertMinutes: settings.defaultAlertMinutes,
+    );
+    await _proposalViewModel.load();
+    await widget.viewModel.load();
+  }
+
+  Future<void> _confirmScheduleForToday(
+    BuildContext context,
+    AppLocalizations l10n,
+    TodoItem item,
+  ) async {
+    final locale = Localizations.localeOf(context).toString();
+    final today = TodoScheduleCalculator.dateForShortcut(
+      TodoDateShortcut.today,
+      now: widget.viewModel.currentNow,
+      timeZone: item.timeZone,
+    );
+    final todayLabel = DateFormat.yMMMd(locale).format(today);
+    final fromBase = item.dueDate == null
+        ? l10n.todoStatusNoDate
+        : todoFormatScheduleDate(item, context);
+    final fromLabel = item.dueTime != null && item.dueDate != null
+        ? '$fromBase · ${item.dueTime}'
+        : fromBase;
+    final toBase = '${l10n.todoShortcutToday} ($todayLabel)';
+    final toLabel =
+        item.dueTime != null ? '$toBase · ${item.dueTime}' : toBase;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('stalled_reschedule_confirm_dialog'),
+        backgroundColor: AppColors.surface,
+        title: Text(l10n.activeAssistantRescheduleTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.text,
+              style: Theme.of(dialogContext).textTheme.titleSmall?.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '${l10n.activeAssistantRescheduleFromLabel}: $fromLabel',
+              style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${l10n.activeAssistantRescheduleToLabel}: $toLabel',
+              style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.activeAssistantRescheduleChange(fromLabel, toLabel),
+              key: const ValueKey('stalled_reschedule_diff'),
+              style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('stalled_reschedule_cancel'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('stalled_reschedule_confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
+              minimumSize: const Size(48, 48),
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.activeAssistantRescheduleConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await widget.viewModel.scheduleStalledTaskForToday(item);
+    }
   }
 
   bool _briefingFocused(ActiveAssistantFocus? focus, DailyBriefing briefing) =>

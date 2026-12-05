@@ -7,6 +7,7 @@ import 'package:memex/domain/models/session_report.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
+import 'package:memex/domain/use_cases/complete_todo_task.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -40,8 +41,11 @@ Future<TodoDraft?> showTodoEditorDialog({
   required TodoShortcutSettings settings,
   TodoItem? item,
   TodoProposal? proposal,
+  TodoDraft? initialDraft,
   Widget? notice,
   TodoViewModel? photos,
+  Future<CompleteTodoResult> Function(TodoItem item)? onComplete,
+  Future<bool> Function(TodoItem item)? onReopen,
 }) =>
     showGeneralDialog<TodoDraft>(
       context: context,
@@ -49,13 +53,16 @@ Future<TodoDraft?> showTodoEditorDialog({
       pageBuilder: (_, __, ___) => _TodoEditorPage(
         item: item,
         proposal: proposal,
+        initialDraft: initialDraft,
         settings: settings,
         notice: notice,
         photos: photos,
+        onComplete: onComplete,
+        onReopen: onReopen,
       ),
     );
 
-enum _EditorPanel { date, time, repeat }
+enum _EditorPanel { date, time, repeat, advanced }
 
 Widget _editorDivider() => const Divider(
       height: 1,
@@ -134,16 +141,22 @@ class _TodoEditorPage extends StatefulWidget {
   const _TodoEditorPage({
     this.item,
     this.proposal,
+    this.initialDraft,
     required this.settings,
     this.notice,
     this.photos,
+    this.onComplete,
+    this.onReopen,
   }) : assert(item == null || proposal == null);
 
   final TodoItem? item;
   final TodoProposal? proposal;
+  final TodoDraft? initialDraft;
   final TodoShortcutSettings settings;
   final Widget? notice;
   final TodoViewModel? photos;
+  final Future<CompleteTodoResult> Function(TodoItem item)? onComplete;
+  final Future<bool> Function(TodoItem item)? onReopen;
 
   @override
   State<_TodoEditorPage> createState() => _TodoEditorPageState();
@@ -151,33 +164,60 @@ class _TodoEditorPage extends StatefulWidget {
 
 class _TodoEditorPageState extends State<_TodoEditorPage> {
   late final _text = TextEditingController(
-    text: widget.proposal?.title ?? widget.item?.text ?? '',
+    text: widget.proposal?.title ??
+        widget.item?.text ??
+        widget.initialDraft?.text ??
+        '',
   );
   late final _due = TextEditingController(
-    text: _initialDate(widget.item, widget.proposal),
+    text: _initialDate(widget.item, widget.proposal, widget.initialDraft),
   );
   late final _time = TextEditingController(
-    text: _initialTime(widget.item, widget.proposal),
+    text: _initialTime(widget.item, widget.proposal, widget.initialDraft),
   );
-  late int _alertMinutes =
-      widget.item?.alertMinutes ?? widget.settings.defaultAlertMinutes;
+  late int _alertMinutes = widget.item?.alertMinutes ??
+      widget.initialDraft?.alertMinutes ??
+      widget.settings.defaultAlertMinutes;
   late final _newSubtask = TextEditingController();
   late final List<TodoSubtask> _subtasks = [
     ...?widget.item?.subtasks,
+    ...?widget.initialDraft?.subtasks,
   ];
   // Stored `fs://` references, or local paths of photos picked in this session
   // that are copied into the workspace only when the task is saved.
-  late final List<String> _photos = [...?widget.item?.attachments];
+  late final List<String> _photos = [
+    ...?widget.item?.attachments,
+    ...?widget.initialDraft?.attachments,
+  ];
   final Map<String, Future<String?>> _photoPaths = {};
   bool _saving = false;
-  late TodoPriority _priority = widget.item?.priority ?? TodoPriority.normal;
-  late TodoRepeatFrequency? _frequency = widget.item?.recurrence?.frequency;
-  late final Set<int> _weekdays =
-      widget.item?.recurrence?.frequency == TodoRepeatFrequency.weekly
-          ? widget.item!.recurrence!.weekdays.toSet()
-          : {_anchorDate().weekday};
+  bool _togglingDone = false;
+  late TodoPriority _priority = widget.item?.priority ??
+      widget.initialDraft?.priority ??
+      TodoPriority.normal;
+  late TodoRepeatFrequency? _frequency =
+      widget.item?.recurrence?.frequency ?? widget.initialDraft?.recurrence?.frequency;
+  late final Set<int> _weekdays = () {
+    final rec = widget.item?.recurrence ?? widget.initialDraft?.recurrence;
+    if (rec?.frequency == TodoRepeatFrequency.weekly) {
+      return rec!.weekdays.toSet();
+    }
+    return {_anchorDate().weekday};
+  }();
   late final Set<_EditorPanel> _open = {
-    if (widget.item?.recurrence != null) _EditorPanel.repeat,
+    if (widget.item?.recurrence != null ||
+        widget.initialDraft?.recurrence != null)
+      _EditorPanel.repeat,
+    if ((widget.item?.priority ??
+                widget.initialDraft?.priority ??
+                TodoPriority.normal) !=
+            TodoPriority.normal ||
+        (widget.item?.subtasks ??
+                widget.initialDraft?.subtasks ??
+                const [])
+            .isNotEmpty ||
+        widget.item?.source != null)
+      _EditorPanel.advanced,
   };
   // Bumped only when the wheel must be redrawn from outside (chips, clear).
   int _wheelVersion = 0;
@@ -250,15 +290,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
             if (itemState != null) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-                child: Text(
-                  '${l10n.todoStatusLabel}: ${todoTaskStateLabel(l10n, itemState)}',
-                  key: const ValueKey('todo_editor_status'),
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: itemState == TodoTaskState.overdue
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
-                      ),
-                ),
+                child: _detailHeaderRow(context, l10n, itemState),
               ),
             ] else
               const SizedBox(height: 24),
@@ -307,18 +339,6 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            if (!hasTime)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  l10n.todoNoTime,
-                  key: const ValueKey('todo_no_time'),
-                  style: const TextStyle(
-                    color: AppColors.textTertiary,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
             if (widget.notice != null) ...[
               const SizedBox(height: 12),
               widget.notice!,
@@ -330,6 +350,150 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
     );
   }
 
+  Widget _detailHeaderRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    TodoTaskState itemState,
+  ) {
+    final item = widget.item!;
+    final canComplete = !item.done &&
+        (widget.onComplete != null || widget.photos != null) &&
+        !item.isTombstoned;
+    final canReopen = item.done &&
+        (widget.onReopen != null || widget.photos != null) &&
+        !item.isTombstoned;
+    final statusText = Text(
+      '${l10n.todoStatusLabel}: ${todoTaskStateLabel(l10n, itemState)}',
+      key: const ValueKey('todo_editor_status'),
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: itemState == TodoTaskState.overdue
+                ? AppColors.primary
+                : AppColors.textSecondary,
+          ),
+    );
+    if (!canComplete && !canReopen) return statusText;
+
+    final actionButton = item.done
+        ? Semantics(
+            button: true,
+            label: l10n.todoReopenTask,
+            child: OutlinedButton.icon(
+              key: const ValueKey('todo_detail_complete'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.primary),
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              onPressed: _togglingDone ? null : _toggleDone,
+              icon: _togglingDone
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.replay, size: 18),
+              label: Text(l10n.todoDetailReopenAction),
+            ),
+          )
+        : Semantics(
+            button: true,
+            label: l10n.todoMarkDone,
+            child: FilledButton.icon(
+              key: const ValueKey('todo_detail_complete'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              onPressed: _togglingDone ? null : _toggleDone,
+              icon: _togglingDone
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.onPrimary,
+                      ),
+                    )
+                  : const Icon(Icons.check_circle_outline, size: 18),
+              label: Text(l10n.todoDetailCompleteAction),
+            ),
+          );
+
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
+      children: [
+        statusText,
+        actionButton,
+      ],
+    );
+  }
+
+  Future<void> _toggleDone() async {
+    final item = widget.item;
+    if (item == null || _togglingDone || _saving) return;
+    final l10n = UserStorage.l10n;
+    setState(() => _togglingDone = true);
+    try {
+      if (!item.done) {
+        final complete = widget.onComplete ?? widget.photos?.completeFromDetail;
+        if (complete == null) return;
+        final result = await complete(item);
+        if (!mounted) return;
+        switch (result.status) {
+          case CompleteTodoStatus.completed:
+          case CompleteTodoStatus.alreadyCompleted:
+            Navigator.of(context).pop();
+            return;
+          case CompleteTodoStatus.missing:
+            ToastHelper.showError(context, l10n.todoNotificationUnavailable);
+          case CompleteTodoStatus.loadFailed:
+          case CompleteTodoStatus.writeFailed:
+            ToastHelper.showError(
+              context,
+              l10n.todoNotificationCompleteFailed,
+            );
+        }
+      } else {
+        final reopen = widget.onReopen ?? widget.photos?.reopenFromDetail;
+        if (reopen == null) return;
+        final ok = await reopen(item);
+        if (!mounted) return;
+        if (ok) {
+          Navigator.of(context).pop();
+          return;
+        }
+        ToastHelper.showError(context, l10n.todoDetailReopenFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _togglingDone = false);
+    }
+  }
+
+  Widget _sectionLabel(BuildContext context, String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+        child: Text(
+          text,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+              ),
+        ),
+      );
+
+  Widget _sectionCard(Widget child) => Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: child,
+      );
+
   Widget _editorBlock(
     BuildContext context,
     AppLocalizations l10n,
@@ -338,114 +502,221 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
     final hasDate = _due.text.trim().isNotEmpty;
     final hasTitle = _text.text.trim().isNotEmpty;
     final source = widget.item?.source;
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _titleBlock(context, l10n, hasTitle),
-          _editorDivider(),
-          _EditorLine(
-            key: const ValueKey('todo_date_row'),
-            icon: Icons.calendar_today_outlined,
-            onTap: () => _togglePanel(_EditorPanel.date),
-            trailing: hasDate
-                ? _removeButton(
-                    const ValueKey('todo_clear_date'),
-                    l10n.todoClearDate,
-                    _clearDate,
-                  )
-                : null,
-            child: Text(
-              _dateLabel(context, l10n),
-              style: _valueStyle(context, muted: !hasDate),
-            ),
-          ),
-          if (_open.contains(_EditorPanel.date)) _datePanel(context, l10n),
-          _editorDivider(),
-          _EditorLine(
-            key: const ValueKey('todo_time_row'),
-            icon: Icons.schedule_outlined,
-            onTap: () => _togglePanel(_EditorPanel.time),
-            trailing: hasTime
-                ? _removeButton(
-                    const ValueKey('todo_clear_time'),
-                    l10n.todoClearTime,
-                    _clearTime,
-                  )
-                : null,
-            child: Text(
-              _timeLabel(context, l10n),
-              style: _valueStyle(context, muted: !hasTime),
-            ),
-          ),
-          if (_open.contains(_EditorPanel.time)) _timePanel(context, l10n),
-          if (hasTime) ...[
-            _editorDivider(),
-            _EditorLine(
-              key: const ValueKey('todo_alert_row'),
-              icon: Icons.notifications_active_outlined,
-              onTap: _openAlertPage,
-              child: Text(
-                todoAlertLabel(l10n, _alertMinutes),
-                style: _valueStyle(context, muted: _alertMinutes == 0),
+    final showOccurrenceNote = hasTime &&
+        (_frequency != null || widget.item?.recurrence != null) &&
+        _hasValidDate;
+    final advancedOpen = _open.contains(_EditorPanel.advanced);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionCard(_titleBlock(context, l10n, hasTitle)),
+        _sectionLabel(context, l10n.todoEditorScheduleSection),
+        _sectionCard(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _EditorLine(
+                key: const ValueKey('todo_date_row'),
+                icon: Icons.calendar_today_outlined,
+                onTap: () => _togglePanel(_EditorPanel.date),
+                trailing: hasDate
+                    ? _removeButton(
+                        const ValueKey('todo_clear_date'),
+                        l10n.todoClearDate,
+                        _clearDate,
+                      )
+                    : null,
+                child: Text(
+                  _dateLabel(context, l10n),
+                  style: _valueStyle(context, muted: !hasDate),
+                ),
               ),
-            ),
-          ],
-          _editorDivider(),
-          _EditorLine(
-            key: const ValueKey('todo_repeat_row'),
-            icon: Icons.repeat,
-            onTap: () => _togglePanel(_EditorPanel.repeat),
-            child: Text(
-              todoRepeatSummary(l10n, context, _recurrence()),
-              style: _valueStyle(context, muted: _frequency == null),
-            ),
+              if (_open.contains(_EditorPanel.date)) _datePanel(context, l10n),
+              _editorDivider(),
+              _EditorLine(
+                key: const ValueKey('todo_time_row'),
+                icon: Icons.schedule_outlined,
+                onTap: () => _togglePanel(_EditorPanel.time),
+                trailing: hasTime
+                    ? _removeButton(
+                        const ValueKey('todo_clear_time'),
+                        l10n.todoClearTime,
+                        _clearTime,
+                      )
+                    : null,
+                child: Text(
+                  _timeLabel(context, l10n),
+                  style: _valueStyle(context, muted: !hasTime),
+                ),
+              ),
+              if (_open.contains(_EditorPanel.time)) _timePanel(context, l10n),
+            ],
           ),
-          if (_open.contains(_EditorPanel.repeat)) _repeatPanel(context, l10n),
-          _editorDivider(),
-          _EditorLine(
-            icon: Icons.flag_outlined,
-            child: DropdownButtonFormField<TodoPriority>(
-              key: const ValueKey('todo_priority_editor'),
-              initialValue: _priority,
-              isExpanded: true,
-              decoration: _plainInput(labelText: l10n.todoPriorityLabel),
-              items: [
-                for (final priority in TodoPriority.values)
-                  DropdownMenuItem(
-                    value: priority,
-                    child: Text(
-                      todoPriorityLabel(l10n, priority),
-                      style: TextStyle(color: todoPriorityColor(priority)),
+        ),
+        _sectionLabel(context, l10n.todoEditorReminderSection),
+        _sectionCard(
+          hasTime
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _EditorLine(
+                      key: const ValueKey('todo_alert_row'),
+                      icon: Icons.notifications_active_outlined,
+                      onTap: _openAlertPage,
+                      child: Text(
+                        todoAlertLabel(l10n, _alertMinutes),
+                        style: _valueStyle(context, muted: _alertMinutes == 0),
+                      ),
                     ),
+                    if (showOccurrenceNote)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(56, 0, 16, 12),
+                        child: Text(
+                          l10n.todoAlertOccurrenceNote(
+                            _dateLabel(context, l10n),
+                          ),
+                          key: const ValueKey('todo_alert_occurrence_note'),
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                  ],
+                )
+              : Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
                   ),
-              ],
-              onChanged: (value) {
-                if (value != null) setState(() => _priority = value);
-              },
-            ),
+                  child: Row(
+                    children: [
+                      const ExcludeSemantics(
+                        child: Icon(
+                          Icons.notifications_off_outlined,
+                          size: 20,
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
+                      const SizedBox(width: 20),
+                      Expanded(
+                        child: Text(
+                          l10n.todoNoTime,
+                          key: const ValueKey('todo_no_time'),
+                          style: const TextStyle(
+                            color: AppColors.textTertiary,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+        _sectionLabel(context, l10n.todoEditorRepeatSection),
+        _sectionCard(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _EditorLine(
+                key: const ValueKey('todo_repeat_row'),
+                icon: Icons.repeat,
+                onTap: () => _togglePanel(_EditorPanel.repeat),
+                child: Text(
+                  todoRepeatSummary(l10n, context, _recurrence()),
+                  style: _valueStyle(context, muted: _frequency == null),
+                ),
+              ),
+              if (_open.contains(_EditorPanel.repeat))
+                _repeatPanel(context, l10n),
+            ],
           ),
-          _editorDivider(),
-          _subtaskSection(context, l10n),
-          if (source != null) ...[
-            _editorDivider(),
-            _EditorLine(
-              key: const ValueKey('todo_editor_source'),
-              icon: Icons.description_outlined,
-              child: Text(
-                '${l10n.todoSourceOriginLabel}: ${source.clock ?? ''} "${source.excerpt}"',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        ),
+        _sectionLabel(context, l10n.todoEditorAdvancedSection),
+        _sectionCard(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _EditorLine(
+                key: const ValueKey('todo_advanced_toggle'),
+                icon: Icons.tune_outlined,
+                onTap: () => _togglePanel(_EditorPanel.advanced),
+                trailing: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: AnimatedRotation(
+                    turns: advancedOpen ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(
+                      Icons.expand_more,
+                      size: 20,
                       color: AppColors.textSecondary,
                     ),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l10n.todoEditorAdvancedSection,
+                      style: _valueStyle(context, muted: false),
+                    ),
+                    if (!advancedOpen)
+                      Text(
+                        l10n.todoEditorAdvancedSummary,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ],
-      ),
+              if (advancedOpen) ...[
+                _editorDivider(),
+                _EditorLine(
+                  icon: Icons.flag_outlined,
+                  child: DropdownButtonFormField<TodoPriority>(
+                    key: const ValueKey('todo_priority_editor'),
+                    initialValue: _priority,
+                    isExpanded: true,
+                    decoration: _plainInput(labelText: l10n.todoPriorityLabel),
+                    items: [
+                      for (final priority in TodoPriority.values)
+                        DropdownMenuItem(
+                          value: priority,
+                          child: Text(
+                            todoPriorityLabel(l10n, priority),
+                            style: TextStyle(color: todoPriorityColor(priority)),
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setState(() => _priority = value);
+                    },
+                  ),
+                ),
+                _editorDivider(),
+                _subtaskSection(context, l10n),
+                if (source != null) ...[
+                  _editorDivider(),
+                  _EditorLine(
+                    key: const ValueKey('todo_editor_source'),
+                    icon: Icons.description_outlined,
+                    child: Text(
+                      '${l10n.todoSourceOriginLabel}: ${source.clock ?? ''} "${source.excerpt}"',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                    ),
+                  ),
+                ],
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -1147,21 +1418,40 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
       ? _due.text
       : '${_due.text.trim()} ${_time.text.trim()}';
 
-  String _initialDate(TodoItem? item, TodoProposal? proposal) {
+  String _initialDate(
+    TodoItem? item,
+    TodoProposal? proposal,
+    TodoDraft? initialDraft,
+  ) {
     if (proposal?.dateState == TodoProposalDateState.explicit) {
       return proposal!.dueDate!;
     }
-    if (item == null || item.due == reportDueUnknown) return '';
+    if (item == null) {
+      final raw = initialDraft?.due.trim() ?? '';
+      if (raw.isEmpty || raw == reportDueUnknown) return '';
+      final explicit = parseExplicitDue(raw);
+      return explicit == null ? raw : _formatDate(explicit.date);
+    }
+    if (item.due == reportDueUnknown) return '';
     if (item.dueDate != null) return item.dueDate!;
     final explicit = parseExplicitDue(item.due);
     return explicit == null ? item.due : _formatDate(explicit.date);
   }
 
-  String _initialTime(TodoItem? item, TodoProposal? proposal) {
+  String _initialTime(
+    TodoItem? item,
+    TodoProposal? proposal,
+    TodoDraft? initialDraft,
+  ) {
     if (proposal?.timeState == TodoProposalTimeState.explicit) {
       return proposal!.dueTime!;
     }
-    if (item == null) return '';
+    if (item == null) {
+      final raw = initialDraft?.due.trim() ?? '';
+      if (raw.isEmpty) return '';
+      final explicit = parseExplicitDue(raw);
+      return explicit?.hasTime == true ? _formatClock(explicit!.date) : '';
+    }
     if (item.dueTime != null) return item.dueTime!;
     final explicit = parseExplicitDue(item.due);
     return explicit?.hasTime == true ? _formatClock(explicit!.date) : '';

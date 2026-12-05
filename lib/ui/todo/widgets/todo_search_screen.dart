@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
-import 'package:memex/ui/todo/widgets/todo_labels.dart';
+import 'package:memex/ui/todo/widgets/todo_filter_widgets.dart';
 import 'package:memex/ui/todo/widgets/todo_task_row.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -29,7 +30,6 @@ class TodoSearchScreen extends StatefulWidget {
 class _TodoSearchScreenState extends State<TodoSearchScreen> {
   final _searchController = TextEditingController();
   String _query = '';
-  TodoPriority? _priorityFilter;
 
   @override
   void dispose() {
@@ -51,45 +51,26 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.todoSearchResultsHeader),
-        actions: [
-          PopupMenuButton<String>(
-            key: const ValueKey('todo_search_priority_filter'),
-            tooltip: l10n.todoFilter,
-            icon: Icon(
-              Icons.filter_list,
-              color: _priorityFilter == null ? null : AppColors.primary,
-            ),
-            onSelected: (value) => setState(() {
-              _priorityFilter = value == 'all'
-                  ? null
-                  : TodoPriority.values
-                      .firstWhere((priority) => priority.name == value);
-            }),
-            itemBuilder: (_) => [
-              PopupMenuItem(value: 'all', child: Text(l10n.todoFilterAll)),
-              for (final priority in TodoPriority.values)
-                PopupMenuItem(
-                  value: priority.name,
-                  child: Text(
-                    todoPriorityLabel(l10n, priority),
-                    style: TextStyle(color: todoPriorityColor(priority)),
-                  ),
-                ),
+    return ListenableBuilder(
+      listenable: widget.viewModel,
+      builder: (context, _) {
+        final priority = widget.viewModel.priorityFilter;
+        final results = widget.viewModel.searchResults(_query);
+        final filterSummary =
+            priority != null ? todoPriorityFilterSummary(l10n, priority) : null;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(l10n.todoSearchResultsHeader),
+            actions: [
+              TodoPriorityFilterButton(
+                key: const ValueKey('todo_search_priority_filter'),
+                l10n: l10n,
+                selected: priority,
+                onSelected: widget.viewModel.setPriorityFilter,
+              ),
             ],
           ),
-        ],
-      ),
-      body: ListenableBuilder(
-        listenable: widget.viewModel,
-        builder: (context, _) {
-          final results = widget.viewModel.searchResults(
-            _query,
-            priority: _priorityFilter,
-          );
-          return Column(
+          body: Column(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -115,47 +96,15 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
                   onChanged: (value) => setState(() => _query = value),
                 ),
               ),
-              if (_priorityFilter case final priority?)
-                Container(
+              if (filterSummary != null)
+                TodoActiveFilterBar(
                   key: const ValueKey('todo_search_active_filter_bar'),
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: AppColors.divider),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.filter_list,
-                        size: 16,
-                        color: todoPriorityColor(priority),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${l10n.todoPriorityLabel}: ${todoPriorityLabel(l10n, priority)}',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: AppColors.textPrimary,
-                              ),
-                        ),
-                      ),
-                      TextButton(
-                        key: const ValueKey('todo_search_clear_priority_filter'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          minimumSize: const Size(48, 48),
-                          tapTargetSize: MaterialTapTargetSize.padded,
-                        ),
-                        onPressed: () => setState(() => _priorityFilter = null),
-                        child: Text(l10n.todoFilterClear),
-                      ),
-                    ],
-                  ),
+                  clearButtonKey:
+                      const ValueKey('todo_search_clear_priority_filter'),
+                  l10n: l10n,
+                  summary: filterSummary,
+                  priority: priority,
+                  onClear: () => widget.viewModel.setPriorityFilter(null),
                 ),
               if (_query.trim().isNotEmpty)
                 Padding(
@@ -169,12 +118,7 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
                 child: _query.trim().isEmpty
                     ? Center(child: Text(l10n.todoSearchStart))
                     : results.isEmpty
-                        ? Center(
-                            child: Text(
-                              l10n.todoNoResults,
-                              key: const ValueKey('todo_search_empty'),
-                            ),
-                          )
+                        ? _emptySearchResults(l10n, filterSummary)
                         : ListView(
                             key: const ValueKey('todo_search_results'),
                             children: [
@@ -197,8 +141,45 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
                           ),
               ),
             ],
-          );
-        },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _emptySearchResults(AppLocalizations l10n, String? filterSummary) {
+    if (filterSummary == null) {
+      return Center(
+        child: Text(
+          l10n.todoNoResults,
+          key: const ValueKey('todo_search_empty'),
+        ),
+      );
+    }
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.todoFilterEmptyDetail(filterSummary),
+              key: const ValueKey('todo_search_empty'),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              key: const ValueKey('todo_search_empty_clear_filter'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                minimumSize: const Size(48, 48),
+              ),
+              onPressed: () => widget.viewModel.setPriorityFilter(null),
+              icon: const Icon(Icons.filter_list_off),
+              label: Text(l10n.todoFilterClear),
+            ),
+          ],
+        ),
       ),
     );
   }
