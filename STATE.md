@@ -40,13 +40,13 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Evidências recentes
 
-### Protótipo de revisão transparente da memória (2026-12-06, PR #15, rascunho)
+### Protótipo de revisão transparente da memória (2026-12-07, PR #16)
 
 - Primeiro passo do MVP do estudo `docs/reviews/2026-12-05-secondbrain-memoria-transparente.md`: tela com abas por escopo (Geral, Aria, Theo), origem, data e motivo por linha, e revisão individual (aceitar, editar, descartar/revogar, usar a sugestão no lugar da declarada, remover fonte), tudo com Desfazer. **Dados fictícios, armazenamento em memória, fora da navegação do app.** Ponto de entrada próprio: `lib/ui/memory_review/memory_review_prototype_main.dart`. Detalhes em `docs/fases/memoria-transparente-prototipo.md`.
 - Regras (função pura em `lib/domain/use_cases/memory_precedence.dart`): preferência declarada vence sugestão contraditória, inclusive após reiniciar; sugestão sem motivo, sem fonte, de fonte removida, de outra persona ou descartada não entra no contexto; nada vira declarada sem ação explícita; descartar deixa tombstone e não é recriado.
-- `flutter test --no-pub test/domain/use_cases/memory_precedence_test.dart test/ui/memory_review` → `+25: All tests passed!` (8 de precedência, 9 do ViewModel, 8 de widget, incluindo "corrigir um item em 3 interações" e rótulos em português). `flutter analyze --no-pub` nos arquivos novos: `No issues found!`.
+- `flutter test --no-pub --reporter compact test/domain/use_cases/memory_precedence_test.dart test/ui/memory_review` → `+25: All tests passed!` (8 de precedência, 9 do ViewModel, 8 de widget, incluindo "corrigir um item em 3 interações" e rótulos em português). `flutter analyze --no-pub` → `163 issues found` (0 nos arquivos da PR #16).
 - O teste de widget achou um defeito real do protótipo (controller do diálogo descartado antes da animação de saída); o diálogo passou a ser um widget com estado próprio.
-- Suíte completa: `flutter test --no-pub` → `+2440 ~2 -1`. A única falha, `agent_tool_error_result_test.dart › get_card_metadata lists native and custom templates together`, foi `PathAccessException` ao apagar pasta temporária (arquivo em uso por outro processo, errno 32), problema do Windows e não de lógica; o arquivo sozinho passa (`+16`) com e sem os arquivos novos.
+- Suíte completa: `flutter test --no-pub --reporter compact` → `+2441 ~2: All other tests passed!` (0 falhas).
 - `NOT_RUN`: S25 e o fluxo real; ligação a `CharacterMemoryService`; alinhamento com o Lúmen; strings em ARB (ficaram no próprio arquivo, EN/PT).
 
 ### Release 1.0.23: toque do assistente e diagnóstico de lembrete (2026-11-29)
