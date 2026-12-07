@@ -1,6 +1,6 @@
 # STATE — ponto de retomada
 
-**Atualizado:** 2026-11-29 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.23 (2026-11-29, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
+**Atualizado:** 2026-12-07 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.25 (2026-12-07, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
 
 Este arquivo guarda só o estado atual, a próxima ação e as evidências recentes. O estado de cada fase está no [ROADMAP](ROADMAP.md). Evidências antigas ficam em [docs/arquivadas/state/](docs/arquivadas/state/).
 
@@ -39,6 +39,12 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### Release 1.0.25: mensagem diária das personas e revisão de memória (2026-12-07)
+
+- APK `segundamente_global_1.0.25_161.apk` (`129623619` bytes, SHA-256 `97b7475ea1499579a61bd671e92c8d6e66e271f1f8405cff16da38aa2051c0e`), `versionCode` `161` / `versionName` `1.0.25`, pacote `app.segundamente`. Certificado `216c29ff…ee05f`, igual ao da `1.0.24`.
+- Validações: `python scripts/check_arb_key_parity.py` (`ARB key parity OK across 1 locales.`), `flutter analyze --no-pub --no-fatal-infos` (`163 issues found`, 0 erros), `flutter test --no-pub --reporter compact` (`+2449 ~2: All other tests passed!`, 0 falhas), `flutter build apk --flavor global --release` (`123.6MB`). Notas em [docs/releases/v1.0.25.md](docs/releases/v1.0.25.md).
+- `NOT_RUN`: validação física no Galaxy S25 Ultra (mensagem diária das personas em horário aproximado com app em segundo plano, saudação em modo avião, toque com tela bloqueada/app fechado após autenticação local, notificação atrasada e parada forçada; protótipo de memória fora da navegação do app).
 
 ### Mensagem diária das personas (2026-12-07, PR #17)
 
