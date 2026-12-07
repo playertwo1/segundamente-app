@@ -9,6 +9,7 @@ import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/character/view_models/character_viewmodel.dart';
 import 'package:memex/ui/character/view_models/character_edit_viewmodel.dart';
+import 'package:memex/ui/character/widgets/persona_daily_message_settings_card.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/ui/core/widgets/avatar_picker.dart';
 import 'package:memex/utils/toast_helper.dart';
@@ -188,6 +189,7 @@ class _CharacterConfigScreenState extends State<CharacterConfigScreen> {
                   ),
                 ),
               ),
+              if (!vm.isLoading) _buildDailyMessageEntryRow(vm),
               Expanded(
                 child: vm.isLoading
                     ? const Center(child: AgentLogoLoading())
@@ -220,6 +222,86 @@ class _CharacterConfigScreenState extends State<CharacterConfigScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildDailyMessageEntryRow(CharacterViewModel vm) {
+    final l10n = UserStorage.l10n;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      decoration: const BoxDecoration(
+        border: Border(
+          top: BorderSide(color: AppColors.divider),
+          bottom: BorderSide(color: AppColors.divider),
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const ValueKey('persona_daily_entry_row'),
+          onTap: () => _openDailyMessageSettings(vm),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.notifications_none_rounded,
+                  size: 22,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.personaDailyTitle,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.personaDailyDesc,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textTertiary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openDailyMessageSettings(CharacterViewModel vm) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(top: 16, bottom: 16),
+          child: PersonaDailyMessageSettingsCard(characters: vm.characters),
+        ),
+      ),
     );
   }
 

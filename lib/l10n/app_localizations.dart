@@ -10082,6 +10082,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ignore'**
   String get activeAssistantSuggestionIgnore;
+
+  /// No description provided for @personaMessagesChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Persona messages'**
+  String get personaMessagesChannelName;
+
+  /// No description provided for @personaDailyNotificationNeutralBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You have a new message'**
+  String get personaDailyNotificationNeutralBody;
+
+  /// No description provided for @personaDailyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily message'**
+  String get personaDailyTitle;
+
+  /// No description provided for @personaDailyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends at most one message per day at an approximate local time. Uses neutral text on the lock screen and does not require exact alarm permission.'**
+  String get personaDailyDesc;
+
+  /// No description provided for @personaDailyEnableLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable daily message'**
+  String get personaDailyEnableLabel;
+
+  /// No description provided for @personaDailySenderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sender persona'**
+  String get personaDailySenderLabel;
+
+  /// No description provided for @personaDailyTimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Approximate local time'**
+  String get personaDailyTimeLabel;
+
+  /// No description provided for @personaDailyNoEnabledPersona.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable at least one persona to use daily messages.'**
+  String get personaDailyNoEnabledPersona;
+
+  /// No description provided for @personaDailyTestButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Test notice'**
+  String get personaDailyTestButton;
+
+  /// No description provided for @personaDailyTestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Test notice sent on the Persona messages channel.'**
+  String get personaDailyTestSent;
+
+  /// No description provided for @personaDailyTestBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot send test notice while notifications or the channel are blocked.'**
+  String get personaDailyTestBlocked;
+
+  /// No description provided for @personaDailyPermissionExplanationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow persona notifications?'**
+  String get personaDailyPermissionExplanationTitle;
+
+  /// No description provided for @personaDailyPermissionExplanationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are used only to alert you when your chosen persona sends a daily message. Exact alarm permission is not requested.'**
+  String get personaDailyPermissionExplanationBody;
+
+  /// No description provided for @personaDailyPermissionAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow notifications'**
+  String get personaDailyPermissionAllow;
+
+  /// No description provided for @personaDailyNotificationsBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Android notifications are disabled for this app. Enable them to receive daily persona messages.'**
+  String get personaDailyNotificationsBlocked;
+
+  /// No description provided for @personaDailyChannelBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The \"Persona messages\" notification channel is blocked in Android settings.'**
+  String get personaDailyChannelBlocked;
+
+  /// No description provided for @personaDailyOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open notification settings'**
+  String get personaDailyOpenSettings;
+
+  /// No description provided for @personaDailyLastPosted.
+  ///
+  /// In en, this message translates to:
+  /// **'Last notice posted on {date}.'**
+  String personaDailyLastPosted(String date);
+
+  /// No description provided for @personaDailySavedNotNotified.
+  ///
+  /// In en, this message translates to:
+  /// **'Message saved in chat on {date}, but Android blocked the notification.'**
+  String personaDailySavedNotNotified(String date);
+
+  /// No description provided for @personaDailyNoDeliveryYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No daily message recorded yet.'**
+  String get personaDailyNoDeliveryYet;
 }
 
 class _AppLocalizationsDelegate

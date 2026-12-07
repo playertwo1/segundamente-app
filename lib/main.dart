@@ -73,6 +73,7 @@ import 'package:quick_actions/quick_actions.dart';
 import 'package:memex/data/services/app_action_link_service.dart';
 import 'package:memex/data/services/app_action_service.dart';
 import 'package:memex/data/services/active_assistant_notifier.dart';
+import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
 import 'package:memex/domain/use_cases/complete_todo_task.dart';
@@ -263,6 +264,12 @@ class RootShellState extends State<RootShell> {
         TodoSyncService.instance
             .syncNow(reason: 'lifecycle')
             .then((_) {}, onError: (_) {}),
+      );
+      unawaited(
+        PersonaDailyMessageService.instance.reconcileOnAppOpen().then<void>(
+          (_) {},
+          onError: (_) {},
+        ),
       );
       unawaited(
         Esp32MqttBootstrap.instance.start().then<void>(
@@ -466,6 +473,7 @@ class _MemexAppState extends State<MemexApp> with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.resumed) {
       unawaited(LocalTaskExecutor.instance.clearGracefulShutdownMarker());
       unawaited(AgentBackgroundTaskService.instance.onAppResumed());
+      unawaited(PersonaDailyMessageService.instance.reconcileOnAppOpen());
       Esp32MqttBootstrap.instance.onResumed();
       unawaited(
         TodoSyncService.instance
@@ -1687,10 +1695,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       return;
     }
     if (action.startsWith(AppActionService.openPersonaChatPrefix)) {
-      context.push(
-        '${AppRoutes.personaChat}/'
-        '${action.substring(AppActionService.openPersonaChatPrefix.length)}',
-      );
+      final target =
+          action.substring(AppActionService.openPersonaChatPrefix.length);
+      final parts = target.split(':');
+      final characterId = parts.first;
+      final messageId = parts.length > 1 ? int.tryParse(parts[1]) : null;
+      final route = messageId == null
+          ? '${AppRoutes.personaChat}/$characterId'
+          : '${AppRoutes.personaChat}/$characterId?messageId=$messageId';
+      context.push(route);
       return;
     }
     if (action == AppActionService.openTimelineAction) {

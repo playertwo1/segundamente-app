@@ -5717,4 +5717,76 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get activeAssistantSuggestionIgnore => 'Ignore';
+
+  @override
+  String get personaMessagesChannelName => 'Persona messages';
+
+  @override
+  String get personaDailyNotificationNeutralBody => 'You have a new message';
+
+  @override
+  String get personaDailyTitle => 'Daily message';
+
+  @override
+  String get personaDailyDesc =>
+      'Sends at most one message per day at an approximate local time. Uses neutral text on the lock screen and does not require exact alarm permission.';
+
+  @override
+  String get personaDailyEnableLabel => 'Enable daily message';
+
+  @override
+  String get personaDailySenderLabel => 'Sender persona';
+
+  @override
+  String get personaDailyTimeLabel => 'Approximate local time';
+
+  @override
+  String get personaDailyNoEnabledPersona =>
+      'Enable at least one persona to use daily messages.';
+
+  @override
+  String get personaDailyTestButton => 'Test notice';
+
+  @override
+  String get personaDailyTestSent =>
+      'Test notice sent on the Persona messages channel.';
+
+  @override
+  String get personaDailyTestBlocked =>
+      'Cannot send test notice while notifications or the channel are blocked.';
+
+  @override
+  String get personaDailyPermissionExplanationTitle =>
+      'Allow persona notifications?';
+
+  @override
+  String get personaDailyPermissionExplanationBody =>
+      'Notifications are used only to alert you when your chosen persona sends a daily message. Exact alarm permission is not requested.';
+
+  @override
+  String get personaDailyPermissionAllow => 'Allow notifications';
+
+  @override
+  String get personaDailyNotificationsBlocked =>
+      'Android notifications are disabled for this app. Enable them to receive daily persona messages.';
+
+  @override
+  String get personaDailyChannelBlocked =>
+      'The \"Persona messages\" notification channel is blocked in Android settings.';
+
+  @override
+  String get personaDailyOpenSettings => 'Open notification settings';
+
+  @override
+  String personaDailyLastPosted(String date) {
+    return 'Last notice posted on $date.';
+  }
+
+  @override
+  String personaDailySavedNotNotified(String date) {
+    return 'Message saved in chat on $date, but Android blocked the notification.';
+  }
+
+  @override
+  String get personaDailyNoDeliveryYet => 'No daily message recorded yet.';
 }
