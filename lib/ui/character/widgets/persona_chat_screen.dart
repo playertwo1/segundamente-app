@@ -3,11 +3,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/character_emoji.dart';
 import 'package:memex/domain/models/persona_chat.dart';
+import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/character/view_models/persona_chat_viewmodel.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
@@ -67,6 +69,8 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
   String? _lastObservedCharacterId;
   int? _lastNewestMessageId;
   String? _lastPresentedError;
+  final GlobalKey _targetMessageKey = GlobalKey();
+  bool _didScrollToInitialMessage = false;
 
   PersonaChatViewModel get _viewModel => widget.viewModel;
   String get _currentCharacterId => _viewModel.currentCharacterId;
@@ -96,7 +100,20 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
     );
     _lastObservedCharacterId = _currentCharacterId;
     _lastNewestMessageId = newestMessageId;
-    if (shouldScroll) {
+    final targetId = _viewModel.initialMessageId;
+    if (targetId != null && !_isLoading && !_didScrollToInitialMessage) {
+      _didScrollToInitialMessage = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _targetMessageKey.currentContext;
+        if (ctx != null && mounted) {
+          Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 220),
+            alignment: 0.5,
+          );
+        }
+      });
+    } else if (shouldScroll) {
       _scrollToBottom();
     }
     final error = _viewModel.errorMessage;
@@ -368,7 +385,10 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
         final showCharacterAvatar =
             msg.isFromCharacter && olderMessage?.isFromCharacter != true;
 
+        final isInitialTarget = _viewModel.initialMessageId != null &&
+            msg.id == _viewModel.initialMessageId;
         return Column(
+          key: isInitialTarget ? _targetMessageKey : null,
           children: [
             if (showDate) _buildDateDivider(msg.timestamp),
             if (msg.messageType == PersonaChatMessageTypes.emoji)
@@ -783,6 +803,21 @@ class PersonaChatMessageBubble extends StatelessWidget {
                             selectable: true,
                             softLineBreak: true,
                             styleSheet: _cachedMarkdownStyle,
+                            onTapLink: (_, href, __) {
+                              if (href == null) return;
+                              final uri = Uri.tryParse(href);
+                              if (uri != null &&
+                                  uri.scheme == 'memex' &&
+                                  uri.host == 'card' &&
+                                  uri.pathSegments.isNotEmpty) {
+                                final factId = uri.pathSegments.first;
+                                if (factId.isNotEmpty) {
+                                  context.push(
+                                    '${AppRoutes.timelineCardDetail}/$factId',
+                                  );
+                                }
+                              }
+                            },
                           ),
                         ),
                       ),

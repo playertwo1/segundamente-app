@@ -1,0 +1,205 @@
+/// Configuration for the daily persona message pilot.
+class PersonaDailyMessageSettings {
+  const PersonaDailyMessageSettings({
+    this.enabled = false,
+    this.characterId,
+    this.hour = 9,
+    this.minute = 0,
+  });
+
+  final bool enabled;
+  final String? characterId;
+  final int hour;
+  final int minute;
+
+  PersonaDailyMessageSettings copyWith({
+    bool? enabled,
+    String? characterId,
+    bool clearCharacterId = false,
+    int? hour,
+    int? minute,
+  }) {
+    return PersonaDailyMessageSettings(
+      enabled: enabled ?? this.enabled,
+      characterId:
+          clearCharacterId ? null : (characterId ?? this.characterId),
+      hour: hour ?? this.hour,
+      minute: minute ?? this.minute,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'enabled': enabled,
+        if (characterId != null) 'characterId': characterId,
+        'hour': hour,
+        'minute': minute,
+      };
+
+  factory PersonaDailyMessageSettings.fromJson(Map<String, dynamic> json) {
+    final rawHour = json['hour'];
+    final rawMinute = json['minute'];
+    return PersonaDailyMessageSettings(
+      enabled: json['enabled'] == true,
+      characterId: json['characterId'] as String?,
+      hour: rawHour is int ? rawHour.clamp(0, 23) : 9,
+      minute: rawMinute is int ? rawMinute.clamp(0, 59) : 0,
+    );
+  }
+}
+
+/// Source used to produce a daily persona message.
+enum PersonaDailyMessageSource {
+  contextAi('context_ai'),
+  localFallback('local_fallback');
+
+  const PersonaDailyMessageSource(this.wireValue);
+  final String wireValue;
+
+  static PersonaDailyMessageSource fromWire(String? value) {
+    return values.firstWhere(
+      (item) => item.wireValue == value,
+      orElse: () => PersonaDailyMessageSource.localFallback,
+    );
+  }
+}
+
+/// Persisted delivery/reconciliation state for one profile and local date.
+class PersonaDailyDeliveryRecord {
+  const PersonaDailyDeliveryRecord({
+    required this.profileDateKey,
+    required this.userId,
+    required this.localDateKey,
+    required this.characterId,
+    required this.episodeId,
+    required this.historySaved,
+    required this.notificationPosted,
+    required this.notificationBlocked,
+    required this.source,
+    required this.timezoneOffsetMinutes,
+    required this.updatedAt,
+    this.messageId,
+    this.factId,
+  });
+
+  final String profileDateKey;
+  final String userId;
+  final String localDateKey;
+  final String characterId;
+  final String episodeId;
+  final int? messageId;
+  final bool historySaved;
+  final bool notificationPosted;
+  final bool notificationBlocked;
+  final PersonaDailyMessageSource source;
+  final String? factId;
+  final int timezoneOffsetMinutes;
+  final DateTime updatedAt;
+
+  PersonaDailyDeliveryRecord copyWith({
+    int? messageId,
+    bool? historySaved,
+    bool? notificationPosted,
+    bool? notificationBlocked,
+    PersonaDailyMessageSource? source,
+    String? factId,
+    int? timezoneOffsetMinutes,
+    DateTime? updatedAt,
+  }) {
+    return PersonaDailyDeliveryRecord(
+      profileDateKey: profileDateKey,
+      userId: userId,
+      localDateKey: localDateKey,
+      characterId: characterId,
+      episodeId: episodeId,
+      messageId: messageId ?? this.messageId,
+      historySaved: historySaved ?? this.historySaved,
+      notificationPosted: notificationPosted ?? this.notificationPosted,
+      notificationBlocked: notificationBlocked ?? this.notificationBlocked,
+      source: source ?? this.source,
+      factId: factId ?? this.factId,
+      timezoneOffsetMinutes:
+          timezoneOffsetMinutes ?? this.timezoneOffsetMinutes,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'profileDateKey': profileDateKey,
+        'userId': userId,
+        'localDateKey': localDateKey,
+        'characterId': characterId,
+        'episodeId': episodeId,
+        if (messageId != null) 'messageId': messageId,
+        'historySaved': historySaved,
+        'notificationPosted': notificationPosted,
+        'notificationBlocked': notificationBlocked,
+        'source': source.wireValue,
+        if (factId != null) 'factId': factId,
+        'timezoneOffsetMinutes': timezoneOffsetMinutes,
+        'updatedAt': updatedAt.toIso8601String(),
+      };
+
+  factory PersonaDailyDeliveryRecord.fromJson(Map<String, dynamic> json) {
+    final rawMessageId = json['messageId'];
+    final rawOffset = json['timezoneOffsetMinutes'];
+    return PersonaDailyDeliveryRecord(
+      profileDateKey: json['profileDateKey'] as String? ?? '',
+      userId: json['userId'] as String? ?? '',
+      localDateKey: json['localDateKey'] as String? ?? '',
+      characterId: json['characterId'] as String? ?? '',
+      episodeId: json['episodeId'] as String? ?? '',
+      messageId: rawMessageId is num ? rawMessageId.toInt() : null,
+      historySaved: json['historySaved'] == true,
+      notificationPosted: json['notificationPosted'] == true,
+      notificationBlocked: json['notificationBlocked'] == true,
+      source: PersonaDailyMessageSource.fromWire(json['source'] as String?),
+      factId: json['factId'] as String?,
+      timezoneOffsetMinutes: rawOffset is num ? rawOffset.toInt() : 0,
+      updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+    );
+  }
+}
+
+/// Current Android notification permission and channel state for persona messages.
+class PersonaDailyNotificationStatus {
+  const PersonaDailyNotificationStatus({
+    required this.notificationsEnabled,
+    required this.channelEnabled,
+    this.isSupported = true,
+  });
+
+  final bool notificationsEnabled;
+  final bool channelEnabled;
+  final bool isSupported;
+
+  bool get canPost => isSupported && notificationsEnabled && channelEnabled;
+}
+
+/// Authorized local memory/card candidate used to ground a daily persona question.
+class PersonaDailyContextCandidate {
+  const PersonaDailyContextCandidate({
+    required this.factId,
+    required this.summary,
+    required this.timestamp,
+    this.title,
+  });
+
+  final String factId;
+  final String? title;
+  final String summary;
+  final DateTime timestamp;
+}
+
+/// Result of a single scheduled or reconciled daily persona evaluation.
+enum PersonaDailyRunOutcome {
+  disabled,
+  noCharacter,
+  beforeScheduledTime,
+  alreadyDeliveredToday,
+  reconciledNotification,
+  deliveredWithContext,
+  deliveredWithFallback,
+  savedHistoryNotificationBlocked,
+  failed,
+}

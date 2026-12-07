@@ -5768,4 +5768,78 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get activeAssistantSuggestionIgnore => 'Ignorar';
+
+  @override
+  String get personaMessagesChannelName => 'Mensagens das personas';
+
+  @override
+  String get personaDailyNotificationNeutralBody =>
+      'Você recebeu uma nova mensagem';
+
+  @override
+  String get personaDailyTitle => 'Mensagem diária';
+
+  @override
+  String get personaDailyDesc =>
+      'Envia no máximo uma mensagem por dia em horário local aproximado. Usa texto neutro na tela bloqueada e não exige permissão de alarme exato.';
+
+  @override
+  String get personaDailyEnableLabel => 'Ativar mensagem diária';
+
+  @override
+  String get personaDailySenderLabel => 'Persona remetente';
+
+  @override
+  String get personaDailyTimeLabel => 'Horário local aproximado';
+
+  @override
+  String get personaDailyNoEnabledPersona =>
+      'Ative pelo menos uma persona para usar a mensagem diária.';
+
+  @override
+  String get personaDailyTestButton => 'Testar aviso';
+
+  @override
+  String get personaDailyTestSent =>
+      'Aviso de teste enviado no canal Mensagens das personas.';
+
+  @override
+  String get personaDailyTestBlocked =>
+      'Não foi possível enviar o aviso de teste porque as notificações ou o canal estão bloqueados.';
+
+  @override
+  String get personaDailyPermissionExplanationTitle =>
+      'Permitir avisos das personas?';
+
+  @override
+  String get personaDailyPermissionExplanationBody =>
+      'As notificações servem apenas para avisar quando a persona escolhida enviar a mensagem diária. A permissão de alarme exato não é solicitada.';
+
+  @override
+  String get personaDailyPermissionAllow => 'Permitir avisos';
+
+  @override
+  String get personaDailyNotificationsBlocked =>
+      'As notificações do Android estão desativadas para este app. Ative-as para receber a mensagem diária.';
+
+  @override
+  String get personaDailyChannelBlocked =>
+      'O canal \"Mensagens das personas\" está bloqueado nas configurações do Android.';
+
+  @override
+  String get personaDailyOpenSettings => 'Abrir configurações';
+
+  @override
+  String personaDailyLastPosted(String date) {
+    return 'Último aviso publicado em $date.';
+  }
+
+  @override
+  String personaDailySavedNotNotified(String date) {
+    return 'Mensagem salva na conversa em $date, mas o Android bloqueou a notificação.';
+  }
+
+  @override
+  String get personaDailyNoDeliveryYet =>
+      'Nenhuma mensagem diária registrada ainda.';
 }

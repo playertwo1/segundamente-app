@@ -11,6 +11,7 @@ class PersonaChatViewModel extends ChangeNotifier {
   PersonaChatViewModel({
     required MemexRouter router,
     required String initialCharacterId,
+    this.initialMessageId,
     EventBusService? eventBus,
     Duration typingIndicatorDelay = defaultTypingIndicatorDelay,
   })  : _router = router,
@@ -27,6 +28,7 @@ class PersonaChatViewModel extends ChangeNotifier {
   static const defaultTypingIndicatorDelay = Duration(milliseconds: 1200);
 
   final MemexRouter _router;
+  final int? initialMessageId;
   final EventBusService _eventBus;
   final Duration _typingIndicatorDelay;
 
@@ -62,6 +64,16 @@ class PersonaChatViewModel extends ChangeNotifier {
       onOk: _applyThread,
       onError: (error, _) => errorMessage = error.toString(),
     );
+    if (initialMessageId != null) {
+      var pagesLoaded = 0;
+      while (!messages.any((m) => m.id == initialMessageId) &&
+          hasMoreHistory &&
+          pagesLoaded < 10 &&
+          !_disposed) {
+        pagesLoaded++;
+        await loadMoreHistory();
+      }
+    }
     isLoading = false;
     _notify();
   }

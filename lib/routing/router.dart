@@ -224,10 +224,14 @@ GoRouter createAppRouter(
         path: '${AppRoutes.personaChat}/:characterId',
         builder: (context, state) {
           final characterId = state.pathParameters['characterId'] ?? '';
+          final messageIdParam = state.uri.queryParameters['messageId'];
+          final initialMessageId =
+              messageIdParam == null ? null : int.tryParse(messageIdParam);
           return PersonaChatScreen(
             viewModel: PersonaChatViewModel(
               router: context.read<MemexRouter>(),
               initialCharacterId: characterId,
+              initialMessageId: initialMessageId,
             ),
           );
         },

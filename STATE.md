@@ -40,6 +40,19 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Evidências recentes
 
+### Mensagem diária das personas (2026-12-07, PR #17)
+
+- Implementação da spec [docs/spec-mensagem-diaria-das-personas.md](docs/spec-mensagem-diaria-das-personas.md):
+  - **Domínio e agendamento:** `lib/domain/models/persona_daily_message.dart`, `lib/domain/use_cases/persona_daily_scheduler.dart` e `lib/data/services/persona_daily_message_service.dart` (WorkManager offline `persona_daily_message`, chave única `userId:YYYY-MM-DD`, reconciliação entre gravação no histórico e publicação da notificação, reavaliação de fuso/reabertura sem backlog de dias passados).
+  - **Prioridade e fallback local:** quando há contexto local elegível e IA disponível, gera pergunta com link `memex://card/<factId>`; sem contexto elegível, com falha da IA, sem rede ou sem Lúmen, grava saudação local breve da persona sem chamada de IA e sem motivo inventado. Máximo 1 mensagem diária no total.
+  - **Notificação e conversa:** canal separado `persona_messages` ("Mensagens das personas"), estilo `MessagingStyleInformation` com nome e avatar quando disponível, `NotificationVisibility.private` e corpo neutro na tela bloqueada; toque roteado via `AppActionService` para `/persona-chat/<characterId>?messageId=<id>` respeitando autenticação local e sem tocar `todo_notification_route.dart`.
+  - **Ajustes → Personas:** entrada em `CharacterConfigScreen` abrindo `PersonaDailyMessageSettingsCard` (desativado por padrão, escolha de persona remetente, horário local aproximado, pedido contextual de permissão sem alarme exato, aviso de canal/permissão bloqueados e botão "Testar aviso").
+  - **Localização (D-012):** 19 chaves adicionadas em `lib/l10n/app_en.arb` e `lib/l10n/app_pt.arb`, `flutter gen-l10n` e `python scripts/check_arb_key_parity.py` → `ARB key parity OK across 1 locales.`
+- `flutter test --no-pub --reporter compact test/ui/character/widgets/character_config_screen_test.dart test/data/services/persona_daily_message_service_test.dart test/ui/character/persona_daily_message_settings_card_test.dart` → `+14: All tests passed!` (6 de `character_config_screen_test`, 6 do serviço com relógio falso, 2 de widget/roteamento).
+- `flutter analyze --no-pub` nos 12 arquivos da PR #17 → `No issues found!`.
+- Suíte completa: `flutter test --no-pub --reporter compact` → `+2449 ~2: All other tests passed!` (0 falhas).
+- `NOT_RUN`: validação física no Galaxy S25 Ultra (alerta nativo em horário aproximado com app em segundo plano, saudação em modo avião, toque com tela bloqueada/app fechado após autenticação local, notificação atrasada e parada forçada).
+
 ### Protótipo de revisão transparente da memória (2026-12-07, PR #16)
 
 - Primeiro passo do MVP do estudo `docs/reviews/2026-12-05-secondbrain-memoria-transparente.md`: tela com abas por escopo (Geral, Aria, Theo), origem, data e motivo por linha, e revisão individual (aceitar, editar, descartar/revogar, usar a sugestão no lugar da declarada, remover fonte), tudo com Desfazer. **Dados fictícios, armazenamento em memória, fora da navegação do app.** Ponto de entrada próprio: `lib/ui/memory_review/memory_review_prototype_main.dart`. Detalhes em `docs/fases/memoria-transparente-prototipo.md`.
