@@ -40,6 +40,15 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Evidências recentes
 
+### Protótipo de revisão transparente da memória (2026-12-07, PR #16)
+
+- Primeiro passo do MVP do estudo `docs/reviews/2026-12-05-secondbrain-memoria-transparente.md`: tela com abas por escopo (Geral, Aria, Theo), origem, data e motivo por linha, e revisão individual (aceitar, editar, descartar/revogar, usar a sugestão no lugar da declarada, remover fonte), tudo com Desfazer. **Dados fictícios, armazenamento em memória, fora da navegação do app.** Ponto de entrada próprio: `lib/ui/memory_review/memory_review_prototype_main.dart`. Detalhes em `docs/fases/memoria-transparente-prototipo.md`.
+- Regras (função pura em `lib/domain/use_cases/memory_precedence.dart`): preferência declarada vence sugestão contraditória, inclusive após reiniciar; sugestão sem motivo, sem fonte, de fonte removida, de outra persona ou descartada não entra no contexto; nada vira declarada sem ação explícita; descartar deixa tombstone e não é recriado.
+- `flutter test --no-pub --reporter compact test/domain/use_cases/memory_precedence_test.dart test/ui/memory_review` → `+25: All tests passed!` (8 de precedência, 9 do ViewModel, 8 de widget, incluindo "corrigir um item em 3 interações" e rótulos em português). `flutter analyze --no-pub` → `163 issues found` (0 nos arquivos da PR #16).
+- O teste de widget achou um defeito real do protótipo (controller do diálogo descartado antes da animação de saída); o diálogo passou a ser um widget com estado próprio.
+- Suíte completa: `flutter test --no-pub --reporter compact` → `+2441 ~2: All other tests passed!` (0 falhas).
+- `NOT_RUN`: S25 e o fluxo real; ligação a `CharacterMemoryService`; alinhamento com o Lúmen; strings em ARB (ficaram no próprio arquivo, EN/PT).
+
 ### Release 1.0.23: toque do assistente e diagnóstico de lembrete (2026-11-29)
 
 - APK `segundamente_global_1.0.23_159.apk` (`129427011` bytes, SHA-256 `d6914b085696268dcb8e5bb11a8f4078231a8452a67e09a7778b1fb391c7e580`), `versionCode` `159` / `versionName` `1.0.23`. Certificado `216c29ff…ee05f`, igual ao da `1.0.22`. `flutter test --no-pub` +2368 ~2, 0 falhas. Notas em [docs/releases/v1.0.23.md](docs/releases/v1.0.23.md).
