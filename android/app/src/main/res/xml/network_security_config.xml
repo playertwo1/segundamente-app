@@ -1,21 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Allow cleartext HTTP traffic (development only) -->
-    <base-config cleartextTrafficPermitted="true">
+    <!-- HTTP sem TLS bloqueado por padrão -->
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <!-- Exceção: servidores locais do próprio app (ex.: LocalAssetServer)
+         só escutam em loopback -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
 </network-security-config>
-
-
-
-
-
-
-
-
-
-
-
-
