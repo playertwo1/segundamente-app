@@ -10226,6 +10226,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No daily message recorded yet.'**
   String get personaDailyNoDeliveryYet;
+
+  /// No description provided for @processingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing failed'**
+  String get processingFailed;
+
+  /// No description provided for @parsingYourRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Parsing your record...'**
+  String get parsingYourRecord;
+
+  /// No description provided for @unableToParseRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to parse your record.'**
+  String get unableToParseRecord;
+
+  /// No description provided for @attachedImageFallbackAlt.
+  ///
+  /// In en, this message translates to:
+  /// **'Attached image'**
+  String get attachedImageFallbackAlt;
+
+  /// No description provided for @pauseAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause animation'**
+  String get pauseAnimation;
+
+  /// No description provided for @resumeAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume animation'**
+  String get resumeAnimation;
 }
 
 class _AppLocalizationsDelegate

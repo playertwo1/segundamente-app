@@ -209,11 +209,13 @@ class HtmlWebViewCard extends StatefulWidget {
     String html, {
     bool interactive = false,
     String extraScript = '',
+    String? languageTag,
   }) =>
       _HtmlWebViewCardState.buildTimelineHtmlDocument(
         html,
         interactive: interactive,
         extraScript: extraScript,
+        languageTag: languageTag,
       );
 
   @override
@@ -463,13 +465,48 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   /// - [extraScript] is injected before `</body>`; the live card passes its
   ///   height/click-reporting script, while the snapshot path passes nothing
   ///   (those channels do not exist off-screen and have no visual effect).
+  static String _escapeHtmlAttribute(String value) {
+    return value
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+  }
+
+  static String _ensureHtmlRootAttributes(
+    String html, {
+    required String lang,
+    required bool interactive,
+  }) {
+    final htmlTagPattern = RegExp(r'<html\b([^>]*)>', caseSensitive: false);
+    return html.replaceFirstMapped(htmlTagPattern, (match) {
+      var attrs = match.group(1) ?? '';
+      if (!RegExp(r'\blang\s*=', caseSensitive: false).hasMatch(attrs)) {
+        attrs = '$attrs lang="$lang"';
+      }
+      if (interactive &&
+          !RegExp(r'\bdata-interactive\s*=', caseSensitive: false)
+              .hasMatch(attrs)) {
+        attrs = '$attrs data-interactive="true"';
+      }
+      return '<html$attrs>';
+    });
+  }
+
   static String buildTimelineHtmlDocument(
     String html, {
     bool interactive = false,
     String extraScript = '',
+    String? languageTag,
   }) {
     html = _removeBorderRadius(html);
     final String pointer = interactive ? 'auto' : 'none !important';
+    final rawLang =
+        (languageTag ?? UserStorage.localeNotifier.value.toLanguageTag())
+            .trim();
+    final safeLang = _escapeHtmlAttribute(rawLang.isNotEmpty ? rawLang : 'en');
+    final interactiveAttr = interactive ? ' data-interactive="true"' : '';
 
     // CSS to disable pointer events and ensure proper sizing
     // Add cross-platform normalization for iOS and Android WebView rendering
@@ -559,6 +596,11 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
 
     // Normalize HTML structure
     if (html.contains('</head>')) {
+      html = _ensureHtmlRootAttributes(
+        html,
+        lang: safeLang,
+        interactive: interactive,
+      );
       // Insert style before </head> and script before </body>
       html = html.replaceAll('</head>', '$pointerEventsStyle</head>');
       if (html.contains('</body>')) {
@@ -567,6 +609,11 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
         html = '$html$extraScript';
       }
     } else if (html.contains('<head>')) {
+      html = _ensureHtmlRootAttributes(
+        html,
+        lang: safeLang,
+        interactive: interactive,
+      );
       // Insert style after <head> and script before </body>
       html = html.replaceAll('<head>', '<head>$pointerEventsStyle');
       if (html.contains('</body>')) {
@@ -578,10 +625,11 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
       // Wrap in full HTML structure with enhanced viewport for cross-platform consistency
       html = '''
       <!DOCTYPE html>
-      <html>
+      <html lang="$safeLang"$interactiveAttr>
       <head>
         <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+        <title>Segunda Mente</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="default">
         $pointerEventsStyle
