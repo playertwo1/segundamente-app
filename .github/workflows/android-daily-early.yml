@@ -19,25 +19,11 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: 3.47.9
-          cache: true
-
-      - name: Verify signing secrets
+      - name: Check signing secrets
+        id: secrets
+        shell: bash
         run: |
-          missing=0
+          missing=""
           for name in \
             ANDROID_EARLY_KEYSTORE_BASE64 \
             ANDROID_EARLY_KEY_ALIAS \
@@ -45,18 +31,42 @@ jobs:
             ANDROID_EARLY_STORE_PASSWORD
           do
             if [ -z "${!name}" ]; then
-              echo "::error::Missing required secret: ${name}"
-              missing=1
+              missing="${missing} ${name}"
             fi
           done
-          exit "$missing"
+          if [ -n "$missing" ]; then
+            echo "::warning::Early build skipped. Missing secrets:${missing}"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
         env:
           ANDROID_EARLY_KEYSTORE_BASE64: ${{ secrets.ANDROID_EARLY_KEYSTORE_BASE64 }}
           ANDROID_EARLY_KEY_ALIAS: ${{ secrets.ANDROID_EARLY_KEY_ALIAS }}
           ANDROID_EARLY_KEY_PASSWORD: ${{ secrets.ANDROID_EARLY_KEY_PASSWORD }}
           ANDROID_EARLY_STORE_PASSWORD: ${{ secrets.ANDROID_EARLY_STORE_PASSWORD }}
 
+      - name: Check out repository
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        if: steps.secrets.outputs.ready == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
       - name: Restore Early signing config
+        if: steps.secrets.outputs.ready == 'true'
         run: |
           echo "$ANDROID_EARLY_KEYSTORE_BASE64" | base64 --decode > android/app/memex-early.jks
           cat > android/key-early.properties <<EOF
@@ -72,9 +82,11 @@ jobs:
           ANDROID_EARLY_STORE_PASSWORD: ${{ secrets.ANDROID_EARLY_STORE_PASSWORD }}
 
       - name: Install Flutter dependencies
+        if: steps.secrets.outputs.ready == 'true'
         run: flutter pub get
 
       - name: Prepare Early version
+        if: steps.secrets.outputs.ready == 'true'
         id: version
         run: |
           pubspec_version="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
@@ -94,6 +106,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Build Global Early APK
+        if: steps.secrets.outputs.ready == 'true'
         run: >
           flutter build apk --release --flavor globalEarly
           --build-name "${{ steps.version.outputs.build_name }}"
@@ -101,12 +114,14 @@ jobs:
 
 
       - name: Collect APK artifacts
+        if: steps.secrets.outputs.ready == 'true'
         run: |
           mkdir -p artifacts
           cp build/app/outputs/flutter-apk/*.apk artifacts/
           ls -lah artifacts
 
       - name: Prepare release metadata
+        if: steps.secrets.outputs.ready == 'true'
         id: release
         run: |
           tag="android-early-${{ steps.version.outputs.date_ymd }}-${{ steps.version.outputs.short_sha }}"
@@ -117,6 +132,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Prepare release notes
+        if: steps.secrets.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
@@ -147,7 +163,7 @@ jobs:
           - Channel: Early
           - Version: ${BUILD_NAME}+${BUILD_NUMBER}
           - Packages:
-            - Global: com.memexlab.memex.early
+            - Global: app.segundamente.early
 
           EOF
 
@@ -198,6 +214,7 @@ jobs:
           EOF
 
       - name: Publish prerelease
+        if: steps.secrets.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -215,6 +232,7 @@ jobs:
             --prerelease
 
       - name: Prune old Early prereleases
+        if: steps.secrets.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
