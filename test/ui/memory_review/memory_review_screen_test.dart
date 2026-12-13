@@ -135,4 +135,58 @@ void main() {
     expect(find.textContaining('Declarada por você'), findsWidgets);
     expect(find.textContaining('Origem:'), findsWidgets);
   });
+
+  testWidgets(
+      'edit dialog shows title and label, supports cancel, and scrolls without overflow on small viewport with 1.5x text',
+      (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final vm = await pump(tester);
+    final originalText =
+        vm.itemsFor(null).firstWhere((i) => i.id == 'd1').text;
+    await tester.tap(find.byKey(const Key('edit-d1')));
+    await tester.pumpAndSettle();
+
+    // Constrain available dialog height (simulating small screen + keyboard).
+    tester.view.physicalSize = const Size(420, 720);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 340);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(dialog.scrollable, isTrue);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Edit'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('edit-field')))
+          .decoration
+          ?.labelText,
+      'Memory text',
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('edit-field')),
+      'Should not be saved',
+    );
+    final cancelButton = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('Cancel'),
+    );
+    await tester.ensureVisible(cancelButton);
+    await tester.tap(cancelButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      vm.itemsFor(null).firstWhere((i) => i.id == 'd1').text,
+      originalText,
+    );
+  });
 }

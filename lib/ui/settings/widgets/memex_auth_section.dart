@@ -891,6 +891,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
       builder: (ctx) {
         final controller = TextEditingController();
         return AlertDialog(
+          scrollable: true,
           title: Text(UserStorage.l10n.memexCustomAmount),
           content: TextField(
             controller: controller,

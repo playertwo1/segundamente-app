@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dart_agent_core/dart_agent_core.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/character_service.dart';
@@ -136,6 +137,13 @@ class PersonaDailyMessageService {
   final DateTime Function() _clock;
   final String Function() _languageCodeProvider;
   final _logger = getLogger('PersonaDailyMessageService');
+  final Map<String, Future<PersonaDailyRunOutcome>> _inFlightChecks = {};
+
+  @visibleForTesting
+  static PersonaDailyPrefsStore createSharedPrefsStore({
+    Future<SharedPreferences> Function()? getInstance,
+  }) =>
+      _SharedPrefsDailyStore(getInstance: getInstance);
 
   static int notificationIdForDateKey(String profileDateKey) {
     return 2000001000 + (profileDateKey.hashCode.abs() % 100000000);
@@ -227,6 +235,28 @@ class PersonaDailyMessageService {
   /// Evaluates and executes at most one daily persona message for today's
   /// local calendar date.
   Future<PersonaDailyRunOutcome> runScheduledCheck({
+    required String userId,
+  }) {
+    final existing = _inFlightChecks[userId];
+    if (existing != null) {
+      return existing;
+    }
+
+    late final Future<PersonaDailyRunOutcome> future;
+    future = () async {
+      try {
+        return await _runScheduledCheckInternal(userId: userId);
+      } finally {
+        if (identical(_inFlightChecks[userId], future)) {
+          _inFlightChecks.remove(userId);
+        }
+      }
+    }();
+    _inFlightChecks[userId] = future;
+    return future;
+  }
+
+  Future<PersonaDailyRunOutcome> _runScheduledCheckInternal({
     required String userId,
   }) async {
     try {
@@ -527,15 +557,27 @@ class PersonaDailyMessageService {
 }
 
 class _SharedPrefsDailyStore implements PersonaDailyPrefsStore {
+  _SharedPrefsDailyStore({
+    Future<SharedPreferences> Function()? getInstance,
+  }) : _getInstance = getInstance ?? SharedPreferences.getInstance;
+
+  final Future<SharedPreferences> Function() _getInstance;
+
   static const _settingsPrefix = 'persona_daily_settings_v1_';
   static const _recordPrefix = 'persona_daily_record_v1_';
   static const _latestPrefix = 'persona_daily_latest_v1_';
   static const _askedKey = 'persona_daily_permission_asked_v1';
   static const _tzOffsetPrefix = 'persona_daily_tz_offset_v1_';
 
+  Future<SharedPreferences> _getReloadedPrefs() async {
+    final prefs = await _getInstance();
+    await prefs.reload();
+    return prefs;
+  }
+
   @override
   Future<PersonaDailyMessageSettings> loadSettings(String userId) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _getReloadedPrefs();
     final raw = prefs.getString('$_settingsPrefix$userId');
     if (raw == null || raw.isEmpty) {
       return const PersonaDailyMessageSettings();
@@ -559,7 +601,7 @@ class _SharedPrefsDailyStore implements PersonaDailyPrefsStore {
     String userId,
     PersonaDailyMessageSettings settings,
   ) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _getInstance();
     await prefs.setString(
       '$_settingsPrefix$userId',
       jsonEncode(settings.toJson()),
@@ -570,7 +612,7 @@ class _SharedPrefsDailyStore implements PersonaDailyPrefsStore {
   Future<PersonaDailyDeliveryRecord?> loadDeliveryRecord(
     String profileDateKey,
   ) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _getReloadedPrefs();
     final raw = prefs.getString('$_recordPrefix$profileDateKey');
     if (raw == null || raw.isEmpty) return null;
     try {
@@ -586,7 +628,7 @@ class _SharedPrefsDailyStore implements PersonaDailyPrefsStore {
 
   @override
   Future<void> saveDeliveryRecord(PersonaDailyDeliveryRecord record) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _getInstance();
     final encoded = jsonEncode(record.toJson());
     await prefs.setString('$_recordPrefix${record.profileDateKey}', encoded);
     await prefs.setString('$_latestPrefix${record.userId}', encoded);
@@ -596,7 +638,7 @@ class _SharedPrefsDailyStore implements PersonaDailyPrefsStore {
   Future<PersonaDailyDeliveryRecord?> loadLatestDeliveryRecord(
     String userId,
   ) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _getReloadedPrefs();
     final raw = prefs.getString('$_latestPrefix$userId');
     if (raw == null || raw.isEmpty) return null;
     try {
@@ -612,19 +654,19 @@ class _SharedPrefsDailyStore implements PersonaDailyPrefsStore {
 
   @override
   Future<bool> wasPermissionAsked() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _getReloadedPrefs();
     return prefs.getBool(_askedKey) ?? false;
   }
 
   @override
   Future<void> markPermissionAsked() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _getInstance();
     await prefs.setBool(_askedKey, true);
   }
 
   @override
   Future<int?> loadLastTimezoneOffsetMinutes(String userId) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _getReloadedPrefs();
     return prefs.getInt('$_tzOffsetPrefix$userId');
   }
 
@@ -633,7 +675,7 @@ class _SharedPrefsDailyStore implements PersonaDailyPrefsStore {
     String userId,
     int offsetMinutes,
   ) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _getInstance();
     await prefs.setInt('$_tzOffsetPrefix$userId', offsetMinutes);
   }
 }
