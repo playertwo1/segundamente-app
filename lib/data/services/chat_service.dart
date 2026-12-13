@@ -37,8 +37,11 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:memex/data/model/chat_events.dart';
+import 'package:memex/data/services/task_handlers/llm_error_utils.dart';
 
 export 'package:memex/data/model/chat_events.dart';
+export 'package:memex/data/services/task_handlers/llm_error_utils.dart'
+    show LlmErrorCategory;
 
 @visibleForTesting
 String chatErrorUserNotLoggedIn() => UserStorage.l10n.userIdNotFound;
@@ -49,6 +52,23 @@ String chatErrorEmptyMessage() => UserStorage.l10n.unknownError;
 @visibleForTesting
 String chatErrorOperationFailed(Object error) =>
     UserStorage.l10n.operationFailed('$error');
+
+/// Builds a structured [ChatErrorEvent] from a thrown [error] using
+/// [classifyError] and [getLocalizedErrorMessage].
+ChatErrorEvent buildChatErrorEvent(String turnId, Object error) {
+  final category = classifyError(error);
+  final localized = getLocalizedErrorMessage(category, error);
+  final userMessage = localized.split('\n\n').first.trim();
+  final rawDetail = error.toString().trim();
+  return ChatErrorEvent(
+    turnId,
+    userMessage,
+    category: category,
+    userMessage: userMessage,
+    retryable: isRetryableLlmErrorCategory(category),
+    technicalDetail: rawDetail.isEmpty ? null : rawDetail,
+  );
+}
 
 // --- Chat Service ---
 
@@ -396,6 +416,7 @@ class ChatService {
   Stream<ChatEvent> sendMessage(
     String message, {
     String? sessionId,
+    String? turnId,
     String? agentName = 'memex_agent',
     String? scene = 'assistant',
     String? sceneId,
@@ -410,10 +431,18 @@ class ChatService {
       'sendMessage: sessionId=$sessionId, message=$message, refs=${refs?.length}',
     );
 
-    final turnId = _uuid.v4();
+    final resolvedTurnId =
+        (turnId != null && turnId.isNotEmpty) ? turnId : _uuid.v4();
     final userId = await UserStorage.getUserId();
     if (userId == null) {
-      yield ChatErrorEvent(turnId, chatErrorUserNotLoggedIn());
+      final msg = chatErrorUserNotLoggedIn();
+      yield ChatErrorEvent(
+        resolvedTurnId,
+        msg,
+        category: LlmErrorCategory.unknownError,
+        userMessage: msg,
+        retryable: false,
+      );
       return;
     }
 
@@ -435,12 +464,19 @@ class ChatService {
       }
     } catch (e) {
       _logger.severe('Failed to prepare chat image attachment', e);
-      yield ChatErrorEvent(turnId, chatErrorOperationFailed(e));
+      yield buildChatErrorEvent(resolvedTurnId, e);
       return;
     }
 
     if (trimmedMessage.isEmpty && preparedImages.isEmpty && files.isEmpty) {
-      yield ChatErrorEvent(turnId, chatErrorEmptyMessage());
+      final msg = chatErrorEmptyMessage();
+      yield ChatErrorEvent(
+        resolvedTurnId,
+        msg,
+        category: LlmErrorCategory.badRequest,
+        userMessage: msg,
+        retryable: false,
+      );
       return;
     }
 
@@ -486,7 +522,7 @@ class ChatService {
         refs: refs,
         isQuickQuery: isQuickQuery,
         timestamp: userMessageTime,
-        turnId: turnId,
+        turnId: resolvedTurnId,
       );
 
       // Log chat event
@@ -514,7 +550,7 @@ class ChatService {
       }
     } catch (e) {
       _logger.severe('Failed to manage session', e);
-      yield ChatErrorEvent(turnId, chatErrorOperationFailed(e));
+      yield buildChatErrorEvent(resolvedTurnId, e);
       return;
     }
 
@@ -529,7 +565,7 @@ class ChatService {
         userId: userId,
         taskType: _superAgentChatTurnTaskType,
         payload: {
-          'turn_id': turnId,
+          'turn_id': resolvedTurnId,
           'session_id': finalSessionId,
           'message': trimmedMessage,
           'agent_name': agentName ?? 'memex_agent',
@@ -546,7 +582,7 @@ class ChatService {
         // A chat turn is user-visible and should start promptly, but keep it
         // below system maintenance work that may use higher explicit priority.
         priority: 10,
-        bizId: 'chat_turn:$finalSessionId:$turnId',
+        bizId: 'chat_turn:$finalSessionId:$resolvedTurnId',
         // Super Agent turns form one global sequence. This is an ordering
         // barrier, not a hard dependency: a failed turn must not poison every
         // later user message.
@@ -563,7 +599,7 @@ class ChatService {
       }
     } catch (e, st) {
       _logger.severe('Failed to enqueue chat turn', e, st);
-      run.add(ChatErrorEvent(turnId, chatErrorOperationFailed(e)));
+      run.add(buildChatErrorEvent(resolvedTurnId, e));
       run.close();
     }
 
@@ -791,7 +827,7 @@ class ChatService {
       }
     } catch (e) {
       _logger.severe('Failed to initialize agent', e);
-      run.add(ChatErrorEvent(turnId, chatErrorOperationFailed(e)));
+      run.add(buildChatErrorEvent(turnId, e));
       if (await _shouldCloseRunAfterTask(taskId)) {
         run.close();
       }
@@ -1071,7 +1107,7 @@ class ChatService {
       } catch (e) {
         _logger.severe('Agent run failed', e);
         if (!run.isClosed) {
-          run.add(ChatErrorEvent(turnId, e.toString()));
+          run.add(buildChatErrorEvent(turnId, e));
           if (await _shouldCloseRunAfterTask(taskId)) {
             run.close();
           }
@@ -1254,7 +1290,7 @@ class ChatService {
       if (event.error != null) {
         if (!stream.isClosed) {
           stream.add(ChatAgentStoppedEvent(turnId));
-          stream.add(ChatErrorEvent(turnId, event.error.toString()));
+          stream.add(buildChatErrorEvent(turnId, event.error!));
           if (await _shouldCloseRunAfterTask(taskId)) {
             stream.close();
           }

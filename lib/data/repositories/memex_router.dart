@@ -2121,6 +2121,7 @@ class MemexRouter {
   Stream<ChatEvent> sendMessage(
     String message, {
     String? sessionId,
+    String? turnId,
     String? agentName = 'memex_agent',
     String? scene = 'assistant',
     String? sceneId,
@@ -2135,6 +2136,7 @@ class MemexRouter {
     yield* ChatService.instance.sendMessage(
       message,
       sessionId: sessionId,
+      turnId: turnId,
       agentName: agentName,
       scene: scene,
       sceneId: sceneId,

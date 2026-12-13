@@ -554,5 +554,9 @@ Segunda Mente is a local-first, AI-native personal life recording app.
             'Working through ${count == 1 ? '1 action' : '$count actions'}',
         completedActions: (count) =>
             'Completed ${count == 1 ? '1 action' : '$count actions'}',
+        retry: 'Retry',
+        restoreDraft: 'Restore draft',
+        openSettings: 'Open settings',
+        errorNoticeLabel: 'Message failed to send',
       );
 }

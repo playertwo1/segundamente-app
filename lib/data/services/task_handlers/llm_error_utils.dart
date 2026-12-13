@@ -43,6 +43,10 @@ enum LlmErrorCategory {
 LlmErrorCategory classifyError(Object error) {
   final actual = _unwrapError(error);
 
+  if (actual is InvalidModelConfigException) {
+    return LlmErrorCategory.authenticationError;
+  }
+
   if (actual is SocketException || actual is TimeoutException) {
     return LlmErrorCategory.networkError;
   }
@@ -67,6 +71,21 @@ LlmErrorCategory classifyError(Object error) {
   }
 
   return LlmErrorCategory.unknownError;
+}
+
+/// Whether errors in [category] can be retried directly without changing
+/// credentials or request input.
+bool isRetryableLlmErrorCategory(LlmErrorCategory category) {
+  switch (category) {
+    case LlmErrorCategory.authenticationError:
+    case LlmErrorCategory.badRequest:
+      return false;
+    case LlmErrorCategory.rateLimit:
+    case LlmErrorCategory.serverError:
+    case LlmErrorCategory.networkError:
+    case LlmErrorCategory.unknownError:
+      return true;
+  }
 }
 
 /// Generate a localized, user-friendly error message for the given [category].

@@ -554,5 +554,9 @@ Segunda Mente é um aplicativo local-first e nativo de IA para registrar sua vid
         toolCallCount: (count) => '$count chamadas de ferramenta',
         workingThroughActions: (count) => 'Executando $count ações',
         completedActions: (count) => '$count ações concluídas',
+        retry: 'Tentar novamente',
+        restoreDraft: 'Restaurar rascunho',
+        openSettings: 'Abrir configurações',
+        errorNoticeLabel: 'Falha ao enviar mensagem',
       );
 }

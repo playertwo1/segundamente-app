@@ -1,4 +1,5 @@
 import 'chat_artifact.dart';
+import 'package:memex/data/services/task_handlers/llm_error_utils.dart';
 
 abstract class ChatEvent {}
 
@@ -56,7 +57,19 @@ class ChatTraceCompletedEvent extends ChatEvent {
 class ChatErrorEvent extends ChatEvent {
   final String turnId;
   final String error;
-  ChatErrorEvent(this.turnId, this.error);
+  final LlmErrorCategory category;
+  final String userMessage;
+  final bool retryable;
+  final String? technicalDetail;
+
+  ChatErrorEvent(
+    this.turnId,
+    this.error, {
+    this.category = LlmErrorCategory.unknownError,
+    String? userMessage,
+    this.retryable = true,
+    this.technicalDetail,
+  }) : userMessage = userMessage ?? error;
 }
 
 class ChatArtifactsEvent extends ChatEvent {
