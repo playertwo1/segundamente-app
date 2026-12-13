@@ -23,6 +23,7 @@ class KnowledgeSearchDelegate extends SearchDelegate<String?> {
     return [
       if (query.isNotEmpty)
         IconButton(
+          tooltip: UserStorage.l10n.clearSearchTooltip,
           icon: const Icon(Icons.clear),
           onPressed: () => query = '',
         ),

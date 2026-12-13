@@ -10202,6 +10202,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No daily message recorded yet.'**
   String get personaDailyNoDeliveryYet;
+
+  /// No description provided for @dismissBannerTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss banner'**
+  String get dismissBannerTooltip;
+
+  /// No description provided for @removeImageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove image'**
+  String get removeImageTooltip;
+
+  /// No description provided for @searchLogsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Search logs'**
+  String get searchLogsTooltip;
+
+  /// No description provided for @showApiKeyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show API key'**
+  String get showApiKeyTooltip;
+
+  /// No description provided for @hideApiKeyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide API key'**
+  String get hideApiKeyTooltip;
+
+  /// No description provided for @showSecretKeyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show secret key'**
+  String get showSecretKeyTooltip;
+
+  /// No description provided for @hideSecretKeyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide secret key'**
+  String get hideSecretKeyTooltip;
+
+  /// No description provided for @toggleDropdownTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show options'**
+  String get toggleDropdownTooltip;
+
+  /// No description provided for @playAudioTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Play audio'**
+  String get playAudioTooltip;
+
+  /// No description provided for @pauseAudioTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause audio'**
+  String get pauseAudioTooltip;
+
+  /// No description provided for @clearSearchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get clearSearchTooltip;
 }
 
 class _AppLocalizationsDelegate

@@ -71,21 +71,21 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
             elevation: 0,
             centerTitle: false,
             actions: [
-              GestureDetector(
-                onTap: () {
+              IconButton(
+                tooltip: UserStorage.l10n.searchKnowledgeBase,
+                onPressed: () {
                   showSearch(
                     context: context,
                     delegate: KnowledgeSearchDelegate(),
                   );
                 },
-                child: const SizedBox(
-                  width: 36,
-                  height: 36,
-                  child: Icon(Icons.search,
-                      color: AppColors.textSecondary, size: 24),
+                icon: const Icon(
+                  Icons.search,
+                  color: AppColors.textSecondary,
+                  size: 24,
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 4),
             ],
           ),
           body: RefreshIndicator(

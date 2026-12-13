@@ -2349,5 +2349,16 @@
   "@personaDailyLastPosted": {"placeholders": {"date": {"type": "String"}}},
   "personaDailySavedNotNotified": "Message saved in chat on {date}, but Android blocked the notification.",
   "@personaDailySavedNotNotified": {"placeholders": {"date": {"type": "String"}}},
-  "personaDailyNoDeliveryYet": "No daily message recorded yet."
+  "personaDailyNoDeliveryYet": "No daily message recorded yet.",
+  "dismissBannerTooltip": "Dismiss banner",
+  "removeImageTooltip": "Remove image",
+  "searchLogsTooltip": "Search logs",
+  "showApiKeyTooltip": "Show API key",
+  "hideApiKeyTooltip": "Hide API key",
+  "showSecretKeyTooltip": "Show secret key",
+  "hideSecretKeyTooltip": "Hide secret key",
+  "toggleDropdownTooltip": "Show options",
+  "playAudioTooltip": "Play audio",
+  "pauseAudioTooltip": "Pause audio",
+  "clearSearchTooltip": "Clear search"
 }

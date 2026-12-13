@@ -1432,8 +1432,8 @@ void main() {
       );
 
       expect(dialogRect.width, moreOrLessEquals(viewportSize.width));
-      expect(closeButtonRect.size, const Size.square(36));
-      expect(fullscreenButtonRect.size, const Size.square(36));
+      expect(closeButtonRect.size, const Size.square(48));
+      expect(fullscreenButtonRect.size, const Size.square(48));
       expect(
         dialogRect.right - closeButtonRect.right,
         moreOrLessEquals(4),
@@ -1442,10 +1442,26 @@ void main() {
         viewportSize.width - closeButtonRect.right,
         moreOrLessEquals(4),
       );
-      expect(closeIconRect.right, greaterThan(dialogRect.right - 13));
-      expect(closeIconRect.right, greaterThan(viewportSize.width - 13));
+      expect(closeIconRect.right, greaterThan(dialogRect.right - 20));
+      expect(closeIconRect.right, greaterThan(viewportSize.width - 20));
       expect(closeButtonRect.left - fullscreenButtonRect.right, 0);
     });
+
+    testWidgets(
+      'header controls meet tap target and label guidelines without overflow',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await _pumpDialog(
+          tester,
+          viewportSize: const Size(360, 800),
+        );
+
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        handle.dispose();
+      },
+    );
   });
 
   group('floating chat sheet (F15-02)', () {

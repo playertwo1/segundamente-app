@@ -32,6 +32,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:memex/ui/settings/widgets/ai_service_setup_page.dart';
 import 'package:memex/ui/settings/widgets/system_authorization_page.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
+import 'package:memex/ui/core/widgets/icon_action_button.dart';
 import 'package:memex/ui/core/widgets/memex_brand_title.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/ui/character/widgets/persona_avatar_button.dart';
@@ -542,7 +543,10 @@ class TimelineScreenState extends State<TimelineScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            GestureDetector(
+                            AppIconActionButton(
+                              semanticLabel:
+                                  UserStorage.l10n.dismissBannerTooltip,
+                              tooltip: UserStorage.l10n.dismissBannerTooltip,
                               onTap: _dismissFitnessBanner,
                               child: Container(
                                 width: 28,

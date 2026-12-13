@@ -1602,6 +1602,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                             ? 1.0 + (_animationController.value * 0.2)
                             : 1.0,
                         child: IconButton(
+                          tooltip: UserStorage.l10n.save,
                           icon: Icon(
                             Icons.save,
                             color: _hasChanges ? Colors.blue.shade700 : null,
@@ -1732,6 +1733,9 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                       labelText: 'Secret Access Key',
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
+                        tooltip: _isObscureApiKey
+                            ? UserStorage.l10n.showSecretKeyTooltip
+                            : UserStorage.l10n.hideSecretKeyTooltip,
                         icon: Icon(
                           _isObscureApiKey
                               ? Icons.visibility
@@ -1768,6 +1772,9 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                       labelText: UserStorage.l10n.apiKeyLabel,
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
+                        tooltip: _isObscureApiKey
+                            ? UserStorage.l10n.showApiKeyTooltip
+                            : UserStorage.l10n.hideApiKeyTooltip,
                         icon: Icon(
                           _isObscureApiKey
                               ? Icons.visibility

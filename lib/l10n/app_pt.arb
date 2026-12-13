@@ -2340,5 +2340,16 @@
   "@personaDailyLastPosted": {"placeholders": {"date": {"type": "String"}}},
   "personaDailySavedNotNotified": "Mensagem salva na conversa em {date}, mas o Android bloqueou a notificação.",
   "@personaDailySavedNotNotified": {"placeholders": {"date": {"type": "String"}}},
-  "personaDailyNoDeliveryYet": "Nenhuma mensagem diária registrada ainda."
+  "personaDailyNoDeliveryYet": "Nenhuma mensagem diária registrada ainda.",
+  "dismissBannerTooltip": "Dispensar aviso",
+  "removeImageTooltip": "Remover imagem",
+  "searchLogsTooltip": "Buscar nos logs",
+  "showApiKeyTooltip": "Mostrar chave de API",
+  "hideApiKeyTooltip": "Ocultar chave de API",
+  "showSecretKeyTooltip": "Mostrar chave secreta",
+  "hideSecretKeyTooltip": "Ocultar chave secreta",
+  "toggleDropdownTooltip": "Mostrar opções",
+  "playAudioTooltip": "Reproduzir áudio",
+  "pauseAudioTooltip": "Pausar áudio",
+  "clearSearchTooltip": "Limpar busca"
 }

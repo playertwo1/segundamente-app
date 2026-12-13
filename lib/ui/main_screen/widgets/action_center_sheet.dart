@@ -8,6 +8,7 @@ import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/ui/card_attachments/card_attachment_data.dart';
 import 'package:memex/ui/card_attachments/card_attachment_factory.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
+import 'package:memex/ui/core/widgets/icon_action_button.dart';
 
 class ActionCenterSheet extends StatefulWidget {
   const ActionCenterSheet({
@@ -275,7 +276,9 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
           const SizedBox(width: 8),
 
           // Close button
-          GestureDetector(
+          AppIconActionButton(
+            semanticLabel: UserStorage.l10n.close,
+            tooltip: UserStorage.l10n.close,
             onTap: () => Navigator.pop(context),
             child: Icon(
               Icons.close_rounded,

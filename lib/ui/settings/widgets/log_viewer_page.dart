@@ -224,6 +224,9 @@ class _LogViewerPageState extends State<LogViewerPage> {
             : Text(UserStorage.l10n.logViewer),
         actions: [
           IconButton(
+            tooltip: _isSearching
+                ? UserStorage.l10n.close
+                : UserStorage.l10n.searchLogsTooltip,
             icon: Icon(_isSearching ? Icons.close : Icons.search),
             onPressed: () {
               setState(() {

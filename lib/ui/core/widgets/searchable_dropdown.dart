@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/l10n/app_localizations_en.dart';
 
 /// A text field with a dropdown button that shows all options.
 /// Typing filters the options; tapping the dropdown always shows all.
@@ -213,9 +215,11 @@ class SearchableDropdownState extends State<SearchableDropdown> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context) ?? AppLocalizationsEn();
     final effectiveDecoration =
         (widget.decoration ?? const InputDecoration()).copyWith(
       suffixIcon: IconButton(
+        tooltip: l10n.toggleDropdownTooltip,
         icon: const Icon(Icons.arrow_drop_down),
         onPressed: _onDropdownTap,
       ),

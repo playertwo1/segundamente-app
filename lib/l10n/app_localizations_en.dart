@@ -5789,4 +5789,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get personaDailyNoDeliveryYet => 'No daily message recorded yet.';
+
+  @override
+  String get dismissBannerTooltip => 'Dismiss banner';
+
+  @override
+  String get removeImageTooltip => 'Remove image';
+
+  @override
+  String get searchLogsTooltip => 'Search logs';
+
+  @override
+  String get showApiKeyTooltip => 'Show API key';
+
+  @override
+  String get hideApiKeyTooltip => 'Hide API key';
+
+  @override
+  String get showSecretKeyTooltip => 'Show secret key';
+
+  @override
+  String get hideSecretKeyTooltip => 'Hide secret key';
+
+  @override
+  String get toggleDropdownTooltip => 'Show options';
+
+  @override
+  String get playAudioTooltip => 'Play audio';
+
+  @override
+  String get pauseAudioTooltip => 'Pause audio';
+
+  @override
+  String get clearSearchTooltip => 'Clear search';
 }

@@ -157,6 +157,7 @@ class _PersonalCenterScreenState extends State<PersonalCenterScreen> {
                           ),
                           const SizedBox(width: 4),
                           IconButton(
+                            tooltip: UserStorage.l10n.close,
                             icon: const Icon(Icons.close),
                             onPressed: () => Navigator.of(context).pop(),
                             color: AppColors.textSecondary,
