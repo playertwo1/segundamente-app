@@ -89,7 +89,10 @@ class _SpeechModelFake implements WhisperService {
   Future<bool> isModelDownloaded() async => downloaded;
 
   @override
-  Future<void> downloadModel({required ValueChanged<double> onProgress}) {
+  Future<void> downloadModel({
+    required ValueChanged<double> onProgress,
+    WhisperDownloadCancelToken? cancelToken,
+  }) {
     this.onProgress = onProgress;
     return download.future.then((_) => downloaded = true);
   }

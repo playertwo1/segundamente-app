@@ -1205,6 +1205,19 @@
   "speechModelStartDownload": "Iniciar download",
   "speechModelDownloading": "Baixando modelo...",
   "speechModelConnecting": "Conectando...",
+  "speechModelExtracting": "Extraindo modelo...",
+  "speechModelDownloadProgressMb": "{downloadedMB} / {totalMB} MB",
+  "@speechModelDownloadProgressMb": {
+    "placeholders": {
+      "downloadedMB": {},
+      "totalMB": {}
+    }
+  },
+  "speechModelDownloadErrorTitle": "Falha no download",
+  "speechModelDownloadNetworkError": "Não foi possível baixar o modelo de fala. Verifique sua conexão com a internet e tente novamente, ou mude para transcrição na nuvem em Configurações.",
+  "speechModelDownloadCorruptError": "O arquivo do modelo de fala baixado está incompleto ou corrompido. Tente baixar novamente ou mude para transcrição na nuvem em Configurações.",
+  "speechModelDownloadGenericError": "Não foi possível preparar o modelo de fala agora. Tente novamente ou mude para transcrição na nuvem em Configurações.",
+  "voiceRecordingStartFailed": "Não foi possível iniciar a gravação de voz. Tente novamente.",
   "speechModelMissingHint": "O modelo de fala local não está baixado. Baixe em Configurações > Transcrição no aparelho, ou desligue essa opção para transcrever pelo ChatGPT.",
   "speechModelReady": "Modelo de fala baixado e pronto.",
   "speechModelMissing": "Modelo de fala não baixado. Sem ele, o microfone não transcreve.",

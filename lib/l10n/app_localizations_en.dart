@@ -2617,6 +2617,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get speechModelConnecting => 'Connecting...';
 
   @override
+  String get speechModelExtracting => 'Extracting model...';
+
+  @override
+  String speechModelDownloadProgressMb(Object downloadedMB, Object totalMB) {
+    return '$downloadedMB / $totalMB MB';
+  }
+
+  @override
+  String get speechModelDownloadErrorTitle => 'Download failed';
+
+  @override
+  String get speechModelDownloadNetworkError =>
+      'Could not download the speech model. Check your internet connection and try again, or switch to cloud transcription in Settings.';
+
+  @override
+  String get speechModelDownloadCorruptError =>
+      'The downloaded speech model file was incomplete or corrupted. Try downloading again, or switch to cloud transcription in Settings.';
+
+  @override
+  String get speechModelDownloadGenericError =>
+      'Could not prepare the speech model right now. Try again or switch to cloud transcription in Settings.';
+
+  @override
+  String get voiceRecordingStartFailed =>
+      'Could not start voice recording. Please try again.';
+
+  @override
   String get speechModelMissingHint =>
       'The on-device speech model is not downloaded. Download it in Settings > On-device transcription, or turn that option off to transcribe with ChatGPT.';
 

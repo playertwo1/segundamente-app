@@ -1212,6 +1212,19 @@
   "speechModelStartDownload": "Start Download",
   "speechModelDownloading": "Downloading model...",
   "speechModelConnecting": "Connecting...",
+  "speechModelExtracting": "Extracting model...",
+  "speechModelDownloadProgressMb": "{downloadedMB} / {totalMB} MB",
+  "@speechModelDownloadProgressMb": {
+    "placeholders": {
+      "downloadedMB": {},
+      "totalMB": {}
+    }
+  },
+  "speechModelDownloadErrorTitle": "Download failed",
+  "speechModelDownloadNetworkError": "Could not download the speech model. Check your internet connection and try again, or switch to cloud transcription in Settings.",
+  "speechModelDownloadCorruptError": "The downloaded speech model file was incomplete or corrupted. Try downloading again, or switch to cloud transcription in Settings.",
+  "speechModelDownloadGenericError": "Could not prepare the speech model right now. Try again or switch to cloud transcription in Settings.",
+  "voiceRecordingStartFailed": "Could not start voice recording. Please try again.",
   "speechModelMissingHint": "The on-device speech model is not downloaded. Download it in Settings > On-device transcription, or turn that option off to transcribe with ChatGPT.",
   "speechModelReady": "Speech model downloaded and ready.",
   "speechModelMissing": "Speech model not downloaded. Without it, the microphone cannot transcribe.",

@@ -2641,6 +2641,33 @@ class AppLocalizationsPt extends AppLocalizations {
   String get speechModelConnecting => 'Conectando...';
 
   @override
+  String get speechModelExtracting => 'Extraindo modelo...';
+
+  @override
+  String speechModelDownloadProgressMb(Object downloadedMB, Object totalMB) {
+    return '$downloadedMB / $totalMB MB';
+  }
+
+  @override
+  String get speechModelDownloadErrorTitle => 'Falha no download';
+
+  @override
+  String get speechModelDownloadNetworkError =>
+      'Não foi possível baixar o modelo de fala. Verifique sua conexão com a internet e tente novamente, ou mude para transcrição na nuvem em Configurações.';
+
+  @override
+  String get speechModelDownloadCorruptError =>
+      'O arquivo do modelo de fala baixado está incompleto ou corrompido. Tente baixar novamente ou mude para transcrição na nuvem em Configurações.';
+
+  @override
+  String get speechModelDownloadGenericError =>
+      'Não foi possível preparar o modelo de fala agora. Tente novamente ou mude para transcrição na nuvem em Configurações.';
+
+  @override
+  String get voiceRecordingStartFailed =>
+      'Não foi possível iniciar a gravação de voz. Tente novamente.';
+
+  @override
   String get speechModelMissingHint =>
       'O modelo de fala local não está baixado. Baixe em Configurações > Transcrição no aparelho, ou desligue essa opção para transcrever pelo ChatGPT.';
 
