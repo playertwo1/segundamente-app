@@ -5872,4 +5872,37 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get resumeAnimation => 'Retomar animação';
+
+  @override
+  String get dismissBannerTooltip => 'Dispensar aviso';
+
+  @override
+  String get removeImageTooltip => 'Remover imagem';
+
+  @override
+  String get searchLogsTooltip => 'Buscar nos logs';
+
+  @override
+  String get showApiKeyTooltip => 'Mostrar chave de API';
+
+  @override
+  String get hideApiKeyTooltip => 'Ocultar chave de API';
+
+  @override
+  String get showSecretKeyTooltip => 'Mostrar chave secreta';
+
+  @override
+  String get hideSecretKeyTooltip => 'Ocultar chave secreta';
+
+  @override
+  String get toggleDropdownTooltip => 'Mostrar opções';
+
+  @override
+  String get playAudioTooltip => 'Reproduzir áudio';
+
+  @override
+  String get pauseAudioTooltip => 'Pausar áudio';
+
+  @override
+  String get clearSearchTooltip => 'Limpar busca';
 }

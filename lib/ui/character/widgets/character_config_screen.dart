@@ -1106,8 +1106,9 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
               IconButton(
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 onPressed: () => _showWorldEntryDialog(index, entry),
+                tooltip: UserStorage.l10n.editWorldEntry,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 color: AppColors.textTertiary,
               ),
               IconButton(
@@ -1184,8 +1185,9 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
               IconButton(
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 onPressed: () => _showMemoryEntryDialog(index, entry),
+                tooltip: UserStorage.l10n.editMemory,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 color: AppColors.textTertiary,
               ),
               IconButton(

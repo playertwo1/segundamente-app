@@ -52,4 +52,30 @@ void main() {
     expect(decoration.borderRadius, isNull);
     expect(decoration.boxShadow, isNull);
   });
+
+  testWidgets(
+    'ActionCenterSheet close control meets tap target and label guidelines',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      AppDatabase.setTestInstance(database);
+      addTearDown(database.close);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.amoledTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ActionCenterSheet(loadPendingAttachments: () async => []),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      handle.dispose();
+    },
+  );
 }

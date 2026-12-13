@@ -304,6 +304,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                         ),
                       ),
                       IconButton(
+                        tooltip: UserStorage.l10n.close,
                         icon: const Icon(Icons.close),
                         onPressed: () => Navigator.pop(context),
                       ),

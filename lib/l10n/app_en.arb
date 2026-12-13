@@ -2359,5 +2359,16 @@
   "unableToParseRecord": "Unable to parse your record.",
   "attachedImageFallbackAlt": "Attached image",
   "pauseAnimation": "Pause animation",
-  "resumeAnimation": "Resume animation"
+  "resumeAnimation": "Resume animation",
+  "dismissBannerTooltip": "Dismiss banner",
+  "removeImageTooltip": "Remove image",
+  "searchLogsTooltip": "Search logs",
+  "showApiKeyTooltip": "Show API key",
+  "hideApiKeyTooltip": "Hide API key",
+  "showSecretKeyTooltip": "Show secret key",
+  "hideSecretKeyTooltip": "Hide secret key",
+  "toggleDropdownTooltip": "Show options",
+  "playAudioTooltip": "Play audio",
+  "pauseAudioTooltip": "Pause audio",
+  "clearSearchTooltip": "Clear search"
 }

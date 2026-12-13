@@ -208,4 +208,39 @@ void main() {
     expect(find.text('Guia de viagem.md'), findsOneWidget);
     expect(find.text(UserStorage.l10n.noGuidesSaved), findsOneWidget);
   });
+
+  testWidgets('header controls meet tap target and label guidelines',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    final viewModel = KnowledgeBaseViewModel(router: MemexRouter())
+      ..categoryCounts = {
+        'Projects': 0,
+        'Areas': 0,
+        'Resources': 0,
+        'Archives': 0,
+      };
+    addTearDown(viewModel.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: KnowledgeBaseScreen(
+          viewModel: viewModel,
+          onMenuTap: () {},
+        ),
+      ),
+    );
+
+    final searchButton = find.ancestor(
+      of: find.byTooltip(UserStorage.l10n.searchKnowledgeBase),
+      matching: find.byType(IconButton),
+    );
+    expect(searchButton, findsOneWidget);
+    final size = tester.getSize(searchButton);
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+  });
 }

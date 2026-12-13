@@ -824,6 +824,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                       ),
                     ),
                     IconButton(
+                      tooltip: UserStorage.l10n.close,
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(context),
                     ),

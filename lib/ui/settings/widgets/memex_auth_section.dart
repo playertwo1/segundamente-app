@@ -543,6 +543,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                           ),
                         ),
                         IconButton(
+                          tooltip: UserStorage.l10n.close,
                           onPressed: _isTopUpLoading
                               ? null
                               : () => Navigator.pop(sheetContext),
@@ -1194,6 +1195,7 @@ class _MemexPaymentWebViewState extends State<_MemexPaymentWebView> {
       appBar: AppBar(
         title: Text(UserStorage.l10n.completePayment),
         leading: IconButton(
+          tooltip: UserStorage.l10n.close,
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context, false),
         ),

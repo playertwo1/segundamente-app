@@ -321,6 +321,7 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
                                         onPressed: () => _openReport(sessionId),
                                       ),
                                       IconButton(
+                                        tooltip: UserStorage.l10n.delete,
                                         icon: Icon(
                                           Icons.delete_outline,
                                           color: Colors.red[300],

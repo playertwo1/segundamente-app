@@ -2350,5 +2350,16 @@
   "unableToParseRecord": "Não foi possível analisar seu registro.",
   "attachedImageFallbackAlt": "Imagem anexada",
   "pauseAnimation": "Pausar animação",
-  "resumeAnimation": "Retomar animação"
+  "resumeAnimation": "Retomar animação",
+  "dismissBannerTooltip": "Dispensar aviso",
+  "removeImageTooltip": "Remover imagem",
+  "searchLogsTooltip": "Buscar nos logs",
+  "showApiKeyTooltip": "Mostrar chave de API",
+  "hideApiKeyTooltip": "Ocultar chave de API",
+  "showSecretKeyTooltip": "Mostrar chave secreta",
+  "hideSecretKeyTooltip": "Ocultar chave secreta",
+  "toggleDropdownTooltip": "Mostrar opções",
+  "playAudioTooltip": "Reproduzir áudio",
+  "pauseAudioTooltip": "Pausar áudio",
+  "clearSearchTooltip": "Limpar busca"
 }

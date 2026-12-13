@@ -492,6 +492,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
                             ),
                             title: Text(name),
                             trailing: IconButton(
+                              tooltip: UserStorage.l10n.delete,
                               icon: const Icon(Icons.delete,
                                   size: 20, color: Colors.red),
                               onPressed: () => _deleteEntry(entity),
