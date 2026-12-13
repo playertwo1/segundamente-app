@@ -2073,7 +2073,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreRestartHint =>
-      'Data has been restored. Please restart the app for all changes to take effect.';
+      'Data has been restored. The app will reload to apply all changes.';
 
   @override
   String restoreFailed(Object error) {
@@ -2248,6 +2248,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreInProgress => 'Restoring backup...';
+
+  @override
+  String get backupProgressPackingWorkspace => 'Packing workspace...';
+
+  @override
+  String get backupProgressPackingSettings => 'Packing settings...';
+
+  @override
+  String get backupProgressPackingDatabase => 'Packing database...';
+
+  @override
+  String get backupProgressCompressing => 'Compressing...';
+
+  @override
+  String get backupProgressInspectingBackup => 'Inspecting backup...';
+
+  @override
+  String get backupProgressPreparingRestore => 'Preparing restore...';
+
+  @override
+  String get backupProgressStoppingBackgroundWork =>
+      'Stopping background work...';
+
+  @override
+  String get backupProgressRestoringSettings => 'Restoring settings...';
+
+  @override
+  String get backupProgressRestoringDatabase => 'Restoring database...';
+
+  @override
+  String get backupProgressRestoringWorkspace => 'Restoring workspace...';
+
+  @override
+  String get backupProgressRebuildingCache => 'Rebuilding cache...';
 
   @override
   String get dataStorage => 'Data Storage';
