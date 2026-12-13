@@ -229,15 +229,11 @@ class _SystemAuthorizationPageState extends State<SystemAuthorizationPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(UserStorage.l10n.systemAuthorization),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        foregroundColor: Colors.black,
-        elevation: 0.5,
       ),
       backgroundColor: AppColors.background,
       body: ListView(
         children: [
-          Container(
+          Material(
             color: AppColors.cardBackground,
             child: Column(
               children: [

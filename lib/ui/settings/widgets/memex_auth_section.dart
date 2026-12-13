@@ -1144,7 +1144,7 @@ class _MemexHistorySheetState extends State<_MemexHistorySheet> {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: isTopUp ? Colors.green : Colors.black87,
+              color: isTopUp ? AppColors.success : AppColors.textPrimary,
             ),
           ),
         ],
@@ -1192,9 +1192,6 @@ class _MemexPaymentWebViewState extends State<_MemexPaymentWebView> {
     return Scaffold(
       appBar: AppBar(
         title: Text(UserStorage.l10n.completePayment),
-        backgroundColor: AppColors.cardBackground,
-        foregroundColor: Colors.black87,
-        elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context, false),

@@ -299,7 +299,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
               decoration: BoxDecoration(
-                color: AppColors.cardBackground,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
@@ -311,7 +311,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                     UserStorage.l10n.authorizing,
                     style: const TextStyle(
                       fontSize: 14,
-                      color: Colors.black87,
+                      color: AppColors.textPrimary,
                       decoration: TextDecoration.none,
                       fontWeight: FontWeight.normal,
                     ),
@@ -362,7 +362,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
               decoration: BoxDecoration(
-                color: AppColors.cardBackground,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
@@ -374,7 +374,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                     UserStorage.l10n.authorizing,
                     style: const TextStyle(
                       fontSize: 14,
-                      color: Colors.black87,
+                      color: AppColors.textPrimary,
                       decoration: TextDecoration.none,
                       fontWeight: FontWeight.normal,
                     ),
@@ -425,7 +425,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
               decoration: BoxDecoration(
-                color: AppColors.cardBackground,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
@@ -437,7 +437,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                     UserStorage.l10n.authorizing,
                     style: const TextStyle(
                       fontSize: 14,
-                      color: Colors.black87,
+                      color: AppColors.textPrimary,
                       decoration: TextDecoration.none,
                       fontWeight: FontWeight.normal,
                     ),

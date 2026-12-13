@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:memex/data/services/sandbox_user_clone_service.dart';
 import 'package:memex/domain/models/reprocess_cards_options.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/themes/app_theme.dart';
+import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
 import 'package:memex/ui/settings/widgets/debug_settings_page.dart';
 import 'package:memex/ui/settings/widgets/debug_settings_screen.dart';
 import 'package:memex/ui/settings/widgets/reprocess_cards_dialog.dart';
@@ -11,8 +15,18 @@ import 'package:memex/ui/settings/view_models/settings_search_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+double _contrastRatio(Color a, Color b) {
+  final l1 = a.computeLuminance();
+  final l2 = b.computeLuminance();
+  final hi = l1 > l2 ? l1 : l2;
+  final lo = l1 > l2 ? l2 : l1;
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(configureBundledGoogleFonts);
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'language': 'en'});
@@ -200,6 +214,28 @@ void main() {
     expect(payload['limit'], 3);
     expect(payload['reanalyze_assets'], isTrue);
   });
+
+  testWidgets('inherits high-contrast AppBar foreground under AMOLED theme', (
+    tester,
+  ) async {
+    await _pumpDebugPage(tester);
+
+    final appBar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(appBar.foregroundColor, isNull);
+
+    final titleElement = tester.element(find.text(UserStorage.l10n.debugging));
+    final titleColor = DefaultTextStyle.of(titleElement).style.color!;
+    final appBarTheme = Theme.of(titleElement).appBarTheme;
+    final bgColor = appBarTheme.backgroundColor!;
+
+    expect(bgColor, AppColors.background);
+    expect(titleColor, AppColors.textPrimary);
+    expect(_contrastRatio(titleColor, bgColor), greaterThanOrEqualTo(4.5));
+
+    final iconColor = appBarTheme.iconTheme!.color!;
+    expect(iconColor, AppColors.textPrimary);
+    expect(_contrastRatio(iconColor, bgColor), greaterThanOrEqualTo(4.5));
+  });
 }
 
 class _QueuedDebugTask {
@@ -277,6 +313,7 @@ Future<void> _pumpDebugPage(
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: AppTheme.amoledTheme,
       home: DebugSettingsPage(
         onClearToken: () async {},
         onClearData: () async {},
@@ -294,6 +331,8 @@ Future<void> _pumpDebugPage(
       ),
     ),
   );
+  await tester.runAsync(() => GoogleFonts.pendingFonts());
+  await tester.pump();
 }
 
 Future<void> _pumpReprocessCardsLauncher(

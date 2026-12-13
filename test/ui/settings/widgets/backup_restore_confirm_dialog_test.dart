@@ -1,13 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/themes/app_theme.dart';
+import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
 import 'package:memex/ui/settings/widgets/backup_restore_confirm_dialog.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+double _contrastRatio(Color a, Color b) {
+  final l1 = a.computeLuminance();
+  final l2 = b.computeLuminance();
+  final hi = l1 > l2 ? l1 : l2;
+  final lo = l1 > l2 ? l2 : l1;
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(configureBundledGoogleFonts);
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'language': 'en'});
@@ -121,15 +135,66 @@ void main() {
 
     expect(find.text('2.0 GB'), findsOneWidget);
   });
+
+  testWidgets('renders AMOLED surface and high-contrast text tokens', (
+    tester,
+  ) async {
+    await _pumpDialogLauncher(
+      tester,
+      info: _manifestBackupInfo(sizeBytes: 1536),
+    );
+
+    await tester.tap(find.text('open dialog'));
+    await tester.pumpAndSettle();
+
+    final alertDialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(alertDialog.backgroundColor, isNull);
+
+    final dialogMaterial = tester.widget<Material>(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(Material),
+      ).first,
+    );
+    final surfaceColor = dialogMaterial.color!;
+    expect(surfaceColor, AppColors.surface);
+
+    final labelText = tester.widget<Text>(
+      find.text(UserStorage.l10n.backupImportSourceVersion),
+    );
+    expect(labelText.style?.color, AppColors.textSecondary);
+    expect(
+      _contrastRatio(labelText.style!.color!, surfaceColor),
+      greaterThanOrEqualTo(4.5),
+    );
+
+    final valueText = tester.widget<Text>(find.text('1.0.30+113'));
+    expect(valueText.style?.color, AppColors.textPrimary);
+    expect(
+      _contrastRatio(valueText.style!.color!, surfaceColor),
+      greaterThanOrEqualTo(4.5),
+    );
+
+    final confirmButton = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, UserStorage.l10n.confirm),
+    );
+    final confirmColor = confirmButton.style?.foregroundColor?.resolve({});
+    expect(confirmColor, AppColors.danger);
+    expect(
+      _contrastRatio(confirmColor!, surfaceColor),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
 }
 
 Future<void> _pumpDialogLauncher(
   WidgetTester tester, {
   required BackupFileInfo info,
   ValueChanged<bool?>? onResult,
-}) {
-  return tester.pumpWidget(
+}) async {
+  await tester.pumpWidget(
     MaterialApp(
+      theme: AppTheme.amoledTheme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
@@ -150,6 +215,8 @@ Future<void> _pumpDialogLauncher(
       ),
     ),
   );
+  await tester.runAsync(() => GoogleFonts.pendingFonts());
+  await tester.pump();
 }
 
 BackupFileInfo _manifestBackupInfo({
