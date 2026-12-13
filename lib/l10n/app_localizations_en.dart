@@ -5789,4 +5789,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get personaDailyNoDeliveryYet => 'No daily message recorded yet.';
+
+  @override
+  String get processingFailed => 'Processing failed';
+
+  @override
+  String get parsingYourRecord => 'Parsing your record...';
+
+  @override
+  String get unableToParseRecord => 'Unable to parse your record.';
+
+  @override
+  String get attachedImageFallbackAlt => 'Attached image';
+
+  @override
+  String get pauseAnimation => 'Pause animation';
+
+  @override
+  String get resumeAnimation => 'Resume animation';
 }

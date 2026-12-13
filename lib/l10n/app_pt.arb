@@ -2340,5 +2340,11 @@
   "@personaDailyLastPosted": {"placeholders": {"date": {"type": "String"}}},
   "personaDailySavedNotNotified": "Mensagem salva na conversa em {date}, mas o Android bloqueou a notificação.",
   "@personaDailySavedNotNotified": {"placeholders": {"date": {"type": "String"}}},
-  "personaDailyNoDeliveryYet": "Nenhuma mensagem diária registrada ainda."
+  "personaDailyNoDeliveryYet": "Nenhuma mensagem diária registrada ainda.",
+  "processingFailed": "Falha no processamento",
+  "parsingYourRecord": "Analisando seu registro...",
+  "unableToParseRecord": "Não foi possível analisar seu registro.",
+  "attachedImageFallbackAlt": "Imagem anexada",
+  "pauseAnimation": "Pausar animação",
+  "resumeAnimation": "Retomar animação"
 }

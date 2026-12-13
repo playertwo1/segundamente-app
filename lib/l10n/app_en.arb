@@ -2349,5 +2349,11 @@
   "@personaDailyLastPosted": {"placeholders": {"date": {"type": "String"}}},
   "personaDailySavedNotNotified": "Message saved in chat on {date}, but Android blocked the notification.",
   "@personaDailySavedNotNotified": {"placeholders": {"date": {"type": "String"}}},
-  "personaDailyNoDeliveryYet": "No daily message recorded yet."
+  "personaDailyNoDeliveryYet": "No daily message recorded yet.",
+  "processingFailed": "Processing failed",
+  "parsingYourRecord": "Parsing your record...",
+  "unableToParseRecord": "Unable to parse your record.",
+  "attachedImageFallbackAlt": "Attached image",
+  "pauseAnimation": "Pause animation",
+  "resumeAnimation": "Resume animation"
 }

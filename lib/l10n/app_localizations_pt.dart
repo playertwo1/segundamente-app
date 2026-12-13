@@ -5842,4 +5842,22 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get personaDailyNoDeliveryYet =>
       'Nenhuma mensagem diária registrada ainda.';
+
+  @override
+  String get processingFailed => 'Falha no processamento';
+
+  @override
+  String get parsingYourRecord => 'Analisando seu registro...';
+
+  @override
+  String get unableToParseRecord => 'Não foi possível analisar seu registro.';
+
+  @override
+  String get attachedImageFallbackAlt => 'Imagem anexada';
+
+  @override
+  String get pauseAnimation => 'Pausar animação';
+
+  @override
+  String get resumeAnimation => 'Retomar animação';
 }
