@@ -19,24 +19,9 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: 3.47.9
-          cache: true
-
       - name: Check signing secrets
         id: secrets
+        shell: bash
         run: |
           missing=""
           for name in \
@@ -50,7 +35,7 @@ jobs:
             fi
           done
           if [ -n "$missing" ]; then
-            echo "::notice::Early build skipped. Missing secrets:${missing}"
+            echo "::warning::Early build skipped. Missing secrets:${missing}"
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -60,6 +45,25 @@ jobs:
           ANDROID_EARLY_KEY_ALIAS: ${{ secrets.ANDROID_EARLY_KEY_ALIAS }}
           ANDROID_EARLY_KEY_PASSWORD: ${{ secrets.ANDROID_EARLY_KEY_PASSWORD }}
           ANDROID_EARLY_STORE_PASSWORD: ${{ secrets.ANDROID_EARLY_STORE_PASSWORD }}
+
+      - name: Check out repository
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        if: steps.secrets.outputs.ready == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
 
       - name: Restore Early signing config
         if: steps.secrets.outputs.ready == 'true'
