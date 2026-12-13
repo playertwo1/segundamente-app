@@ -1,14 +1,116 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 import 'package:memex/utils/user_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeClock {
   _FakeClock(this.now);
   DateTime now;
   DateTime call() => now;
+}
+
+class _StaleCacheSharedPreferences implements SharedPreferences {
+  final Map<String, Object> disk = {};
+  final Map<String, Object> _cache = {};
+  int reloadCount = 0;
+
+  /// Simulates another isolate (e.g. WorkManager) writing directly to disk
+  /// without updating this isolate's in-memory SharedPreferences cache.
+  void writeExternal(String key, Object value) {
+    disk[key] = value;
+  }
+
+  @override
+  Future<void> reload() async {
+    reloadCount++;
+    _cache
+      ..clear()
+      ..addAll(disk);
+  }
+
+  @override
+  Set<String> getKeys() => _cache.keys.toSet();
+
+  @override
+  Object? get(String key) => _cache[key];
+
+  @override
+  bool? getBool(String key) => _cache[key] as bool?;
+
+  @override
+  int? getInt(String key) => _cache[key] as int?;
+
+  @override
+  double? getDouble(String key) => _cache[key] as double?;
+
+  @override
+  String? getString(String key) => _cache[key] as String?;
+
+  @override
+  bool containsKey(String key) => _cache.containsKey(key);
+
+  @override
+  List<String>? getStringList(String key) =>
+      (_cache[key] as List?)?.cast<String>();
+
+  @override
+  Future<bool> setBool(String key, bool value) async {
+    disk[key] = value;
+    _cache[key] = value;
+    return true;
+  }
+
+  @override
+  Future<bool> setInt(String key, int value) async {
+    disk[key] = value;
+    _cache[key] = value;
+    return true;
+  }
+
+  @override
+  Future<bool> setDouble(String key, double value) async {
+    disk[key] = value;
+    _cache[key] = value;
+    return true;
+  }
+
+  @override
+  Future<bool> setString(String key, String value) async {
+    disk[key] = value;
+    _cache[key] = value;
+    return true;
+  }
+
+  @override
+  Future<bool> setStringList(String key, List<String> value) async {
+    final copy = List<String>.from(value);
+    disk[key] = copy;
+    _cache[key] = copy;
+    return true;
+  }
+
+  @override
+  Future<bool> remove(String key) async {
+    disk.remove(key);
+    _cache.remove(key);
+    return true;
+  }
+
+  @override
+  Future<bool> commit() async => true;
+
+  @override
+  Future<bool> clear() async {
+    disk.clear();
+    _cache.clear();
+    return true;
+  }
 }
 
 class _InMemoryPrefsStore implements PersonaDailyPrefsStore {
@@ -17,10 +119,15 @@ class _InMemoryPrefsStore implements PersonaDailyPrefsStore {
   final Map<String, PersonaDailyDeliveryRecord> latestByUser = {};
   final Map<String, int> tzOffsets = {};
   bool askedPermission = false;
+  bool throwOnLoadSettings = false;
 
   @override
-  Future<PersonaDailyMessageSettings> loadSettings(String userId) async =>
-      settingsByUser[userId] ?? const PersonaDailyMessageSettings();
+  Future<PersonaDailyMessageSettings> loadSettings(String userId) async {
+    if (throwOnLoadSettings) {
+      throw StateError('Simulated prefs failure');
+    }
+    return settingsByUser[userId] ?? const PersonaDailyMessageSettings();
+  }
 
   @override
   Future<void> saveSettings(
@@ -165,6 +272,8 @@ class _FakeContentGenerator implements PersonaDailyContentGenerator {
   String? aiResponse;
   bool throwOnGenerate = false;
   int generateCalls = 0;
+  Completer<void>? generateGate;
+  Completer<void>? generateStarted;
 
   @override
   Future<PersonaDailyContextCandidate?> loadEligibleContext(
@@ -180,6 +289,12 @@ class _FakeContentGenerator implements PersonaDailyContentGenerator {
     required String languageCode,
   }) async {
     generateCalls++;
+    if (generateStarted != null && !generateStarted!.isCompleted) {
+      generateStarted!.complete();
+    }
+    if (generateGate != null) {
+      await generateGate!.future;
+    }
     if (throwOnGenerate) {
       throw Exception('Network offline');
     }
@@ -276,7 +391,7 @@ void main() {
 
   PersonaDailyMessageService createService({
     required _FakeClock clock,
-    required _InMemoryPrefsStore prefs,
+    required PersonaDailyPrefsStore prefs,
     required _FakeNotificationBackend notifications,
     required _FakeWorkScheduler scheduler,
     required _FakeContentGenerator contentGenerator,
@@ -594,5 +709,269 @@ void main() {
     expect(scheduler.cancelCalls, 1);
     expect(history.saved, isEmpty);
     expect(notifications.posted, isEmpty);
+  });
+
+  test('SharedPrefsDailyStore reloads SharedPreferences on every read method',
+      () async {
+    final fakePrefs = _StaleCacheSharedPreferences();
+    final store = PersonaDailyMessageService.createSharedPrefsStore(
+      getInstance: () async => fakePrefs,
+    );
+    final now = DateTime(2026, 12, 7, 9, 5);
+    final pKey = PersonaDailyScheduler.profileDateKey('u1', now);
+    final record = PersonaDailyDeliveryRecord(
+      profileDateKey: pKey,
+      userId: 'u1',
+      localDateKey: PersonaDailyScheduler.formatLocalDateKey(now),
+      characterId: 'aria',
+      episodeId: PersonaDailyScheduler.episodeId('u1', now),
+      messageId: 42,
+      historySaved: true,
+      notificationPosted: true,
+      notificationBlocked: false,
+      source: PersonaDailyMessageSource.contextAi,
+      factId: 'fact_1',
+      timezoneOffsetMinutes: -180,
+      updatedAt: now,
+    );
+
+    // Simulate a background isolate writing directly to disk without updating
+    // the warm main isolate's SharedPreferences cache.
+    fakePrefs.writeExternal(
+      'persona_daily_settings_v1_u1',
+      jsonEncode(
+        const PersonaDailyMessageSettings(
+          enabled: true,
+          characterId: 'theo',
+          hour: 10,
+          minute: 30,
+        ).toJson(),
+      ),
+    );
+    fakePrefs.writeExternal(
+      'persona_daily_record_v1_$pKey',
+      jsonEncode(record.toJson()),
+    );
+    fakePrefs.writeExternal(
+      'persona_daily_latest_v1_u1',
+      jsonEncode(record.toJson()),
+    );
+    fakePrefs.writeExternal('persona_daily_permission_asked_v1', true);
+    fakePrefs.writeExternal('persona_daily_tz_offset_v1_u1', -180);
+
+    expect(fakePrefs.reloadCount, 0);
+
+    final loadedSettings = await store.loadSettings('u1');
+    expect(loadedSettings.enabled, isTrue);
+    expect(loadedSettings.characterId, 'theo');
+    expect(loadedSettings.hour, 10);
+    expect(loadedSettings.minute, 30);
+    expect(fakePrefs.reloadCount, 1);
+
+    final loadedRecord = await store.loadDeliveryRecord(pKey);
+    expect(loadedRecord?.messageId, 42);
+    expect(loadedRecord?.notificationPosted, isTrue);
+    expect(fakePrefs.reloadCount, 2);
+
+    final latestRecord = await store.loadLatestDeliveryRecord('u1');
+    expect(latestRecord?.profileDateKey, pKey);
+    expect(fakePrefs.reloadCount, 3);
+
+    expect(await store.wasPermissionAsked(), isTrue);
+    expect(fakePrefs.reloadCount, 4);
+
+    expect(await store.loadLastTimezoneOffsetMinutes('u1'), -180);
+    expect(fakePrefs.reloadCount, 5);
+  });
+
+  test(
+      'main isolate observes background isolate delivery without duplicating message',
+      () async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 9, 30));
+    final fakePrefs = _StaleCacheSharedPreferences();
+    final store = PersonaDailyMessageService.createSharedPrefsStore(
+      getInstance: () async => fakePrefs,
+    );
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final generator = _FakeContentGenerator()
+      ..candidate = PersonaDailyContextCandidate(
+        factId: 'fact_bg',
+        title: 'Note',
+        summary: 'Background test note.',
+        timestamp: DateTime(2026, 12, 6, 18, 0),
+      )
+      ..aiResponse = 'Oi!';
+    final history = _FakeHistoryWriter();
+    final service = createService(
+      clock: clock,
+      prefs: store,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+    );
+
+    // Warm main isolate cache with enabled settings.
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+    expect(await service.loadTodayRecord('u1'), isNull);
+
+    // Simulate WorkManager background isolate writing today's delivery record
+    // directly to disk while main isolate cache remains stale.
+    final pKey = PersonaDailyScheduler.profileDateKey('u1', clock.now);
+    final bgRecord = PersonaDailyDeliveryRecord(
+      profileDateKey: pKey,
+      userId: 'u1',
+      localDateKey: PersonaDailyScheduler.formatLocalDateKey(clock.now),
+      characterId: 'aria',
+      episodeId: PersonaDailyScheduler.episodeId('u1', clock.now),
+      messageId: 77,
+      historySaved: true,
+      notificationPosted: true,
+      notificationBlocked: false,
+      source: PersonaDailyMessageSource.contextAi,
+      factId: 'fact_bg',
+      timezoneOffsetMinutes: clock.now.timeZoneOffset.inMinutes,
+      updatedAt: clock.now,
+    );
+    final encoded = jsonEncode(bgRecord.toJson());
+    fakePrefs.writeExternal('persona_daily_record_v1_$pKey', encoded);
+    fakePrefs.writeExternal('persona_daily_latest_v1_u1', encoded);
+
+    // App resume reconciles in warm main isolate: must reload and skip delivery.
+    final outcome = await service.reconcileOnAppOpen(userId: 'u1');
+    expect(outcome, PersonaDailyRunOutcome.alreadyDeliveredToday);
+    expect(generator.generateCalls, 0);
+    expect(history.saved, isEmpty);
+    expect(notifications.posted, isEmpty);
+
+    // Settings card reads refreshed latest record.
+    final latest = await service.loadLatestRecord('u1');
+    expect(latest?.messageId, 77);
+    expect(latest?.notificationPosted, isTrue);
+
+    // Same-day schedule edit reads refreshed record and schedules for tomorrow.
+    scheduler.scheduledDelays.clear();
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'theo',
+        hour: 10,
+        minute: 0,
+      ),
+    );
+    expect(scheduler.scheduledDelays.length, 1);
+    expect(
+      scheduler.scheduledDelays.single,
+      greaterThan(const Duration(hours: 12)),
+    );
+  });
+
+  test('coalesces concurrent runScheduledCheck calls for the same userId',
+      () async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final gate = Completer<void>();
+    final started = Completer<void>();
+    final generator = _FakeContentGenerator()
+      ..candidate = PersonaDailyContextCandidate(
+        factId: 'fact_concurrent',
+        title: 'Concurrent test',
+        summary: 'Ensure at-most-once execution.',
+        timestamp: DateTime(2026, 12, 6, 20, 0),
+      )
+      ..aiResponse = 'Bom dia!'
+      ..generateGate = gate
+      ..generateStarted = started;
+    final history = _FakeHistoryWriter();
+    final service = createService(
+      clock: clock,
+      prefs: prefs,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+    );
+
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+
+    final firstFuture = service.runScheduledCheck(userId: 'u1');
+    await started.future;
+    final secondFuture = service.runScheduledCheck(userId: 'u1');
+    final thirdFuture = service.reconcileOnAppOpen(userId: 'u1');
+
+    expect(identical(firstFuture, secondFuture), isTrue);
+
+    gate.complete();
+    final outcomes = await Future.wait([firstFuture, secondFuture, thirdFuture]);
+
+    expect(
+      outcomes,
+      everyElement(PersonaDailyRunOutcome.deliveredWithContext),
+    );
+    expect(generator.generateCalls, 1);
+    expect(history.saved.length, 1);
+    expect(notifications.posted.length, 1);
+
+    // Subsequent sequential call is not stuck on the old future.
+    final followUp = await service.runScheduledCheck(userId: 'u1');
+    expect(followUp, PersonaDailyRunOutcome.alreadyDeliveredToday);
+  });
+
+  test('cleans up in-flight guard after failure so later checks can succeed',
+      () async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final generator = _FakeContentGenerator();
+    final history = _FakeHistoryWriter();
+    final service = createService(
+      clock: clock,
+      prefs: prefs,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+    );
+
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+
+    prefs.throwOnLoadSettings = true;
+    final failedOutcome = await service.runScheduledCheck(userId: 'u1');
+    expect(failedOutcome, PersonaDailyRunOutcome.failed);
+
+    prefs.throwOnLoadSettings = false;
+    final recoveredOutcome = await service.runScheduledCheck(userId: 'u1');
+    expect(recoveredOutcome, PersonaDailyRunOutcome.deliveredWithFallback);
+    expect(history.saved.length, 1);
+    expect(notifications.posted.length, 1);
   });
 }
