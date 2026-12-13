@@ -314,12 +314,12 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
                           ),
                           if (hasError) ...[
                             const SizedBox(height: 8),
-                            Row(
+                            const Row(
                               children: [
-                                const Icon(Icons.error_outline,
+                                Icon(Icons.error_outline,
                                     size: 16, color: AppColors.danger),
-                                const SizedBox(width: 4),
-                                const Text(
+                                SizedBox(width: 4),
+                                Text(
                                   'Failed with error (tap to see details)',
                                   style: TextStyle(
                                     fontSize: 12,
