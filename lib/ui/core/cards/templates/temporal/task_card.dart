@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:memex/domain/models/card_props.dart';
+import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/l10n/app_localizations_en.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
+import 'package:memex/ui/core/widgets/icon_action_button.dart';
 import 'package:memex/utils/date_util.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -92,6 +95,7 @@ class _TaskCardState extends State<TaskCard> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context) ?? AppLocalizationsEn();
     final String title = widget.data['title'] ?? 'Task';
     final bool hasSubtasks = _subtasks.isNotEmpty;
     final dueDate = parseLocalDateTime(widget.data['due_date']);
@@ -108,10 +112,14 @@ class _TaskCardState extends State<TaskCard> {
           // Header (Main Title)
           Row(
             children: [
-              GestureDetector(
+              AppIconActionButton(
                 key: widget.cardId == null
                     ? null
                     : ValueKey('task_card_toggle_${widget.cardId}'),
+                semanticLabel: _isCompleted
+                    ? l10n.todoReopenTask
+                    : l10n.todoMarkDone,
+                checked: _isCompleted,
                 onTap: _toggleCompletion,
                 child: Container(
                   width: 20,
@@ -130,7 +138,7 @@ class _TaskCardState extends State<TaskCard> {
                       : null,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   title,
@@ -160,45 +168,40 @@ class _TaskCardState extends State<TaskCard> {
               final int index = entry.key;
               final Map<String, dynamic> task = entry.value;
               final bool done = isCardTaskChecked(task['completed']);
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    GestureDetector(
-                      key: widget.cardId == null
-                          ? null
-                          : ValueKey(
-                              'task_card_subtask_${widget.cardId}_$index',
-                            ),
-                      onTap: () => _toggleSubtask(index),
-                      behavior: HitTestBehavior.opaque,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 8.0),
-                        child: Icon(
-                          done
-                              ? Icons.check_box
-                              : Icons.check_box_outline_blank,
-                          size: 18,
-                          color: done
-                              ? AppColors.textTertiary
-                              : AppColors.textSecondary,
-                        ),
+              return Row(
+                children: [
+                  AppIconActionButton(
+                    key: widget.cardId == null
+                        ? null
+                        : ValueKey(
+                            'task_card_subtask_${widget.cardId}_$index',
+                          ),
+                    semanticLabel: done
+                        ? l10n.todoReopenTask
+                        : l10n.todoMarkDone,
+                    checked: done,
+                    onTap: () => _toggleSubtask(index),
+                    child: Icon(
+                      done ? Icons.check_box : Icons.check_box_outline_blank,
+                      size: 18,
+                      color: done
+                          ? AppColors.textTertiary
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      task['title'] ?? '',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: done
+                            ? AppColors.textTertiary
+                            : AppColors.textSecondary,
+                        decoration: done ? TextDecoration.lineThrough : null,
                       ),
                     ),
-                    Expanded(
-                      child: Text(
-                        task['title'] ?? '',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: done
-                              ? AppColors.textTertiary
-                              : AppColors.textSecondary,
-                          decoration: done ? TextDecoration.lineThrough : null,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               );
             }),
           ] else ...[

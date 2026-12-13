@@ -301,7 +301,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
       padding: const EdgeInsets.all(16),
       children: [
         _buildStatCard(UserStorage.l10n.totalCalls, total['calls'].toString(),
-            Colors.blue),
+            AppColors.primary),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -309,12 +309,12 @@ class _ModelStatsPageState extends State<ModelStatsPage>
               child: _buildStatCard(
                   UserStorage.l10n.totalTokenConsumption,
                   _formatTokenCount(total['total_tokens'] as int? ?? 0),
-                  Colors.purple),
+                  AppColors.chatPersonaLight[2]),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _buildStatCard(UserStorage.l10n.totalEstimatedCost,
-                  _formatTotalCost(cost), Colors.red),
+                  _formatTotalCost(cost), AppColors.danger),
             ),
           ],
         ),
@@ -323,7 +323,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
             UserStorage.l10n.cacheRate,
             _calculateCacheRate(total['cached_tokens_for_rate'] as int? ?? 0,
                 total['effective_prompt_tokens'] as int? ?? 0),
-            Colors.teal),
+            AppColors.success),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -331,14 +331,14 @@ class _ModelStatsPageState extends State<ModelStatsPage>
               child: _buildStatCard(
                   UserStorage.l10n.promptTokens,
                   _formatTokenCount(total['prompt_tokens'] as int? ?? 0),
-                  Colors.orange),
+                  AppColors.warning),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _buildStatCard(
                   UserStorage.l10n.completionTokens,
                   _formatTokenCount(total['completion_tokens'] as int? ?? 0),
-                  Colors.green),
+                  AppColors.success),
             ),
           ],
         ),
@@ -349,14 +349,14 @@ class _ModelStatsPageState extends State<ModelStatsPage>
               child: _buildStatCard(
                   UserStorage.l10n.cachedTokens,
                   _formatTokenCount(total['cached_tokens'] as int? ?? 0),
-                  Colors.cyan),
+                  AppColors.chatPersonaLight[1]),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _buildStatCard(
                   UserStorage.l10n.thoughtTokens,
                   _formatTokenCount(total['thought_tokens'] as int? ?? 0),
-                  Colors.teal),
+                  AppColors.chatPersonaLight[0]),
             ),
           ],
         ),
@@ -413,7 +413,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                         Text(
                           _formatTotalCost(cost),
                           style: const TextStyle(
-                            color: Colors.red,
+                            color: AppColors.danger,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
@@ -423,13 +423,13 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: Colors.blue.withValues(alpha: 0.1),
+                            color: AppColors.iconBgLight,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             UserStorage.l10n.callsCount(itemData['calls']),
                             style: const TextStyle(
-                              color: Colors.blue,
+                              color: AppColors.primary,
                               fontWeight: FontWeight.bold,
                               fontSize: 12,
                             ),
@@ -527,7 +527,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                         Text(
                           _formatTotalCost(cost),
                           style: const TextStyle(
-                            color: Colors.red,
+                            color: AppColors.danger,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
@@ -536,7 +536,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                         _buildMiniStat(
                           UserStorage.l10n.calls,
                           '${itemData['calls']}',
-                          Colors.blue,
+                          AppColors.primary,
                         ),
                       ],
                     ),
@@ -615,7 +615,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                             _formatTotalCost(modelCost),
                             style: const TextStyle(
                               fontSize: 11,
-                              color: Colors.red,
+                              color: AppColors.danger,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -721,7 +721,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                       ),
                       Text(timeStr,
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.grey)),
+                              fontSize: 12, color: AppColors.textSecondary)),
                     ],
                   ),
                   if (record['scene_id'] != null) ...[
@@ -741,14 +741,14 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       _buildMiniStat(UserStorage.l10n.totalTokens,
-                          _formatTokenCount(recTotal), Colors.purple),
+                          _formatTokenCount(recTotal), AppColors.chatPersonaLight[2]),
                       _buildMiniStat(
-                          UserStorage.l10n.cacheRate, cacheRate, Colors.teal),
+                          UserStorage.l10n.cacheRate, cacheRate, AppColors.success),
                       Text(
                         _formatCost(recCost),
                         style: const TextStyle(
                             fontSize: 11,
-                            color: Colors.red,
+                            color: AppColors.danger,
                             fontWeight: FontWeight.bold),
                       ),
                     ],
@@ -824,6 +824,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                       ),
                     ),
                     IconButton(
+                      tooltip: UserStorage.l10n.close,
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(context),
                     ),
@@ -898,7 +899,8 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                                     const SizedBox(width: 8),
                                     Text(timeStr,
                                         style: const TextStyle(
-                                            fontSize: 12, color: Colors.grey)),
+                                            fontSize: 12,
+                                            color: AppColors.textSecondary)),
                                   ],
                                 ),
                                 const SizedBox(height: 4),
@@ -922,12 +924,12 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                                         '${UserStorage.l10n.cacheRate}: $cacheRate',
                                         style: const TextStyle(
                                             fontSize: 12,
-                                            color: Colors.teal,
+                                            color: AppColors.success,
                                             fontWeight: FontWeight.bold)),
                                     Text(_formatCost(totalCost),
                                         style: const TextStyle(
                                             fontSize: 12,
-                                            color: Colors.red,
+                                            color: AppColors.danger,
                                             fontWeight: FontWeight.bold)),
                                   ],
                                 ),

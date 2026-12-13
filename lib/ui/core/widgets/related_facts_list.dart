@@ -131,6 +131,7 @@ class _RelatedFactsListState extends State<RelatedFactsList> {
               HtmlWebViewCard(
                 html: card.html!,
                 config: const HtmlWebViewConfig.relatedCard(),
+                title: card.title,
               )
             else if (card.uiConfigs.isNotEmpty)
               ...card.uiConfigs.asMap().entries.map((entry) {
@@ -146,6 +147,7 @@ class _RelatedFactsListState extends State<RelatedFactsList> {
                       child: HtmlWebViewCard(
                         html: html,
                         config: const HtmlWebViewConfig.relatedCard(),
+                        title: card.title,
                       ),
                     );
                   }

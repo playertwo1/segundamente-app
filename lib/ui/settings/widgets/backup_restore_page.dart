@@ -9,7 +9,9 @@ import 'package:logging/logging.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
+import 'package:memex/main.dart' show rootShellKey;
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/settings/widgets/backup_progress_l10n.dart';
 import 'package:memex/ui/settings/widgets/backup_restore_confirm_dialog.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/toast_helper.dart';
@@ -18,10 +20,20 @@ import 'package:memex/utils/user_storage.dart';
 typedef AutoBackupCreator = Future<BackupSnapshot?> Function({
   String trigger,
   bool force,
-  void Function(String status)? onProgress,
+  BackupProgressCallback? onProgress,
 });
 
 typedef StoredBackupDeleter = Future<void> Function(BackupSnapshot snapshot);
+
+typedef StoredBackupRestorer = Future<bool> Function(
+  BackupSnapshot snapshot, {
+  BackupProgressCallback? onProgress,
+});
+
+typedef BackupFileRestorer = Future<bool> Function(
+  String backupFilePath, {
+  BackupProgressCallback? onProgress,
+});
 
 class BackupRestorePage extends StatefulWidget {
   final bool? isAndroidOverride;
@@ -31,6 +43,9 @@ class BackupRestorePage extends StatefulWidget {
   final Future<List<BackupSnapshot>> Function()? listStoredBackups;
   final AutoBackupCreator? createAutoBackup;
   final StoredBackupDeleter? deleteStoredBackup;
+  final BackupFileRestorer? restoreBackup;
+  final StoredBackupRestorer? restoreStoredBackup;
+  final VoidCallback? onResetRootShell;
   final Future<void> Function()? pruneAutoBackups;
   final Future<void> Function()? useDefaultBackupDirectory;
   final Future<AndroidBackupDirectory?> Function()? pickAndroidBackupDirectory;
@@ -44,6 +59,9 @@ class BackupRestorePage extends StatefulWidget {
     this.listStoredBackups,
     this.createAutoBackup,
     this.deleteStoredBackup,
+    this.restoreBackup,
+    this.restoreStoredBackup,
+    this.onResetRootShell,
     this.pruneAutoBackups,
     this.useDefaultBackupDirectory,
     this.pickAndroidBackupDirectory,
@@ -209,8 +227,10 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
 
     try {
       final backupPath = await BackupService.createBackup(
-        onProgress: (status) {
-          if (mounted) setState(() => _statusText = status);
+        onProgress: (stage) {
+          if (mounted) {
+            setState(() => _statusText = localizedBackupProgressStage(stage));
+          }
         },
       );
 
@@ -257,8 +277,10 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       final snapshot = await createAutoBackup(
         trigger: 'manual',
         force: true,
-        onProgress: (status) {
-          if (mounted) setState(() => _statusText = status);
+        onProgress: (stage) {
+          if (mounted) {
+            setState(() => _statusText = localizedBackupProgressStage(stage));
+          }
         },
       );
       await _loadPageData(includeEstimatedSize: false);
@@ -565,9 +587,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     final confirmed = await _confirmRestore(backupInfo: backupInfo);
     if (confirmed != true) return;
 
+    final restoreBackup = widget.restoreBackup ?? BackupService.restoreBackup;
     await _performRestore(
-      (onProgress) =>
-          BackupService.restoreBackup(filePath, onProgress: onProgress),
+      (onProgress) => restoreBackup(filePath, onProgress: onProgress),
     );
   }
 
@@ -577,9 +599,10 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     final confirmed = await _confirmRestore();
     if (confirmed != true) return;
 
+    final restoreStoredBackup =
+        widget.restoreStoredBackup ?? BackupService.restoreStoredBackup;
     await _performRestore(
-      (onProgress) =>
-          BackupService.restoreStoredBackup(snapshot, onProgress: onProgress),
+      (onProgress) => restoreStoredBackup(snapshot, onProgress: onProgress),
     );
   }
 
@@ -601,7 +624,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             child: Text(UserStorage.l10n.delete),
           ),
         ],
@@ -654,7 +677,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context, true),
-                  style: TextButton.styleFrom(foregroundColor: Colors.red),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.danger),
                   child: Text(UserStorage.l10n.confirm),
                 ),
               ],
@@ -664,22 +687,18 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
   }
 
   Future<void> _performRestore(
-    Future<bool> Function(void Function(String status) onProgress) restore,
+    Future<bool> Function(BackupProgressCallback onProgress) restore,
   ) async {
     setState(() {
       _isRestoring = true;
-      _statusText = UserStorage.l10n.creatingSafetySnapshot;
+      _statusText = UserStorage.l10n.restoreInProgress;
     });
 
     try {
-      await BackupService.createSafetySnapshot(
-        reason: 'before_restore',
-        onProgress: (status) {
-          if (mounted) setState(() => _statusText = status);
-        },
-      );
-      await restore((status) {
-        if (mounted) setState(() => _statusText = status);
+      await restore((stage) {
+        if (mounted) {
+          setState(() => _statusText = localizedBackupProgressStage(stage));
+        }
       });
       await _loadPageData(includeEstimatedSize: false);
 
@@ -689,28 +708,28 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         _statusText = UserStorage.l10n.restoreComplete;
       });
 
-      // Show restart hint
-      if (mounted) {
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => AlertDialog(
-            backgroundColor: AppColors.cardBackground,
-            title: Text(UserStorage.l10n.restoreComplete),
-            content: Text(UserStorage.l10n.restoreRestartHint),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  // Pop back to root
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                },
-                child: Text(UserStorage.l10n.ok),
-              ),
-            ],
-          ),
-        );
-      }
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: AppColors.cardBackground,
+          title: Text(UserStorage.l10n.restoreComplete),
+          content: Text(UserStorage.l10n.restoreRestartHint),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+              },
+              child: Text(UserStorage.l10n.ok),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      (widget.onResetRootShell ??
+          () => rootShellKey.currentState?.resetAndRecheck())();
     } catch (e, stack) {
       _logger.severe('Restore failed: $e', e, stack);
       if (mounted) {
@@ -1177,7 +1196,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: AppColors.onPrimary,
                       ),
                     )
                   : Text(buttonText),

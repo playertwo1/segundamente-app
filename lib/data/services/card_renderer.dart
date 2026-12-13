@@ -1,4 +1,6 @@
+import 'package:memex/l10n/app_localizations_ext.dart';
 import 'package:memex/utils/logger.dart';
+import 'package:memex/utils/user_storage.dart';
 import 'file_system_service.dart';
 import 'package:memex/domain/models/card_detail_model.dart';
 import 'package:memex/domain/models/card_model.dart';
@@ -6,6 +8,14 @@ import 'asset_reference_service.dart';
 import 'html_templates.dart';
 
 final _logger = getLogger('CardRenderer');
+
+AppLocalizationsExt? _tryL10n() {
+  try {
+    return UserStorage.l10n;
+  } catch (_) {
+    return null;
+  }
+}
 
 /// Native card template IDs
 const Set<String> _nativeCardTemplates = {
@@ -148,10 +158,10 @@ Future<CardRenderResult> renderCard({
     }
 
     // For HTML cards, return HTML
-    String contentToDisplay = "";
-    contentToDisplay = cardStatus == 'processing'
-        ? "Parsing your record..."
-        : "Processing failed";
+    final l10n = _tryL10n();
+    String contentToDisplay = cardStatus == 'processing'
+        ? (l10n?.parsingYourRecord ?? 'Parsing your record...')
+        : (l10n?.processingFailed ?? 'Processing failed');
     if (factContent != null && factContent.isNotEmpty) {
       contentToDisplay = factContent;
     }
@@ -171,7 +181,9 @@ Future<CardRenderResult> renderCard({
   // Handle completed status
   if (uiConfigs.isEmpty) {
     // No template, use fallback
-    String contentToDisplay = "Unable to parse your record.";
+    final l10n = _tryL10n();
+    String contentToDisplay =
+        l10n?.unableToParseRecord ?? 'Unable to parse your record.';
     if (factContent != null && factContent.isNotEmpty) {
       contentToDisplay = factContent;
     }

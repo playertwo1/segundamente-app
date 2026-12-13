@@ -5,8 +5,11 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/card_renderer.dart';
 import 'package:memex/data/services/local_asset_server.dart';
 import 'package:memex/domain/models/card_model.dart';
+import 'package:memex/utils/user_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory tempDir;
 
   setUp(() async {
@@ -155,6 +158,61 @@ void main() {
     expect(config.data['html'], contains('custom-article'));
     expect(
         config.data['html'], contains('Rendered by the user HTML template.'));
+  });
+
+  test('renderCard uses localized Portuguese fallback strings when factContent is empty',
+      () async {
+    SharedPreferences.setMockInitialValues({'language': 'pt'});
+    await UserStorage.initL10n();
+
+    const userId = 'pt_user';
+
+    final processingResult = await renderCard(
+      userId: userId,
+      cardData: const CardData(
+        factId: '2026/06/02.md#ts_3',
+        timestamp: 1,
+        status: 'processing',
+        tags: [],
+        title: 'Processing',
+        uiConfigs: [],
+      ),
+      factContent: null,
+    );
+    expect(processingResult.html, contains('Processando...'));
+    expect(processingResult.html, contains('Analisando seu registro...'));
+
+    final failedResult = await renderCard(
+      userId: userId,
+      cardData: const CardData(
+        factId: '2026/06/02.md#ts_4',
+        timestamp: 1,
+        status: 'failed',
+        tags: [],
+        title: 'Failed',
+        uiConfigs: [],
+      ),
+      factContent: null,
+    );
+    expect(failedResult.html, contains('Falha no processamento'));
+    expect(failedResult.html, contains('role="alert"'));
+
+    final emptyTemplateResult = await renderCard(
+      userId: userId,
+      cardData: const CardData(
+        factId: '2026/06/02.md#ts_5',
+        timestamp: 1,
+        status: 'completed',
+        tags: [],
+        title: 'Empty',
+        uiConfigs: [],
+      ),
+      factContent: null,
+    );
+    expect(
+      emptyTemplateResult.html,
+      contains('Não foi possível analisar seu registro.'),
+    );
   });
 }
 

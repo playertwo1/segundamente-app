@@ -40,6 +40,7 @@ mixin AppLocalizationsExt on AppLocalizations {
   /// OAuth success page (HTML) after redirect.
   String get oauthSuccessTitle;
   String get oauthSuccessMessage;
+  String get oauthReturnToApp;
 
   /// Share poster localization.
   String get sharePreviewTitle;

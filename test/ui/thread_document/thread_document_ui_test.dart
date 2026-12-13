@@ -183,6 +183,47 @@ void main() {
     expect(find.byKey(const ValueKey('thread_doc_edit')), findsNothing);
   });
 
+  testWidgets(
+      'manual edit dialog shows label, supports cancel, and scrolls without overflow on small viewport with 1.5x text',
+      (tester) async {
+    final router = _FakeRouter([_doc()]);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await pumpScreen(tester, router);
+    await tester.tap(find.byKey(const ValueKey('thread_doc_edit')));
+    await tester.pumpAndSettle();
+
+    // Constrain available dialog height (simulating small screen + keyboard).
+    tester.view.physicalSize = const Size(420, 720);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 400);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(dialog.scrollable, isTrue);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('thread_doc_edit_text')))
+          .decoration
+          ?.labelText,
+      UserStorage.l10n.threadDocContentLabel,
+    );
+
+    await tester.enterText(
+        find.byKey(const ValueKey('thread_doc_edit_text')), '# Descartado');
+    final cancelButton = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text(UserStorage.l10n.cancel),
+    );
+    await tester.ensureVisible(cancelButton);
+    await tester.tap(cancelButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(router.docs.single.latest.number, 1);
+  });
+
   testWidgets('a stale edit shows the message and keeps the text',
       (tester) async {
     final router = _FakeRouter([_doc()])..staleOnEdit = true;

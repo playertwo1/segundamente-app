@@ -2094,7 +2094,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get restoreRestartHint =>
-      'Os dados foram restaurados. Reinicie o app para que todas as mudanças tenham efeito.';
+      'Os dados foram restaurados. O app será recarregado para aplicar todas as mudanças.';
 
   @override
   String restoreFailed(Object error) {
@@ -2269,6 +2269,40 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get restoreInProgress => 'Restaurando backup...';
+
+  @override
+  String get backupProgressPackingWorkspace => 'Empacotando workspace...';
+
+  @override
+  String get backupProgressPackingSettings => 'Empacotando configurações...';
+
+  @override
+  String get backupProgressPackingDatabase => 'Empacotando banco de dados...';
+
+  @override
+  String get backupProgressCompressing => 'Comprimindo...';
+
+  @override
+  String get backupProgressInspectingBackup => 'Inspecionando backup...';
+
+  @override
+  String get backupProgressPreparingRestore => 'Preparando restauração...';
+
+  @override
+  String get backupProgressStoppingBackgroundWork =>
+      'Parando tarefas em segundo plano...';
+
+  @override
+  String get backupProgressRestoringSettings => 'Restaurando configurações...';
+
+  @override
+  String get backupProgressRestoringDatabase => 'Restaurando banco de dados...';
+
+  @override
+  String get backupProgressRestoringWorkspace => 'Restaurando workspace...';
+
+  @override
+  String get backupProgressRebuildingCache => 'Reconstruindo cache...';
 
   @override
   String get dataStorage => 'Armazenamento de dados';
@@ -2605,6 +2639,33 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get speechModelConnecting => 'Conectando...';
+
+  @override
+  String get speechModelExtracting => 'Extraindo modelo...';
+
+  @override
+  String speechModelDownloadProgressMb(Object downloadedMB, Object totalMB) {
+    return '$downloadedMB / $totalMB MB';
+  }
+
+  @override
+  String get speechModelDownloadErrorTitle => 'Falha no download';
+
+  @override
+  String get speechModelDownloadNetworkError =>
+      'Não foi possível baixar o modelo de fala. Verifique sua conexão com a internet e tente novamente, ou mude para transcrição na nuvem em Configurações.';
+
+  @override
+  String get speechModelDownloadCorruptError =>
+      'O arquivo do modelo de fala baixado está incompleto ou corrompido. Tente baixar novamente ou mude para transcrição na nuvem em Configurações.';
+
+  @override
+  String get speechModelDownloadGenericError =>
+      'Não foi possível preparar o modelo de fala agora. Tente novamente ou mude para transcrição na nuvem em Configurações.';
+
+  @override
+  String get voiceRecordingStartFailed =>
+      'Não foi possível iniciar a gravação de voz. Tente novamente.';
 
   @override
   String get speechModelMissingHint =>
@@ -3941,6 +4002,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get reportEdit => 'Editar';
 
   @override
+  String get reportEditTextLabel => 'Texto do item';
+
+  @override
+  String get reportEditAssigneeLabel => 'Responsável';
+
+  @override
+  String get reportEditDueLabel => 'Prazo';
+
+  @override
   String get reportEditReasonHint => 'Motivo da alteração (opcional)';
 
   @override
@@ -4690,6 +4760,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get threadDocEdit => 'Editar à mão';
+
+  @override
+  String get threadDocContentLabel => 'Conteúdo do documento';
 
   @override
   String get threadDocSaveVersion => 'Salvar como nova versão';
@@ -5842,4 +5915,55 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get personaDailyNoDeliveryYet =>
       'Nenhuma mensagem diária registrada ainda.';
+
+  @override
+  String get processingFailed => 'Falha no processamento';
+
+  @override
+  String get parsingYourRecord => 'Analisando seu registro...';
+
+  @override
+  String get unableToParseRecord => 'Não foi possível analisar seu registro.';
+
+  @override
+  String get attachedImageFallbackAlt => 'Imagem anexada';
+
+  @override
+  String get pauseAnimation => 'Pausar animação';
+
+  @override
+  String get resumeAnimation => 'Retomar animação';
+
+  @override
+  String get dismissBannerTooltip => 'Dispensar aviso';
+
+  @override
+  String get removeImageTooltip => 'Remover imagem';
+
+  @override
+  String get searchLogsTooltip => 'Buscar nos logs';
+
+  @override
+  String get showApiKeyTooltip => 'Mostrar chave de API';
+
+  @override
+  String get hideApiKeyTooltip => 'Ocultar chave de API';
+
+  @override
+  String get showSecretKeyTooltip => 'Mostrar chave secreta';
+
+  @override
+  String get hideSecretKeyTooltip => 'Ocultar chave secreta';
+
+  @override
+  String get toggleDropdownTooltip => 'Mostrar opções';
+
+  @override
+  String get playAudioTooltip => 'Reproduzir áudio';
+
+  @override
+  String get pauseAudioTooltip => 'Pausar áudio';
+
+  @override
+  String get clearSearchTooltip => 'Limpar busca';
 }

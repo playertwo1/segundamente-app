@@ -7,9 +7,6 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 const _memexAuthBorder = AppColors.divider;
 const _memexAuthSurface = AppColors.surface;
-const _memexAuthSecondary = Color(0xFF006397);
-const _memexPricingPurple = Color(0xFF7C3AED);
-const _memexPricingAmber = Color(0xFFFFB800);
 const _memexTopUpAmounts = [5, 20, 100];
 
 /// Memex 认证区域 — 嵌入到模型配置页中
@@ -176,13 +173,13 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
   Widget _buildSkeletonBox({
     double? width,
     required double height,
-    Color color = const Color(0xFFEDEDF2),
+    Color color = AppColors.surface,
   }) {
     return Container(
       width: width ?? double.infinity,
       height: height,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: color == AppColors.primary ? 0.16 : 1),
+        color: color.withValues(alpha: color == AppColors.primary ? 0.2 : 1),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.divider),
       ),
@@ -231,7 +228,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                     height: 16,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: AppColors.onPrimary,
                     ),
                   )
                 : const Icon(Icons.arrow_forward_rounded, size: 22),
@@ -240,6 +237,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
             ),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
               disabledBackgroundColor: AppColors.divider,
               disabledForegroundColor: AppColors.textSecondary,
               shape: RoundedRectangleBorder(
@@ -368,7 +366,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF7F8FC),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.divider),
       ),
@@ -421,7 +419,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
           IconButton(
             onPressed: _showHistorySheet,
             icon: const Icon(Icons.receipt_long_rounded, size: 19),
-            color: _memexAuthSecondary,
+            color: AppColors.textSecondary,
             tooltip: UserStorage.l10n.memexViewHistory,
             visualDensity: VisualDensity.compact,
           ),
@@ -451,9 +449,9 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.iconBgLight,
+        color: AppColors.warningSurface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFED7AA)),
+        border: Border.all(color: AppColors.warningBorder),
       ),
       child: Row(
         children: [
@@ -485,8 +483,8 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
       child: FilledButton(
         onPressed: _isTopUpLoading ? null : _showPricingSheet,
         style: FilledButton.styleFrom(
-          backgroundColor: _memexPricingPurple,
-          foregroundColor: Colors.white,
+          backgroundColor: AppColors.primary,
+          foregroundColor: AppColors.onPrimary,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
@@ -515,7 +513,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                 constraints: BoxConstraints(maxHeight: maxHeight),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 decoration: const BoxDecoration(
-                  color: Color(0xFFF9F9FC),
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                 ),
                 child: Column(
@@ -526,7 +524,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFD8D8E0),
+                        color: AppColors.divider,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -543,6 +541,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                           ),
                         ),
                         IconButton(
+                          tooltip: UserStorage.l10n.close,
                           onPressed: _isTopUpLoading
                               ? null
                               : () => Navigator.pop(sheetContext),
@@ -617,14 +616,14 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                 height: 16,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: Colors.white,
+                  color: AppColors.onPrimary,
                 ),
               )
             : const Icon(Icons.arrow_forward_rounded, size: 21),
         label: Text(UserStorage.l10n.memexPayAmount('\$$amount')),
         style: FilledButton.styleFrom(
-          backgroundColor: _memexPricingAmber,
-          foregroundColor: AppColors.textPrimary,
+          backgroundColor: AppColors.primary,
+          foregroundColor: AppColors.onPrimary,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -696,11 +695,9 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
     required String estimate,
     required VoidCallback? onPressed,
   }) {
-    final borderColor = isSelected ? _memexPricingPurple : AppColors.divider;
+    final borderColor = isSelected ? AppColors.primary : AppColors.divider;
     return Material(
-      color: isSelected
-          ? _memexPricingPurple.withValues(alpha: 0.07)
-          : Colors.white,
+      color: isSelected ? AppColors.iconBgLight : AppColors.background,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onPressed,
@@ -712,14 +709,6 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: borderColor, width: isSelected ? 1.3 : 1),
-            boxShadow: [
-              if (!isSelected)
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.025),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-            ],
           ),
           child: Row(
             children: [
@@ -729,7 +718,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isSelected ? _memexPricingPurple : AppColors.divider,
+                    color: isSelected ? AppColors.primary : AppColors.divider,
                     width: 1.6,
                   ),
                 ),
@@ -740,7 +729,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                           height: 9,
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
-                            color: _memexPricingPurple,
+                            color: AppColors.primary,
                           ),
                         ),
                       )
@@ -781,7 +770,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                         estimate,
                         style: const TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF454655),
+                          color: AppColors.textSecondary,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -796,7 +785,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
                   color:
-                      isSelected ? _memexPricingPurple : AppColors.textPrimary,
+                      isSelected ? AppColors.primary : AppColors.textPrimary,
                 ),
               ),
             ],
@@ -825,7 +814,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Row(
                   children: [
-                    Icon(row.$1, size: 17, color: _memexPricingPurple),
+                    Icon(row.$1, size: 17, color: AppColors.primary),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -833,7 +822,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                         style: const TextStyle(
                           fontSize: 12,
                           height: 1.35,
-                          color: Color(0xFF454655),
+                          color: AppColors.textSecondary,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -890,6 +879,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
       builder: (ctx) {
         final controller = TextEditingController();
         return AlertDialog(
+          scrollable: true,
           title: Text(UserStorage.l10n.memexCustomAmount),
           content: TextField(
             controller: controller,
@@ -1105,13 +1095,13 @@ class _MemexHistorySheetState extends State<_MemexHistorySheet> {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: isTopUp ? Colors.green[50] : Colors.blue[50],
+              color: isTopUp ? AppColors.successSurface : AppColors.iconBgLight,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Icon(
               isTopUp ? Icons.add_circle_outline : Icons.remove_circle_outline,
               size: 18,
-              color: isTopUp ? Colors.green : Colors.blue,
+              color: isTopUp ? AppColors.success : AppColors.primary,
             ),
           ),
           const SizedBox(width: 10),
@@ -1144,7 +1134,7 @@ class _MemexHistorySheetState extends State<_MemexHistorySheet> {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: isTopUp ? Colors.green : Colors.black87,
+              color: isTopUp ? AppColors.success : AppColors.textPrimary,
             ),
           ),
         ],
@@ -1192,10 +1182,8 @@ class _MemexPaymentWebViewState extends State<_MemexPaymentWebView> {
     return Scaffold(
       appBar: AppBar(
         title: Text(UserStorage.l10n.completePayment),
-        backgroundColor: AppColors.cardBackground,
-        foregroundColor: Colors.black87,
-        elevation: 0,
         leading: IconButton(
+          tooltip: UserStorage.l10n.close,
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context, false),
         ),

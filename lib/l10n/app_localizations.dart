@@ -3756,7 +3756,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoreRestartHint.
   ///
   /// In en, this message translates to:
-  /// **'Data has been restored. Please restart the app for all changes to take effect.'**
+  /// **'Data has been restored. The app will reload to apply all changes.'**
   String get restoreRestartHint;
 
   /// No description provided for @restoreFailed.
@@ -4052,6 +4052,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restoring backup...'**
   String get restoreInProgress;
+
+  /// No description provided for @backupProgressPackingWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Packing workspace...'**
+  String get backupProgressPackingWorkspace;
+
+  /// No description provided for @backupProgressPackingSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Packing settings...'**
+  String get backupProgressPackingSettings;
+
+  /// No description provided for @backupProgressPackingDatabase.
+  ///
+  /// In en, this message translates to:
+  /// **'Packing database...'**
+  String get backupProgressPackingDatabase;
+
+  /// No description provided for @backupProgressCompressing.
+  ///
+  /// In en, this message translates to:
+  /// **'Compressing...'**
+  String get backupProgressCompressing;
+
+  /// No description provided for @backupProgressInspectingBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspecting backup...'**
+  String get backupProgressInspectingBackup;
+
+  /// No description provided for @backupProgressPreparingRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing restore...'**
+  String get backupProgressPreparingRestore;
+
+  /// No description provided for @backupProgressStoppingBackgroundWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping background work...'**
+  String get backupProgressStoppingBackgroundWork;
+
+  /// No description provided for @backupProgressRestoringSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring settings...'**
+  String get backupProgressRestoringSettings;
+
+  /// No description provided for @backupProgressRestoringDatabase.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring database...'**
+  String get backupProgressRestoringDatabase;
+
+  /// No description provided for @backupProgressRestoringWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring workspace...'**
+  String get backupProgressRestoringWorkspace;
+
+  /// No description provided for @backupProgressRebuildingCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebuilding cache...'**
+  String get backupProgressRebuildingCache;
 
   /// No description provided for @dataStorage.
   ///
@@ -4646,6 +4712,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connecting...'**
   String get speechModelConnecting;
+
+  /// No description provided for @speechModelExtracting.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracting model...'**
+  String get speechModelExtracting;
+
+  /// No description provided for @speechModelDownloadProgressMb.
+  ///
+  /// In en, this message translates to:
+  /// **'{downloadedMB} / {totalMB} MB'**
+  String speechModelDownloadProgressMb(Object downloadedMB, Object totalMB);
+
+  /// No description provided for @speechModelDownloadErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get speechModelDownloadErrorTitle;
+
+  /// No description provided for @speechModelDownloadNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not download the speech model. Check your internet connection and try again, or switch to cloud transcription in Settings.'**
+  String get speechModelDownloadNetworkError;
+
+  /// No description provided for @speechModelDownloadCorruptError.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded speech model file was incomplete or corrupted. Try downloading again, or switch to cloud transcription in Settings.'**
+  String get speechModelDownloadCorruptError;
+
+  /// No description provided for @speechModelDownloadGenericError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not prepare the speech model right now. Try again or switch to cloud transcription in Settings.'**
+  String get speechModelDownloadGenericError;
+
+  /// No description provided for @voiceRecordingStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start voice recording. Please try again.'**
+  String get voiceRecordingStartFailed;
 
   /// No description provided for @speechModelMissingHint.
   ///
@@ -6903,6 +7011,24 @@ abstract class AppLocalizations {
   /// **'Edit'**
   String get reportEdit;
 
+  /// No description provided for @reportEditTextLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Item text'**
+  String get reportEditTextLabel;
+
+  /// No description provided for @reportEditAssigneeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Assignee'**
+  String get reportEditAssigneeLabel;
+
+  /// No description provided for @reportEditDueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Due date'**
+  String get reportEditDueLabel;
+
   /// No description provided for @reportEditReasonHint.
   ///
   /// In en, this message translates to:
@@ -8156,6 +8282,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit by hand'**
   String get threadDocEdit;
+
+  /// No description provided for @threadDocContentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Document content'**
+  String get threadDocContentLabel;
 
   /// No description provided for @threadDocSaveVersion.
   ///
@@ -10202,6 +10334,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No daily message recorded yet.'**
   String get personaDailyNoDeliveryYet;
+
+  /// No description provided for @processingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing failed'**
+  String get processingFailed;
+
+  /// No description provided for @parsingYourRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Parsing your record...'**
+  String get parsingYourRecord;
+
+  /// No description provided for @unableToParseRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to parse your record.'**
+  String get unableToParseRecord;
+
+  /// No description provided for @attachedImageFallbackAlt.
+  ///
+  /// In en, this message translates to:
+  /// **'Attached image'**
+  String get attachedImageFallbackAlt;
+
+  /// No description provided for @pauseAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause animation'**
+  String get pauseAnimation;
+
+  /// No description provided for @resumeAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume animation'**
+  String get resumeAnimation;
+
+  /// No description provided for @dismissBannerTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss banner'**
+  String get dismissBannerTooltip;
+
+  /// No description provided for @removeImageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove image'**
+  String get removeImageTooltip;
+
+  /// No description provided for @searchLogsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Search logs'**
+  String get searchLogsTooltip;
+
+  /// No description provided for @showApiKeyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show API key'**
+  String get showApiKeyTooltip;
+
+  /// No description provided for @hideApiKeyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide API key'**
+  String get hideApiKeyTooltip;
+
+  /// No description provided for @showSecretKeyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show secret key'**
+  String get showSecretKeyTooltip;
+
+  /// No description provided for @hideSecretKeyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide secret key'**
+  String get hideSecretKeyTooltip;
+
+  /// No description provided for @toggleDropdownTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show options'**
+  String get toggleDropdownTooltip;
+
+  /// No description provided for @playAudioTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Play audio'**
+  String get playAudioTooltip;
+
+  /// No description provided for @pauseAudioTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause audio'**
+  String get pauseAudioTooltip;
+
+  /// No description provided for @clearSearchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get clearSearchTooltip;
 }
 
 class _AppLocalizationsDelegate

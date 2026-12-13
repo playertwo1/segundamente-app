@@ -181,7 +181,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                 onPressed: () => Navigator.pop(context, true),
                 child: Text(
                   l10n.delete,
-                  style: const TextStyle(color: Colors.red),
+                  style: const TextStyle(color: AppColors.danger),
                 ),
               ),
             ],
@@ -304,6 +304,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                         ),
                       ),
                       IconButton(
+                        tooltip: UserStorage.l10n.close,
                         icon: const Icon(Icons.close),
                         onPressed: () => Navigator.pop(context),
                       ),
@@ -344,7 +345,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                               child: Text(
                                 '${i + 1}',
                                 style: const TextStyle(
-                                  color: Colors.white,
+                                  color: AppColors.onPrimary,
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -489,7 +490,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                       onPressed: () => Navigator.pop(context, true),
                       child: Text(
                         l10n.resetButton,
-                        style: const TextStyle(color: Colors.red),
+                        style: const TextStyle(color: AppColors.danger),
                       ),
                     ),
                   ],
@@ -548,10 +549,13 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                             ? DismissDirection.endToStart
                             : DismissDirection.none,
                         background: Container(
-                          color: Colors.red,
+                          color: AppColors.danger,
                           alignment: Alignment.centerRight,
                           padding: const EdgeInsets.only(right: 16),
-                          child: const Icon(Icons.delete, color: Colors.white),
+                          child: const Icon(
+                            Icons.delete,
+                            color: AppColors.onPrimary,
+                          ),
                         ),
                         confirmDismiss: (direction) async {
                           return _confirmDeleteConfig(config);
@@ -720,13 +724,13 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                                         const Icon(
                                           Icons.delete_outline,
                                           size: 20,
-                                          color: Colors.red,
+                                          color: AppColors.danger,
                                         ),
                                         const SizedBox(width: 8),
                                         Text(
                                           l10n.delete,
                                           style: const TextStyle(
-                                            color: Colors.red,
+                                            color: AppColors.danger,
                                           ),
                                         ),
                                       ],

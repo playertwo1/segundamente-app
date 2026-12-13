@@ -27,7 +27,7 @@ class AppColors {
   // Text
   static const Color textPrimary = Color(0xFFF3EEE6);
   static const Color textSecondary = Color(0xFFAAA6A0);
-  static const Color textTertiary = Color(0xFF85817B);
+  static const Color textTertiary = Color(0xFF8E8A84);
 
   // Navigation
   static const Color tabActive = Color(0xFFF3EEE6);
@@ -38,6 +38,14 @@ class AppColors {
   static const Color success = Color(0xFF4ADE80);
   static const Color warning = Color(0xFFFBBF24);
   static const Color danger = Color(0xFFFB7185);
+
+  // Dark semantic feedback surfaces & borders for AMOLED panels
+  static const Color successSurface = Color(0xFF0D2115);
+  static const Color successBorder = Color(0xFF1F5135);
+  static const Color warningSurface = Color(0xFF231A0C);
+  static const Color warningBorder = Color(0xFF5C4218);
+  static const Color dangerSurface = Color(0xFF261014);
+  static const Color dangerBorder = Color(0xFF6B2430);
 
   /// Low task priority: a blue that reads on black. Always shown with its label.
   static const Color priorityLow = Color(0xFF60A5FA);

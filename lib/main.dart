@@ -26,7 +26,9 @@ import 'package:memex/ui/core/themes/app_theme.dart';
 import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
 import 'dart:io';
 import 'package:memex/ui/main_screen/quick_recording_transcript.dart';
+import 'package:memex/ui/main_screen/quick_voice_capture_helper.dart';
 import 'package:memex/ui/main_screen/widgets/radial_menu.dart';
+import 'package:memex/ui/main_screen/widgets/speech_model_download_sheet.dart';
 import 'package:memex/domain/models/shortcut_item.dart' as app_shortcut;
 import 'package:record/record.dart';
 import 'package:image_picker/image_picker.dart';
@@ -51,6 +53,7 @@ import 'package:memex/ui/agent_activity/widgets/agent_activity_widget.dart';
 import 'package:memex/ui/main_screen/widgets/ai_core_button.dart';
 import 'package:memex/ui/main_screen/widgets/main_menu_drawer.dart';
 import 'package:memex/ui/settings/widgets/personal_center_screen.dart';
+import 'package:memex/ui/settings/widgets/settings_page.dart';
 import 'package:memex/routing/routes.dart';
 import 'package:memex/db/app_database.dart';
 import 'package:memex/data/services/local_server_service.dart';
@@ -62,6 +65,7 @@ import 'package:memex/data/services/onboarding_service.dart';
 import 'package:memex/data/services/demo_service.dart';
 import 'package:memex/ui/core/widgets/demo_overlay.dart';
 import 'package:memex/ui/main_screen/widgets/share_intent_handler.dart';
+import 'package:memex/ui/settings/widgets/backup_progress_l10n.dart';
 import 'package:memex/ui/settings/widgets/backup_restore_confirm_dialog.dart';
 import 'package:memex/ui/settings/view_models/data_import_viewmodel.dart';
 import 'package:memex/ui/settings/widgets/data_import_page.dart';
@@ -322,7 +326,8 @@ class RootShellState extends State<RootShell> {
     }
   }
 
-  /// Reset state and re-check user. Called after account deletion or storage switch.
+  /// Reset state and re-check user. Called after account deletion, storage
+  /// switch, or backup restore.
   void resetAndRecheck() {
     setState(() {
       _hasUser = false;
@@ -1237,7 +1242,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     setState(() {
       _isRadialMenuOpen = true;
     });
-    _startRecording();
+    unawaited(_startRecording());
     HapticFeedback.mediumImpact();
   }
 
@@ -1415,56 +1420,88 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  void _resetQuickRecordingState({bool closeRadialMenu = false}) {
+    unawaited(_quickAudioSub?.cancel());
+    _quickAudioSub = null;
+    _quickTranscriber?.dispose();
+    _quickTranscriber = null;
+    _quickPcmBuffer.clear();
+    _quickTranscribedText = '';
+    _quickTranscriptionError = null;
+    _recordingPath = null;
+    if (closeRadialMenu && mounted) {
+      setState(() {
+        _isRadialMenuOpen = false;
+        _isQuickCalibrating = false;
+      });
+    } else if (closeRadialMenu) {
+      _isRadialMenuOpen = false;
+      _isQuickCalibrating = false;
+    }
+  }
+
   Future<void> _startRecording() async {
-    try {
-      final speechService = SpeechTranscriptionService.instance;
+    final speechService = SpeechTranscriptionService.instance;
+    _logger.info('Starting quick recording');
 
-      _logger.info('Starting quick recording');
-      // Check if local speech model needs downloading
-      if (await speechService.requiresLocalModelDownload()) {
-        setState(() => _isRadialMenuOpen = false);
-        if (!mounted) return;
-        _showSpeechModelDownloadDialog();
-        return;
-      }
-
-      if (await Permission.microphone.request().isGranted) {
-        // Initialize streaming transcriber (only when local model is available)
+    final result = await startQuickVoiceCapture(
+      requiresLocalModelDownload: speechService.requiresLocalModelDownload,
+      requestMicrophonePermission: () => Permission.microphone.request(),
+      supportsStreamingTranscription:
+          speechService.supportsStreamingTranscription,
+      initTranscriber: () async {
         _quickTranscribedText = '';
         _quickPcmBuffer.clear();
-        if (await speechService.supportsStreamingTranscription()) {
-          _logger.info(
-            'Initializing streaming transcriber for quick recording',
-          );
-          _quickTranscriber = StreamingTranscriber(
-            onTextChanged: (fullText) {
-              _quickTranscribedText = fullText;
-              if (mounted) setState(() {});
-            },
-          );
-          await _quickTranscriber!.init();
-          _logger.info('Streaming transcriber initialized for quick recording');
-        }
-
-        // Start streaming PCM recording
+        _logger.info('Initializing streaming transcriber for quick recording');
+        _quickTranscriber = StreamingTranscriber(
+          onTextChanged: (fullText) {
+            _quickTranscribedText = fullText;
+            if (mounted) setState(() {});
+          },
+        );
+        await _quickTranscriber!.init();
+        _logger.info('Streaming transcriber initialized for quick recording');
+      },
+      startAudioStream: () {
+        _quickTranscribedText = '';
+        _quickPcmBuffer.clear();
         _logger.info('Starting PCM audio stream for quick recording');
-        final audioStream = await _audioRecorder.startStream(
+        return _audioRecorder.startStream(
           const RecordConfig(
             encoder: AudioEncoder.pcm16bits,
             sampleRate: 16000,
             numChannels: 1,
           ),
         );
+      },
+      isStillActive: () => mounted && _isRadialMenuOpen,
+      cleanupPartialState: () =>
+          _resetQuickRecordingState(closeRadialMenu: true),
+    );
 
-        _quickAudioSub = audioStream.listen((chunk) {
+    if (!mounted) return;
+
+    switch (result.status) {
+      case QuickVoiceStartStatus.requiresModelDownload:
+        _showSpeechModelDownloadDialog();
+      case QuickVoiceStartStatus.permissionDenied:
+      case QuickVoiceStartStatus.permissionPermanentlyDenied:
+        presentQuickVoiceStartFeedback(context, result);
+      case QuickVoiceStartStatus.failed:
+        _logger.severe(
+          'Error starting quick recording',
+          result.error,
+          result.stackTrace,
+        );
+        presentQuickVoiceStartFeedback(context, result);
+      case QuickVoiceStartStatus.abortedBeforeStart:
+        break;
+      case QuickVoiceStartStatus.started:
+        _quickAudioSub = result.audioStream!.listen((chunk) {
           _quickPcmBuffer.addAll(chunk);
           _quickTranscriber?.addAudioChunk(chunk);
         });
-
         _recordingPath = 'streaming'; // marker that recording is active
-      }
-    } catch (e, stackTrace) {
-      _logger.severe('Error starting quick recording', e, stackTrace);
     }
   }
 
@@ -1511,63 +1548,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
-  double _speechDownloadProgress = 0;
-  StateSetter? _speechDownloadSetState;
-
   Future<void> _downloadSpeechModel() async {
-    final l10n = UserStorage.l10n;
-    _speechDownloadProgress = 0;
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          _speechDownloadSetState = setDialogState;
-          return AlertDialog(
-            backgroundColor: AppColors.surface,
-            title: Text(l10n.speechModelDownloading),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LinearProgressIndicator(
-                  value: _speechDownloadProgress > 0
-                      ? _speechDownloadProgress
-                      : null,
-                  backgroundColor: AppColors.background,
-                  color: AppColors.primary,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  _speechDownloadProgress > 0
-                      ? '${(_speechDownloadProgress * 100).toInt()}%'
-                      : l10n.speechModelConnecting,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+    await showSpeechModelDownloadSheet(
+      context,
+      onOpenSettings: () {
+        if (!mounted) return;
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const SettingsPage()),
+        );
+      },
     );
-
-    try {
-      await WhisperService.instance.downloadModel(
-        onProgress: (p) {
-          _speechDownloadSetState?.call(() {
-            _speechDownloadProgress = p;
-          });
-        },
-      );
-    } catch (e) {
-      _logger.severe('Speech model download failed: $e');
-    } finally {
-      _speechDownloadProgress = 0;
-      if (mounted) Navigator.of(context).pop();
-    }
   }
 
   Future<void> _stopRecording({bool cancel = false}) async {
@@ -1954,70 +1944,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   Future<void> _restoreExternalBackup(String backupFilePath) async {
     final dialogContext = rootNavigatorKey.currentContext ?? context;
-    final rootNavigator = Navigator.of(dialogContext, rootNavigator: true);
-    var statusText = UserStorage.l10n.restoreInProgress;
-    StateSetter? setProgressState;
-
-    showDialog<void>(
-      context: dialogContext,
-      barrierDismissible: false,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          setProgressState = setState;
-          return AlertDialog(
-            backgroundColor: AppColors.surface,
-            content: Row(
-              children: [
-                const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 16),
-                Expanded(child: Text(statusText)),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-
-    try {
-      await BackupService.restoreBackup(
+    await runExternalBackupRestoreFlow(
+      dialogContext: dialogContext,
+      isMounted: () => mounted,
+      restoreBackup: (onProgress) => BackupService.restoreBackup(
         backupFilePath,
-        onProgress: (status) {
-          setProgressState?.call(() {
-            statusText = status;
-          });
-        },
-      );
-
-      if (!mounted || !rootNavigator.mounted) return;
-      rootNavigator.pop();
-      await showDialog<void>(
-        context: rootNavigator.context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          title: Text(UserStorage.l10n.restoreComplete),
-          content: Text(UserStorage.l10n.restoreRestartHint),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                Navigator.of(context).popUntil((route) => route.isFirst);
-              },
-              child: Text(UserStorage.l10n.ok),
-            ),
-          ],
-        ),
-      );
-    } catch (_) {
-      if (mounted && rootNavigator.mounted) {
-        rootNavigator.pop();
-      }
-      rethrow;
-    }
+        onProgress: onProgress,
+      ),
+      resetRootShell: () => rootShellKey.currentState?.resetAndRecheck(),
+    );
   }
 
   @override
@@ -2367,4 +2302,80 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 bool shouldSuppressInvalidModelDialog(InvalidModelConfigMessage message) {
   return message.configKey == LLMConfig.defaultClientKey &&
       message.agentId.toLowerCase() == 'companion';
+}
+
+/// Runs the external `.memex` restore dialog workflow: shows localized progress
+/// updates, presents the completion confirmation dialog, pops open routes, and
+/// resets [RootShell] so all main-screen ViewModels rebuild with restored data.
+@visibleForTesting
+Future<void> runExternalBackupRestoreFlow({
+  required BuildContext dialogContext,
+  required bool Function() isMounted,
+  required Future<bool> Function(BackupProgressCallback onProgress)
+      restoreBackup,
+  required VoidCallback resetRootShell,
+}) async {
+  final rootNavigator = Navigator.of(dialogContext, rootNavigator: true);
+  var statusText = UserStorage.l10n.restoreInProgress;
+  StateSetter? setProgressState;
+
+  showDialog<void>(
+    context: dialogContext,
+    barrierDismissible: false,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) {
+        setProgressState = setState;
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          content: Row(
+            children: [
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 16),
+              Expanded(child: Text(statusText)),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+
+  try {
+    await restoreBackup((stage) {
+      statusText = localizedBackupProgressStage(stage);
+      setProgressState?.call(() {});
+    });
+
+    if (!isMounted() || !rootNavigator.mounted) return;
+    rootNavigator.pop();
+    await showDialog<void>(
+      context: rootNavigator.context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text(UserStorage.l10n.restoreComplete),
+        content: Text(UserStorage.l10n.restoreRestartHint),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+            },
+            child: Text(UserStorage.l10n.ok),
+          ),
+        ],
+      ),
+    );
+    if (rootNavigator.mounted) {
+      rootNavigator.popUntil((route) => route.isFirst);
+    }
+    resetRootShell();
+  } catch (_) {
+    if (isMounted() && rootNavigator.mounted) {
+      rootNavigator.pop();
+    }
+    rethrow;
+  }
 }

@@ -114,7 +114,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.deleteConfirm,
-                style: const TextStyle(color: Colors.red)),
+                style: const TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -143,6 +143,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppColors.cardBackground,
         title: Text(l10n.newFolder),
         content: Form(
@@ -193,6 +194,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppColors.cardBackground,
         title: Text(l10n.newFile),
         content: Form(
@@ -263,6 +265,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
     final url = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppColors.cardBackground,
         title: Text(l10n.downloadSkill),
         content: Form(
@@ -484,13 +487,14 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
                             leading: Icon(
                               isDir ? Icons.folder : Icons.insert_drive_file,
                               color: isDir
-                                  ? Colors.amber.shade700
-                                  : Colors.blueGrey,
+                                  ? AppColors.primary
+                                  : AppColors.textSecondary,
                             ),
                             title: Text(name),
                             trailing: IconButton(
+                              tooltip: UserStorage.l10n.delete,
                               icon: const Icon(Icons.delete,
-                                  size: 20, color: Colors.red),
+                                  size: 20, color: AppColors.danger),
                               onPressed: () => _deleteEntry(entity),
                             ),
                             onTap: isDir

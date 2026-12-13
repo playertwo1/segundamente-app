@@ -350,6 +350,7 @@ class _InsightScreenState extends State<InsightScreen> {
         html: item.html,
         config: const HtmlWebViewConfig.timeline(),
         onContentTap: onTap,
+        title: item.title,
       );
     }
     return const SizedBox.shrink();
