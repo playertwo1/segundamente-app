@@ -3941,6 +3941,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get reportEdit => 'Editar';
 
   @override
+  String get reportEditTextLabel => 'Texto do item';
+
+  @override
+  String get reportEditAssigneeLabel => 'Responsável';
+
+  @override
+  String get reportEditDueLabel => 'Prazo';
+
+  @override
   String get reportEditReasonHint => 'Motivo da alteração (opcional)';
 
   @override
@@ -4690,6 +4699,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get threadDocEdit => 'Editar à mão';
+
+  @override
+  String get threadDocContentLabel => 'Conteúdo do documento';
 
   @override
   String get threadDocSaveVersion => 'Salvar como nova versão';
