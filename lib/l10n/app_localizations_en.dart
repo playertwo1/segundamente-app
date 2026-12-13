@@ -3902,6 +3902,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportEdit => 'Edit';
 
   @override
+  String get reportEditTextLabel => 'Item text';
+
+  @override
+  String get reportEditAssigneeLabel => 'Assignee';
+
+  @override
+  String get reportEditDueLabel => 'Due date';
+
+  @override
   String get reportEditReasonHint => 'Reason for change (optional)';
 
   @override
@@ -4648,6 +4657,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get threadDocEdit => 'Edit by hand';
+
+  @override
+  String get threadDocContentLabel => 'Document content';
 
   @override
   String get threadDocSaveVersion => 'Save as new version';

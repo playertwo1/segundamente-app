@@ -143,6 +143,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppColors.cardBackground,
         title: Text(l10n.newFolder),
         content: Form(
@@ -193,6 +194,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppColors.cardBackground,
         title: Text(l10n.newFile),
         content: Form(
@@ -263,6 +265,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
     final url = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppColors.cardBackground,
         title: Text(l10n.downloadSkill),
         content: Form(
