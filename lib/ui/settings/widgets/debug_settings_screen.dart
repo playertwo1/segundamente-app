@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/routing/routes.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/settings/view_models/debug_settings_viewmodel.dart';
 import 'package:memex/ui/settings/widgets/debug_settings_page.dart';
 import 'package:memex/ui/settings/widgets/reprocess_cards_dialog.dart';
@@ -114,7 +115,7 @@ class _DebugSettingsScreenState extends State<DebugSettingsScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             child: Text(UserStorage.l10n.confirm),
           ),
         ],
@@ -159,7 +160,7 @@ class _DebugSettingsScreenState extends State<DebugSettingsScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             child: Text(UserStorage.l10n.confirmClear),
           ),
         ],
@@ -206,7 +207,7 @@ class _DebugSettingsScreenState extends State<DebugSettingsScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             child: Text(UserStorage.l10n.confirmClear),
           ),
         ],

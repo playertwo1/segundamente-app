@@ -330,6 +330,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
       underline: const SizedBox(),
       style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
       dropdownColor: AppColors.surface,
+      iconEnabledColor: AppColors.textSecondary,
       items: _logFiles.map((file) {
         final name = file.path.split('/').last;
         return DropdownMenuItem(

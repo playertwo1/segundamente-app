@@ -601,7 +601,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             child: Text(UserStorage.l10n.delete),
           ),
         ],
@@ -654,7 +654,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context, true),
-                  style: TextButton.styleFrom(foregroundColor: Colors.red),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.danger),
                   child: Text(UserStorage.l10n.confirm),
                 ),
               ],
@@ -1177,7 +1177,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: AppColors.onPrimary,
                       ),
                     )
                   : Text(buttonText),

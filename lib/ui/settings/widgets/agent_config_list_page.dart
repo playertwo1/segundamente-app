@@ -151,7 +151,7 @@ class _AgentConfigListPageState extends State<AgentConfigListPage> {
                       onPressed: () => Navigator.pop(context, true),
                       child: Text(
                         l10n.resetButton,
-                        style: const TextStyle(color: Colors.red),
+                        style: const TextStyle(color: AppColors.danger),
                       ),
                     ),
                   ],
@@ -298,16 +298,14 @@ class _AgentConfigListPageState extends State<AgentConfigListPage> {
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.green.withValues(
-                                          alpha: 0.1,
-                                        ),
+                                        color: AppColors.successSurface,
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
                                         _visionBadgeText,
                                         style: const TextStyle(
                                           fontSize: 10,
-                                          color: Colors.green,
+                                          color: AppColors.success,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),

@@ -380,7 +380,7 @@ class _DataStoragePageState extends State<DataStoragePage> {
                     if (_isSwitching)
                       Positioned.fill(
                         child: ColoredBox(
-                          color: const Color(0x88FFFFFF),
+                          color: AppColors.background.withValues(alpha: 0.72),
                           child: Center(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -457,7 +457,9 @@ class _DataStoragePageState extends State<DataStoragePage> {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w500,
-                        color: enabled ? AppColors.textPrimary : Colors.grey,
+                        color: enabled
+                            ? AppColors.textPrimary
+                            : AppColors.textTertiary,
                       ),
                     ),
                     const SizedBox(height: 4),

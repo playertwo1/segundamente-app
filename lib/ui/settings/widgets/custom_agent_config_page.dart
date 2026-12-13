@@ -55,8 +55,10 @@ class _CustomAgentConfigPageState extends State<CustomAgentConfigPage> {
               child: Text(l10n.cancel)),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child:
-                Text(l10n.deleted, style: const TextStyle(color: Colors.red)),
+            child: Text(
+              l10n.deleted,
+              style: const TextStyle(color: AppColors.danger),
+            ),
           ),
         ],
       ),
@@ -145,7 +147,7 @@ class _CustomAgentConfigPageState extends State<CustomAgentConfigPage> {
                             IconButton(
                               tooltip: l10n.deleteAgent,
                               icon: const Icon(Icons.delete,
-                                  size: 20, color: Colors.red),
+                                  size: 20, color: AppColors.danger),
                               onPressed: () => _delete(c.agentName),
                             ),
                           ],

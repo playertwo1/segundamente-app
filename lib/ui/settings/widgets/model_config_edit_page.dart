@@ -301,6 +301,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.divider),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -364,6 +365,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.divider),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -427,6 +429,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.divider),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -492,7 +495,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
             children: [
               Icon(
                 isAuthorized ? Icons.check_circle : Icons.info_outline,
-                color: isAuthorized ? Colors.green : Colors.orange,
+                color: isAuthorized ? AppColors.success : AppColors.warning,
                 size: 20,
               ),
               const SizedBox(width: 8),
@@ -501,7 +504,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                 isAuthorized ? l10n.authorized : l10n.unauthorized,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color: isAuthorized ? Colors.green : Colors.orange,
+                  color: isAuthorized ? AppColors.success : AppColors.warning,
                 ),
               ),
             ],
@@ -527,10 +530,10 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                     await OpenAiAuthService.clearTokens();
                     _loadOpenAiTokens();
                   },
-                  icon: const Icon(Icons.logout, color: Colors.red),
+                  icon: const Icon(Icons.logout, color: AppColors.danger),
                   label: Text(
                     UserStorage.l10n.clearAuth,
-                    style: const TextStyle(color: Colors.red),
+                    style: const TextStyle(color: AppColors.danger),
                   ),
                 ),
               ),
@@ -558,7 +561,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
             children: [
               Icon(
                 isAuthorized ? Icons.check_circle : Icons.info_outline,
-                color: isAuthorized ? Colors.green : Colors.orange,
+                color: isAuthorized ? AppColors.success : AppColors.warning,
                 size: 20,
               ),
               const SizedBox(width: 8),
@@ -567,7 +570,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                 isAuthorized ? l10n.authorized : l10n.unauthorized,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color: isAuthorized ? Colors.green : Colors.orange,
+                  color: isAuthorized ? AppColors.success : AppColors.warning,
                 ),
               ),
             ],
@@ -593,10 +596,10 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                     await GeminiAuthService.clearTokens();
                     _loadGeminiTokens();
                   },
-                  icon: const Icon(Icons.logout, color: Colors.red),
+                  icon: const Icon(Icons.logout, color: AppColors.danger),
                   label: Text(
                     UserStorage.l10n.clearAuth,
-                    style: const TextStyle(color: Colors.red),
+                    style: const TextStyle(color: AppColors.danger),
                   ),
                 ),
               ),
@@ -624,7 +627,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
             children: [
               Icon(
                 isAuthorized ? Icons.check_circle : Icons.info_outline,
-                color: isAuthorized ? Colors.green : Colors.orange,
+                color: isAuthorized ? AppColors.success : AppColors.warning,
                 size: 20,
               ),
               const SizedBox(width: 8),
@@ -632,7 +635,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                 isAuthorized ? l10n.authorized : l10n.unauthorized,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color: isAuthorized ? Colors.green : Colors.orange,
+                  color: isAuthorized ? AppColors.success : AppColors.warning,
                 ),
               ),
               if (isAuthorized &&
@@ -673,10 +676,10 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                     await ClaudeAuthService.clearTokens();
                     _loadClaudeTokens();
                   },
-                  icon: const Icon(Icons.logout, color: Colors.red),
+                  icon: const Icon(Icons.logout, color: AppColors.danger),
                   label: Text(
                     UserStorage.l10n.clearAuth,
-                    style: const TextStyle(color: Colors.red),
+                    style: const TextStyle(color: AppColors.danger),
                   ),
                 ),
               ),
@@ -1184,7 +1187,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
             onPressed: () => Navigator.pop(context, true),
             child: Text(
               UserStorage.l10n.resetButton,
-              style: const TextStyle(color: Colors.red),
+              style: const TextStyle(color: AppColors.danger),
             ),
           ),
         ],
@@ -1256,7 +1259,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
             onPressed: () => Navigator.pop(context, true),
             child: Text(
               UserStorage.l10n.discardButton,
-              style: const TextStyle(color: Colors.red),
+              style: const TextStyle(color: AppColors.danger),
             ),
           ),
         ],
@@ -1275,15 +1278,15 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
         color: _testResult == null
             ? AppColors.background
             : _testResult!.success
-                ? const Color(0xFFF0FDF4)
-                : const Color(0xFFFEF2F2),
+                ? AppColors.successSurface
+                : AppColors.dangerSurface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: _testResult == null
               ? AppColors.divider
               : _testResult!.success
-                  ? const Color(0xFF86EFAC)
-                  : const Color(0xFFFCA5A5),
+                  ? AppColors.successBorder
+                  : AppColors.dangerBorder,
         ),
       ),
       child: Column(
@@ -1364,7 +1367,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                         height: 12,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: AppColors.onPrimary,
                         ),
                       )
                     : const Icon(Icons.play_arrow_rounded, size: 16),
@@ -1445,13 +1448,13 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                 decoration: BoxDecoration(
                   color: AppColors.cardBackground,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                  border: Border.all(color: AppColors.successBorder),
                 ),
                 child: Text(
                   _testResult!.responseText!,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF166534),
+                    color: AppColors.textPrimary,
                     height: 1.4,
                   ),
                 ),
@@ -1466,13 +1469,13 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                 decoration: BoxDecoration(
                   color: AppColors.cardBackground,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFFECACA)),
+                  border: Border.all(color: AppColors.dangerBorder),
                 ),
                 child: Text(
                   _testResult!.error!,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF991B1B),
+                    color: AppColors.danger,
                     height: 1.4,
                   ),
                   maxLines: 5,
@@ -1498,14 +1501,10 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected
-              ? AppColors.primary.withValues(alpha: 0.1)
-              : Colors.white,
+          color: selected ? AppColors.iconBgLight : AppColors.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected
-                ? AppColors.primary.withValues(alpha: 0.4)
-                : AppColors.divider,
+            color: selected ? AppColors.primary : AppColors.divider,
             width: 1,
           ),
         ),
@@ -1605,7 +1604,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                           tooltip: UserStorage.l10n.save,
                           icon: Icon(
                             Icons.save,
-                            color: _hasChanges ? Colors.blue.shade700 : null,
+                            color: _hasChanges ? AppColors.primary : null,
                           ),
                           onPressed: _save,
                         ),
@@ -1805,9 +1804,9 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
                       UserStorage.l10n.enterApiKeyFirst,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
-                        color: Colors.orange[700],
+                        color: AppColors.warning,
                         height: 1.3,
                       ),
                     ),
@@ -1889,9 +1888,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                                           vertical: 2,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.green.withValues(
-                                            alpha: 0.1,
-                                          ),
+                                          color: AppColors.successSurface,
                                           borderRadius:
                                               BorderRadius.circular(4),
                                         ),
@@ -1899,7 +1896,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                                           _visionBadgeText,
                                           style: const TextStyle(
                                             fontSize: 10,
-                                            color: Colors.green,
+                                            color: AppColors.success,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
@@ -1916,7 +1913,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                                           borderRadius:
                                               BorderRadius.circular(4),
                                           border: Border.all(
-                                            color: const Color(0xFFFBBF24),
+                                            color: AppColors.warning,
                                             width: 0.5,
                                           ),
                                         ),
@@ -1966,7 +1963,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                       key: const ValueKey('model_catalog_status'),
                       style: const TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF475569),
+                        color: AppColors.textSecondary,
                         height: 1.3,
                       ),
                     ),
