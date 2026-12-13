@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:memex/l10n/app_localizations_ext.dart';
+import 'package:memex/utils/user_storage.dart';
 
 // HTML转义工具函数
 String _escapeHtml(String text) {
@@ -10,27 +12,40 @@ String _escapeHtml(String text) {
       .replaceAll("'", '&#39;');
 }
 
+AppLocalizationsExt? _tryL10n() {
+  try {
+    return UserStorage.l10n;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Generate processing card HTML
 ///
 /// mirrors backend `get_processing_card_html` in `app/services/html_templates.py`
 // Helper to process content (extract media, truncate text)
-String _processForDisplay(String rawContent) {
+String _processForDisplay(String rawContent, {String? imageFallbackAlt}) {
   String mediaHtml = '';
   String textContent = rawContent;
+  final fallbackAlt = imageFallbackAlt ??
+      _tryL10n()?.attachedImageFallbackAlt ??
+      'Attached image';
 
   // Extract images
-  final imgPattern = RegExp(r'!\[.*?\]\((.*?)\)');
+  final imgPattern = RegExp(r'!\[(.*?)\]\((.*?)\)');
   textContent = textContent.replaceAllMapped(imgPattern, (match) {
-    final path = match.group(1) ?? '';
+    final rawAlt = (match.group(1) ?? '').trim();
+    final path = _escapeHtml(match.group(2) ?? '');
+    final alt = _escapeHtml(rawAlt.isNotEmpty ? rawAlt : fallbackAlt);
     mediaHtml +=
-        '<div class="media-preview"><img src="$path" alt="Preview"></div>';
+        '<div class="media-preview"><img src="$path" alt="$alt"></div>';
     return ''; // Remove from text content
   });
 
   // Extract audio
   final audioPattern = RegExp(r'\[(.*?(?:audio|Audio).*?)\]\((.*?)\)');
   textContent = textContent.replaceAllMapped(audioPattern, (match) {
-    final path = match.group(2) ?? '';
+    final path = _escapeHtml(match.group(2) ?? '');
     mediaHtml +=
         '<div class="media-preview"><audio controls src="$path"></audio></div>';
     return ''; // Remove from text content
@@ -51,14 +66,35 @@ String _processForDisplay(String rawContent) {
 /// Generate processing card HTML
 ///
 /// mirrors backend `get_processing_card_html` in `app/services/html_templates.py`
-String getProcessingCardHtml(String rawContent) {
-  final processedContent = _processForDisplay(rawContent);
+String getProcessingCardHtml(
+  String rawContent, {
+  String? processingLabel,
+  String? imageFallbackAlt,
+  bool interactive = false,
+  String? pauseAnimationLabel,
+  String? resumeAnimationLabel,
+}) {
+  final processedContent = _processForDisplay(
+    rawContent,
+    imageFallbackAlt: imageFallbackAlt,
+  );
+  final l10n = _tryL10n();
+  final titleText = _escapeHtml(
+    processingLabel ?? l10n?.processingEllipsis ?? 'Processing...',
+  );
+  final pauseLabel = _escapeHtml(
+    pauseAnimationLabel ?? l10n?.pauseAnimation ?? 'Pause animation',
+  );
+  final resumeLabel = _escapeHtml(
+    resumeAnimationLabel ?? l10n?.resumeAnimation ?? 'Resume animation',
+  );
+  final interactiveAttr = interactive ? ' data-interactive="true"' : '';
 
-  return '''<div class="processing-card">
+  return '''<div class="processing-card"$interactiveAttr>
             <div class="processing-content">
                 <div class="processing-icon-area">
                     <div class="sparkle-icon">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                             <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"
                                 fill="url(#grad1)" />
                             <defs>
@@ -69,14 +105,15 @@ String getProcessingCardHtml(String rawContent) {
                             </defs>
                         </svg>
                     </div>
-                    <div class="pulse-ring"></div>
+                    <div class="pulse-ring" aria-hidden="true"></div>
                 </div>
                 <div class="processing-text-area">
-                    <div class="processing-title">处理中...</div>
+                    <div class="processing-title" role="status">$titleText</div>
                 </div>
+                <button type="button" class="motion-toggle" aria-pressed="false" data-pause-label="$pauseLabel" data-resume-label="$resumeLabel">$pauseLabel</button>
             </div>
 
-            <div class="shimmer-line"></div>
+            <div class="shimmer-line" aria-hidden="true"></div>
 
             <div class="original-input">
                 <div class="input-content">$processedContent</div>
@@ -85,7 +122,7 @@ String getProcessingCardHtml(String rawContent) {
 
         <style>
             .processing-card {
-                background: rgba(255, 255, 255, 0.9);
+                background: #FFFFFF;
                 backdrop-filter: blur(10px);
                 border-radius: 20px;
                 padding: 16px;
@@ -120,7 +157,7 @@ String getProcessingCardHtml(String rawContent) {
 
             .sparkle-icon {
                 z-index: 2;
-                animation: spin-slow 8s linear infinite;
+                animation: spin-slow 5s linear 1;
             }
 
             .pulse-ring {
@@ -132,7 +169,7 @@ String getProcessingCardHtml(String rawContent) {
                 border-radius: 14px;
                 border: 2px solid #8B5CF6;
                 opacity: 0;
-                animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+                animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) 2;
             }
 
             .processing-text-area {
@@ -142,8 +179,37 @@ String getProcessingCardHtml(String rawContent) {
             .processing-title {
                 font-size: 14px;
                 font-weight: 400;
-                color: #9CA3AF;
+                color: #4B5563;
                 margin-bottom: 0;
+            }
+
+            .motion-toggle {
+                display: none;
+                align-items: center;
+                justify-content: center;
+                min-height: 28px;
+                min-width: 28px;
+                padding: 4px 10px;
+                font-size: 12px;
+                font-weight: 500;
+                line-height: 1.2;
+                color: #374151;
+                background: #F3F4F6;
+                border: 1px solid #D1D5DB;
+                border-radius: 9999px;
+                cursor: pointer;
+                flex-shrink: 0;
+            }
+
+            .processing-card[data-interactive="true"] .motion-toggle,
+            html[data-interactive="true"] .motion-toggle {
+                display: inline-flex;
+            }
+
+            .processing-card.motion-paused .sparkle-icon,
+            .processing-card.motion-paused .pulse-ring,
+            .processing-card.motion-paused .shimmer-line::after {
+                animation-play-state: paused !important;
             }
 
             .shimmer-line {
@@ -163,7 +229,7 @@ String getProcessingCardHtml(String rawContent) {
                 height: 100%;
                 width: 50%;
                 background: linear-gradient(90deg, transparent, #8B5CF6, transparent);
-                animation: shimmer 1.5s infinite;
+                animation: shimmer 1.5s 3 forwards;
             }
 
             .original-input {
@@ -214,7 +280,48 @@ String getProcessingCardHtml(String rawContent) {
                 0% { transform: translateX(-150%); }
                 100% { transform: translateX(250%); }
             }
-        </style>''';
+
+            @media (prefers-reduced-motion: reduce) {
+                .sparkle-icon,
+                .pulse-ring,
+                .shimmer-line::after {
+                    animation: none !important;
+                }
+
+                .pulse-ring {
+                    opacity: 0;
+                }
+
+                .shimmer-line::after {
+                    width: 100%;
+                    transform: none;
+                    background: #8B5CF6;
+                    opacity: 0.35;
+                }
+
+                .motion-toggle {
+                    display: none !important;
+                }
+            }
+        </style>
+        <script>
+            (function() {
+                document.querySelectorAll('.processing-card .motion-toggle').forEach(function(btn) {
+                    if (btn.dataset.bound === 'true') return;
+                    btn.dataset.bound = 'true';
+                    btn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        var card = btn.closest('.processing-card');
+                        if (!card) return;
+                        var paused = card.classList.toggle('motion-paused');
+                        btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+                        btn.textContent = paused
+                            ? (btn.dataset.resumeLabel || btn.textContent)
+                            : (btn.dataset.pauseLabel || btn.textContent);
+                    });
+                });
+            })();
+        </script>''';
 }
 
 /// Generate chart HTML fallback
@@ -248,15 +355,15 @@ String getDiscoveryHtmlFallback(Map<String, dynamic> discovery) {
 <div class="alert-card">
   <div class="card-header">
     <div class="icon-box theme-blue-bg">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
     </div>
     <span class="header-title">$title</span>
-    <div class="status-dot theme-blue-dot"></div>
+    <div class="status-dot theme-blue-dot" aria-hidden="true"></div>
   </div>
   <p class="alert-text">$alertText</p>
 </div>
 <style>
-  .alert-card { padding: 24px; background: transparent; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  .alert-card { padding: 24px; background: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
   .card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
   .icon-box { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
   .theme-blue-bg { background: #DBEAFE; color: #2563EB; }
@@ -270,22 +377,32 @@ String getDiscoveryHtmlFallback(Map<String, dynamic> discovery) {
 /// Generate fallback card HTML
 ///
 /// mirrors backend `get_fallback_card_html` in `app/services/html_templates.py`
-String getFallbackCardHtml(String content) {
-  final processedContent = _processForDisplay(content);
+String getFallbackCardHtml(
+  String content, {
+  String? failedLabel,
+  String? imageFallbackAlt,
+}) {
+  final processedContent = _processForDisplay(
+    content,
+    imageFallbackAlt: imageFallbackAlt,
+  );
+  final titleText = _escapeHtml(
+    failedLabel ?? _tryL10n()?.processingFailed ?? 'Processing failed',
+  );
 
   return '''
 <div class="fallback-card">
     <div class="fallback-header">
         <div class="fallback-icon-area">
             <div class="warning-icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                     <path d="M12 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10zm-1-7v2h2v-2h-2zm0-8v6h2V7h-2z"
                         fill="#B45309" />
                 </svg>
             </div>
         </div>
         <div class="fallback-header-text">
-            <div class="fallback-title">处理失败</div>
+            <div class="fallback-title" role="alert">$titleText</div>
         </div>
     </div>
 
@@ -298,7 +415,7 @@ String getFallbackCardHtml(String content) {
 
 <style>
     .fallback-card {
-        background: rgba(255, 255, 255, 0.9);
+        background: #FFFFFF;
         backdrop-filter: blur(10px);
         border-radius: 20px;
         padding: 16px;

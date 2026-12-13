@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/main.dart' show runExternalBackupRestoreFlow;
 import 'package:memex/ui/settings/widgets/backup_restore_page.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -261,11 +264,11 @@ void main() {
       createAutoBackup: ({
         String trigger = 'automatic',
         bool force = false,
-        void Function(String status)? onProgress,
+        BackupProgressCallback? onProgress,
       }) async {
         expect(trigger, 'manual');
         expect(force, isTrue);
-        onProgress?.call('Compressing...');
+        onProgress?.call(BackupProgressStage.compressing);
         snapshots.add(snapshot);
         return snapshot;
       },
@@ -308,7 +311,7 @@ void main() {
       createAutoBackup: ({
         String trigger = 'automatic',
         bool force = false,
-        void Function(String status)? onProgress,
+        BackupProgressCallback? onProgress,
       }) async {
         snapshots.add(snapshot);
         return snapshot;
@@ -452,6 +455,188 @@ void main() {
     );
     expect(detail.data, treeUri);
   });
+
+  testWidgets(
+    'restoring a stored snapshot shows Portuguese progress, pops to root, and resets RootShell',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      await UserStorage.saveUser('backup-test-user');
+
+      const autoName = 'memex_auto_2026-05-15T10-00-00.memex';
+      final autoSnapshot = BackupSnapshot(
+        id: 'auto',
+        name: autoName,
+        createdAt: DateTime(2026, 5, 15, 10),
+        sizeBytes: 3,
+        filePath: '/tmp/$autoName',
+      );
+      final restoreCompleter = Completer<bool>();
+      var resetCalls = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('pt'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => BackupRestorePage(
+                        estimateBackupSize: () async => 0,
+                        currentBackupLocationLabel: () async => '/tmp/Backups',
+                        listStoredBackups: () async => [autoSnapshot],
+                        restoreStoredBackup: (snapshot, {onProgress}) async {
+                          onProgress?.call(
+                            BackupProgressStage.creatingSafetySnapshot,
+                          );
+                          await Future<void>.delayed(Duration.zero);
+                          onProgress?.call(
+                            BackupProgressStage.restoringWorkspace,
+                          );
+                          return restoreCompleter.future;
+                        },
+                        onResetRootShell: () {
+                          resetCalls += 1;
+                        },
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('open-backup'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open-backup'));
+      await tester.pumpAndSettle();
+      await _scrollUntilVisible(tester, find.text(autoName));
+      await tester.tap(find.byTooltip(UserStorage.l10n.restoreThisBackup));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(UserStorage.l10n.confirm));
+      await tester.pump();
+      await tester.pump();
+
+      await _scrollUntilVisible(
+        tester,
+        find.text(UserStorage.l10n.backupProgressRestoringWorkspace),
+      );
+      expect(
+        find.text(UserStorage.l10n.backupProgressRestoringWorkspace),
+        findsOneWidget,
+      );
+
+      restoreCompleter.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(UserStorage.l10n.restoreComplete),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(UserStorage.l10n.restoreRestartHint), findsOneWidget);
+      expect(resetCalls, 0);
+
+      await tester.tap(find.text(UserStorage.l10n.ok));
+      await tester.pumpAndSettle();
+
+      expect(resetCalls, 1);
+      expect(find.text('open-backup'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'external backup restore flow shows localized progress, pops routes, and resets RootShell',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      await UserStorage.saveUser('backup-test-user');
+
+      final restoreCompleter = Completer<bool>();
+      var resetCalls = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('pt'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (rootContext) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(rootContext).push(
+                    MaterialPageRoute<void>(
+                      builder: (childContext) => Scaffold(
+                        body: ElevatedButton(
+                          onPressed: () {
+                            runExternalBackupRestoreFlow(
+                              dialogContext: childContext,
+                              isMounted: () => true,
+                              restoreBackup: (onProgress) async {
+                                onProgress(
+                                  BackupProgressStage.creatingSafetySnapshot,
+                                );
+                                await Future<void>.delayed(Duration.zero);
+                                onProgress(
+                                  BackupProgressStage.rebuildingCache,
+                                );
+                                return restoreCompleter.future;
+                              },
+                              resetRootShell: () {
+                                resetCalls += 1;
+                              },
+                            );
+                          },
+                          child: const Text('trigger-external-restore'),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('root-screen'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('root-screen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('trigger-external-restore'));
+      await tester.pump();
+
+      expect(
+        find.text(UserStorage.l10n.creatingSafetySnapshot),
+        findsOneWidget,
+      );
+
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(
+        find.text(UserStorage.l10n.backupProgressRebuildingCache),
+        findsOneWidget,
+      );
+
+      restoreCompleter.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(find.text(UserStorage.l10n.restoreComplete), findsOneWidget);
+      expect(find.text(UserStorage.l10n.restoreRestartHint), findsOneWidget);
+      expect(resetCalls, 0);
+
+      await tester.tap(find.text(UserStorage.l10n.ok));
+      await tester.pumpAndSettle();
+
+      expect(resetCalls, 1);
+      expect(find.text('root-screen'), findsOneWidget);
+    },
+  );
 }
 
 Future<void> _pumpBackupPage(

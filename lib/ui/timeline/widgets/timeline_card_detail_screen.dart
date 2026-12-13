@@ -2489,6 +2489,7 @@ class _CommentInputWidgetState extends State<_CommentInputWidget> {
                 ),
               ),
               IconButton(
+                tooltip: UserStorage.l10n.sendLabel,
                 icon: _isPosting
                     ? const SizedBox(
                         width: 20,

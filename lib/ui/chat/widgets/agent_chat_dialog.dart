@@ -30,6 +30,7 @@ import 'package:memex/data/services/input_draft_service.dart';
 import 'package:memex/data/services/speech_transcription_service.dart';
 import 'package:memex/ui/card_attachments/widgets/system_action_card.dart';
 import 'package:memex/ui/core/widgets/content_notice.dart';
+import 'package:memex/ui/core/widgets/icon_action_button.dart';
 import 'package:memex/ui/floating_chat/floating_chat_host.dart';
 import 'package:memex/ui/floating_chat/view_models/listen_once_viewmodel.dart';
 import 'package:memex/ui/core/widgets/html_webview_card.dart';
@@ -2061,9 +2062,12 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               opacity: reduceMotion
                   ? const AlwaysStoppedAnimation(1)
                   : _fadeAnimation,
-              child: GestureDetector(
-                onTap: _dismiss,
-                child: Container(color: Colors.black.withValues(alpha: 0.2)),
+              child: Semantics(
+                label: UserStorage.l10n.close,
+                child: GestureDetector(
+                  onTap: _dismiss,
+                  child: Container(color: Colors.black.withValues(alpha: 0.2)),
+                ),
               ),
             ),
           // Dialog
@@ -2108,6 +2112,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                           _buildHeader(),
                           Expanded(
                             child: GestureDetector(
+                              excludeFromSemantics: true,
                               behavior: HitTestBehavior.translucent,
                               onTap: _messageFocusNode.unfocus,
                               child: Container(
@@ -2262,22 +2267,22 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         onPressed: () => Navigator.of(context).pop(),
       ),
     ];
-    final reservedActionWidth = actions.length * 36.0 + 8;
+    final reservedActionWidth = actions.length * 48.0 + 8;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsetsDirectional.only(
-        start: 24,
+        start: 16,
         end: 4,
-        top: 16,
-        bottom: 16,
+        top: 10,
+        bottom: 10,
       ),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.background)),
       ),
       child: SizedBox(
-        height: 36,
+        height: 48,
         child: Stack(
           children: [
             PositionedDirectional(
@@ -2386,10 +2391,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     );
   }
 
-  /// Compact header action button. Material's default [IconButton] reserves a
-  /// 48x48 hit box, which leaves fullscreen/close icons floating too far from
-  /// the sheet edge. A stable 36x36 box keeps the tap target predictable while
-  /// visually aligning the close icon near the right edge.
+  /// Compact header action button with a guaranteed 48x48dp touch target
+  /// around the compact icon glyph.
   Widget _buildHeaderIconButton({
     Key? key,
     required IconData icon,
@@ -2397,19 +2400,12 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     required VoidCallback onPressed,
     double iconSize = 18,
   }) {
-    return Tooltip(
-      message: tooltip,
-      child: SizedBox.square(
-        key: key,
-        dimension: 36,
-        child: InkResponse(
-          onTap: onPressed,
-          radius: 20,
-          child: Center(
-            child: Icon(icon, size: iconSize, color: AppColors.textTertiary),
-          ),
-        ),
-      ),
+    return AppIconActionButton(
+      key: key,
+      semanticLabel: tooltip,
+      tooltip: tooltip,
+      onTap: onPressed,
+      child: Icon(icon, size: iconSize, color: AppColors.textTertiary),
     );
   }
 
@@ -2610,6 +2606,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                             : null,
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 160),
+                          constraints: const BoxConstraints(minHeight: 48),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 20,
                             vertical: 11,
@@ -3112,9 +3109,12 @@ class _AgentChatDialogState extends State<AgentChatDialog>
           ),
         ),
         Positioned(
-          top: -6,
-          right: -6,
-          child: GestureDetector(
+          top: 0,
+          right: 0,
+          child: AppIconActionButton(
+            semanticLabel: UserStorage.l10n.removeImageTooltip,
+            tooltip: UserStorage.l10n.removeImageTooltip,
+            alignment: Alignment.topRight,
             onTap: () => _removeSelectedImage(index),
             child: Container(
               width: 22,
@@ -4135,6 +4135,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               child: AbsorbPointer(
                 child: HtmlWebViewCard(
                   html: item.html!,
+                  title: artifact.title,
                   config: const HtmlWebViewConfig(
                     initialHeight: 140,
                     minHeightThreshold: 40,

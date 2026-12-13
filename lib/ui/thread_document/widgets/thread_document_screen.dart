@@ -41,6 +41,7 @@ class _ThreadDocumentScreenState extends State<ThreadDocumentScreen> {
     final text = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppColors.background,
         title: Text(l10n.threadDocEdit),
         content: TextField(
@@ -48,6 +49,9 @@ class _ThreadDocumentScreenState extends State<ThreadDocumentScreen> {
           controller: controller,
           maxLines: 14,
           minLines: 6,
+          decoration: InputDecoration(
+            labelText: l10n.threadDocContentLabel,
+          ),
         ),
         actions: [
           TextButton(

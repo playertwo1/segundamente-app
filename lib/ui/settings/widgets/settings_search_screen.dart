@@ -38,6 +38,7 @@ class _SettingsSearchScreenState extends State<SettingsSearchScreen> {
         backgroundColor: AppColors.background,
         surfaceTintColor: AppColors.background,
         leading: IconButton(
+          tooltip: UserStorage.l10n.sendBack,
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),

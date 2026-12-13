@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
@@ -776,6 +777,171 @@ void main() {
           await AppDatabase.instance.close();
         }
       }
+    },
+  );
+
+  test(
+    'createBackup emits typed BackupProgressStage values in order',
+    () async {
+      final stages = <BackupProgressStage>[];
+      final outputDir = Directory(p.join(tempDir.path, 'Backups'));
+      await BackupService.createBackup(
+        outputDirectory: outputDir.path,
+        onProgress: stages.add,
+      );
+
+      expect(stages, [
+        BackupProgressStage.packingWorkspace,
+        BackupProgressStage.packingSettings,
+        BackupProgressStage.packingDatabase,
+        BackupProgressStage.compressing,
+      ]);
+    },
+  );
+
+  test(
+    'restoreBackup creates a before_restore safety snapshot by default before overwriting local state',
+    () async {
+      final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
+      final backupPath = await BackupService.createBackup(
+        outputDirectory: exportedDir.path,
+      );
+
+      final workspace = Directory(
+        FileSystemService.instance.getWorkspacePath('backup-service-user'),
+      );
+      final cardFile = File(p.join(workspace.path, 'Cards', 'card.md'));
+      await cardFile.writeAsString('pre-restore local content');
+
+      final stages = <BackupProgressStage>[];
+      try {
+        await BackupService.restoreBackup(
+          backupPath,
+          onProgress: stages.add,
+        );
+      } finally {
+        if (AppDatabase.isInitialized) {
+          await AppDatabase.instance.close();
+        }
+      }
+
+      expect(stages, [
+        BackupProgressStage.inspectingBackup,
+        BackupProgressStage.preparingRestore,
+        BackupProgressStage.creatingSafetySnapshot,
+        BackupProgressStage.stoppingBackgroundWork,
+        BackupProgressStage.restoringSettings,
+        BackupProgressStage.restoringDatabase,
+        BackupProgressStage.restoringWorkspace,
+        BackupProgressStage.rebuildingCache,
+      ]);
+
+      // Workspace was restored to the backup content.
+      expect(await cardFile.readAsString(), 'hello backup');
+
+      // A before_restore safety snapshot was created containing the pre-restore
+      // local workspace content.
+      final snapshots = await BackupService.listStoredBackups();
+      final safetySnapshots = snapshots
+          .where((s) => s.name.startsWith('memex_safety_before_restore_'))
+          .toList();
+      expect(safetySnapshots, hasLength(1));
+
+      final safetyArchive = ZipDecoder().decodeBytes(
+        await File(safetySnapshots.single.filePath!).readAsBytes(),
+      );
+      final savedCard = safetyArchive.files.firstWhere(
+        (file) => file.name == 'workspace/Cards/card.md',
+      );
+      expect(utf8.decode(savedCard.content), 'pre-restore local content');
+    },
+  );
+
+  test(
+    'restoreBackup can skip safety snapshot when createSafetySnapshot is false',
+    () async {
+      final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
+      final backupPath = await BackupService.createBackup(
+        outputDirectory: exportedDir.path,
+      );
+
+      final stages = <BackupProgressStage>[];
+      try {
+        await BackupService.restoreBackup(
+          backupPath,
+          onProgress: stages.add,
+          createSafetySnapshot: false,
+        );
+      } finally {
+        if (AppDatabase.isInitialized) {
+          await AppDatabase.instance.close();
+        }
+      }
+
+      expect(stages, isNot(contains(BackupProgressStage.creatingSafetySnapshot)));
+      final snapshots = await BackupService.listStoredBackups();
+      expect(
+        snapshots.where((s) => s.name.startsWith('memex_safety_before_restore_')),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'restoreBackup aborts without modifying local state if safety snapshot creation fails',
+    () async {
+      final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
+      final backupPath = await BackupService.createBackup(
+        outputDirectory: exportedDir.path,
+      );
+
+      final workspace = Directory(
+        FileSystemService.instance.getWorkspacePath('backup-service-user'),
+      );
+      final cardFile = File(p.join(workspace.path, 'Cards', 'card.md'));
+      await cardFile.writeAsString('must stay intact');
+
+      // Block the default Backups directory path with a regular file so safety
+      // snapshot directory creation throws a FileSystemException.
+      final blocker = File(p.join(tempDir.path, 'Backups'));
+      await blocker.writeAsString('not a directory');
+
+      await expectLater(
+        BackupService.restoreBackup(backupPath),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect(await cardFile.readAsString(), 'must stay intact');
+    },
+  );
+
+  test(
+    'restoreBackup refreshes UserStorage.localeNotifier when backup has a different language',
+    () async {
+      expect(UserStorage.localeNotifier.value, const Locale('en'));
+
+      final settings = {
+        'user_id': 'backup-service-user',
+        'language': 'pt',
+      };
+      final settingsBytes = utf8.encode(jsonEncode(settings));
+      final archive = Archive()
+        ..addFile(
+          ArchiveFile('settings.json', settingsBytes.length, settingsBytes),
+        );
+      final backupPath = p.join(tempDir.path, 'pt-locale-backup.memex');
+      await File(backupPath).writeAsBytes(ZipEncoder().encode(archive));
+
+      try {
+        await BackupService.restoreBackup(backupPath);
+      } finally {
+        if (AppDatabase.isInitialized) {
+          await AppDatabase.instance.close();
+        }
+      }
+
+      expect(UserStorage.localeNotifier.value, const Locale('pt'));
+      expect(UserStorage.l10n.localeName, 'pt');
     },
   );
 

@@ -1276,7 +1276,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     const Icon(
                       Icons.delete_forever_outlined,
-                      color: Colors.red,
+                      color: AppColors.danger,
                       size: 22,
                     ),
                     const SizedBox(width: 12),
@@ -1289,7 +1289,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w500,
-                              color: Colors.red,
+                              color: AppColors.danger,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -1330,6 +1330,7 @@ class _SettingsPageState extends State<SettingsPage> {
             final isMatch = controller.text == userId;
             final showError = controller.text.isNotEmpty && !isMatch;
             return AlertDialog(
+              scrollable: true,
               backgroundColor: AppColors.cardBackground,
               title: Text(l10n.deleteAccountConfirmTitle),
               content: Column(
@@ -1367,7 +1368,10 @@ class _SettingsPageState extends State<SettingsPage> {
                       isMatch ? () => Navigator.pop(context, true) : null,
                   child: Text(
                     l10n.deleteAccount,
-                    style: TextStyle(color: isMatch ? Colors.red : Colors.grey),
+                    style: TextStyle(
+                      color:
+                          isMatch ? AppColors.danger : AppColors.textTertiary,
+                    ),
                   ),
                 ),
               ],

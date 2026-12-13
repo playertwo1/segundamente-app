@@ -4,6 +4,7 @@ import 'package:memex/domain/models/card_detail_model.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
 import 'package:memex/ui/core/widgets/local_audio_source.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/utils/user_storage.dart';
 
 /// Asset header gallery that supports:
 /// 1. Swipeable image gallery
@@ -374,6 +375,9 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
+                tooltip: _isPlaying
+                    ? UserStorage.l10n.pauseAudioTooltip
+                    : UserStorage.l10n.playAudioTooltip,
                 iconSize: 56,
                 icon: Icon(
                   _isPlaying
