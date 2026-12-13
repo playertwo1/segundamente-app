@@ -4135,6 +4135,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               child: AbsorbPointer(
                 child: HtmlWebViewCard(
                   html: item.html!,
+                  title: artifact.title,
                   config: const HtmlWebViewConfig(
                     initialHeight: 140,
                     minHeightThreshold: 40,
