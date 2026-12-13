@@ -388,6 +388,9 @@ class AppLocalizationsExtEn extends AppLocalizationsEn
       'You can now close this browser and return to Segunda Mente.';
 
   @override
+  String get oauthReturnToApp => 'Return to Segunda Mente';
+
+  @override
   String get sharePreviewTitle => 'Share Preview';
 
   @override

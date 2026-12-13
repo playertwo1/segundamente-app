@@ -1,10 +1,14 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/data/services/html_templates.dart';
 import 'package:memex/ui/core/widgets/html_webview_card.dart';
 import 'package:memex/utils/user_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late Locale originalLocale;
 
   setUp(() {
@@ -307,6 +311,69 @@ void main() {
         ),
         isNull,
       );
+    });
+  });
+
+  group('HtmlWebViewCard.buildTimelineHtmlDocument - templates & interactive',
+      () {
+    test('sets html lang attribute from UserStorage.localeNotifier in pt',
+        () async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+
+      final doc = HtmlWebViewCard.buildTimelineHtmlDocument(
+        getProcessingCardHtml('Nota teste'),
+      );
+
+      expect(doc, contains('<html lang="pt">'));
+      expect(doc, contains('<title>Cartão da linha do tempo</title>'));
+      expect(doc, isNot(contains('user-scalable=no')));
+      expect(doc, isNot(contains('maximum-scale=1.0')));
+      expect(doc, contains('Processando...'));
+    });
+
+    test('sets data-interactive="true" when interactive is true', () async {
+      SharedPreferences.setMockInitialValues({'language': 'en'});
+      await UserStorage.initL10n();
+
+      final doc = HtmlWebViewCard.buildTimelineHtmlDocument(
+        getProcessingCardHtml('Note'),
+        interactive: true,
+      );
+
+      expect(doc, contains('<html lang="en" data-interactive="true">'));
+    });
+
+    test('supports languageTag alias for backward compatibility', () {
+      final doc = HtmlWebViewCard.buildTimelineHtmlDocument(
+        '<div class="card"><p>Olá</p></div>',
+        languageTag: 'pt-BR',
+      );
+
+      expect(doc, contains('<html lang="pt-BR">'));
+      expect(doc, contains('<title>Cartão da linha do tempo</title>'));
+    });
+
+    test('injects lang and data-interactive on full HTML documents', () {
+      UserStorage.localeNotifier.value = const Locale('pt');
+
+      final doc = HtmlWebViewCard.buildTimelineHtmlDocument(
+        '<!DOCTYPE html><html><head><title>T</title></head><body><p>Hi</p></body></html>',
+        interactive: true,
+      );
+
+      expect(doc, contains('<html lang="pt" data-interactive="true">'));
+    });
+
+    test('preserves existing lang attribute on full HTML documents', () {
+      UserStorage.localeNotifier.value = const Locale('pt');
+
+      final doc = HtmlWebViewCard.buildTimelineHtmlDocument(
+        '<!DOCTYPE html><html lang="en"><head><title>T</title></head><body><p>Hi</p></body></html>',
+      );
+
+      expect(doc, contains('<html lang="en">'));
+      expect(doc, isNot(contains('lang="pt"')));
     });
   });
 }

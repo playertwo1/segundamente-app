@@ -296,6 +296,7 @@ Future<({String name, bool isProject})?> _askName(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
+        scrollable: true,
         title: Text(initial.isEmpty ? l10n.topicNew : l10n.topicRename),
         content: Column(
           mainAxisSize: MainAxisSize.min,

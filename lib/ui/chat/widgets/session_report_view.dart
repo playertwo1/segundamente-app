@@ -564,6 +564,8 @@ class _EditReportItemDialogState extends State<_EditReportItemDialog> {
     final id = widget.item.id;
     final l10n = UserStorage.l10n;
     return AlertDialog(
+      scrollable: true,
+      title: Text(l10n.reportEdit),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -571,37 +573,54 @@ class _EditReportItemDialogState extends State<_EditReportItemDialog> {
             key: ValueKey('report_edit_text_$id'),
             controller: _text,
             maxLines: 1,
+            decoration: InputDecoration(
+              labelText: l10n.reportEditTextLabel,
+            ),
           ),
           TextField(
             key: ValueKey('report_edit_assignee_$id'),
             controller: _assignee,
             maxLines: 1,
+            decoration: InputDecoration(
+              labelText: l10n.reportEditAssigneeLabel,
+            ),
           ),
           TextField(
             key: ValueKey('report_edit_due_$id'),
             controller: _due,
             maxLines: 1,
+            decoration: InputDecoration(
+              labelText: l10n.reportEditDueLabel,
+            ),
           ),
           TextField(
             key: ValueKey('report_edit_reason_$id'),
             controller: _reason,
             maxLines: 1,
             decoration: InputDecoration(
+              labelText: l10n.reportRevisionReasonLabel,
               hintText: l10n.reportEditReasonHint,
             ),
           ),
-          TextButton(
-            key: ValueKey('report_edit_save_$id'),
-            onPressed: () => Navigator.pop(context, (
-              text: _text.text,
-              assignee: _assignee.text,
-              due: _due.text,
-              reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
-            )),
-            child: Text(l10n.confirm),
-          ),
         ],
       ),
+      actions: [
+        TextButton(
+          key: ValueKey('report_edit_cancel_$id'),
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          key: ValueKey('report_edit_save_$id'),
+          onPressed: () => Navigator.pop(context, (
+            text: _text.text,
+            assignee: _assignee.text,
+            due: _due.text,
+            reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
+          )),
+          child: Text(l10n.confirm),
+        ),
+      ],
     );
   }
 }

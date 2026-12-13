@@ -245,6 +245,7 @@ class HtmlWebViewCard extends StatefulWidget {
     bool interactive = false,
     String extraScript = '',
     String? lang,
+    String? languageTag,
     String? title,
   }) =>
       _HtmlWebViewCardState.buildTimelineHtmlDocument(
@@ -252,6 +253,7 @@ class HtmlWebViewCard extends StatefulWidget {
         interactive: interactive,
         extraScript: extraScript,
         lang: lang,
+        languageTag: languageTag,
         title: title,
       );
 
@@ -628,19 +630,21 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
     return html;
   }
 
-  static (String, String) _normalizeFullDocumentHtmlLang(
+  static (String, String) _normalizeFullDocumentHtmlRoot(
     String html,
     String? explicitLang,
-    String resolvedLang,
-  ) {
+    String resolvedLang, {
+    required bool interactive,
+  }) {
     final escapedResolvedLang = _escapeHtml(resolvedLang);
+    final interactiveAttr = interactive ? ' data-interactive="true"' : '';
     final hasExplicitLang =
         explicitLang != null && explicitLang.trim().isNotEmpty;
     final htmlTagRegex = RegExp(r'<html\b([^>]*)>', caseSensitive: false);
     final match = htmlTagRegex.firstMatch(html);
     if (match == null) {
       return (
-        '<!DOCTYPE html>\n<html lang="$escapedResolvedLang">\n$html\n</html>',
+        '<!DOCTYPE html>\n<html lang="$escapedResolvedLang"$interactiveAttr>\n$html\n</html>',
         resolvedLang,
       );
     }
@@ -669,6 +673,12 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
       );
     } else {
       updatedAttrs = ' lang="$escapedResolvedLang"$attrs';
+    }
+
+    if (interactive &&
+        !RegExp(r'\bdata-interactive\s*=', caseSensitive: false)
+            .hasMatch(updatedAttrs)) {
+      updatedAttrs = '$updatedAttrs data-interactive="true"';
     }
 
     return (
@@ -774,8 +784,9 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   /// - [extraScript] is injected before `</body>`; the live card passes its
   ///   height/click-reporting script, while the snapshot path passes nothing
   ///   (those channels do not exist off-screen and have no visual effect).
-  /// - [lang] sets the BCP 47 language tag on `<html>` (defaults to the active
-  ///   app locale from `UserStorage.localeNotifier`).
+  /// - [lang] (or its alias [languageTag]) sets the BCP 47 language tag on
+  ///   `<html>` (defaults to the active app locale from
+  ///   `UserStorage.localeNotifier`).
   /// - [title] sets the document `<title>` (falls back to the first non-empty
   ///   heading in [html], then to a localized card title).
   static String buildTimelineHtmlDocument(
@@ -783,12 +794,16 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
     bool interactive = false,
     String extraScript = '',
     String? lang,
+    String? languageTag,
     String? title,
   }) {
     html = _removeBorderRadius(html);
     final String pointer = interactive ? 'auto' : 'none !important';
-    final String resolvedLang = _resolveLanguageTag(lang);
+    final String? explicitLang =
+        (lang != null && lang.trim().isNotEmpty) ? lang : languageTag;
+    final String resolvedLang = _resolveLanguageTag(explicitLang);
     final String escapedLang = _escapeHtml(resolvedLang);
+    final String interactiveAttr = interactive ? ' data-interactive="true"' : '';
     final String resolvedTitle = _resolveTitle(html, title, resolvedLang);
     final String escapedTitle = _escapeHtml(resolvedTitle);
 
@@ -885,7 +900,12 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
 
     if (closeHeadRegex.hasMatch(html) || openHeadRegex.hasMatch(html)) {
       final (normalizedLangHtml, effectiveLang) =
-          _normalizeFullDocumentHtmlLang(html, lang, resolvedLang);
+          _normalizeFullDocumentHtmlRoot(
+        html,
+        explicitLang,
+        resolvedLang,
+        interactive: interactive,
+      );
       html = normalizedLangHtml;
       final String fullDocEscapedTitle =
           _escapeHtml(_resolveTitle(html, title, effectiveLang));
@@ -914,7 +934,7 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
       // Wrap in full HTML structure with zoom-safe viewport and accessibility metadata
       html = '''
       <!DOCTYPE html>
-      <html lang="$escapedLang">
+      <html lang="$escapedLang"$interactiveAttr>
       <head>
         <meta charset="UTF-8">
         <title>$escapedTitle</title>

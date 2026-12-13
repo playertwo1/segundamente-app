@@ -189,6 +189,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         backgroundColor: AppColors.cardBackground,
         title: Text(UserStorage.l10n.confirmLocationName),
         content: Column(

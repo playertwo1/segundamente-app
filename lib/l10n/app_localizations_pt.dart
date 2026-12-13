@@ -3941,6 +3941,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get reportEdit => 'Editar';
 
   @override
+  String get reportEditTextLabel => 'Texto do item';
+
+  @override
+  String get reportEditAssigneeLabel => 'Responsável';
+
+  @override
+  String get reportEditDueLabel => 'Prazo';
+
+  @override
   String get reportEditReasonHint => 'Motivo da alteração (opcional)';
 
   @override
@@ -4690,6 +4699,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get threadDocEdit => 'Editar à mão';
+
+  @override
+  String get threadDocContentLabel => 'Conteúdo do documento';
 
   @override
   String get threadDocSaveVersion => 'Salvar como nova versão';
@@ -5842,4 +5854,22 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get personaDailyNoDeliveryYet =>
       'Nenhuma mensagem diária registrada ainda.';
+
+  @override
+  String get processingFailed => 'Falha no processamento';
+
+  @override
+  String get parsingYourRecord => 'Analisando seu registro...';
+
+  @override
+  String get unableToParseRecord => 'Não foi possível analisar seu registro.';
+
+  @override
+  String get attachedImageFallbackAlt => 'Imagem anexada';
+
+  @override
+  String get pauseAnimation => 'Pausar animação';
+
+  @override
+  String get resumeAnimation => 'Retomar animação';
 }
