@@ -2,12 +2,26 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/themes/app_theme.dart';
+import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
 import 'package:memex/ui/settings/widgets/agent_state_viewer_page.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+double _contrastRatio(Color a, Color b) {
+  final l1 = a.computeLuminance();
+  final l2 = b.computeLuminance();
+  final hi = l1 > l2 ? l1 : l2;
+  final lo = l1 > l2 ? l2 : l1;
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(configureBundledGoogleFonts);
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({
@@ -251,6 +265,80 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(position.pixels, 0);
+  });
+
+  testWidgets(
+      'renders high-contrast AppBar and state content under AMOLED theme',
+      (tester) async {
+    final sampleState = _stateJson({
+      'sessionId': 'memex_agent_contrast',
+      'metadata': {
+        'userId': 'state-user',
+        'scene': 'super_agent_home',
+      },
+      'history': {
+        'messages': [
+          {
+            'role': 'user',
+            'timestamp': 1782093600000000,
+            'contents': [
+              {'type': 'text', 'text': 'Contrast check entry'},
+            ],
+          },
+        ],
+        'episodicMemories': [],
+      },
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.amoledTheme,
+        home: AgentStateViewerPage(
+          enableTextSelection: false,
+          stateEntriesForTesting: [
+            AgentStateViewerEntry(
+              path: '/state/memex_agent_contrast.json',
+              sessionId: 'memex_agent_contrast',
+              title: 'memex_agent_contrast',
+              subtitle: 'super_agent_home | 1 messages',
+              modified: DateTime(2026, 6, 22, 10),
+              readContent: () async => sampleState,
+              metadata: const {
+                'userId': 'state-user',
+                'scene': 'super_agent_home',
+              },
+              messageCount: 1,
+            ),
+          ],
+          userIdForTesting: 'state-user',
+        ),
+      ),
+    );
+    await tester.runAsync(() => GoogleFonts.pendingFonts());
+    await tester.pumpAndSettle();
+
+    final appBar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(appBar.foregroundColor, isNull);
+
+    final titleElement =
+        tester.element(find.text(UserStorage.l10n.agentStates));
+    final titleColor = DefaultTextStyle.of(titleElement).style.color!;
+    final appBarTheme = Theme.of(titleElement).appBarTheme;
+    expect(titleColor, AppColors.textPrimary);
+    expect(
+      _contrastRatio(titleColor, AppColors.background),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(appBarTheme.iconTheme?.color, AppColors.textPrimary);
+
+    final contentText = tester.widget<Text>(
+      find.textContaining('Contrast check entry'),
+    );
+    expect(contentText.style?.color, AppColors.textPrimary);
+    expect(
+      _contrastRatio(contentText.style!.color!, AppColors.background),
+      greaterThanOrEqualTo(4.5),
+    );
   });
 }
 
