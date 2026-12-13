@@ -1330,6 +1330,7 @@ class _SettingsPageState extends State<SettingsPage> {
             final isMatch = controller.text == userId;
             final showError = controller.text.isNotEmpty && !isMatch;
             return AlertDialog(
+              scrollable: true,
               backgroundColor: AppColors.cardBackground,
               title: Text(l10n.deleteAccountConfirmTitle),
               content: Column(

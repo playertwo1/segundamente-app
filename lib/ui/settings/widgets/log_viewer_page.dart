@@ -209,8 +209,6 @@ class _LogViewerPageState extends State<LogViewerPage> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
         title: _isSearching
             ? TextField(
                 controller: _searchController,

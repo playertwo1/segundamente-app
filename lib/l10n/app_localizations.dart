@@ -6903,6 +6903,24 @@ abstract class AppLocalizations {
   /// **'Edit'**
   String get reportEdit;
 
+  /// No description provided for @reportEditTextLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Item text'**
+  String get reportEditTextLabel;
+
+  /// No description provided for @reportEditAssigneeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Assignee'**
+  String get reportEditAssigneeLabel;
+
+  /// No description provided for @reportEditDueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Due date'**
+  String get reportEditDueLabel;
+
   /// No description provided for @reportEditReasonHint.
   ///
   /// In en, this message translates to:
@@ -8156,6 +8174,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit by hand'**
   String get threadDocEdit;
+
+  /// No description provided for @threadDocContentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Document content'**
+  String get threadDocContentLabel;
 
   /// No description provided for @threadDocSaveVersion.
   ///
@@ -10202,6 +10226,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No daily message recorded yet.'**
   String get personaDailyNoDeliveryYet;
+
+  /// No description provided for @processingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing failed'**
+  String get processingFailed;
+
+  /// No description provided for @parsingYourRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Parsing your record...'**
+  String get parsingYourRecord;
+
+  /// No description provided for @unableToParseRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to parse your record.'**
+  String get unableToParseRecord;
+
+  /// No description provided for @attachedImageFallbackAlt.
+  ///
+  /// In en, this message translates to:
+  /// **'Attached image'**
+  String get attachedImageFallbackAlt;
+
+  /// No description provided for @pauseAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause animation'**
+  String get pauseAnimation;
+
+  /// No description provided for @resumeAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume animation'**
+  String get resumeAnimation;
 }
 
 class _AppLocalizationsDelegate

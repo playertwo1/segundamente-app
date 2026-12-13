@@ -878,6 +878,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
       builder: (ctx) {
         final controller = TextEditingController();
         return AlertDialog(
+          scrollable: true,
           title: Text(UserStorage.l10n.memexCustomAmount),
           content: TextField(
             controller: controller,
@@ -1180,9 +1181,6 @@ class _MemexPaymentWebViewState extends State<_MemexPaymentWebView> {
     return Scaffold(
       appBar: AppBar(
         title: Text(UserStorage.l10n.completePayment),
-        backgroundColor: AppColors.cardBackground,
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context, false),

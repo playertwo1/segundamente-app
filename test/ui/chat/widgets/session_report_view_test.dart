@@ -313,6 +313,99 @@ void main() {
     expect(editReason, 'alinhamento com liderança');
   });
 
+  testWidgets(
+      'edit dialog shows labels, supports cancel, and scrolls without overflow on small viewport with 1.5x text',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final report = draftSessionReport(
+      sessionId: 's',
+      kind: ReportKind.reuniao,
+      customTitle: null,
+      segments: segments,
+    );
+    var editCalled = false;
+    await pump(
+      tester,
+      report,
+      onDraft: (_, __) async {},
+      onEdit: ({
+        required itemId,
+        required text,
+        required assignee,
+        required due,
+        reason,
+      }) async {
+        editCalled = true;
+      },
+      onSetStatus: ({required itemId, required status, reason}) async {},
+    );
+
+    await tester.tap(find.byKey(const ValueKey('report_edit_item_1')));
+    await tester.pumpAndSettle();
+
+    // Simulate soft keyboard shrinking available dialog height to ~320px.
+    tester.view.physicalSize = const Size(420, 720);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 400);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final l10n = UserStorage.l10n;
+    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(dialog.scrollable, isTrue);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(l10n.reportEdit),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<TextField>(
+              find.byKey(const ValueKey('report_edit_text_item_1')))
+          .decoration
+          ?.labelText,
+      l10n.reportEditTextLabel,
+    );
+    expect(
+      tester
+          .widget<TextField>(
+              find.byKey(const ValueKey('report_edit_assignee_item_1')))
+          .decoration
+          ?.labelText,
+      l10n.reportEditAssigneeLabel,
+    );
+    expect(
+      tester
+          .widget<TextField>(
+              find.byKey(const ValueKey('report_edit_due_item_1')))
+          .decoration
+          ?.labelText,
+      l10n.reportEditDueLabel,
+    );
+    expect(
+      tester
+          .widget<TextField>(
+              find.byKey(const ValueKey('report_edit_reason_item_1')))
+          .decoration
+          ?.labelText,
+      l10n.reportRevisionReasonLabel,
+    );
+
+    final cancelButton = find.byKey(const ValueKey('report_edit_cancel_item_1'));
+    await tester.ensureVisible(cancelButton);
+    await tester.tap(cancelButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(editCalled, isFalse);
+  });
+
   testWidgets('generate uses the selected kind', (tester) async {
     ReportKind? selected;
     await pump(

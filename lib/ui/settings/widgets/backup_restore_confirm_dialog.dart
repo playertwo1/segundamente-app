@@ -14,7 +14,6 @@ class BackupRestoreConfirmDialog extends StatelessWidget {
     final createdAt = manifest?.createdAt.toLocal();
 
     return AlertDialog(
-      backgroundColor: AppColors.cardBackground,
       title: Text(UserStorage.l10n.confirmRestore),
       content: SingleChildScrollView(
         child: Column(
@@ -99,7 +98,9 @@ class _BackupInfoRow extends StatelessWidget {
             child: Text(
               label,
               style: const TextStyle(
-                  color: AppColors.textSecondary, fontSize: 13),
+                color: AppColors.textSecondary,
+                fontSize: 13,
+              ),
             ),
           ),
           Expanded(

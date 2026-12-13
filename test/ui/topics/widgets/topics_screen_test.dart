@@ -110,6 +110,48 @@ void main() {
     expect(router.topics, isEmpty);
     expect(find.text(UserStorage.l10n.topicsEmpty), findsOneWidget);
   });
+
+  testWidgets(
+      'topic name dialog shows label, supports cancel, and scrolls without overflow on small viewport with 1.5x text',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final router = await pump(tester);
+    final newButton = find.byKey(const ValueKey('topic_new'));
+    await tester.ensureVisible(newButton);
+    await tester.tap(newButton);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(dialog.scrollable, isTrue);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('topic_name_field')))
+          .decoration
+          ?.labelText,
+      UserStorage.l10n.topicNameLabel,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('topic_name_field')),
+      'Descartado',
+    );
+    final cancelButton = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text(UserStorage.l10n.cancel),
+    );
+    await tester.ensureVisible(cancelButton);
+    await tester.tap(cancelButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(router.topics, isEmpty);
+  });
 }
 
 class _FakeRouter implements MemexRouter {

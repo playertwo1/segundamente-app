@@ -1749,6 +1749,9 @@
   "reportApprove": "Approve",
   "reportDiscard": "Discard",
   "reportEdit": "Edit",
+  "reportEditTextLabel": "Item text",
+  "reportEditAssigneeLabel": "Assignee",
+  "reportEditDueLabel": "Due date",
   "reportEditReasonHint": "Reason for change (optional)",
   "reportRevisionsTitle": "Revision history",
   "reportRevisionsEmpty": "No revisions recorded for this session",
@@ -1984,6 +1987,7 @@
   "threadDocRevise": "Ask for a change",
   "threadDocReviseHint": "e.g. change only the conclusion",
   "threadDocEdit": "Edit by hand",
+  "threadDocContentLabel": "Document content",
   "threadDocSaveVersion": "Save as new version",
   "threadDocStale": "The document changed while you were editing. Reload it before saving again.",
   "threadDocExport": "Export this version",
@@ -2349,5 +2353,11 @@
   "@personaDailyLastPosted": {"placeholders": {"date": {"type": "String"}}},
   "personaDailySavedNotNotified": "Message saved in chat on {date}, but Android blocked the notification.",
   "@personaDailySavedNotNotified": {"placeholders": {"date": {"type": "String"}}},
-  "personaDailyNoDeliveryYet": "No daily message recorded yet."
+  "personaDailyNoDeliveryYet": "No daily message recorded yet.",
+  "processingFailed": "Processing failed",
+  "parsingYourRecord": "Parsing your record...",
+  "unableToParseRecord": "Unable to parse your record.",
+  "attachedImageFallbackAlt": "Attached image",
+  "pauseAnimation": "Pause animation",
+  "resumeAnimation": "Resume animation"
 }

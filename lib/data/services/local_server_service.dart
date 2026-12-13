@@ -1,8 +1,141 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 import 'package:logging/logging.dart';
 import 'package:memex/utils/user_storage.dart';
 
 String oauthMissingCodePage() => UserStorage.l10n.unknownError;
+
+String oauthSuccessPage({
+  String? title,
+  String? message,
+  String? returnToAppLabel,
+  Locale? locale,
+}) {
+  const htmlEscape = HtmlEscape();
+  final l10n = UserStorage.l10n;
+  final resolvedLocale = locale ?? UserStorage.localeNotifier.value;
+  final rawLang = UserStorage.localeTag(resolvedLocale).replaceAll('_', '-');
+  final escapedLang = htmlEscape.convert(rawLang.isEmpty ? 'en' : rawLang);
+  final escapedTitle = htmlEscape.convert(title ?? l10n.oauthSuccessTitle);
+  final escapedMessage =
+      htmlEscape.convert(message ?? l10n.oauthSuccessMessage);
+  final escapedReturnLabel =
+      htmlEscape.convert(returnToAppLabel ?? l10n.oauthReturnToApp);
+
+  return '''
+<!DOCTYPE html>
+<html lang="$escapedLang">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>$escapedTitle</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+        background: #f8fafc;
+        color: #0f172a;
+      }
+      .card {
+        background: #ffffff;
+        border-radius: 20px;
+        padding: 32px 24px;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+        max-width: 360px;
+        width: 100%;
+        text-align: center;
+        border: 1px solid #e2e8f0;
+      }
+      .icon {
+        font-size: 40px;
+        line-height: 1;
+        margin-bottom: 12px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        line-height: 1.3;
+        color: #0f172a;
+      }
+      p {
+        margin: 6px 0 20px;
+        font-size: 14px;
+        line-height: 1.5;
+        color: #334155;
+      }
+      .btn {
+        display: inline-block;
+        background: #b45309;
+        color: #ffffff;
+        font-weight: 600;
+        padding: 12px 20px;
+        border-radius: 12px;
+        text-decoration: none;
+        font-size: 15px;
+        line-height: 1.3;
+      }
+      .btn:hover,
+      .btn:active {
+        background: #92400e;
+      }
+      .btn:focus-visible {
+        outline: 2px solid #1d4ed8;
+        outline-offset: 2px;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #0f172a;
+          color: #f8fafc;
+        }
+        .card {
+          background: #1e293b;
+          box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+          border-color: rgba(255, 255, 255, 0.12);
+        }
+        h1 {
+          color: #f8fafc;
+        }
+        p {
+          color: #cbd5e1;
+        }
+        .btn {
+          background: #f59e0b;
+          color: #0f172a;
+        }
+        .btn:hover,
+        .btn:active {
+          background: #fbbf24;
+        }
+        .btn:focus-visible {
+          outline: 2px solid #38bdf8;
+          outline-offset: 2px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="icon" aria-hidden="true">✅</div>
+      <h1>$escapedTitle</h1>
+      <p>$escapedMessage</p>
+      <a class="btn" href="memex://">$escapedReturnLabel</a>
+    </main>
+  </body>
+</html>
+''';
+}
 
 class LocalServerService {
   static final Logger _logger = Logger('LocalServerService');

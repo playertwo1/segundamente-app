@@ -160,9 +160,6 @@ class _AgentStateViewerPageState extends State<AgentStateViewerPage> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(UserStorage.l10n.agentStates),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        foregroundColor: AppColors.textPrimary,
         actions: [
           IconButton(
             tooltip: 'Refresh',

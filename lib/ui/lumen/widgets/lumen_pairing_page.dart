@@ -503,6 +503,7 @@ class _PastePairingLinkDialogState extends State<_PastePairingLinkDialog> {
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
     return AlertDialog(
+      scrollable: true,
       backgroundColor: AppColors.surface,
       title: Text(
         l10n.lumenPairingPasteDialogTitle,

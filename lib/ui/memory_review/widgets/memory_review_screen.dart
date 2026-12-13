@@ -24,6 +24,7 @@ class MemoryReviewStrings {
   String get suggested => pt ? 'Sugerida' : 'Suggested';
   String get accept => pt ? 'Aceitar' : 'Accept';
   String get edit => pt ? 'Editar' : 'Edit';
+  String get editFieldLabel => pt ? 'Texto da memória' : 'Memory text';
   String get discard => pt ? 'Descartar' : 'Discard';
   String get revoke => pt ? 'Revogar' : 'Revoke';
   String get keepMine => pt ? 'Manter a minha' : 'Keep mine';
@@ -299,10 +300,15 @@ class _EditDialogState extends State<_EditDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
+      title: Text(widget.t.edit),
       content: TextField(
         key: const Key('edit-field'),
         controller: _controller,
         autofocus: true,
+        decoration: InputDecoration(
+          labelText: widget.t.editFieldLabel,
+        ),
       ),
       actions: [
         TextButton(
