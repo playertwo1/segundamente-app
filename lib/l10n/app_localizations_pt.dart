@@ -2094,7 +2094,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get restoreRestartHint =>
-      'Os dados foram restaurados. Reinicie o app para que todas as mudanças tenham efeito.';
+      'Os dados foram restaurados. O app será recarregado para aplicar todas as mudanças.';
 
   @override
   String restoreFailed(Object error) {
@@ -2269,6 +2269,40 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get restoreInProgress => 'Restaurando backup...';
+
+  @override
+  String get backupProgressPackingWorkspace => 'Empacotando workspace...';
+
+  @override
+  String get backupProgressPackingSettings => 'Empacotando configurações...';
+
+  @override
+  String get backupProgressPackingDatabase => 'Empacotando banco de dados...';
+
+  @override
+  String get backupProgressCompressing => 'Comprimindo...';
+
+  @override
+  String get backupProgressInspectingBackup => 'Inspecionando backup...';
+
+  @override
+  String get backupProgressPreparingRestore => 'Preparando restauração...';
+
+  @override
+  String get backupProgressStoppingBackgroundWork =>
+      'Parando tarefas em segundo plano...';
+
+  @override
+  String get backupProgressRestoringSettings => 'Restaurando configurações...';
+
+  @override
+  String get backupProgressRestoringDatabase => 'Restaurando banco de dados...';
+
+  @override
+  String get backupProgressRestoringWorkspace => 'Restaurando workspace...';
+
+  @override
+  String get backupProgressRebuildingCache => 'Reconstruindo cache...';
 
   @override
   String get dataStorage => 'Armazenamento de dados';

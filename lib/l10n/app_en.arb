@@ -944,7 +944,7 @@
   "confirmRestore": "Confirm Restore",
   "confirmRestoreMessage": "Restoring will overwrite all current data including cards, knowledge base, insights, and settings. This cannot be undone. Continue?",
   "restoreComplete": "Restore complete",
-  "restoreRestartHint": "Data has been restored. Please restart the app for all changes to take effect.",
+  "restoreRestartHint": "Data has been restored. The app will reload to apply all changes.",
   "@restoreFailed": {
     "placeholders": {
       "error": {}
@@ -1044,6 +1044,17 @@
   "backupImportFlavor": "Build",
   "backupLegacyFormat": "Legacy backup (no manifest)",
   "restoreInProgress": "Restoring backup...",
+  "backupProgressPackingWorkspace": "Packing workspace...",
+  "backupProgressPackingSettings": "Packing settings...",
+  "backupProgressPackingDatabase": "Packing database...",
+  "backupProgressCompressing": "Compressing...",
+  "backupProgressInspectingBackup": "Inspecting backup...",
+  "backupProgressPreparingRestore": "Preparing restore...",
+  "backupProgressStoppingBackgroundWork": "Stopping background work...",
+  "backupProgressRestoringSettings": "Restoring settings...",
+  "backupProgressRestoringDatabase": "Restoring database...",
+  "backupProgressRestoringWorkspace": "Restoring workspace...",
+  "backupProgressRebuildingCache": "Rebuilding cache...",
   "dataStorage": "Data Storage",
   "dataStorageDescriptionAndroid": "Choose a custom folder to store your workspace. Data is kept when you reinstall the app.",
   "dataStorageDescriptionIOS": "Turn on iCloud to sync your workspace across devices and keep data when you reinstall the app.",

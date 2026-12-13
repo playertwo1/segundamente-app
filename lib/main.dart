@@ -62,6 +62,7 @@ import 'package:memex/data/services/onboarding_service.dart';
 import 'package:memex/data/services/demo_service.dart';
 import 'package:memex/ui/core/widgets/demo_overlay.dart';
 import 'package:memex/ui/main_screen/widgets/share_intent_handler.dart';
+import 'package:memex/ui/settings/widgets/backup_progress_l10n.dart';
 import 'package:memex/ui/settings/widgets/backup_restore_confirm_dialog.dart';
 import 'package:memex/ui/settings/view_models/data_import_viewmodel.dart';
 import 'package:memex/ui/settings/widgets/data_import_page.dart';
@@ -322,7 +323,8 @@ class RootShellState extends State<RootShell> {
     }
   }
 
-  /// Reset state and re-check user. Called after account deletion or storage switch.
+  /// Reset state and re-check user. Called after account deletion, storage
+  /// switch, or backup restore.
   void resetAndRecheck() {
     setState(() {
       _hasUser = false;
@@ -1954,70 +1956,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   Future<void> _restoreExternalBackup(String backupFilePath) async {
     final dialogContext = rootNavigatorKey.currentContext ?? context;
-    final rootNavigator = Navigator.of(dialogContext, rootNavigator: true);
-    var statusText = UserStorage.l10n.restoreInProgress;
-    StateSetter? setProgressState;
-
-    showDialog<void>(
-      context: dialogContext,
-      barrierDismissible: false,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          setProgressState = setState;
-          return AlertDialog(
-            backgroundColor: AppColors.surface,
-            content: Row(
-              children: [
-                const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 16),
-                Expanded(child: Text(statusText)),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-
-    try {
-      await BackupService.restoreBackup(
+    await runExternalBackupRestoreFlow(
+      dialogContext: dialogContext,
+      isMounted: () => mounted,
+      restoreBackup: (onProgress) => BackupService.restoreBackup(
         backupFilePath,
-        onProgress: (status) {
-          setProgressState?.call(() {
-            statusText = status;
-          });
-        },
-      );
-
-      if (!mounted || !rootNavigator.mounted) return;
-      rootNavigator.pop();
-      await showDialog<void>(
-        context: rootNavigator.context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          title: Text(UserStorage.l10n.restoreComplete),
-          content: Text(UserStorage.l10n.restoreRestartHint),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                Navigator.of(context).popUntil((route) => route.isFirst);
-              },
-              child: Text(UserStorage.l10n.ok),
-            ),
-          ],
-        ),
-      );
-    } catch (_) {
-      if (mounted && rootNavigator.mounted) {
-        rootNavigator.pop();
-      }
-      rethrow;
-    }
+        onProgress: onProgress,
+      ),
+      resetRootShell: () => rootShellKey.currentState?.resetAndRecheck(),
+    );
   }
 
   @override
@@ -2367,4 +2314,80 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 bool shouldSuppressInvalidModelDialog(InvalidModelConfigMessage message) {
   return message.configKey == LLMConfig.defaultClientKey &&
       message.agentId.toLowerCase() == 'companion';
+}
+
+/// Runs the external `.memex` restore dialog workflow: shows localized progress
+/// updates, presents the completion confirmation dialog, pops open routes, and
+/// resets [RootShell] so all main-screen ViewModels rebuild with restored data.
+@visibleForTesting
+Future<void> runExternalBackupRestoreFlow({
+  required BuildContext dialogContext,
+  required bool Function() isMounted,
+  required Future<bool> Function(BackupProgressCallback onProgress)
+      restoreBackup,
+  required VoidCallback resetRootShell,
+}) async {
+  final rootNavigator = Navigator.of(dialogContext, rootNavigator: true);
+  var statusText = UserStorage.l10n.restoreInProgress;
+  StateSetter? setProgressState;
+
+  showDialog<void>(
+    context: dialogContext,
+    barrierDismissible: false,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) {
+        setProgressState = setState;
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          content: Row(
+            children: [
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 16),
+              Expanded(child: Text(statusText)),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+
+  try {
+    await restoreBackup((stage) {
+      statusText = localizedBackupProgressStage(stage);
+      setProgressState?.call(() {});
+    });
+
+    if (!isMounted() || !rootNavigator.mounted) return;
+    rootNavigator.pop();
+    await showDialog<void>(
+      context: rootNavigator.context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text(UserStorage.l10n.restoreComplete),
+        content: Text(UserStorage.l10n.restoreRestartHint),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+            },
+            child: Text(UserStorage.l10n.ok),
+          ),
+        ],
+      ),
+    );
+    if (rootNavigator.mounted) {
+      rootNavigator.popUntil((route) => route.isFirst);
+    }
+    resetRootShell();
+  } catch (_) {
+    if (isMounted() && rootNavigator.mounted) {
+      rootNavigator.pop();
+    }
+    rethrow;
+  }
 }

@@ -3756,7 +3756,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoreRestartHint.
   ///
   /// In en, this message translates to:
-  /// **'Data has been restored. Please restart the app for all changes to take effect.'**
+  /// **'Data has been restored. The app will reload to apply all changes.'**
   String get restoreRestartHint;
 
   /// No description provided for @restoreFailed.
@@ -4052,6 +4052,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restoring backup...'**
   String get restoreInProgress;
+
+  /// No description provided for @backupProgressPackingWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Packing workspace...'**
+  String get backupProgressPackingWorkspace;
+
+  /// No description provided for @backupProgressPackingSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Packing settings...'**
+  String get backupProgressPackingSettings;
+
+  /// No description provided for @backupProgressPackingDatabase.
+  ///
+  /// In en, this message translates to:
+  /// **'Packing database...'**
+  String get backupProgressPackingDatabase;
+
+  /// No description provided for @backupProgressCompressing.
+  ///
+  /// In en, this message translates to:
+  /// **'Compressing...'**
+  String get backupProgressCompressing;
+
+  /// No description provided for @backupProgressInspectingBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspecting backup...'**
+  String get backupProgressInspectingBackup;
+
+  /// No description provided for @backupProgressPreparingRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing restore...'**
+  String get backupProgressPreparingRestore;
+
+  /// No description provided for @backupProgressStoppingBackgroundWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping background work...'**
+  String get backupProgressStoppingBackgroundWork;
+
+  /// No description provided for @backupProgressRestoringSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring settings...'**
+  String get backupProgressRestoringSettings;
+
+  /// No description provided for @backupProgressRestoringDatabase.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring database...'**
+  String get backupProgressRestoringDatabase;
+
+  /// No description provided for @backupProgressRestoringWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring workspace...'**
+  String get backupProgressRestoringWorkspace;
+
+  /// No description provided for @backupProgressRebuildingCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebuilding cache...'**
+  String get backupProgressRebuildingCache;
 
   /// No description provided for @dataStorage.
   ///

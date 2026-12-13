@@ -74,6 +74,24 @@ class AndroidBackupDirectory {
 
 enum BackupLocationKind { fileSystem, androidTree, iosICloud, iosAppDocuments }
 
+/// Typed progress stages emitted by [BackupService] operations.
+enum BackupProgressStage {
+  packingWorkspace,
+  packingSettings,
+  packingDatabase,
+  compressing,
+  inspectingBackup,
+  preparingRestore,
+  creatingSafetySnapshot,
+  stoppingBackgroundWork,
+  restoringSettings,
+  restoringDatabase,
+  restoringWorkspace,
+  rebuildingCache,
+}
+
+typedef BackupProgressCallback = void Function(BackupProgressStage stage);
+
 /// Current automatic backup location, split into a concise label and the
 /// underlying path/URI for copyable details.
 class BackupLocationInfo {
@@ -248,7 +266,7 @@ class BackupService {
   ///
   /// Returns the path to the generated .memex file.
   static Future<String> createBackup({
-    void Function(String status)? onProgress,
+    BackupProgressCallback? onProgress,
     String? outputDirectory,
     String filePrefix = 'memex_backup',
   }) async {
@@ -276,7 +294,7 @@ class BackupService {
 
     // 1. Prepare source metadata on the main isolate. The expensive file
     // reads and zip compression run below in a background isolate.
-    onProgress?.call('Packing workspace...');
+    onProgress?.call(BackupProgressStage.packingWorkspace);
 
     final dbName = 'memex_local_$userId.sqlite';
     // drift_flutter stores DB in app support directory on iOS, app documents on Android
@@ -286,7 +304,7 @@ class BackupService {
     ];
 
     // 2. Add SharedPreferences settings — backup ALL non-internal keys
-    onProgress?.call('Packing settings...');
+    onProgress?.call(BackupProgressStage.packingSettings);
     final prefs = await SharedPreferences.getInstance();
     final settings = <String, dynamic>{};
     for (final key in prefs.getKeys()) {
@@ -309,12 +327,12 @@ class BackupService {
 
     // 3. Checkpoint before the copy. The archive reads the main database file
     // from disk and does not include the WAL.
-    onProgress?.call('Packing database...');
+    onProgress?.call(BackupProgressStage.packingDatabase);
     await AppDatabase.checkpointForBackup();
 
     // 4. Write zip in a background isolate. Automatic path writes use temp +
     // rename in the same dir.
-    onProgress?.call('Compressing...');
+    onProgress?.call(BackupProgressStage.compressing);
     final archiveResult = await Isolate.run(
       () => _writeBackupArchive(
         workspacePath: workspacePath,
@@ -353,10 +371,12 @@ class BackupService {
 
   /// Restore from a .memex backup file.
   /// Overwrites workspace, DB, and settings.
-  /// Returns true on success.
+  /// Creates a `before_restore` safety snapshot by default before modifying
+  /// local state. Returns true on success.
   static Future<bool> restoreBackup(
     String backupFilePath, {
-    void Function(String status)? onProgress,
+    BackupProgressCallback? onProgress,
+    bool createSafetySnapshot = true,
   }) async {
     final currentUserId = await UserStorage.getUserId();
     if (currentUserId == null) throw Exception('No user logged in');
@@ -371,11 +391,11 @@ class BackupService {
     Directory? stagingRoot;
 
     try {
-      onProgress?.call('Inspecting backup...');
+      onProgress?.call(BackupProgressStage.inspectingBackup);
       final backupInfo = await inspectBackup(backupFilePath);
       final normalizedPath = backupInfo.path;
 
-      onProgress?.call('Preparing restore...');
+      onProgress?.call(BackupProgressStage.preparingRestore);
       stagingRoot = await _createRestoreStagingDirectory();
       final stagingWorkspacePath = path.join(stagingRoot.path, 'workspace');
       final stagingDbPath = path.join(stagingRoot.path, 'db');
@@ -392,10 +412,15 @@ class BackupService {
         '${stagedRestore.dbFileCount} DB files)',
       );
 
+      if (createSafetySnapshot) {
+        onProgress?.call(BackupProgressStage.creatingSafetySnapshot);
+        await BackupService.createSafetySnapshot(reason: 'before_restore');
+      }
+
       // Establish a real writer barrier before changing settings or the
       // FileSystemService root. Active handlers may resolve those singletons
       // dynamically while they finish.
-      onProgress?.call('Stopping background work...');
+      onProgress?.call(BackupProgressStage.stoppingBackgroundWork);
       if (shouldResumeBackgroundCoordinator) {
         await backgroundCoordinator.stop();
       }
@@ -404,8 +429,9 @@ class BackupService {
       }
 
       // 1. Restore settings FIRST to get the correct userId and data root.
-      onProgress?.call('Restoring settings...');
+      onProgress?.call(BackupProgressStage.restoringSettings);
       await _restoreSettings(stagedRestore.settings);
+      await UserStorage.initL10n();
       _logger.info('Restored ${stagedRestore.settings.length} settings');
 
       // Use the restored userId (from backup settings) for workspace and DB paths
@@ -419,7 +445,7 @@ class BackupService {
       final supportDir = await getApplicationSupportDirectory();
 
       // 2. Close current DB before replacing DB files.
-      onProgress?.call('Restoring database...');
+      onProgress?.call(BackupProgressStage.restoringDatabase);
       if (AppDatabase.isInitialized) {
         databaseClosedForRestore = true;
         backgroundDatabaseUserId = null;
@@ -427,7 +453,7 @@ class BackupService {
       }
 
       // 3. Apply staged workspace and DB files in a background isolate.
-      onProgress?.call('Restoring workspace...');
+      onProgress?.call(BackupProgressStage.restoringWorkspace);
       await Isolate.run(
         () => _applyStagedBackupRestore(
           stagingWorkspacePath: stagingWorkspacePath,
@@ -456,7 +482,7 @@ class BackupService {
       databaseClosedForRestore = false;
 
       // 4. Rebuild card cache
-      onProgress?.call('Rebuilding cache...');
+      onProgress?.call(BackupProgressStage.rebuildingCache);
       await fs.rebuildCardCache(restoredUserId);
       await _resumeBackgroundWork(
         taskExecutor: taskExecutor,
@@ -550,7 +576,7 @@ class BackupService {
   static Future<BackupSnapshot?> maybeCreateAutoBackup({
     String trigger = 'automatic',
     bool force = false,
-    void Function(String status)? onProgress,
+    BackupProgressCallback? onProgress,
   }) async {
     return _autoBackupLock.synchronized(() async {
       final userId = await UserStorage.getUserId();
@@ -593,7 +619,7 @@ class BackupService {
   /// Create a safety snapshot before destructive operations.
   static Future<BackupSnapshot> createSafetySnapshot({
     required String reason,
-    void Function(String status)? onProgress,
+    BackupProgressCallback? onProgress,
   }) {
     final sanitizedReason =
         reason.replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_').toLowerCase();
@@ -607,7 +633,7 @@ class BackupService {
   /// Create a backup in the configured automatic backup location.
   static Future<BackupSnapshot> createStoredBackup({
     String filePrefix = _autoBackupPrefix,
-    void Function(String status)? onProgress,
+    BackupProgressCallback? onProgress,
     bool pruneAutoBackups = true,
   }) async {
     final userId = await UserStorage.getUserId();
@@ -720,7 +746,8 @@ class BackupService {
   /// first because [restoreBackup] consumes local file paths.
   static Future<bool> restoreStoredBackup(
     BackupSnapshot snapshot, {
-    void Function(String status)? onProgress,
+    BackupProgressCallback? onProgress,
+    bool createSafetySnapshot = true,
   }) async {
     var sourcePath = snapshot.filePath;
     var deleteTempAfterRestore = false;
@@ -738,7 +765,11 @@ class BackupService {
     }
 
     try {
-      return await restoreBackup(sourcePath, onProgress: onProgress);
+      return await restoreBackup(
+        sourcePath,
+        onProgress: onProgress,
+        createSafetySnapshot: createSafetySnapshot,
+      );
     } finally {
       if (deleteTempAfterRestore) {
         final tempFile = File(sourcePath);
