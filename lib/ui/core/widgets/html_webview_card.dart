@@ -9,16 +9,34 @@ import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 
 /// Global height cache to avoid recalculating heights for the same HTML content
-/// Key is the hash of the HTML content, value is the calculated height
+/// Key includes HTML content, text scale factor bucket, and locale tag.
 class _HtmlHeightCache {
-  static final Map<int, double> _cache = {};
+  static final Map<(String, int, String), double> _cache = {};
   static const int _maxCacheSize = 200;
 
-  static double? get(String html) {
-    return _cache[html.hashCode];
+  static (String, int, String) _key(
+    String html,
+    double textScaleFactor,
+    String localeTag,
+  ) {
+    final scaleBucket = (textScaleFactor * 100).round();
+    return (html, scaleBucket, localeTag);
   }
 
-  static void set(String html, double height) {
+  static double? get(
+    String html, {
+    double textScaleFactor = 1.0,
+    String localeTag = 'en',
+  }) {
+    return _cache[_key(html, textScaleFactor, localeTag)];
+  }
+
+  static void set(
+    String html,
+    double height, {
+    double textScaleFactor = 1.0,
+    String localeTag = 'en',
+  }) {
     // Evict oldest entries if cache is too large
     if (_cache.length >= _maxCacheSize) {
       final keysToRemove =
@@ -27,7 +45,11 @@ class _HtmlHeightCache {
         _cache.remove(key);
       }
     }
-    _cache[html.hashCode] = height;
+    _cache[_key(html, textScaleFactor, localeTag)] = height;
+  }
+
+  static void clear() {
+    _cache.clear();
   }
 }
 
@@ -192,10 +214,19 @@ class HtmlWebViewCard extends StatefulWidget {
     required this.html,
     this.config = const HtmlWebViewConfig.timeline(),
     this.onContentTap,
+    this.lang,
+    this.title,
   });
 
   /// Callback for content taps (when not clicking interactive elements)
   final VoidCallback? onContentTap;
+
+  /// Optional BCP 47 language tag for `<html lang="...">`.
+  /// Defaults to `UserStorage.localeNotifier.value.toLanguageTag()`.
+  final String? lang;
+
+  /// Optional accessible document title for `<title>...</title>`.
+  final String? title;
 
   /// Wraps raw card HTML into the normalized timeline document used by the live
   /// WebView card. Shared by the live render path and the off-screen snapshot
@@ -205,18 +236,55 @@ class HtmlWebViewCard extends StatefulWidget {
   /// - [interactive] mirrors `onContentTap != null` and controls pointer-events.
   /// - [extraScript] is injected before `</body>`; the live card passes its
   ///   height/click-reporting script, the snapshot path passes nothing.
+  /// - [lang] sets the BCP 47 language tag on `<html>` (defaults to the active
+  ///   app locale from `UserStorage.localeNotifier`).
+  /// - [title] sets the document `<title>` (falls back to the first non-empty
+  ///   heading in [html], then to a localized card title).
   static String buildTimelineHtmlDocument(
     String html, {
     bool interactive = false,
     String extraScript = '',
+    String? lang,
     String? languageTag,
+    String? title,
   }) =>
       _HtmlWebViewCardState.buildTimelineHtmlDocument(
         html,
         interactive: interactive,
         extraScript: extraScript,
+        lang: lang,
         languageTag: languageTag,
+        title: title,
       );
+
+  @visibleForTesting
+  static double? debugGetCachedHeight(
+    String html, {
+    double textScaleFactor = 1.0,
+    String localeTag = 'en',
+  }) =>
+      _HtmlHeightCache.get(
+        html,
+        textScaleFactor: textScaleFactor,
+        localeTag: localeTag,
+      );
+
+  @visibleForTesting
+  static void debugSetCachedHeight(
+    String html,
+    double height, {
+    double textScaleFactor = 1.0,
+    String localeTag = 'en',
+  }) =>
+      _HtmlHeightCache.set(
+        html,
+        height,
+        textScaleFactor: textScaleFactor,
+        localeTag: localeTag,
+      );
+
+  @visibleForTesting
+  static void debugClearHeightCache() => _HtmlHeightCache.clear();
 
   @override
   State<HtmlWebViewCard> createState() => _HtmlWebViewCardState();
@@ -226,6 +294,9 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   final Logger _logger = getLogger('HtmlWebViewCard');
   WebViewController? _controller;
   double _height = 160;
+  double _textScaleFactor = 1.0;
+  String _localeTag = 'en';
+  bool _hasLoadedInitialHtml = false;
   // Layer 2: Flutter MethodChannel
   static const MethodChannel _channel =
       MethodChannel('com.memexlab.memex/webview');
@@ -438,8 +509,9 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
              }
           }, 200);
           
-          // Also listen to window load
+          // Also listen to window load and viewport resize (e.g., zoom/text scale)
           window.addEventListener('load', checkUpdate);
+          window.addEventListener('resize', checkUpdate);
         })();
       </script>
     ''';
@@ -453,7 +525,254 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
       html,
       interactive: widget.onContentTap != null,
       extraScript: script,
+      lang: widget.lang,
+      title: widget.title,
     );
+  }
+
+  static const String _defaultViewportContent =
+      'width=device-width, initial-scale=1.0, viewport-fit=cover';
+
+  static String _escapeHtml(String value) {
+    return value
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+  }
+
+  static String _decodeBasicHtmlEntities(String value) {
+    return value
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&apos;', "'")
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&amp;', '&');
+  }
+
+  static String _normalizeWhitespace(String value) {
+    return value.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  static String _resolveLanguageTag(String? lang) {
+    final trimmed = lang?.trim();
+    final raw = (trimmed != null && trimmed.isNotEmpty)
+        ? trimmed.replaceAll('_', '-')
+        : UserStorage.localeNotifier.value.toLanguageTag();
+    final normalized = raw.trim().replaceAll('_', '-');
+    if (normalized.isEmpty || normalized == 'und') {
+      return 'en';
+    }
+    return normalized;
+  }
+
+  static String _localizedFallbackTitle(String resolvedLang) {
+    final lower = resolvedLang.toLowerCase();
+    if (lower == 'pt' || lower.startsWith('pt-')) {
+      return 'Cartão da linha do tempo';
+    }
+    return 'Timeline card';
+  }
+
+  static String? _extractFirstHeadingText(String html) {
+    final headingRegex = RegExp(
+      r'<h[1-6]\b[^>]*>([\s\S]*?)</h[1-6]>',
+      caseSensitive: false,
+    );
+    for (final match in headingRegex.allMatches(html)) {
+      final inner = match.group(1) ?? '';
+      final stripped = inner.replaceAll(RegExp(r'<[^>]*>'), ' ');
+      final decoded = _decodeBasicHtmlEntities(stripped);
+      final normalized = _normalizeWhitespace(decoded);
+      if (normalized.isNotEmpty) {
+        return normalized;
+      }
+    }
+    return null;
+  }
+
+  static String _resolveTitle(
+    String html,
+    String? explicitTitle,
+    String resolvedLang,
+  ) {
+    if (explicitTitle != null) {
+      final normalized = _normalizeWhitespace(explicitTitle);
+      if (normalized.isNotEmpty) {
+        return normalized;
+      }
+    }
+    final heading = _extractFirstHeadingText(html);
+    if (heading != null && heading.isNotEmpty) {
+      return heading;
+    }
+    return _localizedFallbackTitle(resolvedLang);
+  }
+
+  static String _insertIntoHead(String html, String snippet) {
+    final closeHeadRegex = RegExp(r'</head>', caseSensitive: false);
+    if (closeHeadRegex.hasMatch(html)) {
+      return html.replaceFirstMapped(
+        closeHeadRegex,
+        (m) => '$snippet${m.group(0)}',
+      );
+    }
+    final openHeadRegex = RegExp(r'<head\b[^>]*>', caseSensitive: false);
+    if (openHeadRegex.hasMatch(html)) {
+      return html.replaceFirstMapped(
+        openHeadRegex,
+        (m) => '${m.group(0)}$snippet',
+      );
+    }
+    return html;
+  }
+
+  static (String, String) _normalizeFullDocumentHtmlRoot(
+    String html,
+    String? explicitLang,
+    String resolvedLang, {
+    required bool interactive,
+  }) {
+    final escapedResolvedLang = _escapeHtml(resolvedLang);
+    final interactiveAttr = interactive ? ' data-interactive="true"' : '';
+    final hasExplicitLang =
+        explicitLang != null && explicitLang.trim().isNotEmpty;
+    final htmlTagRegex = RegExp(r'<html\b([^>]*)>', caseSensitive: false);
+    final match = htmlTagRegex.firstMatch(html);
+    if (match == null) {
+      return (
+        '<!DOCTYPE html>\n<html lang="$escapedResolvedLang"$interactiveAttr>\n$html\n</html>',
+        resolvedLang,
+      );
+    }
+
+    final attrs = match.group(1) ?? '';
+    final langAttrRegex = RegExp(
+      r'''\blang\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))''',
+      caseSensitive: false,
+    );
+    final langMatch = langAttrRegex.firstMatch(attrs);
+
+    String effectiveLang = resolvedLang;
+    String updatedAttrs;
+    if (langMatch != null) {
+      final existingValue =
+          (langMatch.group(1) ?? langMatch.group(2) ?? langMatch.group(3) ?? '')
+              .trim();
+      final nextRawLang = (hasExplicitLang || existingValue.isEmpty)
+          ? resolvedLang
+          : existingValue.replaceAll('_', '-');
+      effectiveLang = nextRawLang;
+      updatedAttrs = attrs.replaceRange(
+        langMatch.start,
+        langMatch.end,
+        'lang="${_escapeHtml(nextRawLang)}"',
+      );
+    } else {
+      updatedAttrs = ' lang="$escapedResolvedLang"$attrs';
+    }
+
+    if (interactive &&
+        !RegExp(r'\bdata-interactive\s*=', caseSensitive: false)
+            .hasMatch(updatedAttrs)) {
+      updatedAttrs = '$updatedAttrs data-interactive="true"';
+    }
+
+    return (
+      html.replaceRange(match.start, match.end, '<html$updatedAttrs>'),
+      effectiveLang,
+    );
+  }
+
+  static String _normalizeFullDocumentTitle(
+    String html,
+    String? explicitTitle,
+    String escapedResolvedTitle,
+  ) {
+    final hasExplicitTitle =
+        explicitTitle != null && _normalizeWhitespace(explicitTitle).isNotEmpty;
+    final titleRegex = RegExp(
+      r'<title\b[^>]*>([\s\S]*?)</title>',
+      caseSensitive: false,
+    );
+    final match = titleRegex.firstMatch(html);
+    if (match != null) {
+      final existingContent = _normalizeWhitespace(match.group(1) ?? '');
+      if (hasExplicitTitle || existingContent.isEmpty) {
+        return html.replaceRange(
+          match.start,
+          match.end,
+          '<title>$escapedResolvedTitle</title>',
+        );
+      }
+      return html;
+    }
+    return _insertIntoHead(html, '<title>$escapedResolvedTitle</title>');
+  }
+
+  static String _sanitizeViewportContent(String content) {
+    final directives = content
+        .split(',')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .where((part) {
+          final key = part.split('=').first.trim().toLowerCase();
+          return key != 'user-scalable' && key != 'maximum-scale';
+        })
+        .toList();
+    if (directives.isEmpty) {
+      return _defaultViewportContent;
+    }
+    return directives.join(', ');
+  }
+
+  static String _normalizeFullDocumentViewport(String html) {
+    final metaTagRegex = RegExp(r'<meta\b[^>]*>', caseSensitive: false);
+    final viewportNameRegex = RegExp(
+      r'''\bname\s*=\s*(?:"viewport"|'viewport'|viewport(?:\s|>|/))''',
+      caseSensitive: false,
+    );
+    final contentAttrRegex = RegExp(
+      r'''\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))''',
+      caseSensitive: false,
+    );
+
+    bool foundViewport = false;
+    final updated = html.replaceAllMapped(metaTagRegex, (match) {
+      final tag = match.group(0)!;
+      if (!viewportNameRegex.hasMatch(tag)) {
+        return tag;
+      }
+      foundViewport = true;
+      final contentMatch = contentAttrRegex.firstMatch(tag);
+      if (contentMatch == null) {
+        return tag.replaceFirst(
+          RegExp(r'\s*/?>$'),
+          ' content="$_defaultViewportContent">',
+        );
+      }
+      final existingContent = contentMatch.group(1) ??
+          contentMatch.group(2) ??
+          contentMatch.group(3) ??
+          '';
+      final sanitized = _sanitizeViewportContent(existingContent);
+      return tag.replaceRange(
+        contentMatch.start,
+        contentMatch.end,
+        'content="$sanitized"',
+      );
+    });
+
+    if (!foundViewport) {
+      return _insertIntoHead(
+        updated,
+        '<meta name="viewport" content="$_defaultViewportContent">',
+      );
+    }
+    return updated;
   }
 
   /// Wraps raw card HTML into the normalized timeline document used by the live
@@ -465,48 +784,28 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   /// - [extraScript] is injected before `</body>`; the live card passes its
   ///   height/click-reporting script, while the snapshot path passes nothing
   ///   (those channels do not exist off-screen and have no visual effect).
-  static String _escapeHtmlAttribute(String value) {
-    return value
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#39;');
-  }
-
-  static String _ensureHtmlRootAttributes(
-    String html, {
-    required String lang,
-    required bool interactive,
-  }) {
-    final htmlTagPattern = RegExp(r'<html\b([^>]*)>', caseSensitive: false);
-    return html.replaceFirstMapped(htmlTagPattern, (match) {
-      var attrs = match.group(1) ?? '';
-      if (!RegExp(r'\blang\s*=', caseSensitive: false).hasMatch(attrs)) {
-        attrs = '$attrs lang="$lang"';
-      }
-      if (interactive &&
-          !RegExp(r'\bdata-interactive\s*=', caseSensitive: false)
-              .hasMatch(attrs)) {
-        attrs = '$attrs data-interactive="true"';
-      }
-      return '<html$attrs>';
-    });
-  }
-
+  /// - [lang] (or its alias [languageTag]) sets the BCP 47 language tag on
+  ///   `<html>` (defaults to the active app locale from
+  ///   `UserStorage.localeNotifier`).
+  /// - [title] sets the document `<title>` (falls back to the first non-empty
+  ///   heading in [html], then to a localized card title).
   static String buildTimelineHtmlDocument(
     String html, {
     bool interactive = false,
     String extraScript = '',
+    String? lang,
     String? languageTag,
+    String? title,
   }) {
     html = _removeBorderRadius(html);
     final String pointer = interactive ? 'auto' : 'none !important';
-    final rawLang =
-        (languageTag ?? UserStorage.localeNotifier.value.toLanguageTag())
-            .trim();
-    final safeLang = _escapeHtmlAttribute(rawLang.isNotEmpty ? rawLang : 'en');
-    final interactiveAttr = interactive ? ' data-interactive="true"' : '';
+    final String? explicitLang =
+        (lang != null && lang.trim().isNotEmpty) ? lang : languageTag;
+    final String resolvedLang = _resolveLanguageTag(explicitLang);
+    final String escapedLang = _escapeHtml(resolvedLang);
+    final String interactiveAttr = interactive ? ' data-interactive="true"' : '';
+    final String resolvedTitle = _resolveTitle(html, title, resolvedLang);
+    final String escapedTitle = _escapeHtml(resolvedTitle);
 
     // CSS to disable pointer events and ensure proper sizing
     // Add cross-platform normalization for iOS and Android WebView rendering
@@ -595,41 +894,51 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
     ''';
 
     // Normalize HTML structure
-    if (html.contains('</head>')) {
-      html = _ensureHtmlRootAttributes(
+    final closeHeadRegex = RegExp(r'</head>', caseSensitive: false);
+    final openHeadRegex = RegExp(r'<head\b[^>]*>', caseSensitive: false);
+    final closeBodyRegex = RegExp(r'</body>', caseSensitive: false);
+
+    if (closeHeadRegex.hasMatch(html) || openHeadRegex.hasMatch(html)) {
+      final (normalizedLangHtml, effectiveLang) =
+          _normalizeFullDocumentHtmlRoot(
         html,
-        lang: safeLang,
+        explicitLang,
+        resolvedLang,
         interactive: interactive,
       );
-      // Insert style before </head> and script before </body>
-      html = html.replaceAll('</head>', '$pointerEventsStyle</head>');
-      if (html.contains('</body>')) {
-        html = html.replaceAll('</body>', '$extraScript</body>');
+      html = normalizedLangHtml;
+      final String fullDocEscapedTitle =
+          _escapeHtml(_resolveTitle(html, title, effectiveLang));
+      html = _normalizeFullDocumentTitle(html, title, fullDocEscapedTitle);
+      html = _normalizeFullDocumentViewport(html);
+      if (closeHeadRegex.hasMatch(html)) {
+        html = html.replaceFirstMapped(
+          closeHeadRegex,
+          (m) => '$pointerEventsStyle${m.group(0)}',
+        );
       } else {
-        html = '$html$extraScript';
+        html = html.replaceFirstMapped(
+          openHeadRegex,
+          (m) => '${m.group(0)}$pointerEventsStyle',
+        );
       }
-    } else if (html.contains('<head>')) {
-      html = _ensureHtmlRootAttributes(
-        html,
-        lang: safeLang,
-        interactive: interactive,
-      );
-      // Insert style after <head> and script before </body>
-      html = html.replaceAll('<head>', '<head>$pointerEventsStyle');
-      if (html.contains('</body>')) {
-        html = html.replaceAll('</body>', '$extraScript</body>');
+      if (closeBodyRegex.hasMatch(html)) {
+        html = html.replaceFirstMapped(
+          closeBodyRegex,
+          (m) => '$extraScript${m.group(0)}',
+        );
       } else {
         html = '$html$extraScript';
       }
     } else {
-      // Wrap in full HTML structure with enhanced viewport for cross-platform consistency
+      // Wrap in full HTML structure with zoom-safe viewport and accessibility metadata
       html = '''
       <!DOCTYPE html>
-      <html lang="$safeLang"$interactiveAttr>
+      <html lang="$escapedLang"$interactiveAttr>
       <head>
         <meta charset="UTF-8">
-        <title>Segunda Mente</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+        <title>$escapedTitle</title>
+        <meta name="viewport" content="$_defaultViewportContent">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="default">
         $pointerEventsStyle
@@ -645,11 +954,44 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
     return html;
   }
 
+  void _reloadHtmlContent() {
+    final cachedHeight = _HtmlHeightCache.get(
+      widget.html,
+      textScaleFactor: _textScaleFactor,
+      localeTag: _localeTag,
+    );
+    if (mounted) {
+      setState(() {
+        _height = cachedHeight ?? widget.config.initialHeight;
+      });
+    } else {
+      _height = cachedHeight ?? widget.config.initialHeight;
+    }
+    _controller?.loadHtmlString(
+      _wrapHtmlWithScript(widget.html),
+      baseUrl: widget.config.baseUrl,
+    );
+  }
+
+  void _onLocaleChanged() {
+    if (!mounted) return;
+    final nextLocaleTag = _resolveLanguageTag(widget.lang);
+    if (nextLocaleTag == _localeTag) return;
+    _localeTag = nextLocaleTag;
+    _reloadHtmlContent();
+  }
+
   @override
   void initState() {
     super.initState();
+    _localeTag = _resolveLanguageTag(widget.lang);
+    UserStorage.localeNotifier.addListener(_onLocaleChanged);
     // Try to use cached height first for instant display
-    final cachedHeight = _HtmlHeightCache.get(widget.html);
+    final cachedHeight = _HtmlHeightCache.get(
+      widget.html,
+      textScaleFactor: _textScaleFactor,
+      localeTag: _localeTag,
+    );
     _height = cachedHeight ?? widget.config.initialHeight;
 
     if (!kIsWeb) {
@@ -704,13 +1046,22 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
                 ? widget.config.maxHeight
                 : newHeight;
 
-            final cachedHeight = _HtmlHeightCache.get(widget.html);
+            final cachedHeight = _HtmlHeightCache.get(
+              widget.html,
+              textScaleFactor: _textScaleFactor,
+              localeTag: _localeTag,
+            );
 
             // Only update if changed significantly
             if (cachedHeight == null ||
                 (heightToSet - cachedHeight).abs() > 2) {
               // Cache the height for future use
-              _HtmlHeightCache.set(widget.html, heightToSet);
+              _HtmlHeightCache.set(
+                widget.html,
+                heightToSet,
+                textScaleFactor: _textScaleFactor,
+                localeTag: _localeTag,
+              );
               setState(() {
                 _height = heightToSet;
               });
@@ -730,28 +1081,53 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
         _controller!.setUserAgent(
             'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
       }
+    }
+  }
 
-      _controller!.loadHtmlString(
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextTextScaleFactor = MediaQuery.textScalerOf(context).scale(1.0);
+    final scaleChanged =
+        (nextTextScaleFactor - _textScaleFactor).abs() > 0.01;
+    _textScaleFactor = nextTextScaleFactor;
+    _localeTag = _resolveLanguageTag(widget.lang);
+
+    if (!_hasLoadedInitialHtml) {
+      _hasLoadedInitialHtml = true;
+      final cachedHeight = _HtmlHeightCache.get(
+        widget.html,
+        textScaleFactor: _textScaleFactor,
+        localeTag: _localeTag,
+      );
+      _height = cachedHeight ?? widget.config.initialHeight;
+      _controller?.loadHtmlString(
         _wrapHtmlWithScript(widget.html),
         baseUrl: widget.config.baseUrl,
       );
+    } else if (scaleChanged) {
+      _reloadHtmlContent();
     }
   }
 
   @override
   void didUpdateWidget(covariant HtmlWebViewCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.html != widget.html) {
-      final cachedHeight = _HtmlHeightCache.get(widget.html);
-      // Reset height when HTML changes
-      setState(() {
-        _height = cachedHeight ?? widget.config.initialHeight;
-      });
-      _controller!.loadHtmlString(
-        _wrapHtmlWithScript(widget.html),
-        baseUrl: widget.config.baseUrl,
-      );
+    final nextLocaleTag = _resolveLanguageTag(widget.lang);
+    final htmlChanged = oldWidget.html != widget.html;
+    final titleChanged = oldWidget.title != widget.title;
+    final langChanged =
+        oldWidget.lang != widget.lang || nextLocaleTag != _localeTag;
+    if (htmlChanged || titleChanged || langChanged) {
+      _localeTag = nextLocaleTag;
+      _reloadHtmlContent();
     }
+  }
+
+  @override
+  void dispose() {
+    UserStorage.localeNotifier.removeListener(_onLocaleChanged);
+    super.dispose();
   }
 
   @override

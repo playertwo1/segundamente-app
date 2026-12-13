@@ -1194,6 +1194,7 @@ class _TimelineEntryItemState extends State<TimelineEntryItem> {
                   html: card.html!,
                   config: const HtmlWebViewConfig.timeline(),
                   onContentTap: onTap,
+                  title: card.title,
                 ),
               )
             else if (displayConfigs.isNotEmpty)
@@ -1213,6 +1214,7 @@ class _TimelineEntryItemState extends State<TimelineEntryItem> {
                           html: html,
                           config: const HtmlWebViewConfig.timeline(),
                           onContentTap: onTap,
+                          title: card.title,
                         ),
                       ),
                     );
