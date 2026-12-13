@@ -50,6 +50,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters.clear()
             abiFilters += "arm64-v8a"
@@ -140,6 +141,8 @@ dependencies {
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
 
 // O sherpa_onnx traz libonnxruntime.so 1.24.3 (símbolos versionados); o plugin pede 1.28.0 e não carrega com ela.
