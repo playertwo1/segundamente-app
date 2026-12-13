@@ -388,6 +388,9 @@ class AppLocalizationsExtPt extends AppLocalizationsPt
       'Você já pode fechar este navegador e voltar à Segunda Mente.';
 
   @override
+  String get oauthReturnToApp => 'Voltar à Segunda Mente';
+
+  @override
   String get sharePreviewTitle => 'Prévia de compartilhamento';
 
   @override
