@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -186,5 +187,98 @@ void main() {
     expect(File('${dir.path}/turbo-encoder.onnx').existsSync(), isFalse);
     expect(File('$archivePath.tar').existsSync(), isFalse);
     expect(dir.listSync().where((f) => f.path.endsWith('.part')), isEmpty);
+  });
+
+  test('cancelling downloadModel aborts HTTP transfer quickly and deletes model.tar.bz2',
+      () async {
+    final dir = Directory.systemTemp.createTempSync('whisper_cancel');
+    final original = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _FakePathProvider(dir.path);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final savedUrl = WhisperService.downloadUrl;
+    final holdConnection = Completer<void>();
+
+    addTearDown(() async {
+      if (!holdConnection.isCompleted) holdConnection.complete();
+      WhisperService.downloadUrl = savedUrl;
+      PathProviderPlatform.instance = original;
+      await server.close(force: true);
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+
+    server.listen((request) async {
+      request.response.bufferOutput = false;
+      request.response.contentLength = 1024 * 1024;
+      request.response.add(Uint8List.fromList(List<int>.filled(16384, 42)));
+      await request.response.flush();
+      await holdConnection.future;
+      try {
+        await request.response.close();
+      } catch (_) {}
+    });
+
+    WhisperService.downloadUrl = 'http://127.0.0.1:${server.port}/slow-model';
+    final cancelToken = WhisperDownloadCancelToken();
+    final firstChunkReceived = Completer<void>();
+
+    final downloadFuture = WhisperService.instance.downloadModel(
+      onProgress: (p) {
+        if (p > 0 && !firstChunkReceived.isCompleted) {
+          firstChunkReceived.complete();
+        }
+      },
+      cancelToken: cancelToken,
+    );
+
+    await firstChunkReceived.future;
+    final sw = Stopwatch()..start();
+    cancelToken.cancel();
+
+    await expectLater(
+      downloadFuture,
+      throwsA(isA<WhisperDownloadCancelledException>()),
+    );
+    sw.stop();
+
+    expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
+    expect(
+      File(p.join(dir.path, 'sherpa-onnx-whisper-turbo', 'model.tar.bz2'))
+          .existsSync(),
+      isFalse,
+    );
+    expect(await WhisperService.instance.isModelDownloaded(), isFalse);
+  });
+
+  test('HTTP failure during downloadModel leaves no partial model.tar.bz2',
+      () async {
+    final dir = Directory.systemTemp.createTempSync('whisper_http_err');
+    final original = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _FakePathProvider(dir.path);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final savedUrl = WhisperService.downloadUrl;
+
+    addTearDown(() async {
+      WhisperService.downloadUrl = savedUrl;
+      PathProviderPlatform.instance = original;
+      await server.close(force: true);
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+
+    server.listen((request) {
+      request.response
+        ..statusCode = HttpStatus.internalServerError
+        ..close();
+    });
+
+    WhisperService.downloadUrl = 'http://127.0.0.1:${server.port}/fail';
+    await expectLater(
+      WhisperService.instance.downloadModel(onProgress: (_) {}),
+      throwsA(isA<HttpException>()),
+    );
+    expect(
+      File(p.join(dir.path, 'sherpa-onnx-whisper-turbo', 'model.tar.bz2'))
+          .existsSync(),
+      isFalse,
+    );
   });
 }

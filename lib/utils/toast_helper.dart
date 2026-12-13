@@ -5,10 +5,16 @@ import 'package:memex/utils/user_storage.dart';
 /// Helper class for showing toast notifications
 class ToastHelper {
   /// Show error toast from exception
-  static void showError(BuildContext? context, dynamic error) {
+  static void showError(
+    BuildContext? context,
+    dynamic error, {
+    SnackBarAction? action,
+  }) {
     if (context == null) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(_buildErrorSnackBar(error));
+    ScaffoldMessenger.of(context).showSnackBar(
+      _buildErrorSnackBar(error, action: action),
+    );
   }
 
   /// Show success toast
@@ -71,7 +77,7 @@ class ToastHelper {
     );
   }
 
-  static SnackBar _buildErrorSnackBar(dynamic error) {
+  static SnackBar _buildErrorSnackBar(dynamic error, {SnackBarAction? action}) {
     return SnackBar(
       content: Row(
         children: [
@@ -85,7 +91,8 @@ class ToastHelper {
           ),
         ],
       ),
-      duration: const Duration(seconds: 3),
+      action: action,
+      duration: Duration(seconds: action != null ? 5 : 3),
       backgroundColor: const Color(0xFF334155), // dark blue-grey background
       behavior: SnackBarBehavior.floating,
       margin: const EdgeInsets.only(

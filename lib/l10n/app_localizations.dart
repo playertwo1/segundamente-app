@@ -4647,6 +4647,48 @@ abstract class AppLocalizations {
   /// **'Connecting...'**
   String get speechModelConnecting;
 
+  /// No description provided for @speechModelExtracting.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracting model...'**
+  String get speechModelExtracting;
+
+  /// No description provided for @speechModelDownloadProgressMb.
+  ///
+  /// In en, this message translates to:
+  /// **'{downloadedMB} / {totalMB} MB'**
+  String speechModelDownloadProgressMb(Object downloadedMB, Object totalMB);
+
+  /// No description provided for @speechModelDownloadErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get speechModelDownloadErrorTitle;
+
+  /// No description provided for @speechModelDownloadNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not download the speech model. Check your internet connection and try again, or switch to cloud transcription in Settings.'**
+  String get speechModelDownloadNetworkError;
+
+  /// No description provided for @speechModelDownloadCorruptError.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded speech model file was incomplete or corrupted. Try downloading again, or switch to cloud transcription in Settings.'**
+  String get speechModelDownloadCorruptError;
+
+  /// No description provided for @speechModelDownloadGenericError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not prepare the speech model right now. Try again or switch to cloud transcription in Settings.'**
+  String get speechModelDownloadGenericError;
+
+  /// No description provided for @voiceRecordingStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start voice recording. Please try again.'**
+  String get voiceRecordingStartFailed;
+
   /// No description provided for @speechModelMissingHint.
   ///
   /// In en, this message translates to:

@@ -1,14 +1,76 @@
-import 'dart:io' show File, Directory, HttpException;
+import 'dart:async';
+import 'dart:io' show File, Directory, HttpClient, HttpException, IOSink;
 import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/audio_converter.dart';
 import 'package:memex/data/services/transcription_isolate.dart';
 import 'package:archive/archive_io.dart';
+
+/// Thrown when an active Whisper model download is cancelled by the user.
+class WhisperDownloadCancelledException implements Exception {
+  const WhisperDownloadCancelledException();
+
+  @override
+  String toString() => 'WhisperDownloadCancelledException: Download cancelled';
+}
+
+/// Cancellation handle for [WhisperService.downloadModel].
+///
+/// Calling [cancel] immediately closes the active [http.Client] and aborts
+/// any in-flight stream listener so the HTTP transfer stops without waiting
+/// for network timeouts.
+class WhisperDownloadCancelToken {
+  bool _isCancelled = false;
+  http.Client? _activeClient;
+  final List<VoidCallback> _listeners = [];
+
+  bool get isCancelled => _isCancelled;
+
+  void attachClient(http.Client client) {
+    if (_isCancelled) {
+      client.close();
+      return;
+    }
+    _activeClient = client;
+  }
+
+  void detachClient(http.Client client) {
+    if (identical(_activeClient, client)) {
+      _activeClient = null;
+    }
+  }
+
+  void addListener(VoidCallback listener) {
+    if (_isCancelled) {
+      listener();
+      return;
+    }
+    _listeners.add(listener);
+  }
+
+  void removeListener(VoidCallback listener) {
+    _listeners.remove(listener);
+  }
+
+  void cancel() {
+    if (_isCancelled) return;
+    _isCancelled = true;
+    final client = _activeClient;
+    _activeClient = null;
+    client?.close();
+    final listeners = List<VoidCallback>.from(_listeners);
+    _listeners.clear();
+    for (final listener in listeners) {
+      listener();
+    }
+  }
+}
 
 /// On-device Portuguese speech-to-text using sherpa-onnx and Whisper turbo.
 ///
@@ -70,38 +132,65 @@ class WhisperService {
 
   /// Download model files with progress callback.
   /// [onProgress] receives values from 0.0 to 1.0.
+  /// If [cancelToken] is cancelled, aborts the HTTP transfer, removes any
+  /// partial archive on disk, and throws [WhisperDownloadCancelledException].
   Future<void> downloadModel({
     required ValueChanged<double> onProgress,
+    WhisperDownloadCancelToken? cancelToken,
   }) async {
+    if (cancelToken?.isCancelled ?? false) {
+      throw const WhisperDownloadCancelledException();
+    }
+
     final dir = await _modelDir();
     await Directory(dir).create(recursive: true);
 
     // Download tar.bz2 archive from GitHub
     _logger.info('Downloading Whisper model from $downloadUrl');
     final tmpFile = File('$dir/model.tar.bz2');
-    await _downloadFile(
-      downloadUrl,
-      tmpFile.path,
-      onProgress: (p) => onProgress(p * 0.9),
-    );
+    try {
+      await _downloadFile(
+        downloadUrl,
+        tmpFile.path,
+        onProgress: (p) => onProgress(p * 0.9),
+        cancelToken: cancelToken,
+      );
 
-    // Extract on disk in a background isolate to limit memory use.
-    _logger.info('Extracting model archive...');
-    onProgress(0.9);
-    await _extractInBackground(tmpFile.path, dir);
-    if (tmpFile.existsSync()) await tmpFile.delete();
-    if (!await isModelDownloaded()) {
-      throw const FormatException('Whisper model archive is incomplete');
+      if (cancelToken?.isCancelled ?? false) {
+        throw const WhisperDownloadCancelledException();
+      }
+
+      // Extract on disk in a background isolate to limit memory use.
+      _logger.info('Extracting model archive...');
+      onProgress(0.9);
+      await _extractInBackground(tmpFile.path, dir);
+      if (tmpFile.existsSync()) await tmpFile.delete();
+
+      if (cancelToken?.isCancelled ?? false) {
+        throw const WhisperDownloadCancelledException();
+      }
+
+      if (!await isModelDownloaded()) {
+        throw const FormatException('Whisper model archive is incomplete');
+      }
+
+      final support = (await getApplicationSupportDirectory()).path;
+      for (final name in _legacyModelDirNames) {
+        final legacy = Directory('$support/$name');
+        if (legacy.existsSync()) await legacy.delete(recursive: true);
+      }
+      onProgress(1.0);
+
+      _logger.info('Whisper model downloaded to $dir');
+    } finally {
+      if (tmpFile.existsSync()) {
+        try {
+          await tmpFile.delete();
+        } catch (e) {
+          _logger.warning('Failed to clean up temporary model archive: $e');
+        }
+      }
     }
-
-    final support = (await getApplicationSupportDirectory()).path;
-    for (final name in _legacyModelDirNames) {
-      final legacy = Directory('$support/$name');
-      if (legacy.existsSync()) await legacy.delete(recursive: true);
-    }
-    onProgress(1.0);
-
-    _logger.info('Whisper model downloaded to $dir');
   }
 
   /// Static so the isolate closure captures only the two paths: built inside
@@ -152,24 +241,100 @@ class WhisperService {
     String url,
     String savePath, {
     required ValueChanged<double> onProgress,
+    WhisperDownloadCancelToken? cancelToken,
   }) async {
-    final request = http.Request('GET', Uri.parse(url));
-    final response = await http.Client().send(request);
-    if (response.statusCode != 200) {
-      throw HttpException('HTTP ${response.statusCode}', uri: request.url);
+    if (cancelToken?.isCancelled ?? false) {
+      throw const WhisperDownloadCancelledException();
     }
-    final totalBytes = response.contentLength ?? 0;
-    int receivedBytes = 0;
-    final sink = File(savePath).openWrite();
 
-    await for (final chunk in response.stream) {
-      sink.add(chunk);
-      receivedBytes += chunk.length;
-      if (totalBytes > 0) {
-        onProgress(receivedBytes / totalBytes);
+    final rawHttpClient = HttpClient();
+    final client = IOClient(rawHttpClient);
+    cancelToken?.attachClient(client);
+    IOSink? sink;
+    StreamSubscription<List<int>>? subscription;
+    final file = File(savePath);
+    final streamCompleter = Completer<void>();
+
+    void abortTransfer() {
+      rawHttpClient.close(force: true);
+      unawaited(subscription?.cancel());
+      if (!streamCompleter.isCompleted) {
+        streamCompleter.completeError(const WhisperDownloadCancelledException());
       }
     }
-    await sink.close();
+
+    cancelToken?.addListener(abortTransfer);
+
+    try {
+      final request = http.Request('GET', Uri.parse(url));
+      final response = await client.send(request);
+      if (cancelToken?.isCancelled ?? false) {
+        throw const WhisperDownloadCancelledException();
+      }
+      if (response.statusCode != 200) {
+        throw HttpException('HTTP ${response.statusCode}', uri: request.url);
+      }
+
+      final totalBytes = response.contentLength ?? 0;
+      int receivedBytes = 0;
+      sink = file.openWrite();
+
+      subscription = response.stream.listen(
+        (chunk) {
+          if (cancelToken?.isCancelled ?? false) {
+            abortTransfer();
+            return;
+          }
+          sink?.add(chunk);
+          receivedBytes += chunk.length;
+          if (totalBytes > 0) {
+            onProgress((receivedBytes / totalBytes).clamp(0.0, 1.0));
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!streamCompleter.isCompleted) {
+            streamCompleter.completeError(error, stackTrace);
+          }
+        },
+        onDone: () {
+          if (!streamCompleter.isCompleted) {
+            streamCompleter.complete();
+          }
+        },
+        cancelOnError: true,
+      );
+
+      await streamCompleter.future;
+
+      if (cancelToken?.isCancelled ?? false) {
+        throw const WhisperDownloadCancelledException();
+      }
+      await sink.flush();
+      await sink.close();
+      sink = null;
+    } catch (_) {
+      unawaited(subscription?.cancel());
+      if (sink != null) {
+        try {
+          await sink.close();
+        } catch (_) {}
+        sink = null;
+      }
+      if (file.existsSync()) {
+        try {
+          await file.delete();
+        } catch (_) {}
+      }
+      if (cancelToken?.isCancelled ?? false) {
+        throw const WhisperDownloadCancelledException();
+      }
+      rethrow;
+    } finally {
+      cancelToken?.removeListener(abortTransfer);
+      cancelToken?.detachClient(client);
+      client.close();
+      rawHttpClient.close(force: true);
+    }
   }
 
   /// Max audio duration in seconds for transcription.
