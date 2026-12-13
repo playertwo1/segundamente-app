@@ -58,7 +58,7 @@ class DebugSettingsPage extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             child: Text(UserStorage.l10n.delete),
           ),
         ],
@@ -98,7 +98,7 @@ class DebugSettingsPage extends StatelessWidget {
         title: Text(UserStorage.l10n.debugging),
         backgroundColor: AppColors.background,
         surfaceTintColor: AppColors.background,
-        foregroundColor: Colors.black,
+        foregroundColor: AppColors.textPrimary,
         elevation: 0.5,
       ),
       backgroundColor: AppColors.background,

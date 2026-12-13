@@ -163,13 +163,13 @@ class _SystemAuthorizationPageState extends State<SystemAuthorizationPage> {
     String statusText;
 
     if (status == null) {
-      statusColor = Colors.grey;
+      statusColor = AppColors.textSecondary;
       statusText = UserStorage.l10n.getting;
     } else if (status.isGranted || status.isLimited) {
-      statusColor = Colors.green;
+      statusColor = AppColors.success;
       statusText = UserStorage.l10n.authorized;
     } else {
-      statusColor = Colors.orange;
+      statusColor = AppColors.warning;
       statusText = UserStorage.l10n.unauthorized;
     }
 
@@ -186,7 +186,7 @@ class _SystemAuthorizationPageState extends State<SystemAuthorizationPage> {
                 width: 10,
                 height: 10,
                 decoration: const BoxDecoration(
-                  color: Colors.red,
+                  color: AppColors.danger,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -201,7 +201,7 @@ class _SystemAuthorizationPageState extends State<SystemAuthorizationPage> {
         children: [
           Text(statusText, style: TextStyle(color: statusColor, fontSize: 14)),
           const SizedBox(width: 8),
-          const Icon(Icons.chevron_right, color: Colors.grey),
+          const Icon(Icons.chevron_right, color: AppColors.textSecondary),
         ],
       ),
       onTap: () {
@@ -231,7 +231,7 @@ class _SystemAuthorizationPageState extends State<SystemAuthorizationPage> {
         title: Text(UserStorage.l10n.systemAuthorization),
         backgroundColor: AppColors.background,
         surfaceTintColor: AppColors.background,
-        foregroundColor: Colors.black,
+        foregroundColor: AppColors.textPrimary,
         elevation: 0.5,
       ),
       backgroundColor: AppColors.background,

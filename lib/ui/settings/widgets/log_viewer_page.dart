@@ -219,7 +219,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                   hintText: 'Search logs...',
                   border: InputBorder.none,
                 ),
-                style: const TextStyle(color: Colors.black),
+                style: const TextStyle(color: AppColors.textPrimary),
               )
             : Text(UserStorage.l10n.logViewer),
         actions: [
@@ -314,9 +314,9 @@ class _LogViewerPageState extends State<LogViewerPage> {
   }
 
   Color _getLineColor(String line) {
-    if (line.contains('SEVERE')) return Colors.red;
-    if (line.contains('WARNING')) return Colors.orange;
-    return const Color(0xFF333333);
+    if (line.contains('SEVERE')) return AppColors.danger;
+    if (line.contains('WARNING')) return AppColors.warning;
+    return AppColors.textPrimary;
   }
 
   Widget _buildLogFileSelector() {
@@ -327,8 +327,9 @@ class _LogViewerPageState extends State<LogViewerPage> {
     return DropdownButton<File>(
       value: _selectedFile,
       underline: const SizedBox(),
-      style: const TextStyle(color: Colors.black, fontSize: 14),
-      dropdownColor: Colors.white,
+      style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+      dropdownColor: AppColors.surface,
+      iconEnabledColor: AppColors.textSecondary,
       items: _logFiles.map((file) {
         final name = file.path.split('/').last;
         return DropdownMenuItem(

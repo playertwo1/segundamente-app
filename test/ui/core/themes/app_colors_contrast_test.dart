@@ -41,4 +41,99 @@ void main() {
   test('the divider is not used as a readable text color', () {
     expect(_ratio(AppColors.divider, AppColors.background), lessThan(3));
   });
+
+  const minAaNormalText = 4.5;
+
+  group('AppColors WCAG 2.1 AA contrast ratios', () {
+    test('textTertiary is lifted to #8E8A84 and meets AA on dark surfaces', () {
+      expect(AppColors.textTertiary, const Color(0xFF8E8A84));
+
+      final surfaces = <String, Color>{
+        'background': AppColors.background,
+        'surface': AppColors.surface,
+        'iconBgLight': AppColors.iconBgLight,
+        'chatBubblePersona': AppColors.chatBubblePersona,
+        'successSurface': AppColors.successSurface,
+        'warningSurface': AppColors.warningSurface,
+        'dangerSurface': AppColors.dangerSurface,
+      };
+
+      for (final entry in surfaces.entries) {
+        final ratio = _ratio(AppColors.textTertiary, entry.value);
+        expect(
+          ratio,
+          greaterThanOrEqualTo(minAaNormalText),
+          reason:
+              'textTertiary on ${entry.key} measured ${ratio.toStringAsFixed(2)}:1',
+        );
+      }
+    });
+
+    test('textPrimary and textSecondary meet AA on all dark and semantic surfaces',
+        () {
+      final foregrounds = <String, Color>{
+        'textPrimary': AppColors.textPrimary,
+        'textSecondary': AppColors.textSecondary,
+      };
+      final backgrounds = <String, Color>{
+        'background': AppColors.background,
+        'cardBackground': AppColors.cardBackground,
+        'surface': AppColors.surface,
+        'iconBgLight': AppColors.iconBgLight,
+        'chatBubblePersona': AppColors.chatBubblePersona,
+        'successSurface': AppColors.successSurface,
+        'warningSurface': AppColors.warningSurface,
+        'dangerSurface': AppColors.dangerSurface,
+      };
+
+      for (final fg in foregrounds.entries) {
+        for (final bg in backgrounds.entries) {
+          final ratio = _ratio(fg.value, bg.value);
+          expect(
+            ratio,
+            greaterThanOrEqualTo(minAaNormalText),
+            reason:
+                '${fg.key} on ${bg.key} measured ${ratio.toStringAsFixed(2)}:1',
+          );
+        }
+      }
+    });
+
+    test('brand and semantic foregrounds meet AA on dark and tinted surfaces',
+        () {
+      final pairs = <(String, Color, Color)>[
+        ('onPrimary on primary', AppColors.onPrimary, AppColors.primary),
+        ('primary on background', AppColors.primary, AppColors.background),
+        ('primary on surface', AppColors.primary, AppColors.surface),
+        ('primary on iconBgLight', AppColors.primary, AppColors.iconBgLight),
+        ('success on background', AppColors.success, AppColors.background),
+        ('success on surface', AppColors.success, AppColors.surface),
+        (
+          'success on successSurface',
+          AppColors.success,
+          AppColors.successSurface,
+        ),
+        ('warning on background', AppColors.warning, AppColors.background),
+        ('warning on surface', AppColors.warning, AppColors.surface),
+        (
+          'warning on warningSurface',
+          AppColors.warning,
+          AppColors.warningSurface,
+        ),
+        ('danger on background', AppColors.danger, AppColors.background),
+        ('danger on surface', AppColors.danger, AppColors.surface),
+        ('danger on dangerSurface', AppColors.danger, AppColors.dangerSurface),
+        ('onPrimary on danger', AppColors.onPrimary, AppColors.danger),
+      ];
+
+      for (final (label, fg, bg) in pairs) {
+        final ratio = _ratio(fg, bg);
+        expect(
+          ratio,
+          greaterThanOrEqualTo(minAaNormalText),
+          reason: '$label measured ${ratio.toStringAsFixed(2)}:1',
+        );
+      }
+    });
+  });
 }

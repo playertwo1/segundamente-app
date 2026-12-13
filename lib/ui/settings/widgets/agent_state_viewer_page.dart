@@ -162,7 +162,7 @@ class _AgentStateViewerPageState extends State<AgentStateViewerPage> {
         title: Text(UserStorage.l10n.agentStates),
         backgroundColor: AppColors.background,
         surfaceTintColor: AppColors.background,
-        foregroundColor: Colors.black,
+        foregroundColor: AppColors.textPrimary,
         actions: [
           IconButton(
             tooltip: 'Refresh',
@@ -327,7 +327,7 @@ class _AgentStateViewerPageState extends State<AgentStateViewerPage> {
             fontFamily: 'Courier',
             fontSize: 12,
             height: 1.45,
-            color: Color(0xFF222222),
+            color: AppColors.textPrimary,
           ),
         ),
       ),

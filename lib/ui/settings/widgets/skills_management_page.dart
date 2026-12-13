@@ -114,7 +114,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.deleteConfirm,
-                style: const TextStyle(color: Colors.red)),
+                style: const TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -484,13 +484,13 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
                             leading: Icon(
                               isDir ? Icons.folder : Icons.insert_drive_file,
                               color: isDir
-                                  ? Colors.amber.shade700
-                                  : Colors.blueGrey,
+                                  ? AppColors.primary
+                                  : AppColors.textSecondary,
                             ),
                             title: Text(name),
                             trailing: IconButton(
                               icon: const Icon(Icons.delete,
-                                  size: 20, color: Colors.red),
+                                  size: 20, color: AppColors.danger),
                               onPressed: () => _deleteEntry(entity),
                             ),
                             onTap: isDir

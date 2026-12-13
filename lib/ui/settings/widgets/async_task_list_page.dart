@@ -89,16 +89,16 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
   Color _getStatusColor(String status) {
     switch (status) {
       case 'completed':
-        return Colors.green;
+        return AppColors.success;
       case 'processing':
-        return Colors.blue;
+        return AppColors.primary;
       case 'failed':
-        return Colors.red;
+        return AppColors.danger;
       case 'retrying':
-        return Colors.orange;
+        return AppColors.warning;
       case 'pending':
       default:
-        return Colors.grey;
+        return AppColors.textSecondary;
     }
   }
 
@@ -175,8 +175,8 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                             color: hasError
-                                ? Colors.red.withValues(alpha: 0.3)
-                                : Colors.grey.withValues(alpha: 0.2)),
+                                ? AppColors.dangerBorder
+                                : AppColors.divider),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -317,13 +317,13 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
                             Row(
                               children: [
                                 const Icon(Icons.error_outline,
-                                    size: 16, color: Colors.red),
+                                    size: 16, color: AppColors.danger),
                                 const SizedBox(width: 4),
-                                Text(
+                                const Text(
                                   'Failed with error (tap to see details)',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Colors.red[700],
+                                    color: AppColors.danger,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -402,16 +402,20 @@ class AsyncTaskDetailDialog extends StatelessWidget {
                 'Last error:',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color: Colors.red,
+                  color: AppColors.danger,
                 ),
               ),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(8),
-                color: Colors.red[50],
+                decoration: BoxDecoration(
+                  color: AppColors.dangerSurface,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppColors.dangerBorder),
+                ),
                 child: SelectableText(
                   task.error!,
-                  style: const TextStyle(color: Colors.red),
+                  style: const TextStyle(color: AppColors.danger),
                 ),
               ),
             ],
@@ -424,8 +428,15 @@ class AsyncTaskDetailDialog extends StatelessWidget {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(8),
-                color: Colors.green[50],
-                child: SelectableText(task.result!),
+                decoration: BoxDecoration(
+                  color: AppColors.successSurface,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppColors.successBorder),
+                ),
+                child: SelectableText(
+                  task.result!,
+                  style: const TextStyle(color: AppColors.textPrimary),
+                ),
               ),
             ],
           ],

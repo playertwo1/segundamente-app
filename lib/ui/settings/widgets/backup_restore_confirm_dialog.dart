@@ -57,7 +57,7 @@ class BackupRestoreConfirmDialog extends StatelessWidget {
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
-          style: TextButton.styleFrom(foregroundColor: Colors.red),
+          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
           child: Text(UserStorage.l10n.confirm),
         ),
       ],
@@ -98,14 +98,15 @@ class _BackupInfoRow extends StatelessWidget {
             width: 96,
             child: Text(
               label,
-              style: const TextStyle(color: Colors.black54, fontSize: 13),
+              style: const TextStyle(
+                  color: AppColors.textSecondary, fontSize: 13),
             ),
           ),
           Expanded(
             child: Text(
               value,
               style: const TextStyle(
-                color: Colors.black87,
+                color: AppColors.textPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
