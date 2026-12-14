@@ -2394,5 +2394,13 @@
   "toggleDropdownTooltip": "Show options",
   "playAudioTooltip": "Play audio",
   "pauseAudioTooltip": "Pause audio",
-  "clearSearchTooltip": "Clear search"
+  "clearSearchTooltip": "Clear search",
+  "knowledgeDirectoryLoadFailed": "Could not load this folder.",
+  "knowledgeFileLoadFailed": "Could not load this file.",
+  "memoryLoadFailed": "Could not load memory.",
+  "tagTreeLoadFailed": "Could not load tags.",
+  "savedViewsLoadFailed": "Could not load saved views.",
+  "topicsLoadFailed": "Could not load topics.",
+  "glossaryLoadFailed": "Could not load the glossary.",
+  "reportRevisionsLoadFailed": "Could not load revision history."
 }

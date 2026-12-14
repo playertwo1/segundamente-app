@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/report_memory.dart';
+import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
 
 class ReportRevisionsViewModel extends ChangeNotifier {
@@ -11,17 +12,18 @@ class ReportRevisionsViewModel extends ChangeNotifier {
   }) : _router = router;
 
   final MemexRouter _router;
+  final _logger = getLogger('ReportRevisionsViewModel');
   final String sessionId;
   final String? itemId;
 
   bool isLoading = false;
-  String? errorMessage;
+  bool loadFailed = false;
   List<ReportRevision> revisions = const [];
   Map<String, String> itemLabels = const {};
 
   Future<void> load() async {
     isLoading = true;
-    errorMessage = null;
+    loadFailed = false;
     notifyListeners();
 
     final result = await _router.loadSessionRevisions(
@@ -32,10 +34,11 @@ class ReportRevisionsViewModel extends ChangeNotifier {
     result.when(
       onOk: (data) {
         revisions = data;
-        errorMessage = null;
+        loadFailed = false;
       },
-      onError: (err, _) {
-        errorMessage = err.toString();
+      onError: (err, st) {
+        _logger.warning('Failed to load report revisions', err, st);
+        loadFailed = true;
         revisions = const [];
       },
     );
@@ -49,7 +52,9 @@ class ReportRevisionsViewModel extends ChangeNotifier {
           };
         }
       },
-      onError: (_, __) {},
+      onError: (err, st) {
+        _logger.warning('Failed to load session report labels', err, st);
+      },
     );
 
     isLoading = false;

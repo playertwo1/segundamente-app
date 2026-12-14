@@ -10436,6 +10436,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear search'**
   String get clearSearchTooltip;
+
+  /// No description provided for @knowledgeDirectoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this folder.'**
+  String get knowledgeDirectoryLoadFailed;
+
+  /// No description provided for @knowledgeFileLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this file.'**
+  String get knowledgeFileLoadFailed;
+
+  /// No description provided for @memoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load memory.'**
+  String get memoryLoadFailed;
+
+  /// No description provided for @tagTreeLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load tags.'**
+  String get tagTreeLoadFailed;
+
+  /// No description provided for @savedViewsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load saved views.'**
+  String get savedViewsLoadFailed;
+
+  /// No description provided for @topicsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load topics.'**
+  String get topicsLoadFailed;
+
+  /// No description provided for @glossaryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the glossary.'**
+  String get glossaryLoadFailed;
+
+  /// No description provided for @reportRevisionsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load revision history.'**
+  String get reportRevisionsLoadFailed;
 }
 
 class _AppLocalizationsDelegate

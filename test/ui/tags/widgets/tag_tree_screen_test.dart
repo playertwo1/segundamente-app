@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/tags/view_models/tag_tree_viewmodel.dart';
 import 'package:memex/ui/tags/widgets/tag_tree_screen.dart';
 import 'package:memex/utils/result.dart';
@@ -127,18 +128,104 @@ void main() {
     await pumpTree(tester, const []);
     expect(find.text(UserStorage.l10n.tagTreeEmpty), findsOneWidget);
   });
+
+  testWidgets('load failure hides raw exception and recovers on retry tap',
+      (tester) async {
+    final router = _FakeRouter.sequence([
+      Error(Exception('RAW_TAG_TREE_ERROR')),
+      const Ok([
+        ['casa'],
+      ]),
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          ...AppLocalizations.localizationsDelegates,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: TagTreeScreen(viewModel: TagTreeViewModel(router: router)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(UserStorage.l10n.tagTreeLoadFailed), findsOneWidget);
+    expect(find.textContaining('RAW_TAG_TREE_ERROR'), findsNothing);
+
+    final retryButton =
+        find.widgetWithText(TextButton, UserStorage.l10n.retry);
+    expect(retryButton, findsOneWidget);
+    expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
+    expect(
+      tester.widget<Text>(find.text(UserStorage.l10n.retry)).style?.color,
+      AppColors.primary,
+    );
+
+    await tester.tap(retryButton);
+    await tester.pumpAndSettle();
+
+    expect(router.calls, 2);
+    expect(find.text('casa'), findsOneWidget);
+  });
+
+  testWidgets('load failure recovers on pull-to-refresh', (tester) async {
+    final router = _FakeRouter.sequence([
+      Error(Exception('RAW_TAG_TREE_PULL_ERROR')),
+      const Ok([
+        ['trabalho'],
+      ]),
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          ...AppLocalizations.localizationsDelegates,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: TagTreeScreen(viewModel: TagTreeViewModel(router: router)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.fling(
+      find.text(UserStorage.l10n.tagTreeLoadFailed),
+      const Offset(0, 300),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(router.calls, 2);
+    expect(find.text('trabalho'), findsOneWidget);
+  });
 }
 
 class _FakeRouter implements MemexRouter {
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
 
-  _FakeRouter(this.cards);
+  _FakeRouter(this.cards) : _results = null;
+
+  _FakeRouter.sequence(List<Result<List<List<String>>>> results)
+      : cards = const [],
+        _results = results;
 
   final List<List<String>> cards;
+  final List<Result<List<List<String>>>>? _results;
+  int calls = 0;
 
   @override
-  Future<Result<List<List<String>>>> fetchCardTagLists() async => Ok(cards);
+  Future<Result<List<List<String>>>> fetchCardTagLists() async {
+    calls++;
+    final results = _results;
+    if (results != null) {
+      final index =
+          calls - 1 < results.length ? calls - 1 : results.length - 1;
+      return results[index];
+    }
+    return Ok(cards);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

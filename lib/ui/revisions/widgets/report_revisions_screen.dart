@@ -3,6 +3,7 @@ import 'package:memex/domain/models/report_memory.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/revisions/view_models/report_revisions_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -38,50 +39,46 @@ class _ReportRevisionsScreenState extends State<ReportRevisionsScreen> {
             elevation: 0,
             leading: const AppBackButton(),
           ),
-          body: vm.isLoading
+          body: vm.isLoading && vm.revisions.isEmpty
               ? const Center(child: AgentLogoLoading())
-              : vm.errorMessage != null && vm.revisions.isEmpty
-                  ? Center(
-                      child: Text(
-                        vm.errorMessage!,
-                        style: const TextStyle(color: AppColors.textSecondary),
-                      ),
-                    )
-                  : vm.revisions.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(32),
-                            child: Text(
-                              l10n.reportRevisionsEmpty,
-                              key: const ValueKey('report_revisions_empty'),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ),
+              : RefreshIndicator(
+                  onRefresh: vm.load,
+                  child: vm.loadFailed && vm.revisions.isEmpty
+                      ? EditorialStateView(
+                          message: l10n.reportRevisionsLoadFailed,
+                          actionLabel: l10n.retry,
+                          onAction: vm.load,
+                          scrollable: true,
                         )
-                      : ListView.separated(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          itemCount: vm.revisions.length,
-                          separatorBuilder: (_, __) => const Divider(
-                            color: AppColors.divider,
-                            height: 24,
-                          ),
-                          itemBuilder: (context, index) {
-                            final rev = vm.revisions[index];
-                            final itemLabel = vm.itemLabels[rev.itemId];
-                            return _RevisionTile(
-                              revision: rev,
-                              itemLabel: itemLabel,
-                              index: index,
-                            );
-                          },
-                        ),
+                      : vm.revisions.isEmpty
+                          ? EditorialStateView(
+                              message: l10n.reportRevisionsEmpty,
+                              messageKey:
+                                  const ValueKey('report_revisions_empty'),
+                              scrollable: true,
+                            )
+                          : ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              itemCount: vm.revisions.length,
+                              separatorBuilder: (_, __) => const Divider(
+                                color: AppColors.divider,
+                                height: 24,
+                              ),
+                              itemBuilder: (context, index) {
+                                final rev = vm.revisions[index];
+                                final itemLabel = vm.itemLabels[rev.itemId];
+                                return _RevisionTile(
+                                  revision: rev,
+                                  itemLabel: itemLabel,
+                                  index: index,
+                                );
+                              },
+                            ),
+                ),
         );
       },
     );

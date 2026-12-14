@@ -3,6 +3,7 @@ import 'package:memex/domain/models/topic.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/topics/view_models/topics_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -60,12 +61,26 @@ class _TopicsScreenState extends State<TopicsScreen> {
           ),
           body: vm.isLoading && vm.topics.isEmpty
               ? const Center(child: AgentLogoLoading())
-              : vm.topics.isEmpty
-                  ? _message(vm.errorMessage ?? l10n.topicsEmpty)
-                  : ListView(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      children: [for (final t in vm.topics) _row(t)],
-                    ),
+              : RefreshIndicator(
+                  onRefresh: vm.load,
+                  child: vm.loadFailed && vm.topics.isEmpty
+                      ? EditorialStateView(
+                          message: l10n.topicsLoadFailed,
+                          actionLabel: l10n.retry,
+                          onAction: vm.load,
+                          scrollable: true,
+                        )
+                      : vm.topics.isEmpty
+                          ? EditorialStateView(
+                              message: l10n.topicsEmpty,
+                              scrollable: true,
+                            )
+                          : ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.only(bottom: 24),
+                              children: [for (final t in vm.topics) _row(t)],
+                            ),
+                ),
         );
       },
     );

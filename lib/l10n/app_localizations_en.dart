@@ -5913,4 +5913,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearSearchTooltip => 'Clear search';
+
+  @override
+  String get knowledgeDirectoryLoadFailed => 'Could not load this folder.';
+
+  @override
+  String get knowledgeFileLoadFailed => 'Could not load this file.';
+
+  @override
+  String get memoryLoadFailed => 'Could not load memory.';
+
+  @override
+  String get tagTreeLoadFailed => 'Could not load tags.';
+
+  @override
+  String get savedViewsLoadFailed => 'Could not load saved views.';
+
+  @override
+  String get topicsLoadFailed => 'Could not load topics.';
+
+  @override
+  String get glossaryLoadFailed => 'Could not load the glossary.';
+
+  @override
+  String get reportRevisionsLoadFailed => 'Could not load revision history.';
 }

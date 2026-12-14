@@ -5966,4 +5966,32 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get clearSearchTooltip => 'Limpar busca';
+
+  @override
+  String get knowledgeDirectoryLoadFailed =>
+      'Não foi possível carregar esta pasta.';
+
+  @override
+  String get knowledgeFileLoadFailed =>
+      'Não foi possível carregar este arquivo.';
+
+  @override
+  String get memoryLoadFailed => 'Não foi possível carregar a memória.';
+
+  @override
+  String get tagTreeLoadFailed => 'Não foi possível carregar as etiquetas.';
+
+  @override
+  String get savedViewsLoadFailed =>
+      'Não foi possível carregar as visualizações salvas.';
+
+  @override
+  String get topicsLoadFailed => 'Não foi possível carregar os tópicos.';
+
+  @override
+  String get glossaryLoadFailed => 'Não foi possível carregar o glossário.';
+
+  @override
+  String get reportRevisionsLoadFailed =>
+      'Não foi possível carregar o histórico de revisões.';
 }

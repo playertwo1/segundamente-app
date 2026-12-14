@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/topic.dart';
+import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
 
 class TopicSession {
@@ -15,20 +16,24 @@ class TopicsViewModel extends ChangeNotifier {
   TopicsViewModel({required MemexRouter router}) : _router = router;
 
   final MemexRouter _router;
+  final _logger = getLogger('TopicsViewModel');
 
   List<Topic> topics = const [];
   List<TopicSession> sessions = const [];
   bool isLoading = false;
-  String? errorMessage;
+  bool loadFailed = false;
 
   Future<void> load() async {
     isLoading = true;
-    errorMessage = null;
+    loadFailed = false;
     notifyListeners();
     final stored = await _router.loadTopics();
     stored.when(
       onOk: (list) => topics = list,
-      onError: (error, _) => errorMessage = error.toString(),
+      onError: (error, st) {
+        _logger.warning('Failed to load topics', error, st);
+        loadFailed = true;
+      },
     );
     final found = await _router.fetchChatSessions();
     found.when(
@@ -42,7 +47,10 @@ class TopicsViewModel extends ChangeNotifier {
                   : '${row['title']}'.trim(),
             ),
       ],
-      onError: (error, _) => errorMessage = error.toString(),
+      onError: (error, st) {
+        _logger.warning('Failed to load chat sessions for topics', error, st);
+        loadFailed = true;
+      },
     );
     isLoading = false;
     notifyListeners();
@@ -81,8 +89,8 @@ class TopicsViewModel extends ChangeNotifier {
         topics = list;
         ok = accepted?.call(list) ?? true;
       },
-      onError: (error, _) {
-        errorMessage = error.toString();
+      onError: (error, st) {
+        _logger.warning('Failed to update topics', error, st);
         ok = false;
       },
     );
