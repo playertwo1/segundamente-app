@@ -28,6 +28,7 @@ class FakeCaptureRouter implements MemexRouter {
   Stream<ChatEvent> sendMessage(
     String message, {
     String? sessionId,
+    String? turnId,
     String? agentName = 'memex_agent',
     String? scene = 'assistant',
     String? sceneId,

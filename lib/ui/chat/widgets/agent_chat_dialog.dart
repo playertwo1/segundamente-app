@@ -24,6 +24,10 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/routing/routes.dart';
 import 'package:memex/data/model/chat_artifact.dart';
 import 'package:memex/data/model/chat_events.dart';
+import 'package:memex/data/services/chat_service.dart' show buildChatErrorEvent;
+import 'package:memex/data/services/task_handlers/llm_error_utils.dart'
+    show LlmErrorCategory;
+import 'package:uuid/uuid.dart';
 import 'package:memex/data/services/demo_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/input_draft_service.dart';
@@ -154,12 +158,45 @@ class ToolCallItem extends ChatDisplayItem {
   }
 }
 
+class PendingChatTurnPayload {
+  final String turnId;
+  final String message;
+  final List<XFile> images;
+  final Map<String, String> imageOriginalFilenames;
+  final List<Map<String, String>> files;
+  final List<Map<String, String>>? refs;
+
+  const PendingChatTurnPayload({
+    required this.turnId,
+    required this.message,
+    this.images = const [],
+    this.imageOriginalFilenames = const {},
+    this.files = const [],
+    this.refs,
+  });
+}
+
 class ErrorItem extends ChatDisplayItem {
   final String error;
+  final String? turnId;
+  final LlmErrorCategory category;
+  final String userMessage;
+  final bool retryable;
+  final String? technicalDetail;
+  final PendingChatTurnPayload? failedTurn;
   @override
   final DateTime timestamp;
-  ErrorItem(this.error, {DateTime? timestamp})
-      : timestamp = timestamp ?? DateTime.now();
+  ErrorItem(
+    this.error, {
+    this.turnId,
+    this.category = LlmErrorCategory.unknownError,
+    String? userMessage,
+    this.retryable = true,
+    this.technicalDetail,
+    this.failedTurn,
+    DateTime? timestamp,
+  })  : userMessage = userMessage ?? error,
+        timestamp = timestamp ?? DateTime.now();
 }
 
 /// Inline preview of something the agent produced (record, card, document).
@@ -513,6 +550,8 @@ class AgentChatDialog extends StatefulWidget {
   @visibleForTesting
   final Future<List<AssetEntity>?> Function(BuildContext)?
       imagePickerForTesting;
+  @visibleForTesting
+  final MemexRouter? routerForTesting;
 
   const AgentChatDialog({
     super.key,
@@ -537,6 +576,7 @@ class AgentChatDialog extends StatefulWidget {
     this.todoProposalViewModelForTesting,
     this.photoSuggestionsForTesting,
     this.imagePickerForTesting,
+    this.routerForTesting,
   });
 
   @override
@@ -551,7 +591,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   // Services
   MemexRouter? _memexRouter;
-  MemexRouter get _router => _memexRouter ??= MemexRouter();
+  MemexRouter get _router =>
+      _memexRouter ??= widget.routerForTesting ?? MemexRouter();
   late final TodoProposalViewModel _todoProposalViewModel =
       widget.todoProposalViewModelForTesting ??
           TodoProposalViewModel(router: _router);
@@ -610,6 +651,11 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   }
 
   final Map<String, String> _originalFilenames = {};
+  final Uuid _turnUuid = const Uuid();
+  final Map<String, PendingChatTurnPayload> _pendingTurnsById = {};
+  String? _activeStreamTurnId;
+  bool _hasPendingDraftClear = false;
+  String? _preservedFailedDraftText;
   StreamSubscription<ChatEvent>? _chatSubscription;
   final List<StreamSubscription<ChatEvent>> _queuedSendSubscriptions = [];
   Timer? _draftSaveDebounce;
@@ -1074,6 +1120,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   void _handleDraftTextChanged() {
     if (_isApplyingDraft) return;
+    _preservedFailedDraftText = null;
     // Typing takes over from a listen in progress (F15-02).
     unawaited(_listenOnce?.cancel());
     if (!_shouldPersistDraft) return;
@@ -1089,14 +1136,39 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   }
 
   void _clearDraftAfterAcceptedSend() {
+    _hasPendingDraftClear = false;
+    _preservedFailedDraftText = null;
     if (!_shouldPersistDraft) return;
     _draftSaveDebounce?.cancel();
     unawaited(_draftService.clearActiveDraft());
   }
 
+  void _confirmAcceptedSendDraftClear() {
+    if (!_hasPendingDraftClear) return;
+    _hasPendingDraftClear = false;
+    if (_messageController.text.isEmpty) {
+      _clearDraftAfterAcceptedSend();
+    }
+  }
+
+  void _restoreDraftInServiceAfterFailure(PendingChatTurnPayload? failedTurn) {
+    _hasPendingDraftClear = false;
+    if (!_shouldPersistDraft) return;
+    if (_messageController.text.isNotEmpty) return;
+    final text = failedTurn?.message ?? '';
+    if (text.isEmpty) return;
+    _draftSaveDebounce?.cancel();
+    _preservedFailedDraftText = text;
+    unawaited(_draftService.saveTextDraft(text));
+  }
+
   void _flushDraftOnDispose() {
     _draftSaveDebounce?.cancel();
     if (!_shouldPersistDraft) return;
+    if (_messageController.text.isEmpty && _preservedFailedDraftText != null) {
+      unawaited(_draftService.saveTextDraft(_preservedFailedDraftText!));
+      return;
+    }
     unawaited(_draftService.saveTextDraft(_messageController.text));
   }
 
@@ -1217,6 +1289,9 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     List<XFile> images = const [],
     Map<String, String>? imageOriginalFilenames,
     List<Map<String, String>> files = const [],
+    List<Map<String, String>>? refsOverride,
+    bool appendUserBubble = true,
+    bool clearComposer = true,
   }) {
     if (message.trim().isEmpty && images.isEmpty && files.isEmpty) return false;
 
@@ -1226,66 +1301,99 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       hasChatSubscription: _chatSubscription != null,
     );
     _messageFocusNode.unfocus();
-    String finalMessage = message.trim();
+    final String finalMessage = message.trim();
     final displayText = finalMessage.isNotEmpty
         ? finalMessage
         : (images.isEmpty && files.isNotEmpty
             ? UserStorage.l10n.attachedFilesMessage(files.length)
             : UserStorage.l10n.attachedImagesMessage(images.length));
     final sentAt = DateTime.now();
-    List<Map<String, String>>? refs;
-    if (widget.initialRefs != null && !_contextSent) {
+    List<Map<String, String>>? refs = refsOverride;
+    if (refs == null && widget.initialRefs != null && !_contextSent) {
       refs = widget.initialRefs;
       _contextSent = true;
     }
 
+    final turnId = _turnUuid.v4();
+    final snapshotImages = List<XFile>.from(images);
+    final snapshotOriginalFilenames = Map<String, String>.from(
+      imageOriginalFilenames ?? const {},
+    );
+    final snapshotFiles = [
+      for (final file in files) Map<String, String>.from(file),
+    ];
+    final snapshotRefs = refs
+        ?.map((ref) => Map<String, String>.from(ref))
+        .toList();
+
+    _pendingTurnsById[turnId] = PendingChatTurnPayload(
+      turnId: turnId,
+      message: finalMessage,
+      images: snapshotImages,
+      imageOriginalFilenames: snapshotOriginalFilenames,
+      files: snapshotFiles,
+      refs: snapshotRefs,
+    );
+
+    if (clearComposer) {
+      _draftSaveDebounce?.cancel();
+      _hasPendingDraftClear = true;
+    }
+
     setState(() {
-      _items.add(
-        UserMessageItem(
-          displayText,
-          refs: refs,
-          imagePaths: images.map((image) => image.path).toList(),
-          timestamp: sentAt,
-        ),
-      );
+      if (appendUserBubble) {
+        _items.add(
+          UserMessageItem(
+            displayText,
+            refs: snapshotRefs,
+            imagePaths: snapshotImages.map((image) => image.path).toList(),
+            timestamp: sentAt,
+          ),
+        );
+      }
       _isStreaming = true;
-      _messageController.clear();
-      _attachedFiles.clear();
-      if (images.isNotEmpty) {
-        _selectedImages.clear();
-        _galleryAttachments?.clear();
-        _originalFilenames.clear();
+      if (clearComposer) {
+        _isApplyingDraft = true;
+        _messageController.clear();
+        _isApplyingDraft = false;
+        _attachedFiles.clear();
+        if (snapshotImages.isNotEmpty) {
+          _selectedImages.clear();
+          _galleryAttachments?.clear();
+          _originalFilenames.clear();
+        }
       }
     });
-    _clearDraftAfterAcceptedSend();
     _scrollToBottom();
 
     final stream = _router.sendMessage(
       finalMessage,
       sessionId: _currentSessionId,
+      turnId: turnId,
       agentName: 'memex_agent',
       scene: 'super_agent_home',
       sceneId: widget.sceneId,
-      refs: refs,
-      images: images,
-      imageOriginalFilenames: imageOriginalFilenames,
-      files: files,
+      refs: snapshotRefs,
+      images: snapshotImages,
+      imageOriginalFilenames: snapshotOriginalFilenames,
+      files: snapshotFiles,
       isQuickQuery: _runMode == AgentRunMode.readOnly,
       runMode: _runMode.wireName,
     );
-    _recordSentImageHashes(images, imageOriginalFilenames);
+    _recordSentImageHashes(snapshotImages, snapshotOriginalFilenames);
     if (queueBehindActiveRun) {
-      _listenToQueuedSend(stream);
+      _listenToQueuedSend(stream, turnId: turnId);
     } else {
-      _listenToChatStream(stream);
+      _listenToChatStream(stream, turnId: turnId);
     }
     return true;
   }
 
   /// Subscribes the dialog to a chat event stream — either a freshly started
   /// send or a re-attached in-flight run.
-  void _listenToChatStream(Stream<ChatEvent> stream) {
+  void _listenToChatStream(Stream<ChatEvent> stream, {String? turnId}) {
     _chatSubscription?.cancel();
+    _activeStreamTurnId = turnId;
     late final StreamSubscription<ChatEvent> subscription;
     subscription = stream.listen(
       (event) {
@@ -1295,7 +1403,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         if (_chatSubscription == subscription) {
           _chatSubscription = null;
         }
-        _handleChatStreamError(e);
+        _handleChatStreamError(e, turnId: turnId ?? _activeStreamTurnId);
       },
       onDone: () {
         if (_chatSubscription == subscription) {
@@ -1310,7 +1418,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   /// Consumes the enqueue/session events from a send made while this dialog is
   /// already attached to the active run. The existing live subscription remains
   /// responsible for agent progress and responses.
-  void _listenToQueuedSend(Stream<ChatEvent> stream) {
+  void _listenToQueuedSend(Stream<ChatEvent> stream, {String? turnId}) {
     late final StreamSubscription<ChatEvent> subscription;
     var promotedToChatStream = false;
 
@@ -1323,6 +1431,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         unawaited(previousSubscription.cancel());
       }
       _chatSubscription = subscription;
+      _activeStreamTurnId = turnId;
       _handleChatEvent(firstEvent);
     }
 
@@ -1346,9 +1455,12 @@ class _AgentChatDialogState extends State<AgentChatDialog>
           if (_chatSubscription == subscription) {
             _chatSubscription = null;
           }
-          _handleChatStreamError(e);
+          _handleChatStreamError(e, turnId: turnId);
         } else {
-          setState(() => _items.add(ErrorItem(e.toString())));
+          final errorEvent = buildChatErrorEvent(turnId ?? '', e);
+          setState(() {
+            _applyChatErrorEvent(errorEvent, fallbackTurnId: turnId);
+          });
           _scrollToBottom();
         }
       },
@@ -1366,10 +1478,11 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     _queuedSendSubscriptions.add(subscription);
   }
 
-  void _handleChatStreamError(Object error) {
+  void _handleChatStreamError(Object error, {String? turnId}) {
     if (!mounted) return;
+    final errorEvent = buildChatErrorEvent(turnId ?? '', error);
     setState(() {
-      _items.add(ErrorItem(error.toString()));
+      _applyChatErrorEvent(errorEvent, fallbackTurnId: turnId);
       _isStreaming = false;
       _isLoadingAgent = false;
     });
@@ -1709,6 +1822,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   void _applyChatEvent(ChatEvent event) {
     if (event is ChatAgentStartedEvent) {
+      _confirmAcceptedSendDraftClear();
       _messageFocusNode.unfocus();
       _isStreaming = true;
       _isLoadingAgent = true;
@@ -1726,6 +1840,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       return;
     }
     if (event is ChatSessionCreatedEvent) {
+      _confirmAcceptedSendDraftClear();
       _currentSessionId = event.sessionId;
       AgentActionApprovalService.instance.attachSession(event.sessionId);
       unawaited(
@@ -1738,6 +1853,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     if (event is ChatThoughtChunkEvent ||
         event is ChatTraceStartedEvent ||
         event is ChatTraceCompletedEvent) {
+      _confirmAcceptedSendDraftClear();
       final processItem = _ensureProcessItem();
 
       if (event is ChatThoughtChunkEvent) {
@@ -1756,6 +1872,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     }
 
     if (event is ChatArtifactsEvent) {
+      _confirmAcceptedSendDraftClear();
       if (event.artifacts.isEmpty) return;
       _attachArtifactsToCurrentReply(
         event.turnId,
@@ -1773,6 +1890,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
     // Handle Response (Finish Progress)
     if (event is ChatResponseChunkEvent) {
+      _confirmAcceptedSendDraftClear();
       final primary = _lastPrimaryItem();
       if (primary is ProcessItem) {
         primary.isFinished = true;
@@ -1804,21 +1922,102 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         );
       }
       if (event.isDone) {
+        _pendingTurnsById.remove(event.turnId);
         _nextResponseStartsNewMessage = true;
         _forceNextChatScroll = true;
       } else {
         _nextResponseStartsNewMessage = false;
       }
     } else if (event is ChatErrorEvent) {
-      final primary = _lastPrimaryItem();
-      if (primary is ProcessItem) {
-        primary.isFinished = true;
-        primary.needsAttention = true;
-        primary.isExpanded = false;
-      }
-      _items.add(ErrorItem(event.error));
-      _forceNextChatScroll = true;
+      _applyChatErrorEvent(event);
     }
+  }
+
+  void _applyChatErrorEvent(ChatErrorEvent event, {String? fallbackTurnId}) {
+    final primary = _lastPrimaryItem();
+    if (primary is ProcessItem) {
+      primary.isFinished = true;
+      primary.needsAttention = true;
+      primary.isExpanded = false;
+    }
+    final resolvedTurnId = event.turnId.isNotEmpty
+        ? event.turnId
+        : (fallbackTurnId ?? _activeStreamTurnId);
+    final failedTurn = resolvedTurnId != null
+        ? _pendingTurnsById[resolvedTurnId]
+        : null;
+    _restoreDraftInServiceAfterFailure(failedTurn);
+    _items.add(
+      ErrorItem(
+        event.error,
+        turnId: resolvedTurnId,
+        category: event.category,
+        userMessage: event.userMessage,
+        retryable: event.retryable,
+        technicalDetail: event.technicalDetail,
+        failedTurn: failedTurn,
+      ),
+    );
+    _forceNextChatScroll = true;
+  }
+
+  void _retryFailedTurn(ErrorItem item) {
+    final payload = item.failedTurn;
+    if (payload == null) return;
+    setState(() {
+      _items.remove(item);
+      if (item.turnId != null) {
+        _pendingTurnsById.remove(item.turnId);
+      }
+    });
+    _sendMessage(
+      payload.message,
+      images: payload.images,
+      imageOriginalFilenames: payload.imageOriginalFilenames,
+      files: payload.files,
+      refsOverride: payload.refs,
+      appendUserBubble: false,
+      clearComposer: false,
+    );
+  }
+
+  void _restoreDraftFromFailedTurn(ErrorItem item) {
+    final payload = item.failedTurn;
+    if (payload == null) return;
+    _draftSaveDebounce?.cancel();
+    _preservedFailedDraftText = null;
+    _isApplyingDraft = true;
+    _messageController.text = payload.message;
+    _messageController.selection = TextSelection.collapsed(
+      offset: payload.message.length,
+    );
+    _isApplyingDraft = false;
+
+    setState(() {
+      _galleryAttachments?.clear();
+      _selectedImages
+        ..clear()
+        ..addAll(payload.images);
+      _originalFilenames
+        ..clear()
+        ..addAll(payload.imageOriginalFilenames);
+      _attachedFiles
+        ..clear()
+        ..addAll(
+          payload.files.map((file) => Map<String, String>.from(file)),
+        );
+      if (payload.refs != null && payload.refs!.isNotEmpty) {
+        _contextSent = false;
+      }
+    });
+    if (_shouldPersistDraft) {
+      unawaited(_draftService.saveTextDraft(payload.message));
+    }
+    _messageFocusNode.requestFocus();
+  }
+
+  void _openSettingsFromError() {
+    GoRouter.maybeOf(context)?.push(AppRoutes.personalCenter);
   }
 
   void _attachArtifactsToCurrentReply(
@@ -3560,21 +3759,175 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         ),
       );
     } else if (item is ErrorItem) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Text(
-            item.error,
-            style: const TextStyle(color: Colors.red, fontSize: 12),
-          ),
-        ),
-      );
+      return _buildErrorItem(item);
     } else if (item is ApprovalRequestItem) {
       return _buildApprovalRequestItem(item);
     } else if (item is ArtifactItem) {
       return _buildArtifactItem(item);
     }
     return const SizedBox.shrink();
+  }
+
+  // --- Inline error recovery row ---
+
+  Widget _buildErrorItem(ErrorItem item) {
+    final copy = UserStorage.l10n.agentChat;
+    final isAuthError = item.category == LlmErrorCategory.authenticationError;
+    final canRetry = !isAuthError && item.retryable && item.failedTurn != null;
+    final canRestore = item.failedTurn != null;
+    final turnKeySuffix = item.turnId ?? 'unknown';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(width: 32),
+          Expanded(
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              label: '${copy.errorNoticeLabel}: ${item.userMessage}',
+              child: Container(
+                key: ValueKey('chat_error_item_$turnKeySuffix'),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.divider),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.error_outline,
+                            size: 18,
+                            color: isAuthError
+                                ? AppColors.warning
+                                : AppColors.danger,
+                            semanticLabel: copy.errorNoticeLabel,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            item.userMessage,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              height: 1.4,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (isAuthError || canRetry || canRestore) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          if (isAuthError)
+                            Semantics(
+                              button: true,
+                              label: copy.openSettings,
+                              child: TextButton(
+                                key: ValueKey(
+                                  'chat_error_open_settings_$turnKeySuffix',
+                                ),
+                                onPressed: _openSettingsFromError,
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.padded,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 12,
+                                  ),
+                                  foregroundColor: AppColors.primary,
+                                ),
+                                child: Text(
+                                  copy.openSettings,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (canRetry)
+                            Semantics(
+                              button: true,
+                              label: copy.retry,
+                              child: TextButton(
+                                key: ValueKey(
+                                  'chat_error_retry_$turnKeySuffix',
+                                ),
+                                onPressed: () => _retryFailedTurn(item),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.padded,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 12,
+                                  ),
+                                  foregroundColor: AppColors.primary,
+                                ),
+                                child: Text(
+                                  copy.retry,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (canRestore)
+                            Semantics(
+                              button: true,
+                              label: copy.restoreDraft,
+                              child: TextButton(
+                                key: ValueKey(
+                                  'chat_error_restore_draft_$turnKeySuffix',
+                                ),
+                                onPressed: () =>
+                                    _restoreDraftFromFailedTurn(item),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.padded,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 12,
+                                  ),
+                                  foregroundColor: AppColors.textSecondary,
+                                ),
+                                child: Text(
+                                  copy.restoreDraft,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // --- Ask-first approval card ---

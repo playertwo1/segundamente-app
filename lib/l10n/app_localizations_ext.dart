@@ -244,6 +244,10 @@ class AgentChatCopy {
     required this.toolCallCount,
     required this.workingThroughActions,
     required this.completedActions,
+    required this.retry,
+    required this.restoreDraft,
+    required this.openSettings,
+    required this.errorNoticeLabel,
   });
 
   final String findingRecentPhotos;
@@ -314,6 +318,10 @@ class AgentChatCopy {
   final String Function(int count) toolCallCount;
   final String Function(int count) workingThroughActions;
   final String Function(int count) completedActions;
+  final String retry;
+  final String restoreDraft;
+  final String openSettings;
+  final String errorNoticeLabel;
 }
 
 /// Standalone function to lookup AppLocalizationsExt instances by locale.
