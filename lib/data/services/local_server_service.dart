@@ -4,24 +4,21 @@ import 'dart:ui';
 import 'package:logging/logging.dart';
 import 'package:memex/utils/user_storage.dart';
 
-String oauthMissingCodePage() => UserStorage.l10n.unknownError;
-
-String oauthSuccessPage({
-  String? title,
-  String? message,
-  String? returnToAppLabel,
+String _buildOAuthStatusPage({
+  required String title,
+  required String message,
+  required String returnToAppLabel,
+  required String icon,
   Locale? locale,
 }) {
   const htmlEscape = HtmlEscape();
-  final l10n = UserStorage.l10n;
   final resolvedLocale = locale ?? UserStorage.localeNotifier.value;
   final rawLang = UserStorage.localeTag(resolvedLocale).replaceAll('_', '-');
   final escapedLang = htmlEscape.convert(rawLang.isEmpty ? 'en' : rawLang);
-  final escapedTitle = htmlEscape.convert(title ?? l10n.oauthSuccessTitle);
-  final escapedMessage =
-      htmlEscape.convert(message ?? l10n.oauthSuccessMessage);
-  final escapedReturnLabel =
-      htmlEscape.convert(returnToAppLabel ?? l10n.oauthReturnToApp);
+  final escapedTitle = htmlEscape.convert(title);
+  final escapedMessage = htmlEscape.convert(message);
+  final escapedReturnLabel = htmlEscape.convert(returnToAppLabel);
+  final escapedIcon = htmlEscape.convert(icon);
 
   return '''
 <!DOCTYPE html>
@@ -127,7 +124,7 @@ String oauthSuccessPage({
   </head>
   <body>
     <main class="card">
-      <div class="icon" aria-hidden="true">✅</div>
+      <div class="icon" aria-hidden="true">$escapedIcon</div>
       <h1>$escapedTitle</h1>
       <p>$escapedMessage</p>
       <a class="btn" href="memex://">$escapedReturnLabel</a>
@@ -135,6 +132,60 @@ String oauthSuccessPage({
   </body>
 </html>
 ''';
+}
+
+String oauthMissingCodePage({
+  String? title,
+  String? message,
+  String? returnToAppLabel,
+  Locale? locale,
+}) {
+  final l10n = UserStorage.l10n;
+  return _buildOAuthStatusPage(
+    title: title ?? l10n.oauthMissingCodeTitle,
+    message: message ?? l10n.oauthMissingCodeMessage,
+    returnToAppLabel: returnToAppLabel ?? l10n.oauthReturnToApp,
+    icon: '⚠️',
+    locale: locale,
+  );
+}
+
+String oauthErrorPage({
+  String? title,
+  String? message,
+  String? detail,
+  String? returnToAppLabel,
+  Locale? locale,
+}) {
+  final l10n = UserStorage.l10n;
+  final trimmedDetail = detail?.trim();
+  final resolvedMessage = message ??
+      ((trimmedDetail != null && trimmedDetail.isNotEmpty)
+          ? l10n.oauthErrorMessageWithDetail(trimmedDetail)
+          : l10n.oauthErrorMessage);
+  return _buildOAuthStatusPage(
+    title: title ?? l10n.oauthErrorTitle,
+    message: resolvedMessage,
+    returnToAppLabel: returnToAppLabel ?? l10n.oauthReturnToApp,
+    icon: '⚠️',
+    locale: locale,
+  );
+}
+
+String oauthSuccessPage({
+  String? title,
+  String? message,
+  String? returnToAppLabel,
+  Locale? locale,
+}) {
+  final l10n = UserStorage.l10n;
+  return _buildOAuthStatusPage(
+    title: title ?? l10n.oauthSuccessTitle,
+    message: message ?? l10n.oauthSuccessMessage,
+    returnToAppLabel: returnToAppLabel ?? l10n.oauthReturnToApp,
+    icon: '✅',
+    locale: locale,
+  );
 }
 
 class LocalServerService {

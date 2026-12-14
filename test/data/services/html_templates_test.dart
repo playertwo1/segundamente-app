@@ -85,10 +85,17 @@ void main() {
         expect(html, contains('<img src="fs://img/2.png" alt="Imagem anexada">'));
         expect(html, isNot(contains('alt="Preview"')));
 
-        // Localized pause/resume control attributes
+        // Localized pause/resume control attributes and WCAG 1.4.11 / 2.4.7 styles
         expect(html, contains('aria-pressed="false"'));
         expect(html, contains('data-pause-label="Pausar animação"'));
         expect(html, contains('data-resume-label="Retomar animação"'));
+        expect(html, contains('border: 1px solid #6B7280;'));
+        expect(html, isNot(contains('border: 1px solid #D1D5DB;')));
+        expect(html, contains('color: #374151;'));
+        expect(html, contains('background: #F3F4F6;'));
+        expect(html, contains('.motion-toggle:focus-visible'));
+        expect(html, contains('outline: 2px solid #1D4ED8;'));
+        expect(html, contains('outline-offset: 2px;'));
       });
 
       test('escapes alt, src, and audio src to prevent HTML/attribute injection',
@@ -109,7 +116,8 @@ void main() {
         );
       });
 
-      test('getDiscoveryHtmlFallback hides decorative SVG and status dot', () {
+      test('getDiscoveryHtmlFallback hides decorative SVG and status dot and avoids line clamping',
+          () {
         final html = getDiscoveryHtmlFallback({
           'title': 'Insight <novo>',
           'alert_text': 'Texto de alerta & detalhe',
@@ -123,6 +131,11 @@ void main() {
         expect(html, contains('Insight &lt;novo&gt;'));
         expect(html, contains('Texto de alerta &amp; detalhe'));
         expect(html, contains('background: #FFFFFF;'));
+        expect(html, contains('overflow-wrap: break-word;'));
+        expect(html, isNot(contains('-webkit-line-clamp')));
+        expect(html, isNot(contains('display: -webkit-box')));
+        expect(html, isNot(contains('-webkit-box-orient')));
+        expect(html, isNot(contains('overflow: hidden')));
       });
 
       test('getFallbackCardHtml renders localized alert and hides warning SVG',

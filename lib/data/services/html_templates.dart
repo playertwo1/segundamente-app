@@ -195,10 +195,15 @@ String getProcessingCardHtml(
                 line-height: 1.2;
                 color: #374151;
                 background: #F3F4F6;
-                border: 1px solid #D1D5DB;
+                border: 1px solid #6B7280;
                 border-radius: 9999px;
                 cursor: pointer;
                 flex-shrink: 0;
+            }
+
+            .motion-toggle:focus-visible {
+                outline: 2px solid #1D4ED8;
+                outline-offset: 2px;
             }
 
             .processing-card[data-interactive="true"] .motion-toggle,
@@ -370,7 +375,7 @@ String getDiscoveryHtmlFallback(Map<String, dynamic> discovery) {
   .header-title { font-size: 14px; font-weight: bold; color: #1E293B; }
   .status-dot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; }
   .theme-blue-dot { background: #60A5FA; }
-  .alert-text { font-size: 14px; color: #475569; line-height: 1.6; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .alert-text { font-size: 14px; color: #475569; line-height: 1.6; margin: 0; overflow-wrap: break-word; }
 </style>''';
 }
 
