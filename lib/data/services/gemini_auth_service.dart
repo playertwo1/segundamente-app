@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:memex/utils/secret_storage.dart';
@@ -135,6 +136,51 @@ const _scopes = [
 class GeminiAuthService {
   static final Logger _logger = Logger('GeminiAuthService');
 
+  @visibleForTesting
+  static String? handleOAuthCallback({
+    required Uri uri,
+    required String expectedState,
+    required Completer<Map<String, String>?> completer,
+  }) {
+    if (uri.path == '/cancel') {
+      if (!completer.isCompleted) completer.complete(null);
+      return oauthCallbackPage(status: OAuthCallbackStatus.cancelled);
+    }
+    if (uri.path != '/oauth2callback') return null;
+
+    if (uri.queryParameters.containsKey('error')) {
+      final errorDetail = uri.queryParameters['error_description'] ??
+          uri.queryParameters['error'];
+      if (!completer.isCompleted) {
+        completer.completeError(errorDetail ?? 'Unknown error');
+      }
+      return oauthCallbackPage(
+        status: OAuthCallbackStatus.error,
+        detail: errorDetail,
+      );
+    }
+
+    if (uri.queryParameters['state'] != expectedState) {
+      if (!completer.isCompleted) {
+        completer.completeError('State mismatch (possible CSRF attempt)');
+      }
+      return oauthCallbackPage(status: OAuthCallbackStatus.invalidState);
+    }
+
+    final code = uri.queryParameters['code'];
+    if (code != null && code.isNotEmpty) {
+      if (!completer.isCompleted) {
+        completer.complete({'code': code});
+      }
+      return oauthCallbackPage(status: OAuthCallbackStatus.success);
+    }
+
+    if (!completer.isCompleted) {
+      completer.completeError('No code in callback');
+    }
+    return oauthCallbackPage(status: OAuthCallbackStatus.missingCode);
+  }
+
   static String _generateRandomString(int length) {
     const charset =
         'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
@@ -181,30 +227,13 @@ class GeminiAuthService {
       // Redirect URI is localhost:8085; ensure that port is listening before opening browser.
       await LocalServerService.ensureGeminiPort();
 
-      LocalServerService.setGeminiAuthCallback((Uri uri) {
-        if (uri.path != '/oauth2callback') return null;
-
-        if (uri.queryParameters.containsKey('error')) {
-          completer.completeError(uri.queryParameters['error_description'] ??
-              uri.queryParameters['error'] ??
-              'Unknown error');
-          return 'Authorization failed. You can close this window.';
-        }
-
-        if (uri.queryParameters['state'] != state) {
-          completer.completeError('State mismatch (possible CSRF attempt)');
-          return 'Invalid state. Please try again.';
-        }
-
-        final code = uri.queryParameters['code'];
-        if (code != null && !completer.isCompleted) {
-          completer.complete({'code': code});
-          return oauthSuccessPage();
-        }
-
-        completer.completeError('No code in callback');
-        return oauthMissingCodePage();
-      });
+      LocalServerService.setGeminiAuthCallback(
+        (Uri uri) => handleOAuthCallback(
+          uri: uri,
+          expectedState: state,
+          completer: completer,
+        ),
+      );
 
       if (!await launchUrl(authUrl, mode: LaunchMode.inAppBrowserView)) {
         throw Exception(UserStorage.l10n.oauthCouldNotLaunchBrowser);

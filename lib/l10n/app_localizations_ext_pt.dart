@@ -388,6 +388,34 @@ class AppLocalizationsExtPt extends AppLocalizationsPt
       'Você já pode fechar este navegador e voltar à Segunda Mente.';
 
   @override
+  String get oauthCancelledTitle => 'Autorização cancelada';
+
+  @override
+  String get oauthCancelledMessage =>
+      'O fluxo de autorização foi cancelado. Você pode fechar este navegador e voltar à Segunda Mente.';
+
+  @override
+  String get oauthInvalidStateTitle => 'Estado de autorização inválido';
+
+  @override
+  String get oauthInvalidStateMessage =>
+      'A verificação de segurança falhou. Volte à Segunda Mente e tente novamente.';
+
+  @override
+  String get oauthMissingCodeTitle => 'Código de autorização ausente';
+
+  @override
+  String get oauthMissingCodeMessage =>
+      'Nenhum código de autorização foi recebido. Volte à Segunda Mente e tente novamente.';
+
+  @override
+  String get oauthErrorTitle => 'Falha na autorização';
+
+  @override
+  String get oauthErrorMessage =>
+      'Não foi possível concluir a autorização. Volte à Segunda Mente e tente novamente.';
+
+  @override
   String get oauthReturnToApp => 'Voltar à Segunda Mente';
 
   @override

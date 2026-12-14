@@ -32,6 +32,13 @@ void main() {
       expect(doc, contains('<!DOCTYPE html>'));
       expect(doc, contains('<html lang="en">'));
       expect(doc, contains('<title>Lunch</title>'));
+      expect(doc, contains('color-scheme: dark;'));
+      expect(doc, contains('--sm-bg: #000000;'));
+      expect(doc, contains('--sm-text-primary: #F3EEE6;'));
+      expect(doc, contains('--sm-accent: #E99A3D;'));
+      expect(doc, contains('background-color: var(--sm-bg, #000000);'));
+      expect(doc, contains('color: var(--sm-text-primary, #F3EEE6);'));
+      expect(doc, contains("'Inter'"));
       expect(
         doc,
         contains(

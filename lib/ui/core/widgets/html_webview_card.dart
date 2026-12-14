@@ -6,6 +6,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
+import 'package:memex/ui/core/themes/amoled_css_tokens.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 
 /// Global height cache to avoid recalculating heights for the same HTML content
@@ -811,12 +812,15 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
     // Add cross-platform normalization for iOS and Android WebView rendering
     final String pointerEventsStyle = '''
       <style>
+        ${AmoledCssTokens.rootStyleBlock}
         html, body {
           margin: 0;
           padding: 0;
           border: 0;
           outline: 0;
           overflow: hidden;
+          background-color: var(--sm-bg, ${AmoledCssTokens.bgHex});
+          color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
           pointer-events: $pointer;
           height: auto !important;
           min-height: 0 !important;
@@ -853,7 +857,9 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
         }
         /* Ensure consistent rendering across platforms */
         body {
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+          font-family: ${AmoledCssTokens.fontFamily};
+          background-color: var(--sm-bg, ${AmoledCssTokens.bgHex});
+          color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
           -webkit-font-smoothing: antialiased;
           -moz-osx-font-smoothing: grayscale;
           border: none !important;
