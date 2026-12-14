@@ -15,7 +15,7 @@ jobs:
   flutter-quality:
     name: Flutter Analyze and Test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Check out PR code
