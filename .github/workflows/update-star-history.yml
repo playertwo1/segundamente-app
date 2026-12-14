@@ -7,21 +7,23 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: update-star-history
   cancel-in-progress: true
 
 jobs:
-  update-star-history:
-    name: Generate and publish chart
+  generate-star-history:
+    name: Generate star history chart
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Test chart generator
         run: python3 .github/scripts/test_generate_star_history.py
@@ -32,6 +34,32 @@ jobs:
         run: |
           python3 .github/scripts/generate_star_history.py \
             --output /tmp/star-history.svg
+
+      - name: Upload star history SVG
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: star-history-svg
+          path: /tmp/star-history.svg
+          retention-days: 1
+          if-no-files-found: error
+
+  publish-star-history:
+    name: Publish star history chart
+    needs: generate-star-history
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Download star history SVG
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: star-history-svg
+          path: /tmp
 
       - name: Publish to star-history branch
         run: |
