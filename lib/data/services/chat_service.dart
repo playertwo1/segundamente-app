@@ -513,7 +513,7 @@ class ChatService {
       agentStateSessionId =
           await _resolveAgentStateSessionId(userId, finalSessionId);
 
-      // Save User Message
+      // Save User Message (idempotent per turn_id so retries do not duplicate it)
       await _addMessageToSession(
         userId,
         finalSessionId,
@@ -523,6 +523,7 @@ class ChatService {
         isQuickQuery: isQuickQuery,
         timestamp: userMessageTime,
         turnId: resolvedTurnId,
+        skipIfTurnRoleExists: true,
       );
 
       // Log chat event
@@ -1573,6 +1574,7 @@ class ChatService {
     bool? isQuickQuery,
     DateTime? timestamp,
     String? turnId,
+    bool skipIfTurnRoleExists = false,
   }) async {
     if (!await _chatStorage.sessionExists(userId, sessionId)) return null;
 
@@ -1595,6 +1597,7 @@ class ChatService {
       message: messageDict,
       usage: usage,
       isQuickQuery: isQuickQuery,
+      skipIfTurnRoleExists: skipIfTurnRoleExists,
     );
   }
 
