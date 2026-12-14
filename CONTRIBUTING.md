@@ -105,9 +105,20 @@ Common commands:
 
 ```bash
 flutter pub get
+dart format --output=none --set-exit-if-changed lib test
 flutter test
 flutter analyze
 dart run build_runner build --delete-conflicting-outputs
+python3 scripts/check_arb_key_parity.py
+python3 scripts/compare_flutter_analyze_test.py
+python3 -m unittest discover -s tests -p "test_*.py" -v
+```
+
+Optional local pre-commit hooks (`.pre-commit-config.yaml`):
+
+```bash
+pre-commit install
+pre-commit run --all-files
 ```
 
 For iOS:

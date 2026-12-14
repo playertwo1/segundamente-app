@@ -1,0 +1,21 @@
+repos:
+  - repo: local
+    hooks:
+      - id: dart-format
+        name: Dart format check
+        entry: dart format --output=none --set-exit-if-changed
+        language: system
+        files: ^(lib|test)/.*\.dart$
+        exclude: (\.g\.dart|\.freezed\.dart|^lib/l10n/app_localizations.*\.dart)$
+      - id: arb-key-parity
+        name: Check ARB key parity
+        entry: python3 scripts/check_arb_key_parity.py
+        language: system
+        files: ^lib/l10n/.*\.arb$
+        pass_filenames: false
+      - id: compare-flutter-analyze-test
+        name: Run compare_flutter_analyze unit tests
+        entry: python3 scripts/compare_flutter_analyze_test.py
+        language: system
+        files: ^scripts/.*\.py$
+        pass_filenames: false

@@ -59,6 +59,7 @@ jobs:
         run: |
           python3 scripts/compare_flutter_analyze_test.py
           python3 scripts/check_hardcoded_colors_test.py
+          python3 -m unittest discover -s tests/tools -p "test_*.py" -v
 
       - name: Check ARB key parity across locales
         run: python3 scripts/check_arb_key_parity.py
@@ -82,6 +83,28 @@ jobs:
       - name: Show Flutter version
         run: flutter --version
 
+      - name: Check Dart formatting for changed files
+        shell: bash
+        run: |
+          dart_files=()
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              *.g.dart|*.freezed.dart|lib/l10n/app_localizations*.dart)
+                continue
+                ;;
+              *.dart)
+                dart_files+=("$file")
+                ;;
+            esac
+          done < <(git diff -z --name-only --diff-filter=ACMR "${{ github.event.pull_request.base.sha }}" HEAD -- lib test)
+
+          if [ "${#dart_files[@]}" -eq 0 ]; then
+            echo "No non-generated Dart files changed under lib/ or test/; skipping dart format check."
+            exit 0
+          fi
+
+          dart format --output=none --set-exit-if-changed "${dart_files[@]}"
+
       - name: Install base Flutter dependencies
         working-directory: ../memex-base
         run: flutter pub get
@@ -90,6 +113,7 @@ jobs:
         run: flutter pub get
 
       - name: Analyze base and PR code
+        id: flutter_analyze
         shell: bash
         run: |
           set +e
@@ -103,10 +127,14 @@ jobs:
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings --no-congratulate \
             --write "$RUNNER_TEMP/flutter-analyze-head.txt"
           head_status="$?"
+          set -e
 
           echo "Base analyzer exit code: ${base_status}"
           echo "PR analyzer exit code: ${head_status}"
-          exit 0
+          {
+            echo "base_status=${base_status}"
+            echo "head_status=${head_status}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Check analyzer baseline
         id: analyzer_baseline
@@ -116,6 +144,8 @@ jobs:
           python3 scripts/compare_flutter_analyze.py \
             --base "$RUNNER_TEMP/flutter-analyze-base.txt" \
             --head "$RUNNER_TEMP/flutter-analyze-head.txt" \
+            --base-exit-code "${{ steps.flutter_analyze.outputs.base_status }}" \
+            --head-exit-code "${{ steps.flutter_analyze.outputs.head_status }}" \
             --summary "$GITHUB_STEP_SUMMARY" \
             --markdown-output flutter-analyze.md \
             --json-output flutter-analyze.json
@@ -125,21 +155,27 @@ jobs:
           exit 0
 
       - name: Run base and PR Flutter tests
+        id: flutter_tests
         shell: bash
         run: |
           set +e
           (
             cd ../memex-base
-            flutter test --no-pub
+            flutter test --no-pub --file-reporter "json:$RUNNER_TEMP/flutter-test-base.json"
           ) | tee "$RUNNER_TEMP/flutter-test-base.txt"
           base_status="${PIPESTATUS[0]}"
 
-          flutter test --no-pub | tee "$RUNNER_TEMP/flutter-test-head.txt"
+          flutter test --no-pub --file-reporter "json:$RUNNER_TEMP/flutter-test-head.json" \
+            | tee "$RUNNER_TEMP/flutter-test-head.txt"
           head_status="${PIPESTATUS[0]}"
+          set -e
 
           echo "Base test exit code: ${base_status}"
           echo "PR test exit code: ${head_status}"
-          exit 0
+          {
+            echo "base_status=${base_status}"
+            echo "head_status=${head_status}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Check test baseline
         id: test_baseline
@@ -149,6 +185,10 @@ jobs:
           python3 scripts/compare_flutter_test_failures.py \
             --base "$RUNNER_TEMP/flutter-test-base.txt" \
             --head "$RUNNER_TEMP/flutter-test-head.txt" \
+            --base-json "$RUNNER_TEMP/flutter-test-base.json" \
+            --head-json "$RUNNER_TEMP/flutter-test-head.json" \
+            --base-exit-code "${{ steps.flutter_tests.outputs.base_status }}" \
+            --head-exit-code "${{ steps.flutter_tests.outputs.head_status }}" \
             --summary "$GITHUB_STEP_SUMMARY" \
             --markdown-output flutter-test.md \
             --json-output flutter-test.json
@@ -289,3 +329,64 @@ jobs:
             status=1
           fi
           exit "$status"
+
+  python-tests:
+    name: Python Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out PR code
+        uses: actions/checkout@v4
+
+      - name: Run Python script tests and checks
+        run: |
+          python3 scripts/compare_flutter_analyze_test.py
+          python3 scripts/check_hardcoded_colors_test.py
+          python3 scripts/check_arb_key_parity.py
+          python3 -m unittest discover -s tests -p "test_*.py" -v
+
+  android-unit-tests:
+    name: Android Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out PR code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14"
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Generate android/local.properties
+        shell: bash
+        run: |
+          flutter_sdk="${FLUTTER_ROOT:-$(dirname "$(dirname "$(command -v flutter)")")}"
+          android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          {
+            echo "flutter.sdk=${flutter_sdk}"
+            if [ -n "${android_sdk}" ]; then
+              echo "sdk.dir=${android_sdk}"
+            fi
+          } > android/local.properties
+
+      - name: Run Android Kotlin unit tests
+        run: gradle -p android :app:testGlobalDevDebugUnitTest
