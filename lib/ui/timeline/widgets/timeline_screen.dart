@@ -25,6 +25,7 @@ import 'package:memex/ui/settings/widgets/personal_center_screen.dart';
 import 'package:memex/ui/insight/view_models/insight_viewmodel.dart';
 import 'package:memex/ui/insight/widgets/insight_screen.dart';
 import 'package:memex/ui/insight/widgets/insight_detail_page.dart';
+import 'package:memex/utils/result.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/utils/permission_utils.dart';
@@ -792,6 +793,21 @@ class TimelineScreenState extends State<TimelineScreen> {
             card: card,
             isDemoTarget: isDemoTarget,
             attachments: vm.attachments[card.id] ?? const [],
+            onRetryTap: card.status == 'failed'
+                ? () {
+                    final toastContext = context;
+                    vm.retryCard(card.id).then((result) {
+                      result.when(
+                        onOk: (_) {},
+                        onError: (e, _) {
+                          if (toastContext.mounted) {
+                            ToastHelper.showError(toastContext, e);
+                          }
+                        },
+                      );
+                    });
+                  }
+                : null,
             onTap: () async {
               final isDemoTapCardStep = isDemoTarget &&
                   DemoService.instance.currentStep == DemoStep.tapCard;
@@ -1071,6 +1087,7 @@ class _DeferredActivePageState extends State<_DeferredActivePage> {
 class TimelineEntryItem extends StatefulWidget {
   final TimelineCardModel card;
   final VoidCallback onTap;
+  final VoidCallback? onRetryTap;
   final bool isDemoTarget;
   final List<CardAttachmentData> attachments;
 
@@ -1079,6 +1096,7 @@ class TimelineEntryItem extends StatefulWidget {
     required this.card,
     required this.onTap,
     required this.attachments,
+    this.onRetryTap,
     this.isDemoTarget = false,
   });
 
@@ -1198,6 +1216,7 @@ class _TimelineEntryItemState extends State<TimelineEntryItem> {
                   html: card.html!,
                   config: const HtmlWebViewConfig.timeline(),
                   onContentTap: onTap,
+                  onRetryTap: widget.onRetryTap,
                   title: card.title,
                 ),
               )
@@ -1218,6 +1237,7 @@ class _TimelineEntryItemState extends State<TimelineEntryItem> {
                           html: html,
                           config: const HtmlWebViewConfig.timeline(),
                           onContentTap: onTap,
+                          onRetryTap: widget.onRetryTap,
                           title: card.title,
                         ),
                       ),

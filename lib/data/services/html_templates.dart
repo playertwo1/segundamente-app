@@ -94,15 +94,9 @@ String getProcessingCardHtml(
             <div class="processing-content">
                 <div class="processing-icon-area">
                     <div class="sparkle-icon">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                             <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"
-                                fill="url(#grad1)" />
-                            <defs>
-                                <linearGradient id="grad1" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-                                    <stop stop-color="#8B5CF6" />
-                                    <stop offset="1" stop-color="#3B82F6" />
-                                </linearGradient>
-                            </defs>
+                                fill="currentColor" />
                         </svg>
                     </div>
                     <div class="pulse-ring" aria-hidden="true"></div>
@@ -122,15 +116,11 @@ String getProcessingCardHtml(
 
         <style>
             .processing-card {
-                background: #FFFFFF;
-                backdrop-filter: blur(10px);
-                border-radius: 20px;
+                background: var(--sm-surface, #161412);
+                color: var(--sm-text-primary, #F3EEE6);
+                border-radius: 14px;
                 padding: 16px;
-                box-shadow:
-                    0 4px 6px -1px rgba(0, 0, 0, 0.05),
-                    0 10px 15px -3px rgba(0, 0, 0, 0.05),
-                    0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-                border: 1px solid rgba(229, 231, 235, 0.5);
+                border: 1px solid var(--sm-divider, #33312E);
                 position: relative;
                 overflow: hidden;
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -139,8 +129,8 @@ String getProcessingCardHtml(
             .processing-content {
                 display: flex;
                 align-items: center;
-                gap: 16px;
-                margin-bottom: 20px;
+                gap: 12px;
+                margin-bottom: 14px;
             }
 
             .processing-icon-area {
@@ -150,13 +140,18 @@ String getProcessingCardHtml(
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                background: linear-gradient(135deg, #F3F4F6 0%, #FFFFFF 100%);
+                background: var(--sm-surface-elevated, #241D15);
+                border: 1px solid var(--sm-divider, #33312E);
                 border-radius: 14px;
-                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+                flex-shrink: 0;
             }
 
             .sparkle-icon {
                 z-index: 2;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: var(--sm-primary, #E99A3D);
                 animation: spin-slow 5s linear 1;
             }
 
@@ -167,7 +162,7 @@ String getProcessingCardHtml(
                 right: 0;
                 bottom: 0;
                 border-radius: 14px;
-                border: 2px solid #8B5CF6;
+                border: 2px solid var(--sm-primary, #E99A3D);
                 opacity: 0;
                 animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) 2;
             }
@@ -178,8 +173,8 @@ String getProcessingCardHtml(
 
             .processing-title {
                 font-size: 14px;
-                font-weight: 400;
-                color: #4B5563;
+                font-weight: 500;
+                color: var(--sm-text-primary, #F3EEE6);
                 margin-bottom: 0;
             }
 
@@ -193,9 +188,9 @@ String getProcessingCardHtml(
                 font-size: 12px;
                 font-weight: 500;
                 line-height: 1.2;
-                color: #374151;
-                background: #F3F4F6;
-                border: 1px solid #D1D5DB;
+                color: var(--sm-text-secondary, #AAA6A0);
+                background: var(--sm-bg, #000000);
+                border: 1px solid var(--sm-divider, #33312E);
                 border-radius: 9999px;
                 cursor: pointer;
                 flex-shrink: 0;
@@ -214,11 +209,11 @@ String getProcessingCardHtml(
 
             .shimmer-line {
                 height: 2px;
-                background: #F3F4F6;
-                border-radius: 1px;
+                background: var(--sm-divider, #33312E);
+                border-radius: 9999px;
                 overflow: hidden;
                 position: relative;
-                margin-bottom: 20px;
+                margin-bottom: 14px;
             }
 
             .shimmer-line::after {
@@ -228,20 +223,20 @@ String getProcessingCardHtml(
                 left: 0;
                 height: 100%;
                 width: 50%;
-                background: linear-gradient(90deg, transparent, #8B5CF6, transparent);
+                background: var(--sm-primary, #E99A3D);
                 animation: shimmer 1.5s 3 forwards;
             }
 
             .original-input {
-                background: #F9FAFB;
-                border-radius: 12px;
-                padding: 12px 16px;
-                border: 1px solid #F3F4F6;
+                background: var(--sm-bg, #000000);
+                border-radius: 10px;
+                padding: 12px 14px;
+                border: 1px solid var(--sm-divider, #33312E);
             }
 
             .input-content {
                 font-size: 14px;
-                color: #4B5563;
+                color: var(--sm-text-primary, #F3EEE6);
                 line-height: 1.5;
             }
 
@@ -295,8 +290,8 @@ String getProcessingCardHtml(
                 .shimmer-line::after {
                     width: 100%;
                     transform: none;
-                    background: #8B5CF6;
-                    opacity: 0.35;
+                    background: var(--sm-primary, #E99A3D);
+                    opacity: 0.45;
                 }
 
                 .motion-toggle {
@@ -341,7 +336,28 @@ String getChartHtmlFallback(Map<String, dynamic> chart) {
   <h3>$title</h3>
   <p class="insight-text">$insight</p>
   <div class="chart-data" data-template="$templateIdEscaped" data-chart='$dataJson'></div>
-</div>''';
+</div>
+<style>
+  .insight-chart {
+    background: transparent;
+    color: var(--sm-text-primary, #F3EEE6);
+    padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .insight-chart h3 {
+    margin: 0 0 8px 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--sm-text-primary, #F3EEE6);
+  }
+  .insight-chart .insight-text {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--sm-text-secondary, #AAA6A0);
+  }
+</style>''';
 }
 
 /// Generate discovery HTML fallback
@@ -354,23 +370,55 @@ String getDiscoveryHtmlFallback(Map<String, dynamic> discovery) {
   return '''
 <div class="alert-card">
   <div class="card-header">
-    <div class="icon-box theme-blue-bg">
+    <div class="icon-box theme-amber-bg">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
     </div>
     <span class="header-title">$title</span>
-    <div class="status-dot theme-blue-dot" aria-hidden="true"></div>
+    <div class="status-dot theme-amber-dot" aria-hidden="true"></div>
   </div>
   <p class="alert-text">$alertText</p>
 </div>
 <style>
-  .alert-card { padding: 24px; background: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-  .card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-  .icon-box { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-  .theme-blue-bg { background: #DBEAFE; color: #2563EB; }
-  .header-title { font-size: 14px; font-weight: bold; color: #1E293B; }
-  .status-dot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; }
-  .theme-blue-dot { background: #60A5FA; }
-  .alert-text { font-size: 14px; color: #475569; line-height: 1.6; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .alert-card {
+    padding: 16px;
+    background: var(--sm-surface, #161412);
+    border: 1px solid var(--sm-divider, #33312E);
+    border-radius: 14px;
+    color: var(--sm-text-primary, #F3EEE6);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .icon-box {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--sm-divider, #33312E);
+    flex-shrink: 0;
+  }
+  .theme-amber-bg {
+    background: var(--sm-surface-elevated, #241D15);
+    color: var(--sm-primary, #E99A3D);
+  }
+  .header-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--sm-text-primary, #F3EEE6);
+  }
+  .status-dot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .theme-amber-dot { background: var(--sm-primary, #E99A3D); }
+  .alert-text {
+    font-size: 14px;
+    color: var(--sm-text-secondary, #AAA6A0);
+    line-height: 1.6;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
 </style>''';
 }
 
@@ -380,24 +428,44 @@ String getDiscoveryHtmlFallback(Map<String, dynamic> discovery) {
 String getFallbackCardHtml(
   String content, {
   String? failedLabel,
+  String? failureMessage,
+  String? retryLabel,
   String? imageFallbackAlt,
 }) {
   final processedContent = _processForDisplay(
     content,
     imageFallbackAlt: imageFallbackAlt,
   );
+  final l10n = _tryL10n();
   final titleText = _escapeHtml(
-    failedLabel ?? _tryL10n()?.processingFailed ?? 'Processing failed',
+    failedLabel ?? l10n?.processingFailed ?? 'Processing failed',
   );
+  final messageText = _escapeHtml(
+    failureMessage ??
+        l10n?.unableToParseRecord ??
+        'Unable to parse your record.',
+  );
+  final retryText = _escapeHtml(
+    retryLabel ?? l10n?.retry ?? 'Retry',
+  );
+
+  final previewBlock = processedContent.isNotEmpty
+      ? '''
+    <div class="separator-line" aria-hidden="true"></div>
+
+    <div class="original-input">
+        <div class="input-content">$processedContent</div>
+    </div>'''
+      : '';
 
   return '''
 <div class="fallback-card">
     <div class="fallback-header">
         <div class="fallback-icon-area">
             <div class="warning-icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-                    <path d="M12 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10zm-1-7v2h2v-2h-2zm0-8v6h2V7h-2z"
-                        fill="#B45309" />
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                    <path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"
+                        fill="currentColor" />
                 </svg>
             </div>
         </div>
@@ -406,24 +474,20 @@ String getFallbackCardHtml(
         </div>
     </div>
 
-    <div class="separator-line"></div>
+    <p class="fallback-message">$messageText</p>
 
-    <div class="original-input">
-        <div class="input-content">$processedContent</div>
-    </div>
+    <div class="fallback-actions">
+        <button type="button" class="retry-button" data-action="retry">$retryText</button>
+    </div>$previewBlock
 </div>
 
 <style>
     .fallback-card {
-        background: #FFFFFF;
-        backdrop-filter: blur(10px);
-        border-radius: 20px;
+        background: var(--sm-surface, #161412);
+        color: var(--sm-text-primary, #F3EEE6);
+        border-radius: 14px;
         padding: 16px;
-        box-shadow:
-            0 4px 6px -1px rgba(0, 0, 0, 0.05),
-            0 10px 15px -3px rgba(0, 0, 0, 0.05),
-            0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-        border: 1px solid rgba(252, 211, 77, 0.3);
+        border: 1px solid var(--sm-divider, #33312E);
         position: relative;
         overflow: hidden;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -432,26 +496,25 @@ String getFallbackCardHtml(
     .fallback-header {
         display: flex;
         align-items: center;
-        gap: 16px;
-        margin-bottom: 20px;
+        gap: 10px;
+        margin-bottom: 8px;
     }
 
     .fallback-icon-area {
         position: relative;
-        width: 28px;
-        height: 28px;
+        width: 24px;
+        height: 24px;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);
-        border-radius: 14px;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        flex-shrink: 0;
     }
 
     .warning-icon {
         display: flex;
         align-items: center;
         justify-content: center;
+        color: var(--sm-primary, #E99A3D);
     }
 
     .fallback-header-text {
@@ -459,28 +522,62 @@ String getFallbackCardHtml(
     }
 
     .fallback-title {
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--sm-text-primary, #F3EEE6);
+        margin-bottom: 0;
+    }
+
+    .fallback-message {
+        margin: 0 0 4px 0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--sm-text-secondary, #AAA6A0);
+    }
+
+    .fallback-actions {
+        display: flex;
+        align-items: center;
+        margin-bottom: 4px;
+    }
+
+    .retry-button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        min-width: 48px;
+        padding: 12px 4px;
+        background: transparent;
+        border: none;
+        color: var(--sm-primary, #E99A3D);
+        font-family: inherit;
         font-size: 14px;
         font-weight: 500;
-        color: #92400E;
-        margin-bottom: 0;
+        line-height: 20px;
+        cursor: pointer;
+        text-align: left;
+    }
+
+    .retry-button:active {
+        opacity: 0.7;
     }
 
     .separator-line {
         height: 1px;
-        background: #FEF3C7;
-        margin-bottom: 20px;
+        background: var(--sm-divider, #33312E);
+        margin: 4px 0 12px 0;
     }
 
     .original-input {
-        background: #FFFBEB;
-        border-radius: 12px;
-        padding: 12px 16px;
-        border: 1px solid #FEF3C7;
+        background: var(--sm-bg, #000000);
+        border-radius: 10px;
+        padding: 12px 14px;
+        border: 1px solid var(--sm-divider, #33312E);
     }
 
     .input-content {
         font-size: 14px;
-        color: #92400E;
+        color: var(--sm-text-primary, #F3EEE6);
         line-height: 1.5;
     }
 
@@ -504,5 +601,19 @@ String getFallbackCardHtml(
         height: 40px;
         margin-top: 4px;
     }
-</style>''';
+</style>
+<script>
+    (function() {
+        document.querySelectorAll('.fallback-card .retry-button').forEach(function(btn) {
+            if (btn.dataset.bound === 'true') return;
+            btn.dataset.bound = 'true';
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (window.ActionChannel) {
+                    window.ActionChannel.postMessage('retry');
+                }
+            });
+        });
+    })();
+</script>''';
 }

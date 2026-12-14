@@ -84,7 +84,7 @@ Future<_TimelineCardEventPayload> _buildTimelineCardEventPayload({
   required String userId,
   required CardData cardData,
 }) async {
-  if (cardData.status == 'processing') {
+  if (cardData.status == 'processing' && cardData.uiConfigs.isNotEmpty) {
     return _TimelineCardEventPayload(
       html: '',
       status: cardData.status,

@@ -8,7 +8,7 @@ final _cjkPattern = RegExp(r'[\u4E00-\u9FFF]');
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('html_templates accessibility and localization', () {
+  group('html_templates accessibility, AMOLED tokens, and localization', () {
     test('works safely with optional overrides before l10n initialization', () {
       final processing = getProcessingCardHtml(
         'Note ![Sales chart](fs://img/1.png)',
@@ -28,9 +28,13 @@ void main() {
       final fallback = getFallbackCardHtml(
         '![](fs://img/2.png)',
         failedLabel: 'Custom "Failed"',
+        failureMessage: 'Could not <save> entry.',
+        retryLabel: 'Try & again',
         imageFallbackAlt: 'Fallback <Img>',
       );
       expect(fallback, contains('Custom &quot;Failed&quot;'));
+      expect(fallback, contains('Could not &lt;save&gt; entry.'));
+      expect(fallback, contains('Try &amp; again'));
       expect(fallback, contains('alt="Fallback &lt;Img&gt;"'));
     });
 
@@ -40,7 +44,7 @@ void main() {
         await UserStorage.initL10n();
       });
 
-      test('getProcessingCardHtml meets contrast, motion, ARIA, and l10n rules',
+      test('getProcessingCardHtml meets AMOLED, contrast, motion, ARIA, and l10n rules',
           () {
         final html = getProcessingCardHtml(
           'Nota ![Grafico de vendas](fs://img/1.png) ![](fs://img/2.png)',
@@ -50,9 +54,18 @@ void main() {
         expect(html, contains('Processando...'));
         expect(_cjkPattern.hasMatch(html), isFalse);
 
-        // Accessible contrast on opaque white card background
-        expect(html, contains('background: #FFFFFF;'));
-        expect(html, contains('color: #4B5563;'));
+        // AMOLED CSS variable styling with zero white panels, shadows, gradients, or blue/purple
+        expect(html, contains('background: var(--sm-surface, #161412);'));
+        expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
+        expect(html, contains('border: 1px solid var(--sm-divider, #33312E);'));
+        expect(html, contains('var(--sm-primary, #E99A3D)'));
+        expect(html, contains('background: var(--sm-bg, #000000);'));
+        expect(html, isNot(contains('#FFFFFF')));
+        expect(html, isNot(contains('box-shadow')));
+        expect(html, isNot(contains('linear-gradient')));
+        expect(html, isNot(contains('linearGradient')));
+        expect(html, isNot(contains('#8B5CF6')));
+        expect(html, isNot(contains('#3B82F6')));
         expect(html, isNot(contains('#9CA3AF')));
 
         // Finite animations bounded to <= 5s and guarded by prefers-reduced-motion
@@ -109,7 +122,29 @@ void main() {
         );
       });
 
-      test('getDiscoveryHtmlFallback hides decorative SVG and status dot', () {
+      test('getChartHtmlFallback renders AMOLED ivory headings and warm gray summary',
+          () {
+        final html = getChartHtmlFallback({
+          'template_id': 'trend_chart_v1',
+          'title': 'Energia <semanal>',
+          'insight': 'Tendência estável & positiva',
+          'data': {'points': [1, 2, 3]},
+        });
+
+        expect(html, contains('<h3>Energia &lt;semanal&gt;</h3>'));
+        expect(
+          html,
+          contains('<p class="insight-text">Tendência estável &amp; positiva</p>'),
+        );
+        expect(html, contains('background: transparent;'));
+        expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
+        expect(html, contains('color: var(--sm-text-secondary, #AAA6A0);'));
+        expect(html, isNot(contains('#FFFFFF')));
+        expect(html, isNot(contains('box-shadow')));
+      });
+
+      test('getDiscoveryHtmlFallback uses AMOLED amber tokens and hides decorative SVG',
+          () {
         final html = getDiscoveryHtmlFallback({
           'title': 'Insight <novo>',
           'alert_text': 'Texto de alerta & detalhe',
@@ -118,14 +153,22 @@ void main() {
         expect(html, contains('aria-hidden="true" focusable="false"'));
         expect(
           html,
-          contains('<div class="status-dot theme-blue-dot" aria-hidden="true"></div>'),
+          contains('<div class="status-dot theme-amber-dot" aria-hidden="true"></div>'),
         );
         expect(html, contains('Insight &lt;novo&gt;'));
         expect(html, contains('Texto de alerta &amp; detalhe'));
-        expect(html, contains('background: #FFFFFF;'));
+        expect(html, contains('background: var(--sm-surface, #161412);'));
+        expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
+        expect(html, contains('color: var(--sm-text-secondary, #AAA6A0);'));
+        expect(html, contains('color: var(--sm-primary, #E99A3D);'));
+        expect(html, isNot(contains('#FFFFFF')));
+        expect(html, isNot(contains('#DBEAFE')));
+        expect(html, isNot(contains('#2563EB')));
+        expect(html, isNot(contains('#60A5FA')));
+        expect(html, isNot(contains('box-shadow')));
       });
 
-      test('getFallbackCardHtml renders localized alert and hides warning SVG',
+      test('getFallbackCardHtml renders AMOLED alert, explanation, 48px retry button, and hides warning SVG',
           () {
         final html = getFallbackCardHtml(
           'Falha com ![Recibo](fs://img/r.png) e ![](fs://img/empty.png)',
@@ -137,9 +180,35 @@ void main() {
             '<div class="fallback-title" role="alert">Falha no processamento</div>',
           ),
         );
+        expect(
+          html,
+          contains(
+            '<p class="fallback-message">Não foi possível analisar seu registro.</p>',
+          ),
+        );
+        expect(
+          html,
+          contains(
+            '<button type="button" class="retry-button" data-action="retry">Tentar novamente</button>',
+          ),
+        );
+        expect(html, contains('min-height: 48px;'));
+        expect(html, contains('min-width: 48px;'));
+        expect(html, contains("ActionChannel.postMessage('retry')"));
         expect(_cjkPattern.hasMatch(html), isFalse);
         expect(html, contains('aria-hidden="true" focusable="false"'));
-        expect(html, contains('background: #FFFFFF;'));
+
+        // AMOLED styling with zero light-mode artifacts
+        expect(html, contains('background: var(--sm-surface, #161412);'));
+        expect(html, contains('border: 1px solid var(--sm-divider, #33312E);'));
+        expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
+        expect(html, contains('color: var(--sm-text-secondary, #AAA6A0);'));
+        expect(html, contains('color: var(--sm-primary, #E99A3D);'));
+        expect(html, contains('background: var(--sm-bg, #000000);'));
+        expect(html, isNot(contains('#FFFFFF')));
+        expect(html, isNot(contains('box-shadow')));
+        expect(html, isNot(contains('linear-gradient')));
+
         expect(html, contains('<img src="fs://img/r.png" alt="Recibo">'));
         expect(
           html,
@@ -164,6 +233,13 @@ void main() {
 
         final fallback = getFallbackCardHtml('![](fs://img/1.png)');
         expect(fallback, contains('Processing failed'));
+        expect(fallback, contains('Unable to parse your record.'));
+        expect(
+          fallback,
+          contains(
+            '<button type="button" class="retry-button" data-action="retry">Retry</button>',
+          ),
+        );
         expect(fallback, contains('alt="Attached image"'));
       });
     });

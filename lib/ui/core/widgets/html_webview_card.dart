@@ -214,12 +214,41 @@ class HtmlWebViewCard extends StatefulWidget {
     required this.html,
     this.config = const HtmlWebViewConfig.timeline(),
     this.onContentTap,
+    this.onRetryTap,
     this.lang,
     this.title,
   });
 
   /// Callback for content taps (when not clicking interactive elements)
   final VoidCallback? onContentTap;
+
+  /// Callback for retry actions posted through JavaScript `ActionChannel`.
+  final VoidCallback? onRetryTap;
+
+  /// Builds the AMOLED-styled fallback placeholder shown on web builds where
+  /// platform WebView is unavailable.
+  @visibleForTesting
+  static Widget buildWebFallback(HtmlWebViewConfig config) {
+    return Container(
+      height: config.initialHeight,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(config.borderRadius),
+        border: Border.all(color: AppColors.divider),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: Text(
+          UserStorage.l10n.webHtmlPreviewUnavailable,
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textPrimary,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
 
   /// Optional BCP 47 language tag for `<html lang="...">`.
   /// Defaults to `UserStorage.localeNotifier.value.toLanguageTag()`.
@@ -431,6 +460,15 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
 
           // Click handler for interaction
           document.addEventListener('click', function(e) {
+            const actionTarget = e.target.closest('[data-action]');
+            if (actionTarget) {
+              const action = actionTarget.getAttribute('data-action');
+              if (action && window.ActionChannel) {
+                e.stopPropagation();
+                ActionChannel.postMessage(action);
+              }
+              return;
+            }
             const interactive = e.target.closest('audio, video, a, button, input');
             if (interactive) return;
             if (window.ClickChannel) {
@@ -523,11 +561,41 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
     // off-screen snapshot path renders identically to the live card.
     return buildTimelineHtmlDocument(
       html,
-      interactive: widget.onContentTap != null,
+      interactive: widget.onContentTap != null || widget.onRetryTap != null,
       extraScript: script,
       lang: widget.lang,
       title: widget.title,
     );
+  }
+
+  static String _toCssHex(Color color) {
+    final rgb = color.toARGB32() & 0xFFFFFF;
+    return '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
+  }
+
+  static String _buildAmoledCssTokens() {
+    return '''
+        :root {
+          color-scheme: dark;
+          --sm-bg: ${_toCssHex(AppColors.background)};
+          --sm-surface: ${_toCssHex(AppColors.surface)};
+          --sm-surface-elevated: ${_toCssHex(AppColors.iconBgLight)};
+          --sm-divider: ${_toCssHex(AppColors.divider)};
+          --sm-text-primary: ${_toCssHex(AppColors.textPrimary)};
+          --sm-text-secondary: ${_toCssHex(AppColors.textSecondary)};
+          --sm-text-tertiary: ${_toCssHex(AppColors.textTertiary)};
+          --sm-primary: ${_toCssHex(AppColors.primary)};
+          --sm-on-primary: ${_toCssHex(AppColors.onPrimary)};
+          --sm-success: ${_toCssHex(AppColors.success)};
+          --sm-warning: ${_toCssHex(AppColors.warning)};
+          --sm-danger: ${_toCssHex(AppColors.danger)};
+          --sm-success-surface: ${_toCssHex(AppColors.successSurface)};
+          --sm-success-border: ${_toCssHex(AppColors.successBorder)};
+          --sm-warning-surface: ${_toCssHex(AppColors.warningSurface)};
+          --sm-warning-border: ${_toCssHex(AppColors.warningBorder)};
+          --sm-danger-surface: ${_toCssHex(AppColors.dangerSurface)};
+          --sm-danger-border: ${_toCssHex(AppColors.dangerBorder)};
+        }''';
   }
 
   static const String _defaultViewportContent =
@@ -809,13 +877,17 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
 
     // CSS to disable pointer events and ensure proper sizing
     // Add cross-platform normalization for iOS and Android WebView rendering
+    final String amoledTokens = _buildAmoledCssTokens();
     final String pointerEventsStyle = '''
       <style>
+$amoledTokens
         html, body {
           margin: 0;
           padding: 0;
           border: 0;
           outline: 0;
+          background: transparent;
+          color: var(--sm-text-primary, ${_toCssHex(AppColors.textPrimary)});
           overflow: hidden;
           pointer-events: $pointer;
           height: auto !important;
@@ -840,9 +912,8 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
           outline: 0 !important;
         }
         /* Remove border from body's first direct child element (the root card container) */
-        /* This works for any card type (.bill-card, .moment-card, .card, etc.) */
-        /* The key is to target the outermost container regardless of its class name */
-        body > *:first-child {
+        /* Preserve explicit borders on built-in AMOLED template containers. */
+        body > *:first-child:not(.processing-card):not(.fallback-card):not(.alert-card):not(.insight-chart) {
           border: none !important;
           border-width: 0 !important;
           border-top: none !important;
@@ -1029,6 +1100,14 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
           },
         )
         ..addJavaScriptChannel(
+          'ActionChannel',
+          onMessageReceived: (JavaScriptMessage message) {
+            if (message.message == 'retry') {
+              widget.onRetryTap?.call();
+            }
+          },
+        )
+        ..addJavaScriptChannel(
           'HeightChannel',
           onMessageReceived: (JavaScriptMessage message) {
             final height = double.tryParse(message.message);
@@ -1118,7 +1197,10 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
     final titleChanged = oldWidget.title != widget.title;
     final langChanged =
         oldWidget.lang != widget.lang || nextLocaleTag != _localeTag;
-    if (htmlChanged || titleChanged || langChanged) {
+    final interactiveChanged =
+        (oldWidget.onContentTap != null || oldWidget.onRetryTap != null) !=
+            (widget.onContentTap != null || widget.onRetryTap != null);
+    if (htmlChanged || titleChanged || langChanged || interactiveChanged) {
       _localeTag = nextLocaleTag;
       _reloadHtmlContent();
     }
@@ -1134,25 +1216,7 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   Widget build(BuildContext context) {
     // Web fallback
     if (kIsWeb) {
-      return Container(
-        height: widget.config.initialHeight,
-        decoration: BoxDecoration(
-          color: AppColors.iconBgLight,
-          borderRadius: BorderRadius.circular(widget.config.borderRadius),
-          border: Border.all(color: const Color(0xFFFDE68A)),
-        ),
-        padding: const EdgeInsets.all(16),
-        child: Center(
-          child: Text(
-            UserStorage.l10n.webHtmlPreviewUnavailable,
-            style: const TextStyle(
-              fontSize: 13,
-              color: Color(0xFF92400E),
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
+      return HtmlWebViewCard.buildWebFallback(widget.config);
     }
 
     if (_controller == null) {

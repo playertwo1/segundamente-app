@@ -2525,7 +2525,7 @@ class CardProcessingBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.iconBgLight,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: AppColors.primary.withValues(alpha: 0.35),
@@ -2542,7 +2542,7 @@ class CardProcessingBanner extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF3730A3),
+                color: AppColors.textPrimary,
               ),
             ),
           ),
