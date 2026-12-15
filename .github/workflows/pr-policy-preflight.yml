@@ -59,7 +59,8 @@ jobs:
           )
           PY
 
-      - name: Run preflight in shadow mode
+      - name: Run policy preflight
+        shell: bash
         run: |
           set +e
           python3 scripts/pr_policy_check.py \
@@ -70,7 +71,7 @@ jobs:
             --pr-body-file pr-body.txt \
             --output preflight.json \
             --markdown-output preflight.md \
-            --no-fail-on-decision
+            --fail-on reject
           status="$?"
           set -e
 
@@ -88,7 +89,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-          exit 0
+          exit "$status"
 
       - name: Upload preflight result
         if: always()

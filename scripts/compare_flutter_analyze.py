@@ -88,6 +88,38 @@ def newly_introduced_issues(
     return new_issues
 
 
+def unexplained_exit_reasons(
+    *,
+    base_count: int,
+    head_count: int,
+    new_count: int,
+    base_exit_code: int | None,
+    head_exit_code: int | None,
+) -> list[str]:
+    reasons: list[str] = []
+    if base_exit_code is not None and base_exit_code != 0 and base_count == 0:
+        reasons.append(
+            f"Base flutter analyze exited with code {base_exit_code} "
+            "but produced no parseable analyzer issues."
+        )
+    if head_exit_code is not None and head_exit_code != 0 and head_count == 0:
+        reasons.append(
+            f"PR flutter analyze exited with code {head_exit_code} "
+            "but produced no parseable analyzer issues."
+        )
+    elif (
+        base_exit_code == 0
+        and head_exit_code is not None
+        and head_exit_code != 0
+        and new_count == 0
+    ):
+        reasons.append(
+            f"PR flutter analyze exited with code {head_exit_code} while base exited 0, "
+            "with no newly parsed analyzer issues."
+        )
+    return reasons
+
+
 def github_annotation(issue: AnalyzerIssue) -> str:
     return (
         f"::error file={issue.path},line={issue.line},col={issue.column},"
@@ -95,12 +127,20 @@ def github_annotation(issue: AnalyzerIssue) -> str:
     )
 
 
+def github_failure_annotation(reason: str) -> str:
+    return f"::error title=Flutter analyzer baseline failure::{reason}"
+
+
 def markdown_summary(
     *,
     base_count: int,
     head_count: int,
     new_issues: list[AnalyzerIssue],
+    base_exit_code: int | None = None,
+    head_exit_code: int | None = None,
+    failure_reasons: list[str] | None = None,
 ) -> str:
+    reasons = failure_reasons or []
     lines = [
         "## Flutter Analyzer Baseline",
         "",
@@ -108,6 +148,14 @@ def markdown_summary(
         f"- PR issues: `{head_count}`",
         f"- New issues: `{len(new_issues)}`",
     ]
+    if base_exit_code is not None:
+        lines.append(f"- Base exit code: `{base_exit_code}`")
+    if head_exit_code is not None:
+        lines.append(f"- PR exit code: `{head_exit_code}`")
+    if reasons:
+        lines.extend(["", "### Unexplained Analyzer Failure"])
+        for reason in reasons:
+            lines.append(f"- {reason}")
     if new_issues:
         lines.extend(["", "### New Analyzer Issues"])
         for issue in new_issues[:50]:
@@ -117,7 +165,7 @@ def markdown_summary(
             )
         if len(new_issues) > 50:
             lines.append(f"- ...and {len(new_issues) - 50} more.")
-    else:
+    elif not reasons:
         lines.extend(["", "No new analyzer issues introduced by this PR."])
     return "\n".join(lines) + "\n"
 
@@ -132,6 +180,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Compare Flutter analyzer reports.")
     parser.add_argument("--base", required=True, type=Path)
     parser.add_argument("--head", required=True, type=Path)
+    parser.add_argument("--base-exit-code", type=int, default=None)
+    parser.add_argument("--head-exit-code", type=int, default=None)
     parser.add_argument("--summary", type=Path)
     parser.add_argument("--markdown-output", type=Path)
     parser.add_argument("--json-output", type=Path)
@@ -140,11 +190,21 @@ def main(argv: list[str] | None = None) -> int:
     base_issues = parse_report(read_report(args.base))
     head_issues = parse_report(read_report(args.head))
     new_issues = newly_introduced_issues(base_issues, head_issues)
+    failure_reasons = unexplained_exit_reasons(
+        base_count=len(base_issues),
+        head_count=len(head_issues),
+        new_count=len(new_issues),
+        base_exit_code=args.base_exit_code,
+        head_exit_code=args.head_exit_code,
+    )
 
     summary = markdown_summary(
         base_count=len(base_issues),
         head_count=len(head_issues),
         new_issues=new_issues,
+        base_exit_code=args.base_exit_code,
+        head_exit_code=args.head_exit_code,
+        failure_reasons=failure_reasons,
     )
     print(summary)
     if args.summary:
@@ -162,6 +222,9 @@ def main(argv: list[str] | None = None) -> int:
                     "base_count": len(base_issues),
                     "head_count": len(head_issues),
                     "new_count": len(new_issues),
+                    "base_exit_code": args.base_exit_code,
+                    "head_exit_code": args.head_exit_code,
+                    "failure_reasons": failure_reasons,
                     "new_issues": [asdict(issue) for issue in new_issues],
                 },
                 ensure_ascii=False,
@@ -172,7 +235,9 @@ def main(argv: list[str] | None = None) -> int:
             encoding="utf-8",
         )
 
-    if new_issues:
+    if new_issues or failure_reasons:
+        for reason in failure_reasons:
+            print(github_failure_annotation(reason))
         for issue in new_issues[:50]:
             print(github_annotation(issue))
         return 1

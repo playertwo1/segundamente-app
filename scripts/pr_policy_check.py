@@ -15,6 +15,7 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import sys
 from typing import Iterable
 
 
@@ -446,13 +447,29 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--markdown-output", type=Path)
     parser.add_argument("--max-diff-bytes", type=int, default=1_000_000)
+    parser.add_argument(
+        "--fail-on",
+        choices=("none", "reject", "high_risk"),
+        default="high_risk",
+        help=(
+            "Policy enforcement mode: 'reject' fails on reject/errors and emits a warning for "
+            "high_risk; 'high_risk' exits 2 on high_risk and 1 on reject/errors; 'none' exits 0."
+        ),
+    )
     parser.add_argument("--no-fail-on-decision", action="store_true")
     return parser
+
+
+def emit_annotation(level: str, message: str, *, to_stdout: bool) -> None:
+    stream = sys.stdout if to_stdout else sys.stderr
+    print(f"::{level} title=PR Policy Preflight::{message}", file=stream)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     repo_path = args.repo_path.resolve()
+    fail_on = "none" if args.no_fail_on_decision else args.fail_on
+    annotations_to_stdout = args.output is not None
 
     try:
         merge_base, head_sha, changed_files = collect_changed_files(repo_path, args.base, args.head)
@@ -513,7 +530,14 @@ def main(argv: list[str] | None = None) -> int:
         write_text(args.markdown_output, markdown_output)
         if not args.output:
             print(json_output, end="")
-        return 0 if args.no_fail_on_decision else 1
+        if fail_on == "none":
+            return 0
+        emit_annotation(
+            "error",
+            f"Preflight failed to collect or evaluate PR context: {exc}",
+            to_stdout=annotations_to_stdout,
+        )
+        return 1
 
     json_output = json.dumps(result_to_dict(result), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     markdown_output = result_to_markdown(result)
@@ -522,12 +546,26 @@ def main(argv: list[str] | None = None) -> int:
     if not args.output:
         print(json_output, end="")
 
-    if args.no_fail_on_decision:
+    if fail_on == "none":
         return 0
     if result.decision == DECISION_LOW_RISK:
         return 0
     if result.decision == DECISION_HIGH_RISK:
+        high_count = sum(1 for finding in result.findings if finding.severity == "high")
+        if fail_on == "reject":
+            emit_annotation(
+                "warning",
+                f"High-risk policy signals detected ({high_count} finding(s)); maintainer review is required.",
+                to_stdout=annotations_to_stdout,
+            )
+            return 0
         return 2
+    reject_count = sum(1 for finding in result.findings if finding.severity == "reject")
+    emit_annotation(
+        "error",
+        f"Blocking policy violation detected ({reject_count} finding(s)).",
+        to_stdout=annotations_to_stdout,
+    )
     return 1
 
 

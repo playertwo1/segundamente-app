@@ -6,8 +6,10 @@ semantically correct. It treats the PR as data and looks for governance,
 trust-boundary, and objective hard-policy signals from PR metadata, changed
 files, and diff content.
 
-In the current shadow phase, Preflight only reports a decision. Its decision is
-not a merge blocker yet.
+Preflight runs in reject-blocking enforcement mode: `reject` decisions and
+preflight collection/runtime errors fail the `PR Policy Preflight` workflow,
+while `high_risk` decisions emit a GitHub warning annotation and exit `0` so
+maintainers can review and merge manually.
 
 Human-facing Markdown comments are split into two language sections: Chinese
 first, then English. They do not interleave Chinese and English line by line.
@@ -107,15 +109,24 @@ context. The `PR AI Review` workflow has been retired:
 - Whether a generated file that changed with its source was produced by the
   expected codegen path.
 
-## Shadow-Mode Behavior
+## Enforcement Behavior
 
-During shadow mode:
+In `.github/workflows/pr-policy-preflight.yml`, `scripts/pr_policy_check.py` is
+invoked with `--fail-on reject` (no shadow-mode `--no-fail-on-decision` or
+unconditional `exit 0` masking):
 
-- `low_risk`, `high_risk`, and `reject` are all reported.
-- The workflow exits successfully so the PR is not blocked.
-- Results are written to the workflow summary and uploaded as artifacts. The
-  separate preflight-summary workflow may include them in the combined PR
-  comment.
+- `low_risk` exits `0`.
+- `high_risk` emits a GitHub `::warning::` annotation and exits `0` so a
+  maintainer can review the change and merge manually.
+- `reject` and runtime/collection exceptions emit a GitHub `::error::`
+  annotation and fail the workflow with exit code `1`.
+- Results (`preflight-context.json`, `preflight.json`, `preflight.md`) are
+  always written to the workflow summary and uploaded as artifacts
+  (`if: always()`), so `.github/workflows/pr-preflight-summary.yml` still posts
+  the combined PR comment even when preflight fails.
 
-After calibration, a separate gate can decide how to use the result as a merge
-requirement.
+To run the same check locally before pushing:
+
+```bash
+python3 scripts/pr_policy_check.py --base origin/main --head HEAD --fail-on reject
+```
