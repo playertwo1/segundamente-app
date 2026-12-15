@@ -1598,9 +1598,21 @@ class $CardCacheTable extends CardCache
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant(''));
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _assetsMeta = const VerificationMeta('assets');
+  @override
+  late final GeneratedColumn<String> assets = GeneratedColumn<String>(
+      'assets', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('[]'));
   @override
   List<GeneratedColumn> get $columns =>
-      [factId, cardPath, timestamp, tags, props];
+      [factId, cardPath, timestamp, tags, props, title, assets];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1639,6 +1651,14 @@ class $CardCacheTable extends CardCache
       context.handle(
           _propsMeta, props.isAcceptableOrUnknown(data['props']!, _propsMeta));
     }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    }
+    if (data.containsKey('assets')) {
+      context.handle(_assetsMeta,
+          assets.isAcceptableOrUnknown(data['assets']!, _assetsMeta));
+    }
     return context;
   }
 
@@ -1658,6 +1678,10 @@ class $CardCacheTable extends CardCache
           .read(DriftSqlType.string, data['${effectivePrefix}tags'])!,
       props: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}props'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title']),
+      assets: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}assets'])!,
     );
   }
 
@@ -1673,12 +1697,16 @@ class CardCacheData extends DataClass implements Insertable<CardCacheData> {
   final int timestamp;
   final String tags;
   final String props;
+  final String? title;
+  final String assets;
   const CardCacheData(
       {required this.factId,
       required this.cardPath,
       required this.timestamp,
       required this.tags,
-      required this.props});
+      required this.props,
+      this.title,
+      required this.assets});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -1687,6 +1715,10 @@ class CardCacheData extends DataClass implements Insertable<CardCacheData> {
     map['timestamp'] = Variable<int>(timestamp);
     map['tags'] = Variable<String>(tags);
     map['props'] = Variable<String>(props);
+    if (!nullToAbsent || title != null) {
+      map['title'] = Variable<String>(title);
+    }
+    map['assets'] = Variable<String>(assets);
     return map;
   }
 
@@ -1697,6 +1729,9 @@ class CardCacheData extends DataClass implements Insertable<CardCacheData> {
       timestamp: Value(timestamp),
       tags: Value(tags),
       props: Value(props),
+      title:
+          title == null && nullToAbsent ? const Value.absent() : Value(title),
+      assets: Value(assets),
     );
   }
 
@@ -1709,6 +1744,8 @@ class CardCacheData extends DataClass implements Insertable<CardCacheData> {
       timestamp: serializer.fromJson<int>(json['timestamp']),
       tags: serializer.fromJson<String>(json['tags']),
       props: serializer.fromJson<String>(json['props']),
+      title: serializer.fromJson<String?>(json['title']),
+      assets: serializer.fromJson<String>(json['assets']),
     );
   }
   @override
@@ -1720,6 +1757,8 @@ class CardCacheData extends DataClass implements Insertable<CardCacheData> {
       'timestamp': serializer.toJson<int>(timestamp),
       'tags': serializer.toJson<String>(tags),
       'props': serializer.toJson<String>(props),
+      'title': serializer.toJson<String?>(title),
+      'assets': serializer.toJson<String>(assets),
     };
   }
 
@@ -1728,13 +1767,17 @@ class CardCacheData extends DataClass implements Insertable<CardCacheData> {
           String? cardPath,
           int? timestamp,
           String? tags,
-          String? props}) =>
+          String? props,
+          Value<String?> title = const Value.absent(),
+          String? assets}) =>
       CardCacheData(
         factId: factId ?? this.factId,
         cardPath: cardPath ?? this.cardPath,
         timestamp: timestamp ?? this.timestamp,
         tags: tags ?? this.tags,
         props: props ?? this.props,
+        title: title.present ? title.value : this.title,
+        assets: assets ?? this.assets,
       );
   CardCacheData copyWithCompanion(CardCacheCompanion data) {
     return CardCacheData(
@@ -1743,6 +1786,8 @@ class CardCacheData extends DataClass implements Insertable<CardCacheData> {
       timestamp: data.timestamp.present ? data.timestamp.value : this.timestamp,
       tags: data.tags.present ? data.tags.value : this.tags,
       props: data.props.present ? data.props.value : this.props,
+      title: data.title.present ? data.title.value : this.title,
+      assets: data.assets.present ? data.assets.value : this.assets,
     );
   }
 
@@ -1753,13 +1798,16 @@ class CardCacheData extends DataClass implements Insertable<CardCacheData> {
           ..write('cardPath: $cardPath, ')
           ..write('timestamp: $timestamp, ')
           ..write('tags: $tags, ')
-          ..write('props: $props')
+          ..write('props: $props, ')
+          ..write('title: $title, ')
+          ..write('assets: $assets')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(factId, cardPath, timestamp, tags, props);
+  int get hashCode =>
+      Object.hash(factId, cardPath, timestamp, tags, props, title, assets);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1768,7 +1816,9 @@ class CardCacheData extends DataClass implements Insertable<CardCacheData> {
           other.cardPath == this.cardPath &&
           other.timestamp == this.timestamp &&
           other.tags == this.tags &&
-          other.props == this.props);
+          other.props == this.props &&
+          other.title == this.title &&
+          other.assets == this.assets);
 }
 
 class CardCacheCompanion extends UpdateCompanion<CardCacheData> {
@@ -1777,6 +1827,8 @@ class CardCacheCompanion extends UpdateCompanion<CardCacheData> {
   final Value<int> timestamp;
   final Value<String> tags;
   final Value<String> props;
+  final Value<String?> title;
+  final Value<String> assets;
   final Value<int> rowid;
   const CardCacheCompanion({
     this.factId = const Value.absent(),
@@ -1784,6 +1836,8 @@ class CardCacheCompanion extends UpdateCompanion<CardCacheData> {
     this.timestamp = const Value.absent(),
     this.tags = const Value.absent(),
     this.props = const Value.absent(),
+    this.title = const Value.absent(),
+    this.assets = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CardCacheCompanion.insert({
@@ -1792,6 +1846,8 @@ class CardCacheCompanion extends UpdateCompanion<CardCacheData> {
     required int timestamp,
     required String tags,
     this.props = const Value.absent(),
+    this.title = const Value.absent(),
+    this.assets = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : factId = Value(factId),
         cardPath = Value(cardPath),
@@ -1803,6 +1859,8 @@ class CardCacheCompanion extends UpdateCompanion<CardCacheData> {
     Expression<int>? timestamp,
     Expression<String>? tags,
     Expression<String>? props,
+    Expression<String>? title,
+    Expression<String>? assets,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1811,6 +1869,8 @@ class CardCacheCompanion extends UpdateCompanion<CardCacheData> {
       if (timestamp != null) 'timestamp': timestamp,
       if (tags != null) 'tags': tags,
       if (props != null) 'props': props,
+      if (title != null) 'title': title,
+      if (assets != null) 'assets': assets,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1821,6 +1881,8 @@ class CardCacheCompanion extends UpdateCompanion<CardCacheData> {
       Value<int>? timestamp,
       Value<String>? tags,
       Value<String>? props,
+      Value<String?>? title,
+      Value<String>? assets,
       Value<int>? rowid}) {
     return CardCacheCompanion(
       factId: factId ?? this.factId,
@@ -1828,6 +1890,8 @@ class CardCacheCompanion extends UpdateCompanion<CardCacheData> {
       timestamp: timestamp ?? this.timestamp,
       tags: tags ?? this.tags,
       props: props ?? this.props,
+      title: title ?? this.title,
+      assets: assets ?? this.assets,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1850,6 +1914,12 @@ class CardCacheCompanion extends UpdateCompanion<CardCacheData> {
     if (props.present) {
       map['props'] = Variable<String>(props.value);
     }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (assets.present) {
+      map['assets'] = Variable<String>(assets.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1864,6 +1934,8 @@ class CardCacheCompanion extends UpdateCompanion<CardCacheData> {
           ..write('timestamp: $timestamp, ')
           ..write('tags: $tags, ')
           ..write('props: $props, ')
+          ..write('title: $title, ')
+          ..write('assets: $assets, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4822,7 +4894,11 @@ class $$TasksTableTableManager extends RootTableManager<
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$TasksTable, Task>(table),
+                    BaseReferences<_$AppDatabase, $TasksTable, Task>(
+                        db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -4972,7 +5048,11 @@ class $$KvStoreTableTableManager extends RootTableManager<
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$KvStoreTable, KvStoreData>(table),
+                    BaseReferences<_$AppDatabase, $KvStoreTable, KvStoreData>(
+                        db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -5231,7 +5311,12 @@ class $$AgentActivityMessagesTableTableManager extends RootTableManager<
             timestamp: timestamp,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$AgentActivityMessagesTable,
+                        AgentActivityMessage>(table),
+                    BaseReferences<_$AppDatabase, $AgentActivityMessagesTable,
+                        AgentActivityMessage>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -5260,6 +5345,8 @@ typedef $$CardCacheTableCreateCompanionBuilder = CardCacheCompanion Function({
   required int timestamp,
   required String tags,
   Value<String> props,
+  Value<String?> title,
+  Value<String> assets,
   Value<int> rowid,
 });
 typedef $$CardCacheTableUpdateCompanionBuilder = CardCacheCompanion Function({
@@ -5268,6 +5355,8 @@ typedef $$CardCacheTableUpdateCompanionBuilder = CardCacheCompanion Function({
   Value<int> timestamp,
   Value<String> tags,
   Value<String> props,
+  Value<String?> title,
+  Value<String> assets,
   Value<int> rowid,
 });
 
@@ -5294,6 +5383,12 @@ class $$CardCacheTableFilterComposer
 
   ColumnFilters<String> get props => $composableBuilder(
       column: $table.props, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get assets => $composableBuilder(
+      column: $table.assets, builder: (column) => ColumnFilters(column));
 }
 
 class $$CardCacheTableOrderingComposer
@@ -5319,6 +5414,12 @@ class $$CardCacheTableOrderingComposer
 
   ColumnOrderings<String> get props => $composableBuilder(
       column: $table.props, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get assets => $composableBuilder(
+      column: $table.assets, builder: (column) => ColumnOrderings(column));
 }
 
 class $$CardCacheTableAnnotationComposer
@@ -5344,6 +5445,12 @@ class $$CardCacheTableAnnotationComposer
 
   GeneratedColumn<String> get props =>
       $composableBuilder(column: $table.props, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get assets =>
+      $composableBuilder(column: $table.assets, builder: (column) => column);
 }
 
 class $$CardCacheTableTableManager extends RootTableManager<
@@ -5377,6 +5484,8 @@ class $$CardCacheTableTableManager extends RootTableManager<
             Value<int> timestamp = const Value.absent(),
             Value<String> tags = const Value.absent(),
             Value<String> props = const Value.absent(),
+            Value<String?> title = const Value.absent(),
+            Value<String> assets = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               CardCacheCompanion(
@@ -5385,6 +5494,8 @@ class $$CardCacheTableTableManager extends RootTableManager<
             timestamp: timestamp,
             tags: tags,
             props: props,
+            title: title,
+            assets: assets,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -5393,6 +5504,8 @@ class $$CardCacheTableTableManager extends RootTableManager<
             required int timestamp,
             required String tags,
             Value<String> props = const Value.absent(),
+            Value<String?> title = const Value.absent(),
+            Value<String> assets = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               CardCacheCompanion.insert(
@@ -5401,10 +5514,16 @@ class $$CardCacheTableTableManager extends RootTableManager<
             timestamp: timestamp,
             tags: tags,
             props: props,
+            title: title,
+            assets: assets,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$CardCacheTable, CardCacheData>(table),
+                    BaseReferences<_$AppDatabase, $CardCacheTable,
+                        CardCacheData>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -5607,7 +5726,11 @@ class $$SystemActionsTableTableManager extends RootTableManager<
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$SystemActionsTable, SystemAction>(table),
+                    BaseReferences<_$AppDatabase, $SystemActionsTable,
+                        SystemAction>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -6047,7 +6170,12 @@ class $$ClarificationRequestsTableTableManager extends RootTableManager<
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$ClarificationRequestsTable,
+                        ClarificationRequest>(table),
+                    BaseReferences<_$AppDatabase, $ClarificationRequestsTable,
+                        ClarificationRequest>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -6299,7 +6427,12 @@ class $$PersonaChatMessagesTableTableManager extends RootTableManager<
             contactEpisodeId: contactEpisodeId,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$PersonaChatMessagesTable, PersonaChatMessage>(
+                        table),
+                    BaseReferences<_$AppDatabase, $PersonaChatMessagesTable,
+                        PersonaChatMessage>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -6450,7 +6583,12 @@ class $$PersonaChatReplyCursorsTableTableManager extends RootTableManager<
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$PersonaChatReplyCursorsTable,
+                        PersonaChatReplyCursor>(table),
+                    BaseReferences<_$AppDatabase, $PersonaChatReplyCursorsTable,
+                        PersonaChatReplyCursor>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -6659,7 +6797,12 @@ class $$UserNotificationsTableTableManager extends RootTableManager<
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$UserNotificationsTable, UserNotification>(
+                        table),
+                    BaseReferences<_$AppDatabase, $UserNotificationsTable,
+                        UserNotification>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));

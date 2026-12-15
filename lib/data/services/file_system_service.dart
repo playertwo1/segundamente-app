@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:yaml/yaml.dart';
 import 'package:synchronized/synchronized.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:memex/data/services/asset_reference_service.dart';
 import 'package:memex/data/services/asset_safety_service.dart';
 import 'package:memex/utils/logger.dart';
 import 'base_file_service.dart';
@@ -594,6 +595,18 @@ class FileSystemService {
       final timestamp = cardData.createdAt ?? cardData.timestamp;
 
       final tagsJson = jsonEncode(cardData.tags);
+      final assetFileNames = <String>[];
+      final seenAssets = <String>{};
+      for (final ref in cardData.assets) {
+        final fileName =
+            AssetReferenceService.extractFileNameFromReference(ref);
+        if (fileName != null &&
+            fileName.isNotEmpty &&
+            seenAssets.add(fileName)) {
+          assetFileNames.add(fileName);
+        }
+      }
+      final assetsJson = jsonEncode(assetFileNames);
 
       // We need the relative path for the card.
       // Since we know the structure, we can reconstruct it from the factId.
@@ -617,6 +630,8 @@ class FileSystemService {
         timestamp: drift.Value(timestamp),
         tags: drift.Value(tagsJson),
         props: drift.Value(encodeCardProps(deriveCardProps(cardData))),
+        title: drift.Value(cardData.title),
+        assets: drift.Value(assetsJson),
       );
 
       await AppDatabase.instance.cardDao.upsertCard(entry);
@@ -2710,8 +2725,8 @@ class FileSystemService {
       cancelToken: cancelToken,
     );
     if (result.errorMessage != null) {
-      _logger
-          .warning('Error listing PKM directory for grep: ${result.errorMessage}');
+      _logger.warning(
+          'Error listing PKM directory for grep: ${result.errorMessage}');
     }
     return result;
   }

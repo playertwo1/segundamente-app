@@ -7,6 +7,19 @@ import 'package:memex/domain/models/card_props.dart';
 
 part 'card_dao.g.dart';
 
+/// Lightweight card metadata used to link local media assets to their cards.
+class CardAssetLink {
+  const CardAssetLink({
+    required this.factId,
+    required this.title,
+    required this.assetFileNames,
+  });
+
+  final String factId;
+  final String? title;
+  final List<String> assetFileNames;
+}
+
 @DriftAccessor(tables: [CardCache])
 class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
   CardDao(super.db);
@@ -41,7 +54,27 @@ class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
     final query = selectOnly(cardCache)..addColumns([cardCache.tags]);
     final rows = await query.get();
     return [
-      for (final row in rows) _decodeTags(row.read(cardCache.tags)),
+      for (final row in rows) _decodeStringList(row.read(cardCache.tags)),
+    ];
+  }
+
+  /// Cached cards that reference at least one asset, ordered newest-first.
+  Future<List<CardAssetLink>> getAssetCardLinks() async {
+    final query = selectOnly(cardCache)
+      ..addColumns([cardCache.factId, cardCache.title, cardCache.assets])
+      ..where(cardCache.assets.equals('[]').not())
+      ..orderBy([
+        OrderingTerm(expression: cardCache.timestamp, mode: OrderingMode.desc),
+        OrderingTerm(expression: cardCache.factId, mode: OrderingMode.desc),
+      ]);
+    final rows = await query.get();
+    return [
+      for (final row in rows)
+        CardAssetLink(
+          factId: row.read(cardCache.factId)!,
+          title: row.read(cardCache.title),
+          assetFileNames: _decodeStringList(row.read(cardCache.assets)),
+        ),
     ];
   }
 
@@ -80,10 +113,10 @@ class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
         final prop = propOfTag(t);
         final one = prop != null
             ? cardCache.props.like('%|$prop|%')
-            : cardCache.tags.like('%"${_likeLiteral(t)}"%',
-                    escapeChar: _likeEscape) |
-                cardCache.tags.like('%"${_likeLiteral(t)}/%',
-                    escapeChar: _likeEscape);
+            : cardCache.tags
+                    .like('%"${_likeLiteral(t)}"%', escapeChar: _likeEscape) |
+                cardCache.tags
+                    .like('%"${_likeLiteral(t)}/%', escapeChar: _likeEscape);
         query.where((tbl) => one);
       }
     }
@@ -102,13 +135,13 @@ class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
   }
 }
 
-List<String> _decodeTags(String? raw) {
+List<String> _decodeStringList(String? raw) {
   if (raw == null || raw.isEmpty) return const [];
   try {
     final decoded = jsonDecode(raw);
     if (decoded is List) return decoded.map((e) => e.toString()).toList();
   } on FormatException {
-    // A malformed row counts as untagged instead of breaking the whole list.
+    // A malformed row degrades to an empty list instead of breaking the query.
   }
   return const [];
 }

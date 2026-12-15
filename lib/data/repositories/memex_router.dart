@@ -42,6 +42,7 @@ import 'package:memex/domain/models/agent_definitions.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/domain/models/agent_config.dart';
 import 'package:memex/db/app_database.dart';
+import 'package:memex/db/daos/card_dao.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/data/services/chat_service.dart';
@@ -2708,8 +2709,18 @@ class MemexRouter {
   // ---------------------------------------------------------------------------
 
   late final MediaLibraryService _mediaLibraryService = MediaLibraryService(
-    loadCards: () => getTimelineCards(page: 1, limit: 500),
+    loadCardAssetLinks: _loadMediaLibraryCardLinks,
   );
+
+  Future<List<CardAssetLink>> _loadMediaLibraryCardLinks() async {
+    final userId = await UserStorage.getUserId();
+    if (userId == null || userId.isEmpty) return const [];
+    final db = AppDatabase.instance;
+    if (await db.cardDao.isCacheEmpty()) {
+      await FileSystemService.instance.rebuildCardCache(userId);
+    }
+    return db.cardDao.getAssetCardLinks();
+  }
 
   Future<Result<List<MediaLibraryItem>>> fetchMediaLibrary() =>
       runResult(() async {
