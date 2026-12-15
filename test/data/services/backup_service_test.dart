@@ -660,6 +660,31 @@ void main() {
       expect(await UserStorage.getUserId(), user);
     });
 
+    test('clears AppDatabase singleton while restoring and when undo fails',
+        () async {
+      bool? initializedDuringWorkspaceRestore;
+      await expectLater(
+        BackupService.restoreBackup(
+          backup,
+          onProgress: (stage) {
+            if (stage == BackupProgressStage.restoringWorkspace) {
+              initializedDuringWorkspaceRestore = AppDatabase.isInitialized;
+            }
+            if (stage == BackupProgressStage.rebuildingCache) {
+              File(p.join(tempDir.path, '.restore_journal', 'plan.json'))
+                  .writeAsStringSync('{invalid json');
+              throw StateError('interrupted');
+            }
+          },
+        ),
+        throwsStateError,
+      );
+
+      expect(initializedDuringWorkspaceRestore, isFalse);
+      expect(AppDatabase.isInitialized, isFalse);
+      expect(await BackupService.hasPendingRestore(), isTrue);
+    });
+
     test('an automatic backup waits until the restore is over', () async {
       final events = <String>[];
       late Future<void> autoBackup;

@@ -511,7 +511,7 @@ class BackupService {
       if (AppDatabase.isInitialized) {
         databaseClosedForRestore = true;
         backgroundDatabaseUserId = null;
-        await AppDatabase.instance.close();
+        await AppDatabase.closeCurrent();
       }
 
       // 3. Apply staged workspace and DB files in a background isolate.
@@ -577,7 +577,7 @@ class BackupService {
           if (AppDatabase.isInitialized) {
             databaseClosedForRestore = true;
             backgroundDatabaseUserId = null;
-            await AppDatabase.instance.close();
+            await AppDatabase.closeCurrent();
           }
           await _undoRestore(journal);
           resumeUserId = currentUserId;
