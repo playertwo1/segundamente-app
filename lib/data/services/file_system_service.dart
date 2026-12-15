@@ -816,7 +816,7 @@ class FileSystemService {
       final fsPath = match.group(0)!;
       final httpUrl = await convertFsToLocalHttp(fsPath, userId);
       result = result.replaceFirst(fsPath, httpUrl);
-      _logger.fine('replaceFsInHtml: Replace $fsPath -> $httpUrl');
+      _logger.fine('replaceFsInHtml: Replaced $fsPath');
     }
 
     return result;

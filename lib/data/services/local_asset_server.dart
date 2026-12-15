@@ -4,6 +4,7 @@ import 'package:path/path.dart' as path;
 import 'package:logging/logging.dart';
 import 'package:memex/data/services/image_preview_cache_service.dart';
 import 'package:memex/utils/logger.dart';
+import 'package:memex/utils/user_storage.dart';
 
 /// Local asset server: HTTP server for local file access in client mode.
 /// WebView can access files via http://127.0.0.1:port
@@ -76,17 +77,16 @@ class LocalAssetServer {
             'Local asset server started, port: $_serverPort\n'
             'Performance: streaming/compression disabled (local access)',
           );
-          _logger.fine(
-              'Access URL: http://127.0.0.1:$_serverPort, token: $_accessToken');
-
           // starthandlerequest
           server.listen(
             _handleRequest,
             onError: (e, stack) async {
               _logger.severe('Server error: $e', e, stack);
-              await stopServer();
+              if (identical(_server, server)) await stopServer();
             },
             onDone: () async {
+              // A stopped server ends here after its replacement started.
+              if (!identical(_server, server)) return;
               _logger.warning('Server closed unexpectedly');
               await stopServer();
             },
@@ -173,9 +173,7 @@ class LocalAssetServer {
       // Security: validate access token (ensure request from our app)
       final requestToken = request.uri.queryParameters['token'];
       if (_accessToken == null || requestToken != _accessToken) {
-        _logger.warning(
-          'Unauthorized: token mismatch or missing (request token: $requestToken)',
-        );
+        _logger.warning('Unauthorized: token mismatch or missing');
         request.response
           ..statusCode = HttpStatus.forbidden
           ..write('Access denied: Invalid or missing token')
@@ -183,23 +181,26 @@ class LocalAssetServer {
         return;
       }
 
-      // Get request path (strip leading /)
-      var requestPath = request.uri.path;
-      if (requestPath.startsWith('/')) {
-        requestPath = requestPath.substring(1);
-      }
-
       // Log only in fine/debug to reduce overhead
       _logger.fine('Request received: ${request.method} ${request.uri.path}');
 
       if (request.method == 'GET') {
-        // findfile
-        // Path format: assets/{userId}/{filename}. Decode each path segment.
-        final pathParts = requestPath.split('/');
-        if (pathParts.length >= 3 && pathParts[0] == 'assets') {
-          final userId = Uri.decodeComponent(pathParts[1]);
-          final filename =
-              pathParts.sublist(2).map(Uri.decodeComponent).join('/');
+        // Path format: assets/{userId}/{filename...}. pathSegments decodes
+        // once; an encoded slash stays inside its segment and is refused.
+        final segments = request.uri.pathSegments;
+        if (segments.length >= 3 && segments[0] == 'assets') {
+          final userId = segments[1];
+          final filename = segments.sublist(2).join('/');
+
+          if (!segments.skip(2).every(_isSafeSegment) ||
+              userId != await UserStorage.getUserId()) {
+            _logger.warning('Rejected asset path outside the active account');
+            request.response
+              ..statusCode = HttpStatus.forbidden
+              ..write('Access denied')
+              ..close();
+            return;
+          }
 
           // buildfile path
           // pathformat: {dataRoot}/workspace/_{userId}/Facts/assets/{filename}
@@ -224,7 +225,20 @@ class LocalAssetServer {
             _logger.warning('File not found: $filePath');
             request.response
               ..statusCode = HttpStatus.notFound
-              ..write('File not found: $requestPath')
+              ..write('File not found')
+              ..close();
+            return;
+          }
+
+          // A link inside the asset directory can still point outside it.
+          if (!path.isWithin(
+            await Directory(assetsPath).resolveSymbolicLinks(),
+            await file.resolveSymbolicLinks(),
+          )) {
+            _logger.warning('Rejected asset link outside the asset directory');
+            request.response
+              ..statusCode = HttpStatus.forbidden
+              ..write('Access denied')
               ..close();
             return;
           }
@@ -315,7 +329,7 @@ class LocalAssetServer {
             _logger.warning('Failed to read file: $filePath, error: $e');
             request.response
               ..statusCode = HttpStatus.internalServerError
-              ..write('Failed to read file: $e')
+              ..write('Failed to read file')
               ..close();
             return;
           }
@@ -324,7 +338,7 @@ class LocalAssetServer {
         // return 404
         request.response
           ..statusCode = HttpStatus.notFound
-          ..write('Invalid path: $requestPath')
+          ..write('Invalid path')
           ..close();
       } else {
         // Method not supported
@@ -337,7 +351,7 @@ class LocalAssetServer {
       _logger.warning('Failed to handle request: $e', e, stackTrace);
       request.response
         ..statusCode = HttpStatus.internalServerError
-        ..write('Internal server error: $e')
+        ..write('Internal server error')
         ..close();
     }
   }
@@ -358,6 +372,12 @@ class LocalAssetServer {
 
   /// Whether server is running
   static bool get isRunning => _server != null;
+
+  static bool _isSafeSegment(String segment) =>
+      segment.isNotEmpty &&
+      segment != '.' &&
+      segment != '..' &&
+      !segment.contains(RegExp(r'[/\\\x00]'));
 
   /// Check if local access (127.0.0.1, ::1)
   static bool _isLocalAccess(InternetAddress address) {
