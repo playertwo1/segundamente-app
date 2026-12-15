@@ -215,12 +215,41 @@ class HtmlWebViewCard extends StatefulWidget {
     required this.html,
     this.config = const HtmlWebViewConfig.timeline(),
     this.onContentTap,
+    this.onRetryTap,
     this.lang,
     this.title,
   });
 
   /// Callback for content taps (when not clicking interactive elements)
   final VoidCallback? onContentTap;
+
+  /// Callback for retry actions posted through JavaScript `ActionChannel`.
+  final VoidCallback? onRetryTap;
+
+  /// Builds the AMOLED-styled fallback placeholder shown on web builds where
+  /// platform WebView is unavailable.
+  @visibleForTesting
+  static Widget buildWebFallback(HtmlWebViewConfig config) {
+    return Container(
+      height: config.initialHeight,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(config.borderRadius),
+        border: Border.all(color: AppColors.divider),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: Text(
+          UserStorage.l10n.webHtmlPreviewUnavailable,
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textPrimary,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
 
   /// Optional BCP 47 language tag for `<html lang="...">`.
   /// Defaults to `UserStorage.localeNotifier.value.toLanguageTag()`.
@@ -244,6 +273,7 @@ class HtmlWebViewCard extends StatefulWidget {
   static String buildTimelineHtmlDocument(
     String html, {
     bool interactive = false,
+    bool allowVerticalScroll = false,
     String extraScript = '',
     String? lang,
     String? languageTag,
@@ -252,11 +282,50 @@ class HtmlWebViewCard extends StatefulWidget {
       _HtmlWebViewCardState.buildTimelineHtmlDocument(
         html,
         interactive: interactive,
+        allowVerticalScroll: allowVerticalScroll,
         extraScript: extraScript,
         lang: lang,
         languageTag: languageTag,
         title: title,
       );
+
+  /// Returns true when the measured document height plus configured padding
+  /// exceeds [maxHeight], indicating vertical scrolling must be unlocked.
+  static bool shouldAllowVerticalScroll({
+    required double contentHeight,
+    required double heightPadding,
+    required double maxHeight,
+  }) =>
+      (contentHeight + heightPadding) > maxHeight;
+
+  /// Builds the JavaScript snippet that toggles vertical overflow scrolling on
+  /// `<html>` and `<body>`.
+  static String buildOverflowScrollScript(bool allowVerticalScroll) {
+    if (allowVerticalScroll) {
+      return '''
+        (function() {
+          document.documentElement.style.overflowX = 'hidden';
+          document.documentElement.style.overflowY = 'auto';
+          if (document.body) {
+            document.body.style.overflowX = 'hidden';
+            document.body.style.overflowY = 'auto';
+          }
+        })();
+      ''';
+    }
+    return '''
+      (function() {
+        document.documentElement.style.overflow = 'hidden';
+        document.documentElement.style.overflowX = 'hidden';
+        document.documentElement.style.overflowY = 'hidden';
+        if (document.body) {
+          document.body.style.overflow = 'hidden';
+          document.body.style.overflowX = 'hidden';
+          document.body.style.overflowY = 'hidden';
+        }
+      })();
+    ''';
+  }
 
   @visibleForTesting
   static double? debugGetCachedHeight(
@@ -298,9 +367,20 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   double _textScaleFactor = 1.0;
   String _localeTag = 'en';
   bool _hasLoadedInitialHtml = false;
+  bool _allowVerticalScroll = false;
   // Layer 2: Flutter MethodChannel
   static const MethodChannel _channel =
       MethodChannel('com.memexlab.memex/webview');
+
+  /// Applies vertical overflow behavior to the WebView document and native scroll view.
+  void _applyOverflowBehavior(bool allowVerticalScroll) {
+    if (!allowVerticalScroll) {
+      _disableWebViewScrolling();
+    }
+    _controller?.runJavaScript(
+      HtmlWebViewCard.buildOverflowScrollScript(allowVerticalScroll),
+    );
+  }
 
   /// Layer 2: disable WebView scrolling via platform channel
   /// Called when: 1) page load complete (onPageFinished) 2) height updated (Future.microtask after setState)
@@ -428,10 +508,18 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
           // Increased minimal polling duration
           const maxRetries = 20; 
           const minHeightThreshold = ${widget.config.minHeightThreshold};
-          const maxHeight = ${widget.config.maxHeight};
 
           // Click handler for interaction
           document.addEventListener('click', function(e) {
+            const actionTarget = e.target.closest('[data-action]');
+            if (actionTarget) {
+              const action = actionTarget.getAttribute('data-action');
+              if (action && window.ActionChannel) {
+                e.stopPropagation();
+                ActionChannel.postMessage(action);
+              }
+              return;
+            }
             const interactive = e.target.closest('audio, video, a, button, input');
             if (interactive) return;
             if (window.ClickChannel) {
@@ -468,8 +556,8 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
                  if (childHeight > height) height = childHeight;
               }
 
-              // Clamp
-              return Math.min(height, maxHeight);
+              // Report unclamped height so host can detect maxHeight overflow.
+              return height;
             } catch (e) {
               return 0;
             }
@@ -524,7 +612,7 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
     // off-screen snapshot path renders identically to the live card.
     return buildTimelineHtmlDocument(
       html,
-      interactive: widget.onContentTap != null,
+      interactive: widget.onContentTap != null || widget.onRetryTap != null,
       extraScript: script,
       lang: widget.lang,
       title: widget.title,
@@ -793,6 +881,7 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   static String buildTimelineHtmlDocument(
     String html, {
     bool interactive = false,
+    bool allowVerticalScroll = false,
     String extraScript = '',
     String? lang,
     String? languageTag,
@@ -800,6 +889,9 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   }) {
     html = _removeBorderRadius(html);
     final String pointer = interactive ? 'auto' : 'none !important';
+    final String overflowRules = allowVerticalScroll
+        ? 'overflow-x: hidden;\n          overflow-y: auto;'
+        : 'overflow: hidden;';
     final String? explicitLang =
         (lang != null && lang.trim().isNotEmpty) ? lang : languageTag;
     final String resolvedLang = _resolveLanguageTag(explicitLang);
@@ -818,7 +910,7 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
           padding: 0;
           border: 0;
           outline: 0;
-          overflow: hidden;
+          $overflowRules
           background-color: var(--sm-bg, ${AmoledCssTokens.bgHex});
           color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
           pointer-events: $pointer;
@@ -844,9 +936,8 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
           outline: 0 !important;
         }
         /* Remove border from body's first direct child element (the root card container) */
-        /* This works for any card type (.bill-card, .moment-card, .card, etc.) */
-        /* The key is to target the outermost container regardless of its class name */
-        body > *:first-child {
+        /* Preserve explicit borders on built-in AMOLED template containers. */
+        body > *:first-child:not(.processing-card):not(.fallback-card):not(.alert-card):not(.insight-chart) {
           border: none !important;
           border-width: 0 !important;
           border-top: none !important;
@@ -961,6 +1052,7 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   }
 
   void _reloadHtmlContent() {
+    _allowVerticalScroll = false;
     final cachedHeight = _HtmlHeightCache.get(
       widget.html,
       textScaleFactor: _textScaleFactor,
@@ -1011,18 +1103,9 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
               // allow all requests including HTTP images
               return NavigationDecision.navigate;
             },
-            // disable scrolling as soon as page loads
+            // apply overflow policy as soon as page loads
             onPageFinished: (String url) {
-              _disableWebViewScrolling();
-              // permanently disable scroll via JavaScript injection
-              _controller?.runJavaScript('''
-                (function() {
-                  document.documentElement.style.overflow = 'hidden';
-                  document.body.style.overflow = 'hidden';
-                  document.body.style.overflowX = 'hidden';
-                  document.body.style.overflowY = 'hidden';
-                })();
-              ''');
+              _applyOverflowBehavior(_allowVerticalScroll);
             },
           ),
         )
@@ -1031,6 +1114,14 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
           onMessageReceived: (JavaScriptMessage message) {
             if (message.message == 'click') {
               widget.onContentTap?.call();
+            }
+          },
+        )
+        ..addJavaScriptChannel(
+          'ActionChannel',
+          onMessageReceived: (JavaScriptMessage message) {
+            if (message.message == 'retry') {
+              widget.onRetryTap?.call();
             }
           },
         )
@@ -1048,9 +1139,19 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
               return;
             }
 
-            final heightToSet = newHeight > widget.config.maxHeight
-                ? widget.config.maxHeight
-                : newHeight;
+            final exceedsMaxHeight =
+                HtmlWebViewCard.shouldAllowVerticalScroll(
+              contentHeight: height,
+              heightPadding: widget.config.heightPadding,
+              maxHeight: widget.config.maxHeight,
+            );
+            final heightToSet =
+                exceedsMaxHeight ? widget.config.maxHeight : newHeight;
+
+            if (_allowVerticalScroll != exceedsMaxHeight) {
+              _allowVerticalScroll = exceedsMaxHeight;
+              _applyOverflowBehavior(exceedsMaxHeight);
+            }
 
             final cachedHeight = _HtmlHeightCache.get(
               widget.html,
@@ -1071,10 +1172,12 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
               setState(() {
                 _height = heightToSet;
               });
-              // disable scrolling right after height update (Future.microtask after setState)
-              Future.microtask(() {
-                _disableWebViewScrolling();
-              });
+              if (!exceedsMaxHeight) {
+                // disable scrolling right after height update (Future.microtask after setState)
+                Future.microtask(() {
+                  _disableWebViewScrolling();
+                });
+              }
             }
           },
         );
@@ -1124,7 +1227,10 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
     final titleChanged = oldWidget.title != widget.title;
     final langChanged =
         oldWidget.lang != widget.lang || nextLocaleTag != _localeTag;
-    if (htmlChanged || titleChanged || langChanged) {
+    final interactiveChanged =
+        (oldWidget.onContentTap != null || oldWidget.onRetryTap != null) !=
+            (widget.onContentTap != null || widget.onRetryTap != null);
+    if (htmlChanged || titleChanged || langChanged || interactiveChanged) {
       _localeTag = nextLocaleTag;
       _reloadHtmlContent();
     }
@@ -1140,25 +1246,7 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   Widget build(BuildContext context) {
     // Web fallback
     if (kIsWeb) {
-      return Container(
-        height: widget.config.initialHeight,
-        decoration: BoxDecoration(
-          color: AppColors.iconBgLight,
-          borderRadius: BorderRadius.circular(widget.config.borderRadius),
-          border: Border.all(color: const Color(0xFFFDE68A)),
-        ),
-        padding: const EdgeInsets.all(16),
-        child: Center(
-          child: Text(
-            UserStorage.l10n.webHtmlPreviewUnavailable,
-            style: const TextStyle(
-              fontSize: 13,
-              color: Color(0xFF92400E),
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
+      return HtmlWebViewCard.buildWebFallback(widget.config);
     }
 
     if (_controller == null) {

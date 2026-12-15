@@ -30,6 +30,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:memex/data/repositories/get_timeline_card.dart'; // Import for fetchTimelineCard
 import 'package:logging/logging.dart';
 import 'package:memex/data/services/card_renderer.dart';
+import 'package:memex/data/services/timeline_card_event_publisher.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/domain/models/card_model.dart';
 import 'package:memex/domain/models/card_detail_model.dart';
@@ -827,6 +828,78 @@ class MemexRouter {
       _logger.severe('Failed to enqueue task $taskType: $e');
       rethrow;
     }
+  }
+
+  /// Marks a failed timeline card as processing and queues reprocessing via
+  /// the existing Super Agent task pipeline.
+  Future<Result<void>> retryCardProcessing(String cardId) {
+    return runResult(() async {
+      await _ensureInitialized();
+      final userId = await UserStorage.getUserId();
+      if (userId == null) {
+        throw Exception('User not logged in');
+      }
+
+      final updatedCard = await fileSystemService.updateCardFile(
+        userId,
+        cardId,
+        (card) => card.copyWith(
+          status: 'processing',
+          clearFailureReason: true,
+        ),
+      );
+      if (updatedCard == null) {
+        throw StateError('Card not found: $cardId');
+      }
+
+      HydratedCardCache.instance.clearUser(userId);
+      await emitTimelineCardUpdated(
+        userId: userId,
+        cardId: cardId,
+        cardData: updatedCard,
+      );
+
+      String? sessionId;
+      final sessionsResult = await fetchChatSessions(
+        agentName: 'memex_agent',
+        limit: 30,
+      );
+      sessionsResult.when(
+        onOk: (sessions) {
+          for (final session in sessions) {
+            if (session['scene'] == 'super_agent_home') {
+              sessionId = session['session_id']?.toString();
+              return;
+            }
+          }
+        },
+        onError: (_, __) {},
+      );
+
+      final message = [
+        'Retry processing for existing timeline card $cardId.',
+        'Do not create a new timeline card for this retry request.',
+        'Use the existing Facts/Cards data for $cardId as the source of truth and regenerate the card.',
+      ].join('\n');
+
+      unawaited(
+        sendMessage(
+          message,
+          sessionId: sessionId,
+          agentName: 'memex_agent',
+          scene: 'super_agent_home',
+          sceneId: 'retry_card',
+          refs: [
+            {
+              'type': 'retry_card',
+              'title': updatedCard.title ?? cardId,
+              'content': 'card_id: $cardId\n${updatedCard.fact ?? ''}'.trim(),
+            },
+          ],
+          runMode: 'auto',
+        ).drain<void>().catchError((_) {}),
+      );
+    });
   }
 
   /// Clears all workspace data for the current user.

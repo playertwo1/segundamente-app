@@ -1,10 +1,108 @@
-import 'dart:ui';
+import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/html_templates.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/html_webview_card.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
+
+double _contrastRatio(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final lighter = math.max(la, lb);
+  final darker = math.min(la, lb);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+class _FakeWebViewPlatform extends WebViewPlatform {
+  _FakePlatformWebViewController? lastController;
+
+  @override
+  PlatformWebViewController createPlatformWebViewController(
+    PlatformWebViewControllerCreationParams params,
+  ) {
+    final controller = _FakePlatformWebViewController(params);
+    lastController = controller;
+    return controller;
+  }
+
+  @override
+  PlatformNavigationDelegate createPlatformNavigationDelegate(
+    PlatformNavigationDelegateCreationParams params,
+  ) {
+    return _FakePlatformNavigationDelegate(params);
+  }
+
+  @override
+  PlatformWebViewWidget createPlatformWebViewWidget(
+    PlatformWebViewWidgetCreationParams params,
+  ) {
+    return _FakePlatformWebViewWidget(params);
+  }
+}
+
+class _FakePlatformWebViewController extends PlatformWebViewController {
+  _FakePlatformWebViewController(super.params) : super.implementation();
+
+  final Map<String, void Function(JavaScriptMessage)> channels = {};
+  String? lastLoadedHtml;
+  Color? backgroundColor;
+
+  @override
+  Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {}
+
+  @override
+  Future<void> setBackgroundColor(Color color) async {
+    backgroundColor = color;
+  }
+
+  @override
+  Future<void> setPlatformNavigationDelegate(
+    PlatformNavigationDelegate handler,
+  ) async {}
+
+  @override
+  Future<void> addJavaScriptChannel(
+    JavaScriptChannelParams javaScriptChannelParams,
+  ) async {
+    channels[javaScriptChannelParams.name] =
+        javaScriptChannelParams.onMessageReceived;
+  }
+
+  @override
+  Future<void> setUserAgent(String? userAgent) async {}
+
+  @override
+  Future<void> loadHtmlString(String html, {String? baseUrl}) async {
+    lastLoadedHtml = html;
+  }
+
+  @override
+  Future<void> runJavaScript(String javaScript) async {}
+}
+
+class _FakePlatformNavigationDelegate extends PlatformNavigationDelegate {
+  _FakePlatformNavigationDelegate(super.params) : super.implementation();
+
+  @override
+  Future<void> setOnNavigationRequest(
+    NavigationRequestCallback onNavigationRequest,
+  ) async {}
+
+  @override
+  Future<void> setOnPageFinished(PageEventCallback onPageFinished) async {}
+}
+
+class _FakePlatformWebViewWidget extends PlatformWebViewWidget {
+  _FakePlatformWebViewWidget(super.params) : super.implementation();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -382,5 +480,163 @@ void main() {
       expect(doc, contains('<html lang="en">'));
       expect(doc, isNot(contains('lang="pt"')));
     });
+  });
+
+  group('HtmlWebViewCard vertical overflow scrolling', () {
+    test('keeps overflow: hidden by default and unlocks overflow-y: auto when requested',
+        () {
+      final defaultDoc = HtmlWebViewCard.buildTimelineHtmlDocument(
+        '<div class="card"><p>Normal card</p></div>',
+      );
+      expect(defaultDoc, contains('overflow: hidden;'));
+      expect(defaultDoc, isNot(contains('overflow-y: auto;')));
+
+      final scrollableDoc = HtmlWebViewCard.buildTimelineHtmlDocument(
+        '<div class="card"><p>Expanded card</p></div>',
+        allowVerticalScroll: true,
+      );
+      expect(scrollableDoc, contains('overflow-x: hidden;'));
+      expect(scrollableDoc, contains('overflow-y: auto;'));
+    });
+
+    test('shouldAllowVerticalScroll unlocks only when content exceeds maxHeight',
+        () {
+      expect(
+        HtmlWebViewCard.shouldAllowVerticalScroll(
+          contentHeight: 900,
+          heightPadding: 0,
+          maxHeight: 1000,
+        ),
+        isFalse,
+      );
+      expect(
+        HtmlWebViewCard.shouldAllowVerticalScroll(
+          contentHeight: 1000,
+          heightPadding: 0,
+          maxHeight: 1000,
+        ),
+        isFalse,
+      );
+      expect(
+        HtmlWebViewCard.shouldAllowVerticalScroll(
+          contentHeight: 1001,
+          heightPadding: 0,
+          maxHeight: 1000,
+        ),
+        isTrue,
+      );
+      expect(
+        HtmlWebViewCard.shouldAllowVerticalScroll(
+          contentHeight: 990,
+          heightPadding: 20,
+          maxHeight: 1000,
+        ),
+        isTrue,
+      );
+    });
+
+    test('buildOverflowScrollScript toggles overflowY between auto and hidden',
+        () {
+      final enableScript = HtmlWebViewCard.buildOverflowScrollScript(true);
+      expect(enableScript, contains("overflowY = 'auto'"));
+      expect(enableScript, contains("overflowX = 'hidden'"));
+
+      final disableScript = HtmlWebViewCard.buildOverflowScrollScript(false);
+      expect(disableScript, contains("overflow = 'hidden'"));
+      expect(disableScript, contains("overflowY = 'hidden'"));
+      expect(disableScript, isNot(contains("overflowY = 'auto'")));
+    });
+  });
+
+  group('HtmlWebViewCard widget - ActionChannel and web fallback', () {
+    testWidgets(
+      'registers ActionChannel, enables pointer events for onRetryTap, and forwards retry clicks',
+      (tester) async {
+        final previousPlatform = WebViewPlatform.instance;
+        final fakePlatform = _FakeWebViewPlatform();
+        WebViewPlatform.instance = fakePlatform;
+        addTearDown(() {
+          if (previousPlatform != null) {
+            WebViewPlatform.instance = previousPlatform;
+          }
+        });
+
+        SharedPreferences.setMockInitialValues({'language': 'pt'});
+        await UserStorage.initL10n();
+
+        var retryCount = 0;
+        var contentTapCount = 0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(useMaterial3: true),
+            home: Scaffold(
+              backgroundColor: AppColors.background,
+              body: HtmlWebViewCard(
+                html: getFallbackCardHtml('Foto do quadro branco'),
+                onRetryTap: () => retryCount++,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final controller = fakePlatform.lastController;
+        expect(controller, isNotNull);
+        expect(controller!.channels.containsKey('ActionChannel'), isTrue);
+        expect(controller.lastLoadedHtml, contains('pointer-events: auto;'));
+        expect(controller.lastLoadedHtml, contains('data-interactive="true"'));
+        expect(controller.lastLoadedHtml, contains('ActionChannel.postMessage'));
+
+        controller.channels['ActionChannel']!(
+          const JavaScriptMessage(message: 'retry'),
+        );
+        expect(retryCount, 1);
+        expect(contentTapCount, 0);
+
+        controller.channels['ActionChannel']!(
+          const JavaScriptMessage(message: 'unknown'),
+        );
+        expect(retryCount, 1);
+      },
+    );
+
+    testWidgets(
+      'web fallback uses AppColors AMOLED tokens with >= 4.5:1 contrast',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'language': 'pt'});
+        await UserStorage.initL10n();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(useMaterial3: true),
+            home: Scaffold(
+              backgroundColor: AppColors.background,
+              body: HtmlWebViewCard.buildWebFallback(
+                const HtmlWebViewConfig.timeline(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final textFinder = find.text(UserStorage.l10n.webHtmlPreviewUnavailable);
+        expect(textFinder, findsOneWidget);
+
+        final textWidget = tester.widget<Text>(textFinder);
+        expect(textWidget.style?.color, AppColors.textPrimary);
+
+        final container = tester.widget<Container>(
+          find.ancestor(of: textFinder, matching: find.byType(Container)).first,
+        );
+        final decoration = container.decoration! as BoxDecoration;
+        expect(decoration.color, AppColors.surface);
+        expect((decoration.border! as Border).top.color, AppColors.divider);
+        expect(
+          _contrastRatio(textWidget.style!.color!, decoration.color!),
+          greaterThanOrEqualTo(4.5),
+        );
+      },
+    );
   });
 }

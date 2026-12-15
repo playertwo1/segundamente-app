@@ -409,7 +409,7 @@ String getDiscoveryHtmlFallback(Map<String, dynamic> discovery) {
   .header-title { font-size: 15px; font-weight: 600; color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex}); }
   .status-dot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .theme-amber-dot { background: var(--sm-accent, ${AmoledCssTokens.accentHex}); }
-  .alert-text { font-size: 14px; color: var(--sm-text-secondary, ${AmoledCssTokens.textSecondaryHex}); line-height: 1.6; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .alert-text { font-size: 14px; color: var(--sm-text-secondary, ${AmoledCssTokens.textSecondaryHex}); line-height: 1.6; margin: 0; overflow-wrap: break-word; }
 </style>''';
 }
 
@@ -419,15 +419,35 @@ String getDiscoveryHtmlFallback(Map<String, dynamic> discovery) {
 String getFallbackCardHtml(
   String content, {
   String? failedLabel,
+  String? failureMessage,
+  String? retryLabel,
   String? imageFallbackAlt,
 }) {
   final processedContent = _processForDisplay(
     content,
     imageFallbackAlt: imageFallbackAlt,
   );
+  final l10n = _tryL10n();
   final titleText = _escapeHtml(
-    failedLabel ?? _tryL10n()?.processingFailed ?? 'Processing failed',
+    failedLabel ?? l10n?.processingFailed ?? 'Processing failed',
   );
+  final messageText = _escapeHtml(
+    failureMessage ??
+        l10n?.unableToParseRecord ??
+        'Unable to parse your record.',
+  );
+  final retryText = _escapeHtml(
+    retryLabel ?? l10n?.retry ?? 'Retry',
+  );
+
+  final previewBlock = processedContent.isNotEmpty
+      ? '''
+    <div class="separator-line" aria-hidden="true"></div>
+
+    <div class="original-input">
+        <div class="input-content">$processedContent</div>
+    </div>'''
+      : '';
 
   return '''
 <div class="fallback-card">
@@ -445,11 +465,11 @@ String getFallbackCardHtml(
         </div>
     </div>
 
-    <div class="separator-line"></div>
+    <p class="fallback-message">$messageText</p>
 
-    <div class="original-input">
-        <div class="input-content">$processedContent</div>
-    </div>
+    <div class="fallback-actions">
+        <button type="button" class="retry-button" data-action="retry">$retryText</button>
+    </div>$previewBlock
 </div>
 
 <style>
@@ -470,7 +490,7 @@ String getFallbackCardHtml(
         display: flex;
         align-items: center;
         gap: 12px;
-        margin-bottom: 12px;
+        margin-bottom: 8px;
     }
 
     .fallback-icon-area {
@@ -504,10 +524,49 @@ String getFallbackCardHtml(
         margin-bottom: 0;
     }
 
+    .fallback-message {
+        margin: 0 0 4px 0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--sm-text-secondary, ${AmoledCssTokens.textSecondaryHex});
+    }
+
+    .fallback-actions {
+        display: flex;
+        align-items: center;
+        margin-bottom: 4px;
+    }
+
+    .retry-button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        min-width: 48px;
+        padding: 12px 4px;
+        background: transparent;
+        border: none;
+        color: var(--sm-accent, ${AmoledCssTokens.accentHex});
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 20px;
+        cursor: pointer;
+        text-align: left;
+    }
+
+    .retry-button:active {
+        opacity: 0.7;
+    }
+
+    .retry-button:focus-visible {
+        outline: 2px solid var(--sm-accent, ${AmoledCssTokens.accentHex});
+        outline-offset: 2px;
+    }
+
     .separator-line {
         height: 1px;
         background: var(--sm-divider, ${AmoledCssTokens.dividerHex});
-        margin-bottom: 12px;
+        margin: 4px 0 12px 0;
     }
 
     .fallback-card .original-input {
@@ -543,5 +602,19 @@ String getFallbackCardHtml(
         height: 40px;
         margin-top: 4px;
     }
-</style>''';
+</style>
+<script>
+    (function() {
+        document.querySelectorAll('.fallback-card .retry-button').forEach(function(btn) {
+            if (btn.dataset.bound === 'true') return;
+            btn.dataset.bound = 'true';
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (window.ActionChannel) {
+                    window.ActionChannel.postMessage('retry');
+                }
+            });
+        });
+    })();
+</script>''';
 }

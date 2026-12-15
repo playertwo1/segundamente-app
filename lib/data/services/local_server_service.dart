@@ -246,8 +246,33 @@ String oauthCallbackPage({
 ''';
 }
 
-String oauthMissingCodePage({Locale? locale}) => oauthCallbackPage(
+String oauthMissingCodePage({
+  String? title,
+  String? message,
+  String? returnToAppLabel,
+  Locale? locale,
+}) =>
+    oauthCallbackPage(
       status: OAuthCallbackStatus.missingCode,
+      title: title,
+      message: message,
+      returnToAppLabel: returnToAppLabel,
+      locale: locale,
+    );
+
+String oauthErrorPage({
+  String? title,
+  String? message,
+  String? detail,
+  String? returnToAppLabel,
+  Locale? locale,
+}) =>
+    oauthCallbackPage(
+      status: OAuthCallbackStatus.error,
+      title: title,
+      message: message,
+      detail: detail,
+      returnToAppLabel: returnToAppLabel,
       locale: locale,
     );
 

@@ -28,9 +28,13 @@ void main() {
       final fallback = getFallbackCardHtml(
         '![](fs://img/2.png)',
         failedLabel: 'Custom "Failed"',
+        failureMessage: 'Could not <save> entry.',
+        retryLabel: 'Try & again',
         imageFallbackAlt: 'Fallback <Img>',
       );
       expect(fallback, contains('Custom &quot;Failed&quot;'));
+      expect(fallback, contains('Could not &lt;save&gt; entry.'));
+      expect(fallback, contains('Try &amp; again'));
       expect(fallback, contains('alt="Fallback &lt;Img&gt;"'));
     });
 
@@ -101,10 +105,12 @@ void main() {
         expect(html, contains('<img src="fs://img/2.png" alt="Imagem anexada">'));
         expect(html, isNot(contains('alt="Preview"')));
 
-        // Localized pause/resume control attributes
+        // Localized pause/resume control attributes and focus-visible outline
         expect(html, contains('aria-pressed="false"'));
         expect(html, contains('data-pause-label="Pausar animação"'));
         expect(html, contains('data-resume-label="Retomar animação"'));
+        expect(html, contains('.motion-toggle:focus-visible'));
+        expect(html, contains('outline-offset: 2px;'));
       });
 
       test('escapes alt, src, and audio src to prevent HTML/attribute injection',
@@ -148,6 +154,11 @@ void main() {
         expect(html.toUpperCase(), isNot(contains('#60A5FA')));
         expect(html.toLowerCase(), isNot(contains('box-shadow')));
         expect(html.toLowerCase(), isNot(contains('linear-gradient')));
+        expect(html, contains('overflow-wrap: break-word;'));
+        expect(html, isNot(contains('-webkit-line-clamp')));
+        expect(html, isNot(contains('display: -webkit-box')));
+        expect(html, isNot(contains('-webkit-box-orient')));
+        expect(html, isNot(contains('overflow: hidden')));
       });
 
       test('getChartHtmlFallback renders AMOLED styles and escapes chart attributes', () {
@@ -182,6 +193,22 @@ void main() {
             '<div class="fallback-title" role="alert">Falha no processamento</div>',
           ),
         );
+        expect(
+          html,
+          contains(
+            '<p class="fallback-message">Não foi possível analisar seu registro.</p>',
+          ),
+        );
+        expect(
+          html,
+          contains(
+            '<button type="button" class="retry-button" data-action="retry">Tentar novamente</button>',
+          ),
+        );
+        expect(html, contains('min-height: 48px;'));
+        expect(html, contains('min-width: 48px;'));
+        expect(html, contains('.retry-button:focus-visible'));
+        expect(html, contains("ActionChannel.postMessage('retry')"));
         expect(_cjkPattern.hasMatch(html), isFalse);
         expect(html, contains('aria-hidden="true" focusable="false"'));
         expect(html, contains('color-scheme: dark;'));
@@ -217,6 +244,13 @@ void main() {
 
         final fallback = getFallbackCardHtml('![](fs://img/1.png)');
         expect(fallback, contains('Processing failed'));
+        expect(fallback, contains('Unable to parse your record.'));
+        expect(
+          fallback,
+          contains(
+            '<button type="button" class="retry-button" data-action="retry">Retry</button>',
+          ),
+        );
         expect(fallback, contains('alt="Attached image"'));
       });
     });
