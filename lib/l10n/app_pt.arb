@@ -1245,6 +1245,7 @@
       "error": {}
     }
   },
+  "speechModelDeleteError": "Não foi possível excluir o modelo de fala. Tente novamente.",
   "speechTranscribing": "Reconhecendo...",
   "speechNoResult": "Nenhuma fala detectada",
   "useLocalSpeechToTextTitle": "Transcrição no aparelho",

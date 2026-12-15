@@ -4827,6 +4827,12 @@ abstract class AppLocalizations {
   /// **'Failed to delete speech model files: {error}'**
   String speechModelDeleteFailed(Object error);
 
+  /// No description provided for @speechModelDeleteError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the speech model. Please try again.'**
+  String get speechModelDeleteError;
+
   /// No description provided for @speechTranscribing.
   ///
   /// In en, this message translates to:

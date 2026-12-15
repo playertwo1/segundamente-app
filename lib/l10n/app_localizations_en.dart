@@ -2690,6 +2690,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get speechModelDeleteError =>
+      'Could not delete the speech model. Please try again.';
+
+  @override
   String get speechTranscribing => 'Recognizing...';
 
   @override

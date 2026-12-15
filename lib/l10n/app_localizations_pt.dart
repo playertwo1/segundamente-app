@@ -2715,6 +2715,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get speechModelDeleteError =>
+      'Não foi possível excluir o modelo de fala. Tente novamente.';
+
+  @override
   String get speechTranscribing => 'Reconhecendo...';
 
   @override

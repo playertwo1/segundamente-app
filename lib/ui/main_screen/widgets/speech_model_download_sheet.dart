@@ -240,9 +240,8 @@ class _SpeechModelDownloadSheetState extends State<SpeechModelDownloadSheet> {
     required int downloadedMB,
     required int totalMB,
   }) {
-    final title = isExtracting
-        ? l10n.speechModelExtracting
-        : l10n.speechModelDownloading;
+    final title =
+        isExtracting ? l10n.speechModelExtracting : l10n.speechModelDownloading;
     final statusLabel = _progress <= 0
         ? l10n.speechModelConnecting
         : isExtracting
@@ -372,22 +371,24 @@ class _SpeechModelDownloadSheetState extends State<SpeechModelDownloadSheet> {
             child: Text(l10n.retry),
           ),
         ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton(
-            onPressed: _handleOpenSettings,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.textPrimary,
-              side: const BorderSide(color: AppColors.divider),
-              minimumSize: const Size(double.infinity, 48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+        if (widget.onOpenSettings != null) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: _handleOpenSettings,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.textPrimary,
+                side: const BorderSide(color: AppColors.divider),
+                minimumSize: const Size(double.infinity, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
+              child: Text(l10n.goToModelConfig),
             ),
-            child: Text(l10n.goToModelConfig),
           ),
-        ),
+        ],
         const SizedBox(height: 6),
         SizedBox(
           width: double.infinity,

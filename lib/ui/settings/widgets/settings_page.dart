@@ -1,9 +1,12 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:memex/config/app_flavor.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/language_picker.dart';
+import 'package:memex/ui/main_screen/widgets/speech_model_download_sheet.dart';
+import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/settings/widgets/backup_restore_page.dart';
 import 'package:memex/ui/settings/widgets/chat_bubble_setting.dart';
@@ -43,6 +46,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  final Logger _logger = getLogger('SettingsPage');
   String _currentLocaleTag = 'en';
   CommentSettings _commentSettings = const CommentSettings();
   bool _linkPreview = false;
@@ -52,7 +56,6 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _semanticSearchBusy = false;
   late final WhisperService _speechModel;
   bool _speechModelReady = false;
-  double? _speechModelProgress; // non-null while downloading
 
   @override
   void initState() {
@@ -139,41 +142,59 @@ class _SettingsPageState extends State<SettingsPage> {
     if (mounted) setState(() => _speechModelReady = ready);
   }
 
-  /// The only place the local speech model is downloaded (the chat
-  /// microphone just dictates and points here when it is missing).
+  /// Opens the shared cancellable download sheet for the local speech model.
   Future<void> _downloadSpeechModel() async {
-    if (_speechModelProgress != null) return;
-    setState(() => _speechModelProgress = 0);
-    try {
-      await _speechModel.downloadModel(
-        onProgress: (p) {
-          if (mounted) setState(() => _speechModelProgress = p);
-        },
-      );
-    } catch (e) {
-      if (mounted) {
-        ToastHelper.showError(
-            context, UserStorage.l10n.speechModelDownloadFailed('$e'));
-      }
-    }
-    if (mounted) setState(() => _speechModelProgress = null);
+    await showSpeechModelDownloadSheet(
+      context,
+      downloadModel: _speechModel.downloadModel,
+      onOpenSettings: null,
+    );
+    if (!mounted) return;
     await _refreshSpeechModel();
   }
 
   Future<void> _deleteSpeechModel() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(UserStorage.l10n.deleteSpeechModel),
+        content: Text(UserStorage.l10n.confirmDeleteSpeechModelMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(UserStorage.l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: Text(UserStorage.l10n.delete),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
     try {
       await _speechModel.deleteDownloadedModel();
       if (mounted) {
         ToastHelper.showSuccess(
-            context, UserStorage.l10n.speechModelDeletedSuccess);
+          context,
+          UserStorage.l10n.speechModelDeletedSuccess,
+        );
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      _logger.severe('Failed to delete speech model: $e', e, stackTrace);
       if (mounted) {
         ToastHelper.showError(
-            context, UserStorage.l10n.speechModelDeleteFailed('$e'));
+          context,
+          UserStorage.l10n.speechModelDeleteError,
+        );
       }
     }
-    await _refreshSpeechModel();
+    if (mounted) {
+      await _refreshSpeechModel();
+    }
   }
 
   void _onSemanticSearchChanged() {
@@ -245,43 +266,31 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _buildSpeechModelStatus() {
     final l10n = UserStorage.l10n;
-    final progress = _speechModelProgress;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          progress != null
-              ? '${l10n.speechModelDownloading} ${(progress * 100).toInt()}%'
-              : _speechModelReady
-                  ? l10n.speechModelReady
-                  : l10n.speechModelMissing,
+          _speechModelReady ? l10n.speechModelReady : l10n.speechModelMissing,
           key: const ValueKey('speech-model-status'),
           style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
-        if (progress != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child:
-                LinearProgressIndicator(value: progress > 0 ? progress : null),
-          )
-        else
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _speechModelReady
-                ? TextButton.icon(
-                    key: const ValueKey('speech-model-delete'),
-                    onPressed: _deleteSpeechModel,
-                    icon: const Icon(Icons.delete_outline),
-                    label: Text(l10n.deleteSpeechModel),
-                  )
-                : TextButton.icon(
-                    key: const ValueKey('speech-model-download'),
-                    onPressed: _downloadSpeechModel,
-                    icon: const Icon(Icons.download_outlined),
-                    label: Text(l10n.speechModelDownloadButton(
-                        WhisperService.modelSizeMB.toInt())),
-                  ),
-          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _speechModelReady
+              ? TextButton.icon(
+                  key: const ValueKey('speech-model-delete'),
+                  onPressed: _deleteSpeechModel,
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(l10n.deleteSpeechModel),
+                )
+              : TextButton.icon(
+                  key: const ValueKey('speech-model-download'),
+                  onPressed: _downloadSpeechModel,
+                  icon: const Icon(Icons.download_outlined),
+                  label: Text(l10n.speechModelDownloadButton(
+                      WhisperService.modelSizeMB.toInt())),
+                ),
+        ),
       ],
     );
   }
