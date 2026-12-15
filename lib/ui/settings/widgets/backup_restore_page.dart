@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/main.dart' show rootShellKey;
@@ -587,7 +588,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     final confirmed = await _confirmRestore(backupInfo: backupInfo);
     if (confirmed != true) return;
 
-    final restoreBackup = widget.restoreBackup ?? BackupService.restoreBackup;
+    final restoreBackup = widget.restoreBackup ?? MemexRouter().restoreBackup;
     await _performRestore(
       (onProgress) => restoreBackup(filePath, onProgress: onProgress),
     );
@@ -600,7 +601,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     if (confirmed != true) return;
 
     final restoreStoredBackup =
-        widget.restoreStoredBackup ?? BackupService.restoreStoredBackup;
+        widget.restoreStoredBackup ?? MemexRouter().restoreStoredBackup;
     await _performRestore(
       (onProgress) => restoreStoredBackup(snapshot, onProgress: onProgress),
     );
@@ -677,7 +678,8 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context, true),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                  style:
+                      TextButton.styleFrom(foregroundColor: AppColors.danger),
                   child: Text(UserStorage.l10n.confirm),
                 ),
               ],
