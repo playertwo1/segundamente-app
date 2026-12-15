@@ -150,7 +150,8 @@ void main() {
     expect(settingsOpened, isFalse);
   });
 
-  testWidgets('corrupt archive error shows localized message and Settings/Close work',
+  testWidgets(
+      'corrupt archive error shows localized message and Settings/Close work',
       (tester) async {
     var settingsOpened = false;
 
@@ -184,6 +185,33 @@ void main() {
     expect(find.byType(SpeechModelDownloadSheet), findsNothing);
   });
 
+  testWidgets(
+      'error state omits Go to Settings button when onOpenSettings is null',
+      (tester) async {
+    await tester.pumpWidget(
+      wrapWithTrigger(
+        downloadModel: ({required onProgress, required cancelToken}) async {
+          throw const SocketException('offline');
+        },
+        onOpenSettings: null,
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    final l10n = UserStorage.l10n;
+    expect(find.text(l10n.speechModelDownloadErrorTitle), findsOneWidget);
+    expect(find.text(l10n.speechModelDownloadNetworkError), findsOneWidget);
+    expect(find.widgetWithText(ElevatedButton, l10n.retry), findsOneWidget);
+    expect(find.widgetWithText(TextButton, l10n.close), findsOneWidget);
+    expect(find.text(l10n.goToModelConfig), findsNothing);
+
+    await tester.tap(find.widgetWithText(TextButton, l10n.close));
+    await tester.pumpAndSettle();
+    expect(find.byType(SpeechModelDownloadSheet), findsNothing);
+  });
+
   testWidgets('Portuguese copy renders cleanly in error state', (tester) async {
     SharedPreferences.setMockInitialValues({'language': 'pt'});
     await UserStorage.initL10n();
@@ -193,6 +221,7 @@ void main() {
         downloadModel: ({required onProgress, required cancelToken}) async {
           throw const SocketException('offline');
         },
+        onOpenSettings: () {},
       ),
     );
 

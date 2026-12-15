@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/semantic_search_model_service.dart';
 import 'package:memex/data/services/whisper_service.dart';
+import 'package:memex/ui/main_screen/widgets/speech_model_download_sheet.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/settings/widgets/settings_page.dart';
@@ -81,9 +83,16 @@ class _SemanticSearchManagerFake extends ChangeNotifier
 }
 
 class _SpeechModelFake implements WhisperService {
-  bool downloaded = false;
-  final download = Completer<void>();
+  _SpeechModelFake({this.downloaded = false});
+
+  bool downloaded;
+  Completer<void> download = Completer<void>();
+  Object? downloadError;
+  Object? deleteError;
+  int downloadCalls = 0;
+  int deleteCalls = 0;
   ValueChanged<double>? onProgress;
+  WhisperDownloadCancelToken? cancelToken;
 
   @override
   Future<bool> isModelDownloaded() async => downloaded;
@@ -92,13 +101,26 @@ class _SpeechModelFake implements WhisperService {
   Future<void> downloadModel({
     required ValueChanged<double> onProgress,
     WhisperDownloadCancelToken? cancelToken,
-  }) {
+  }) async {
+    downloadCalls++;
     this.onProgress = onProgress;
-    return download.future.then((_) => downloaded = true);
+    this.cancelToken = cancelToken;
+    if (downloadError != null) {
+      throw downloadError!;
+    }
+    await download.future;
+    if (cancelToken?.isCancelled ?? false) {
+      throw const WhisperDownloadCancelledException();
+    }
+    downloaded = true;
   }
 
   @override
   Future<bool> deleteDownloadedModel() async {
+    deleteCalls++;
+    if (deleteError != null) {
+      throw deleteError!;
+    }
     downloaded = false;
     return true;
   }
@@ -196,7 +218,7 @@ void main() {
   });
 
   testWidgets(
-      'the local speech model is downloaded and deleted here, '
+      'the local speech model is downloaded via sheet and deleted with confirmation, '
       'only when on-device transcription is on', (tester) async {
     final speech = _SpeechModelFake();
     await tester
@@ -217,22 +239,157 @@ void main() {
 
     await tester.tap(downloadButton);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(SpeechModelDownloadSheet), findsOneWidget);
+    expect(speech.cancelToken, isNotNull);
+    expect(speech.cancelToken!.isCancelled, isFalse);
+
     speech.onProgress!(0.45);
     await tester.pump();
-    expect(find.text('${l10n.speechModelDownloading} 45%'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsWidgets);
-    expect(downloadButton, findsNothing);
+    expect(find.text('45%'), findsOneWidget);
+    expect(find.text('269 / 538 MB'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    speech.onProgress!(0.9);
+    await tester.pump();
+    expect(find.text(l10n.speechModelExtracting), findsOneWidget);
+    expect(find.text('538 / 538 MB'), findsOneWidget);
 
     speech.download.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(SpeechModelDownloadSheet), findsNothing);
+    expect(find.text(l10n.speechModelReady), findsOneWidget);
+
+    // Tapping delete opens confirmation dialog; Cancel keeps the model intact.
+    await tester.tap(find.byKey(const ValueKey('speech-model-delete')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text(l10n.confirmDeleteSpeechModelMessage), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, l10n.cancel));
+    await tester.pumpAndSettle();
+    expect(speech.deleteCalls, 0);
+    expect(speech.downloaded, isTrue);
+    expect(find.text(l10n.speechModelReady), findsOneWidget);
+
+    // Confirming deletion removes the model and updates status to missing.
+    await tester.tap(find.byKey(const ValueKey('speech-model-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, l10n.delete));
+    await tester.pumpAndSettle();
+    expect(speech.deleteCalls, 1);
+    expect(speech.downloaded, isFalse);
+    expect(find.text(l10n.speechModelMissing), findsOneWidget);
+  });
+
+  testWidgets(
+      'cancelling speech model download from Settings aborts token via Cancel button and back gesture',
+      (tester) async {
+    final speech = _SpeechModelFake();
+    await tester
+        .pumpWidget(MaterialApp(home: SettingsPage(speechModel: speech)));
     await tester.pump();
+    final l10n = UserStorage.l10n;
+    final tile = find.byKey(const ValueKey('local-speech-switch'));
+    await tester.scrollUntilVisible(tile, 200);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    // Cancel via button
+    await tester.tap(find.byKey(const ValueKey('speech-model-download')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final firstToken = speech.cancelToken!;
+    expect(firstToken.isCancelled, isFalse);
+
+    final cancelFinder = find.widgetWithText(OutlinedButton, l10n.cancel);
+    expect(cancelFinder, findsOneWidget);
+    expect(tester.getSize(cancelFinder).height, greaterThanOrEqualTo(48));
+
+    await tester.tap(cancelFinder);
+    await tester.pumpAndSettle();
+    expect(firstToken.isCancelled, isTrue);
+    expect(find.byType(SpeechModelDownloadSheet), findsNothing);
+    expect(find.text(l10n.speechModelMissing), findsOneWidget);
+
+    // Cancel via system back gesture
+    speech.download = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('speech-model-download')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final secondToken = speech.cancelToken!;
+    expect(secondToken.isCancelled, isFalse);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(secondToken.isCancelled, isTrue);
+    expect(find.byType(SpeechModelDownloadSheet), findsNothing);
+    expect(find.text(l10n.speechModelMissing), findsOneWidget);
+  });
+
+  testWidgets(
+      'speech model download error in Settings shows inline recovery without Go to Settings',
+      (tester) async {
+    final speech = _SpeechModelFake()
+      ..downloadError = const SocketException('Connection reset by peer');
+    await tester
+        .pumpWidget(MaterialApp(home: SettingsPage(speechModel: speech)));
+    await tester.pump();
+    final l10n = UserStorage.l10n;
+    final tile = find.byKey(const ValueKey('local-speech-switch'));
+    await tester.scrollUntilVisible(tile, 200);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('speech-model-download')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SpeechModelDownloadSheet), findsOneWidget);
+    expect(find.text(l10n.speechModelDownloadErrorTitle), findsOneWidget);
+    expect(find.text(l10n.speechModelDownloadNetworkError), findsOneWidget);
+    expect(find.textContaining('Connection reset by peer'), findsNothing);
+    expect(find.widgetWithText(ElevatedButton, l10n.retry), findsOneWidget);
+    expect(find.widgetWithText(TextButton, l10n.close), findsOneWidget);
+    expect(find.text(l10n.goToModelConfig), findsNothing);
+
+    // Retry succeeds and updates Settings to ready.
+    speech.downloadError = null;
+    await tester.tap(find.widgetWithText(ElevatedButton, l10n.retry));
+    await tester.pump();
+    expect(speech.downloadCalls, 2);
+    speech.download.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SpeechModelDownloadSheet), findsNothing);
+    expect(find.text(l10n.speechModelReady), findsOneWidget);
+  });
+
+  testWidgets(
+      'speech model delete failure in Settings shows plain-language localized error',
+      (tester) async {
+    final speech = _SpeechModelFake(downloaded: true)
+      ..deleteError =
+          const FileSystemException('Permission denied /data/local/whisper');
+    await tester
+        .pumpWidget(MaterialApp(home: SettingsPage(speechModel: speech)));
+    await tester.pump();
+    final l10n = UserStorage.l10n;
+    final tile = find.byKey(const ValueKey('local-speech-switch'));
+    await tester.scrollUntilVisible(tile, 200);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
     expect(find.text(l10n.speechModelReady), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('speech-model-delete')));
-    await tester.pump();
-    await tester.pump();
-    expect(speech.downloaded, isFalse);
-    expect(find.text(l10n.speechModelMissing), findsOneWidget);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, l10n.delete));
+    await tester.pumpAndSettle();
+
+    expect(speech.deleteCalls, 1);
+    expect(find.text(l10n.speechModelDeleteError), findsOneWidget);
+    expect(find.textContaining('Permission denied'), findsNothing);
+    expect(find.textContaining('FileSystemException'), findsNothing);
+    expect(find.text(l10n.speechModelReady), findsOneWidget);
   });
 
   testWidgets('semantic search starts off and explains the local download',

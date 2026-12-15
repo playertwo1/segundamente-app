@@ -1250,6 +1250,7 @@
       "error": {}
     }
   },
+  "speechModelDeleteError": "Could not delete the speech model. Please try again.",
   "speechTranscribing": "Recognizing...",
   "speechNoResult": "No speech detected",
   "useLocalSpeechToTextTitle": "On-device transcription",
