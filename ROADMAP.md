@@ -38,7 +38,7 @@ O lado desktop (Lumen) tem [roadmap próprio](https://github.com/playertwo1/lume
 
 | Plano | Estado |
 |---|---|
-| [F18 — Assistente pessoal Android](docs/roadmap/F18-assistente-android/README.md) | BACKLOG · Planejamento aprovado em 15/12/2026 (D-086–D-089). Piloto 00–06 após os pré-requisitos de F14, F15 e F12. Expansão 07–11 condicionada ao aceite no S25 e Windows. |
+| [F18 — Assistente pessoal Android](docs/roadmap/F18-assistente-android/README.md) | F18-00 IN_PROGRESS ([inventário](docs/fases/F18-00-inventario.md)); demais em BACKLOG · Planejamento aprovado em 15/12/2026 (D-086–D-089). Piloto 00–06 após os pré-requisitos de F14, F15 e F12. Expansão 07–11 condicionada ao aceite no S25 e Windows. |
 | [Google Agenda e Google Tasks com o Bento](docs/fases/google-agenda-tasks-bento.md) | Definição de integração encerrada em 29/11/2026. Implementação e aceite entre os três produtos pendentes. |
 
 Ideias aprovadas para pensar depois, sem autorização de implementação: [docs/roadmap/IDEIAS-FUTURAS.md](docs/roadmap/IDEIAS-FUTURAS.md).
