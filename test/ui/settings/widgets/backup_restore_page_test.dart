@@ -134,8 +134,11 @@ void main() {
 
       await _pumpBackupPage(
         tester,
-        listStoredBackups: () async =>
-            [safetySnapshot, autoSnapshot, manualSnapshot],
+        listStoredBackups: () async => [
+          safetySnapshot,
+          autoSnapshot,
+          manualSnapshot,
+        ],
       );
       await _scrollUntilVisible(tester, find.text(autoName));
       await _scrollUntilVisible(tester, find.text(manualName));
@@ -143,12 +146,18 @@ void main() {
       expect(find.text(autoName), findsOneWidget);
       expect(find.text(safetyName), findsOneWidget);
       expect(find.text(manualName), findsOneWidget);
-      expect(find.textContaining(UserStorage.l10n.backupTypeAutoSnapshot),
-          findsOneWidget);
-      expect(find.textContaining(UserStorage.l10n.backupTypeSafetySnapshot),
-          findsOneWidget);
-      expect(find.textContaining(UserStorage.l10n.backupTypeManualBackup),
-          findsOneWidget);
+      expect(
+        find.textContaining(UserStorage.l10n.backupTypeAutoSnapshot),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(UserStorage.l10n.backupTypeSafetySnapshot),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(UserStorage.l10n.backupTypeManualBackup),
+        findsOneWidget,
+      );
       expect(find.textContaining('3 B'), findsWidgets);
       expect(find.byTooltip(UserStorage.l10n.restoreThisBackup), findsWidgets);
 
@@ -259,17 +268,18 @@ void main() {
     await _pumpBackupPage(
       tester,
       listStoredBackups: () async => List<BackupSnapshot>.of(snapshots),
-      createAutoBackup: ({
-        String trigger = 'automatic',
-        bool force = false,
-        BackupProgressCallback? onProgress,
-      }) async {
-        expect(trigger, 'manual');
-        expect(force, isTrue);
-        onProgress?.call(BackupProgressStage.compressing);
-        snapshots.add(snapshot);
-        return snapshot;
-      },
+      createAutoBackup:
+          ({
+            String trigger = 'automatic',
+            bool force = false,
+            BackupProgressCallback? onProgress,
+          }) async {
+            expect(trigger, 'manual');
+            expect(force, isTrue);
+            onProgress?.call(BackupProgressStage.compressing);
+            snapshots.add(snapshot);
+            return snapshot;
+          },
     );
 
     await tester.tap(find.text(UserStorage.l10n.createSnapshotNow));
@@ -302,14 +312,15 @@ void main() {
         return 42;
       },
       listStoredBackups: () async => List<BackupSnapshot>.of(snapshots),
-      createAutoBackup: ({
-        String trigger = 'automatic',
-        bool force = false,
-        BackupProgressCallback? onProgress,
-      }) async {
-        snapshots.add(snapshot);
-        return snapshot;
-      },
+      createAutoBackup:
+          ({
+            String trigger = 'automatic',
+            bool force = false,
+            BackupProgressCallback? onProgress,
+          }) async {
+            snapshots.add(snapshot);
+            return snapshot;
+          },
     );
 
     expect(estimateCalls, 1);
@@ -421,7 +432,8 @@ void main() {
   });
 
   testWidgets('shows Android SAF folder name and URI details', (tester) async {
-    const treeUri = 'content://com.android.externalstorage.documents/tree/'
+    const treeUri =
+        'content://com.android.externalstorage.documents/tree/'
         'primary%3ADownload%2FMemexBackups';
 
     await _pumpBackupPage(
@@ -574,9 +586,7 @@ void main() {
                                   BackupProgressStage.creatingSafetySnapshot,
                                 );
                                 await Future<void>.delayed(Duration.zero);
-                                onProgress(
-                                  BackupProgressStage.rebuildingCache,
-                                );
+                                onProgress(BackupProgressStage.rebuildingCache);
                                 return restoreCompleter.future;
                               },
                               resetRootShell: () {
@@ -643,14 +653,15 @@ void main() {
       await _pumpBackupPage(
         tester,
         estimateBackupSize: () async => 5 * 1024 * 1024,
-        createAutoBackup: ({
-          String trigger = 'automatic',
-          bool force = false,
-          BackupProgressCallback? onProgress,
-        }) async {
-          onProgress?.call(BackupProgressStage.compressing);
-          return snapshotCompleter.future;
-        },
+        createAutoBackup:
+            ({
+              String trigger = 'automatic',
+              bool force = false,
+              BackupProgressCallback? onProgress,
+            }) async {
+              onProgress?.call(BackupProgressStage.compressing);
+              return snapshotCompleter.future;
+            },
       );
 
       expect(find.byKey(const ValueKey('backup-status-banner')), findsNothing);

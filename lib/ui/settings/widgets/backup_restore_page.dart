@@ -135,7 +135,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     final userId = await UserStorage.getUserId();
     final size = includeEstimatedSize
         ? await (widget.estimateBackupSize ??
-            BackupService.estimateBackupSize)()
+              BackupService.estimateBackupSize)()
         : null;
     final location = await _resolveBackupLocationInfo();
     final snapshots =
@@ -178,9 +178,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
   }
 
   String _formatDateTime(DateTime dateTime) {
-    return DateFormat.yMd(
-      UserStorage.l10n.localeName,
-    ).add_Hm().format(dateTime);
+    return DateFormat.yMd(UserStorage.l10n.localeName)
+        .add_Hm()
+        .format(dateTime);
   }
 
   int get _autoBackupRetentionMenuValue =>
@@ -678,8 +678,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context, true),
-                  style:
-                      TextButton.styleFrom(foregroundColor: AppColors.danger),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                  ),
                   child: Text(UserStorage.l10n.confirm),
                 ),
               ],
@@ -1052,10 +1053,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       onSelected: _setAutoBackupMaxBytesValue,
       itemBuilder: (context) => [
         for (final bytes in UserStorage.autoBackupMaxBytesOptions)
-          PopupMenuItem<int>(
-            value: bytes,
-            child: Text(_formatBytes(bytes)),
-          ),
+          PopupMenuItem<int>(value: bytes, child: Text(_formatBytes(bytes))),
       ],
       child: EditorialRow(
         title: UserStorage.l10n.autoBackupMaxSize,
@@ -1198,9 +1196,7 @@ class _StoredBackupTile extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.fromLTRB(20, 10, 8, 10),
       decoration: const BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: AppColors.divider, width: 1),
-        ),
+        border: Border(bottom: BorderSide(color: AppColors.divider, width: 1)),
       ),
       child: Row(
         children: [
