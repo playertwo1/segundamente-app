@@ -628,6 +628,112 @@ void main() {
       expect(artifacts.single.title, '新疆记录');
       expect(artifacts.single.updated, isTrue);
     });
+
+    test(
+        'appendMessage with skipIfTurnRoleExists deduplicates user rows by turn_id while preserving ai rows and other turns',
+        () async {
+      const sessionId = 'memex_agent_idempotent_retry_session';
+      final storage = ChatSessionStorage.instance;
+      await storage.createSession(
+        userId: userId,
+        sessionId: sessionId,
+        metadata: {
+          'session_id': sessionId,
+          'agent_name': 'memex_agent',
+          'scene': 'super_agent_home',
+          'title': 'Retry idempotency',
+          'created_at': '2026-06-22T12:00:00.000',
+          'updated_at': '2026-06-22T12:00:00.000',
+        },
+      );
+
+      expect(
+        await storage.hasUserMessageForTurn(userId, sessionId, 'turn-1'),
+        isFalse,
+      );
+
+      final userMessage = {
+        'role': 'user',
+        'turn_id': 'turn-1',
+        'timestamp': '2026-06-22T12:00:01.000',
+        'content': [
+          {'type': 'text', 'text': 'Retry me once'},
+        ],
+      };
+
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: userMessage,
+        skipIfTurnRoleExists: true,
+      );
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: userMessage,
+        skipIfTurnRoleExists: true,
+      );
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: userMessage,
+        skipIfTurnRoleExists: true,
+      );
+
+      expect(
+        await storage.hasUserMessageForTurn(userId, sessionId, 'turn-1'),
+        isTrue,
+      );
+
+      final linesAfterRetries =
+          await File(storage.messagesPath(userId, sessionId)).readAsLines();
+      expect(linesAfterRetries, hasLength(1));
+
+      // Assistant row for the same turn_id must still append normally.
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'ai',
+          'turn_id': 'turn-1',
+          'timestamp': '2026-06-22T12:00:05.000',
+          'content': [
+            {'type': 'text', 'text': 'Recovered reply'},
+          ],
+        },
+        skipIfTurnRoleExists: true,
+      );
+
+      // A different turn_id with role 'user' must also append normally.
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'user',
+          'turn_id': 'turn-2',
+          'timestamp': '2026-06-22T12:01:00.000',
+          'content': [
+            {'type': 'text', 'text': 'Next message'},
+          ],
+        },
+        skipIfTurnRoleExists: true,
+      );
+
+      final loaded = await storage.loadMessages(userId, sessionId);
+      expect(loaded, hasLength(3));
+      expect(
+        loaded.where((m) => m['role'] == 'user' && m['turn_id'] == 'turn-1'),
+        hasLength(1),
+      );
+      expect(
+        loaded.where((m) => m['role'] == 'ai' && m['turn_id'] == 'turn-1'),
+        hasLength(1),
+      );
+      expect(
+        loaded.where((m) => m['role'] == 'user' && m['turn_id'] == 'turn-2'),
+        hasLength(1),
+      );
+    });
   });
 }
 

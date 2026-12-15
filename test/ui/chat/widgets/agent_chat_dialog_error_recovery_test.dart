@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/chat_service.dart';
+import 'package:memex/data/services/chat_session_storage.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/input_draft_service.dart';
 import 'package:memex/domain/models/todo_item.dart';
@@ -44,6 +45,27 @@ class _StubChatRouter implements MemexRouter {
   final List<_RecordedSend> sends = [];
   final List<StreamController<ChatEvent>> controllers = [];
   Stream<ChatEvent> Function(_RecordedSend send)? onSend;
+  Future<Map<String, dynamic>> Function(
+    String sessionId, {
+    int? messageLimit,
+    String? messageBeforeCursor,
+  })? onFetchChatSessionDetail;
+
+  @override
+  Future<Map<String, dynamic>> fetchChatSessionDetail(
+    String sessionId, {
+    int? messageLimit,
+    String? messageBeforeCursor,
+  }) {
+    if (onFetchChatSessionDetail != null) {
+      return onFetchChatSessionDetail!(
+        sessionId,
+        messageLimit: messageLimit,
+        messageBeforeCursor: messageBeforeCursor,
+      );
+    }
+    return Future.value({'session_id': sessionId, 'messages': const []});
+  }
 
   @override
   Stream<ChatEvent> sendMessage(
@@ -127,6 +149,7 @@ void main() {
   Future<void> pumpDialog(
     WidgetTester tester, {
     required _StubChatRouter router,
+    String? sessionId,
     List<XFile> initialImages = const [],
     Map<String, String> initialImageOriginalFilenames = const {},
     List<Map<String, String>> initialFiles = const [],
@@ -143,6 +166,7 @@ void main() {
     addTearDown(todoVm.dispose);
 
     final dialog = AgentChatDialog(
+      initialSessionId: sessionId,
       routerForTesting: router,
       todoProposalViewModelForTesting: todoVm,
       initialDraftText: initialDraftText,
@@ -350,6 +374,7 @@ void main() {
     expect(find.text('Salvar nota com foto e PDF'), findsOneWidget);
 
     final retrySend = router.sends.last;
+    expect(retrySend.turnId, firstTurnId);
     expect(retrySend.message, 'Salvar nota com foto e PDF');
     expect(retrySend.images.map((e) => e.path).toList(), ['/tmp/fake_photo.jpg']);
     expect(retrySend.imageOriginalFilenames?['/tmp/fake_photo.jpg'], 'IMG_001.JPG');
@@ -507,5 +532,328 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('Resposta da primeira'), findsOneWidget);
+  });
+
+  testWidgets(
+      'accepted inline retry clears preserved failed draft so dialog dispose and reopen leave composer empty',
+      (tester) async {
+    await tester.runAsync(
+      () => InputDraftService.instance.saveTextDraft('Mensagem com falha temporaria'),
+    );
+
+    final router = _StubChatRouter();
+    await pumpDialog(
+      tester,
+      router: router,
+      initialDraftText: 'Mensagem com falha temporaria',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('super_agent_publish_button')));
+    await tester.pump();
+    final firstTurnId = router.sends.single.turnId!;
+
+    router.controllers.single.add(
+      buildChatErrorEvent(firstTurnId, const SocketException('offline')),
+    );
+    await router.controllers.single.close();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final draftAfterFailure = await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      return InputDraftService.instance.loadActiveDraft();
+    });
+    expect(draftAfterFailure?.text, 'Mensagem com falha temporaria');
+
+    // Tap inline retry while composer is empty.
+    await tester.tap(find.byKey(ValueKey('chat_error_retry_$firstTurnId')));
+    await tester.pump();
+
+    expect(router.sends, hasLength(2));
+    expect(router.sends.last.turnId, firstTurnId);
+
+    // Emit accepted event and reply.
+    router.controllers.last.add(ChatSessionCreatedEvent('session-retry-clear'));
+    router.controllers.last.add(
+      ChatResponseChunkEvent(firstTurnId, 'Tudo certo agora!', isDone: true),
+    );
+    await router.controllers.last.close();
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    // Dispose dialog so _flushDraftOnDispose runs.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    final draftAfterDispose = await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      return InputDraftService.instance.loadActiveDraft();
+    });
+    expect(draftAfterDispose, isNull);
+  });
+
+  testWidgets(
+      'inline retry failing a second time before acceptance preserves failed draft in InputDraftService',
+      (tester) async {
+    await tester.runAsync(
+      () => InputDraftService.instance.saveTextDraft('Tentar duas vezes'),
+    );
+
+    final router = _StubChatRouter();
+    await pumpDialog(
+      tester,
+      router: router,
+      initialDraftText: 'Tentar duas vezes',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('super_agent_publish_button')));
+    await tester.pump();
+    final firstTurnId = router.sends.single.turnId!;
+
+    // First failure before acceptance.
+    router.controllers.first.add(
+      buildChatErrorEvent(firstTurnId, const SocketException('offline-1')),
+    );
+    await router.controllers.first.close();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Retry and fail a second time before any accepted event.
+    await tester.tap(find.byKey(ValueKey('chat_error_retry_$firstTurnId')));
+    await tester.pump();
+    expect(router.sends, hasLength(2));
+    expect(router.sends.last.turnId, firstTurnId);
+
+    router.controllers.last.add(
+      buildChatErrorEvent(firstTurnId, const SocketException('offline-2')),
+    );
+    await router.controllers.last.close();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Dispose dialog so _flushDraftOnDispose runs.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    final draftAfterSecondFailure = await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      return InputDraftService.instance.loadActiveDraft();
+    });
+    expect(draftAfterSecondFailure?.text, 'Tentar duas vezes');
+  });
+
+  testWidgets(
+      'typing a new draft before tapping retry preserves the new draft in composer and InputDraftService',
+      (tester) async {
+    final router = _StubChatRouter();
+    await pumpDialog(
+      tester,
+      router: router,
+      initialDraftText: 'Mensagem antiga com erro',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('super_agent_publish_button')));
+    await tester.pump();
+    final firstTurnId = router.sends.single.turnId!;
+
+    router.controllers.first.add(
+      buildChatErrorEvent(firstTurnId, const SocketException('offline')),
+    );
+    await router.controllers.first.close();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+
+    // User types a new draft before tapping retry.
+    await tester.enterText(
+      find.byType(EditableText).last,
+      'Novo rascunho em andamento',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+
+    // Tap retry on the earlier failed turn.
+    await tester.tap(find.byKey(ValueKey('chat_error_retry_$firstTurnId')));
+    await tester.pump();
+    expect(router.sends, hasLength(2));
+    expect(router.sends.last.turnId, firstTurnId);
+
+    // Retry succeeds.
+    router.controllers.last.add(ChatSessionCreatedEvent('session-keep-draft'));
+    router.controllers.last.add(
+      ChatResponseChunkEvent(firstTurnId, 'Resposta da antiga', isDone: true),
+    );
+    await router.controllers.last.close();
+    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+
+    final editable = tester.widget<EditableText>(find.byType(EditableText).last);
+    expect(editable.controller.text, 'Novo rascunho em andamento');
+
+    // Dispose dialog and confirm InputDraftService kept the new draft.
+    await tester.pumpWidget(const SizedBox.shrink());
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    final draftAfterDispose = await tester.runAsync(
+      () => InputDraftService.instance.loadActiveDraft(),
+    );
+    expect(draftAfterDispose?.text, 'Novo rascunho em andamento');
+  });
+
+  testWidgets(
+      'reopening session after accepted retry shows one user bubble paired with assistant reply and empty composer',
+      (tester) async {
+    const userId = 'test-recovery-user';
+    const sessionId = 'memex_agent_reopen_retry_session';
+    final storage = ChatSessionStorage.instance;
+    await tester.runAsync(
+      () => storage.createSession(
+        userId: userId,
+        sessionId: sessionId,
+        metadata: {
+          'session_id': sessionId,
+          'agent_name': 'memex_agent',
+          'scene': 'super_agent_home',
+          'title': 'Reopen retry test',
+          'created_at': '2026-06-22T12:00:00.000',
+          'updated_at': '2026-06-22T12:00:00.000',
+        },
+      ),
+    );
+
+    final router = _StubChatRouter();
+    Map<String, dynamic> persistedSessionSnapshot = {
+      'session_id': sessionId,
+      'messages': const <dynamic>[],
+    };
+    router.onFetchChatSessionDetail = (
+      id, {
+      int? messageLimit,
+      String? messageBeforeCursor,
+    }) async =>
+        persistedSessionSnapshot;
+
+    await pumpDialog(
+      tester,
+      router: router,
+      sessionId: sessionId,
+      initialDraftText: 'Pergunta unica',
+    );
+
+    // First send persists the user row and then fails.
+    await tester.tap(find.byKey(const ValueKey('super_agent_publish_button')));
+    await tester.pump();
+    final firstTurnId = router.sends.single.turnId!;
+    await tester.runAsync(
+      () => storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'user',
+          'turn_id': firstTurnId,
+          'timestamp': '2026-06-22T12:00:01.000',
+          'content': [
+            {'type': 'text', 'text': 'Pergunta unica'},
+          ],
+        },
+        skipIfTurnRoleExists: true,
+      ),
+    );
+    router.controllers.first.add(
+      buildChatErrorEvent(firstTurnId, const SocketException('transient')),
+    );
+    await router.controllers.first.close();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Inline retry reuses firstTurnId -> idempotent persistence skips duplicate user row.
+    await tester.tap(find.byKey(ValueKey('chat_error_retry_$firstTurnId')));
+    await tester.pump();
+    expect(router.sends.last.turnId, firstTurnId);
+    await tester.runAsync(() async {
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'user',
+          'turn_id': router.sends.last.turnId!,
+          'timestamp': '2026-06-22T12:00:02.000',
+          'content': [
+            {'type': 'text', 'text': 'Pergunta unica'},
+          ],
+        },
+        skipIfTurnRoleExists: true,
+      );
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'ai',
+          'turn_id': router.sends.last.turnId!,
+          'timestamp': '2026-06-22T12:00:03.000',
+          'content': [
+            {'type': 'text', 'text': 'Resposta unica'},
+          ],
+        },
+      );
+    });
+    router.controllers.last.add(ChatSessionCreatedEvent(sessionId));
+    router.controllers.last.add(
+      ChatResponseChunkEvent(firstTurnId, 'Resposta unica', isDone: true),
+    );
+    await router.controllers.last.close();
+    await tester.pump();
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+
+    // Close and reload real persisted session from ChatSessionStorage before reopening.
+    await tester.pumpWidget(const SizedBox.shrink());
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+
+    persistedSessionSnapshot = (await tester.runAsync(
+      () => storage.loadSessionData(userId, sessionId),
+    ))!;
+
+    await pumpDialog(
+      tester,
+      router: router,
+      sessionId: sessionId,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Pergunta unica'), findsOneWidget);
+    expect(find.text('Resposta unica'), findsOneWidget);
+    final editable = tester.widget<EditableText>(find.byType(EditableText).last);
+    expect(editable.controller.text, isEmpty);
   });
 }

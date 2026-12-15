@@ -278,6 +278,7 @@ class ChatSessionStorage {
     required Map<String, dynamic> message,
     Map<String, dynamic>? usage,
     bool? isQuickQuery,
+    bool skipIfTurnRoleExists = false,
   }) async {
     await ensureMigrated(userId);
     _validateSessionId(sessionId);
@@ -287,6 +288,24 @@ class ChatSessionStorage {
       if (!await metadataFile.exists()) return null;
 
       final normalizedMessage = _normalizeMessage(message);
+      if (skipIfTurnRoleExists) {
+        final role = normalizedMessage['role']?.toString();
+        final turnId = normalizedMessage['turn_id']?.toString();
+        if (role != null &&
+            role.isNotEmpty &&
+            turnId != null &&
+            turnId.isNotEmpty &&
+            await _hasMessageForTurnLocked(
+              userId,
+              sessionId,
+              role: role,
+              turnId: turnId,
+            )) {
+          final metadata = await _readMetadataFile(metadataFile);
+          return metadata['total_usage'] as Map<String, dynamic>?;
+        }
+      }
+
       final messagesFile = _messagesFile(userId, sessionId);
       await _jsonl.append(messagesFile, [normalizedMessage]);
 
@@ -336,6 +355,24 @@ class ChatSessionStorage {
     });
   }
 
+  Future<bool> hasUserMessageForTurn(
+    String userId,
+    String sessionId,
+    String turnId,
+  ) async {
+    await ensureMigrated(userId);
+    _validateSessionId(sessionId);
+    final lock = await _lockFor(userId, sessionId);
+    return lock.synchronized(
+      () => _hasMessageForTurnLocked(
+        userId,
+        sessionId,
+        role: 'user',
+        turnId: turnId,
+      ),
+    );
+  }
+
   Future<bool> hasAssistantMessageForTurn(
     String userId,
     String sessionId,
@@ -344,35 +381,50 @@ class ChatSessionStorage {
     await ensureMigrated(userId);
     _validateSessionId(sessionId);
     final lock = await _lockFor(userId, sessionId);
-    return lock.synchronized(() async {
-      const batchSize = 100;
-      final file = _messagesFile(userId, sessionId);
-      String? cursor;
+    return lock.synchronized(
+      () => _hasMessageForTurnLocked(
+        userId,
+        sessionId,
+        role: 'ai',
+        turnId: turnId,
+      ),
+    );
+  }
 
-      while (true) {
-        final page = await _readMessageTurnGroupsBefore(
-          file,
-          limit: batchSize,
-          beforeCursor: cursor,
-        );
-        final lines = page.lines;
-        if (lines.isEmpty) return false;
-        for (final line in lines.reversed) {
-          try {
-            final decoded = jsonDecode(line.text);
-            if (decoded is Map &&
-                decoded['role'] == 'ai' &&
-                decoded['turn_id'] == turnId) {
-              return true;
-            }
-          } catch (_) {
-            continue;
+  Future<bool> _hasMessageForTurnLocked(
+    String userId,
+    String sessionId, {
+    required String role,
+    required String turnId,
+  }) async {
+    if (turnId.isEmpty) return false;
+    const batchSize = 100;
+    final file = _messagesFile(userId, sessionId);
+    String? cursor;
+
+    while (true) {
+      final page = await _readMessageTurnGroupsBefore(
+        file,
+        limit: batchSize,
+        beforeCursor: cursor,
+      );
+      final lines = page.lines;
+      if (lines.isEmpty) return false;
+      for (final line in lines.reversed) {
+        try {
+          final decoded = jsonDecode(line.text);
+          if (decoded is Map &&
+              decoded['role'] == role &&
+              decoded['turn_id']?.toString() == turnId) {
+            return true;
           }
+        } catch (_) {
+          continue;
         }
-        if (!page.hasMore) return false;
-        cursor = page.olderCursor;
       }
-    });
+      if (!page.hasMore) return false;
+      cursor = page.olderCursor;
+    }
   }
 
   /// Loads the latest persisted revision of every artifact produced by a turn.
