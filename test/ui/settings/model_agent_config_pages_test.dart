@@ -197,4 +197,49 @@ void main() {
     expect(find.text('Default: custom / custom-model'), findsWidgets);
     await stopLocalAssetServer(tester);
   });
+
+  testWidgets('fallback controls and priority sheet render localized English copy',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'en'});
+    await UserStorage.initL10n();
+    await UserStorage.saveLLMConfigs([builtInDefault, customDefault]);
+
+    await pumpSettingsPage(tester, const ModelConfigListPage());
+
+    final advancedSettings = find.byKey(
+      const ValueKey('advanced-agent-model-settings'),
+    );
+    await tester.tap(advancedSettings);
+    await tester.pumpAndSettle();
+
+    expect(find.text(UserStorage.l10n.modelFallbackToggleTitle), findsOneWidget);
+    expect(
+      find.text(UserStorage.l10n.modelFallbackToggleSubtitle),
+      findsOneWidget,
+    );
+    expect(
+      find.text(UserStorage.l10n.modelFallbackPriorityOrderTitle),
+      findsOneWidget,
+    );
+    expect(find.text('Fallback automático'), findsNothing);
+    expect(find.text('Ordem de prioridade do fallback'), findsNothing);
+
+    final orderAction = find.byKey(
+      const ValueKey('model-fallback-order-action'),
+    );
+    await tester.ensureVisible(orderAction);
+    await tester.tap(orderAction);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(UserStorage.l10n.modelFallbackPrioritySheetTitle),
+      findsOneWidget,
+    );
+    expect(
+      find.text(UserStorage.l10n.modelFallbackPrioritySheetSubtitle),
+      findsOneWidget,
+    );
+    expect(find.text('Prioridade de Fallback'), findsNothing);
+    await stopLocalAssetServer(tester);
+  });
 }

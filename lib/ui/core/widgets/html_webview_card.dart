@@ -272,6 +272,7 @@ class HtmlWebViewCard extends StatefulWidget {
   static String buildTimelineHtmlDocument(
     String html, {
     bool interactive = false,
+    bool allowVerticalScroll = false,
     String extraScript = '',
     String? lang,
     String? languageTag,
@@ -280,11 +281,50 @@ class HtmlWebViewCard extends StatefulWidget {
       _HtmlWebViewCardState.buildTimelineHtmlDocument(
         html,
         interactive: interactive,
+        allowVerticalScroll: allowVerticalScroll,
         extraScript: extraScript,
         lang: lang,
         languageTag: languageTag,
         title: title,
       );
+
+  /// Returns true when the measured document height plus configured padding
+  /// exceeds [maxHeight], indicating vertical scrolling must be unlocked.
+  static bool shouldAllowVerticalScroll({
+    required double contentHeight,
+    required double heightPadding,
+    required double maxHeight,
+  }) =>
+      (contentHeight + heightPadding) > maxHeight;
+
+  /// Builds the JavaScript snippet that toggles vertical overflow scrolling on
+  /// `<html>` and `<body>`.
+  static String buildOverflowScrollScript(bool allowVerticalScroll) {
+    if (allowVerticalScroll) {
+      return '''
+        (function() {
+          document.documentElement.style.overflowX = 'hidden';
+          document.documentElement.style.overflowY = 'auto';
+          if (document.body) {
+            document.body.style.overflowX = 'hidden';
+            document.body.style.overflowY = 'auto';
+          }
+        })();
+      ''';
+    }
+    return '''
+      (function() {
+        document.documentElement.style.overflow = 'hidden';
+        document.documentElement.style.overflowX = 'hidden';
+        document.documentElement.style.overflowY = 'hidden';
+        if (document.body) {
+          document.body.style.overflow = 'hidden';
+          document.body.style.overflowX = 'hidden';
+          document.body.style.overflowY = 'hidden';
+        }
+      })();
+    ''';
+  }
 
   @visibleForTesting
   static double? debugGetCachedHeight(
@@ -326,9 +366,20 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   double _textScaleFactor = 1.0;
   String _localeTag = 'en';
   bool _hasLoadedInitialHtml = false;
+  bool _allowVerticalScroll = false;
   // Layer 2: Flutter MethodChannel
   static const MethodChannel _channel =
       MethodChannel('com.memexlab.memex/webview');
+
+  /// Applies vertical overflow behavior to the WebView document and native scroll view.
+  void _applyOverflowBehavior(bool allowVerticalScroll) {
+    if (!allowVerticalScroll) {
+      _disableWebViewScrolling();
+    }
+    _controller?.runJavaScript(
+      HtmlWebViewCard.buildOverflowScrollScript(allowVerticalScroll),
+    );
+  }
 
   /// Layer 2: disable WebView scrolling via platform channel
   /// Called when: 1) page load complete (onPageFinished) 2) height updated (Future.microtask after setState)
@@ -456,7 +507,6 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
           // Increased minimal polling duration
           const maxRetries = 20; 
           const minHeightThreshold = ${widget.config.minHeightThreshold};
-          const maxHeight = ${widget.config.maxHeight};
 
           // Click handler for interaction
           document.addEventListener('click', function(e) {
@@ -505,8 +555,8 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
                  if (childHeight > height) height = childHeight;
               }
 
-              // Clamp
-              return Math.min(height, maxHeight);
+              // Report unclamped height so host can detect maxHeight overflow.
+              return height;
             } catch (e) {
               return 0;
             }
@@ -860,6 +910,7 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   static String buildTimelineHtmlDocument(
     String html, {
     bool interactive = false,
+    bool allowVerticalScroll = false,
     String extraScript = '',
     String? lang,
     String? languageTag,
@@ -867,6 +918,9 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   }) {
     html = _removeBorderRadius(html);
     final String pointer = interactive ? 'auto' : 'none !important';
+    final String overflowRules = allowVerticalScroll
+        ? 'overflow-x: hidden;\n          overflow-y: auto;'
+        : 'overflow: hidden;';
     final String? explicitLang =
         (lang != null && lang.trim().isNotEmpty) ? lang : languageTag;
     final String resolvedLang = _resolveLanguageTag(explicitLang);
@@ -888,7 +942,7 @@ $amoledTokens
           outline: 0;
           background: transparent;
           color: var(--sm-text-primary, ${_toCssHex(AppColors.textPrimary)});
-          overflow: hidden;
+          $overflowRules
           pointer-events: $pointer;
           height: auto !important;
           min-height: 0 !important;
@@ -1026,6 +1080,7 @@ $amoledTokens
   }
 
   void _reloadHtmlContent() {
+    _allowVerticalScroll = false;
     final cachedHeight = _HtmlHeightCache.get(
       widget.html,
       textScaleFactor: _textScaleFactor,
@@ -1076,18 +1131,9 @@ $amoledTokens
               // allow all requests including HTTP images
               return NavigationDecision.navigate;
             },
-            // disable scrolling as soon as page loads
+            // apply overflow policy as soon as page loads
             onPageFinished: (String url) {
-              _disableWebViewScrolling();
-              // permanently disable scroll via JavaScript injection
-              _controller?.runJavaScript('''
-                (function() {
-                  document.documentElement.style.overflow = 'hidden';
-                  document.body.style.overflow = 'hidden';
-                  document.body.style.overflowX = 'hidden';
-                  document.body.style.overflowY = 'hidden';
-                })();
-              ''');
+              _applyOverflowBehavior(_allowVerticalScroll);
             },
           ),
         )
@@ -1121,9 +1167,19 @@ $amoledTokens
               return;
             }
 
-            final heightToSet = newHeight > widget.config.maxHeight
-                ? widget.config.maxHeight
-                : newHeight;
+            final exceedsMaxHeight =
+                HtmlWebViewCard.shouldAllowVerticalScroll(
+              contentHeight: height,
+              heightPadding: widget.config.heightPadding,
+              maxHeight: widget.config.maxHeight,
+            );
+            final heightToSet =
+                exceedsMaxHeight ? widget.config.maxHeight : newHeight;
+
+            if (_allowVerticalScroll != exceedsMaxHeight) {
+              _allowVerticalScroll = exceedsMaxHeight;
+              _applyOverflowBehavior(exceedsMaxHeight);
+            }
 
             final cachedHeight = _HtmlHeightCache.get(
               widget.html,
@@ -1144,10 +1200,12 @@ $amoledTokens
               setState(() {
                 _height = heightToSet;
               });
-              // disable scrolling right after height update (Future.microtask after setState)
-              Future.microtask(() {
-                _disableWebViewScrolling();
-              });
+              if (!exceedsMaxHeight) {
+                // disable scrolling right after height update (Future.microtask after setState)
+                Future.microtask(() {
+                  _disableWebViewScrolling();
+                });
+              }
             }
           },
         );

@@ -190,10 +190,15 @@ String getProcessingCardHtml(
                 line-height: 1.2;
                 color: var(--sm-text-secondary, #AAA6A0);
                 background: var(--sm-bg, #000000);
-                border: 1px solid var(--sm-divider, #33312E);
+                border: 1px solid var(--sm-text-tertiary, #8E8A84);
                 border-radius: 9999px;
                 cursor: pointer;
                 flex-shrink: 0;
+            }
+
+            .motion-toggle:focus-visible {
+                outline: 2px solid var(--sm-primary, #E99A3D);
+                outline-offset: 2px;
             }
 
             .processing-card[data-interactive="true"] .motion-toggle,
@@ -414,10 +419,7 @@ String getDiscoveryHtmlFallback(Map<String, dynamic> discovery) {
     color: var(--sm-text-secondary, #AAA6A0);
     line-height: 1.6;
     margin: 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    overflow-wrap: break-word;
   }
 </style>''';
 }
@@ -556,6 +558,11 @@ String getFallbackCardHtml(
         line-height: 20px;
         cursor: pointer;
         text-align: left;
+    }
+
+    .retry-button:focus-visible {
+        outline: 2px solid var(--sm-primary, #E99A3D);
+        outline-offset: 2px;
     }
 
     .retry-button:active {

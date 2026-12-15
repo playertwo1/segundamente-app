@@ -589,4 +589,70 @@ void main() {
       },
     );
   });
+
+  group('HtmlWebViewCard vertical overflow scrolling', () {
+    test('keeps overflow: hidden by default and unlocks overflow-y: auto when requested',
+        () {
+      final defaultDoc = HtmlWebViewCard.buildTimelineHtmlDocument(
+        '<div class="card"><p>Normal card</p></div>',
+      );
+      expect(defaultDoc, contains('overflow: hidden;'));
+      expect(defaultDoc, isNot(contains('overflow-y: auto;')));
+
+      final scrollableDoc = HtmlWebViewCard.buildTimelineHtmlDocument(
+        '<div class="card"><p>Expanded card</p></div>',
+        allowVerticalScroll: true,
+      );
+      expect(scrollableDoc, contains('overflow-x: hidden;'));
+      expect(scrollableDoc, contains('overflow-y: auto;'));
+    });
+
+    test('shouldAllowVerticalScroll unlocks only when content exceeds maxHeight',
+        () {
+      expect(
+        HtmlWebViewCard.shouldAllowVerticalScroll(
+          contentHeight: 900,
+          heightPadding: 0,
+          maxHeight: 1000,
+        ),
+        isFalse,
+      );
+      expect(
+        HtmlWebViewCard.shouldAllowVerticalScroll(
+          contentHeight: 1000,
+          heightPadding: 0,
+          maxHeight: 1000,
+        ),
+        isFalse,
+      );
+      expect(
+        HtmlWebViewCard.shouldAllowVerticalScroll(
+          contentHeight: 1001,
+          heightPadding: 0,
+          maxHeight: 1000,
+        ),
+        isTrue,
+      );
+      expect(
+        HtmlWebViewCard.shouldAllowVerticalScroll(
+          contentHeight: 990,
+          heightPadding: 20,
+          maxHeight: 1000,
+        ),
+        isTrue,
+      );
+    });
+
+    test('buildOverflowScrollScript toggles overflowY between auto and hidden',
+        () {
+      final enableScript = HtmlWebViewCard.buildOverflowScrollScript(true);
+      expect(enableScript, contains("overflowY = 'auto'"));
+      expect(enableScript, contains("overflowX = 'hidden'"));
+
+      final disableScript = HtmlWebViewCard.buildOverflowScrollScript(false);
+      expect(disableScript, contains("overflow = 'hidden'"));
+      expect(disableScript, contains("overflowY = 'hidden'"));
+      expect(disableScript, isNot(contains("overflowY = 'auto'")));
+    });
+  });
 }

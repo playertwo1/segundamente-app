@@ -12,6 +12,7 @@ import 'package:memex/data/repositories/migrate_cards_fact_assets.dart';
 import 'package:memex/data/repositories/update_card_ui_config.dart'
     as update_config_endpoint;
 import 'package:memex/data/services/search_service.dart';
+import 'package:memex/data/services/search/pkm_file_scanner.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/file_import_service.dart';
 import 'package:memex/domain/models/calendar_model.dart';
@@ -2311,13 +2312,22 @@ class MemexRouter {
   }
 
   Future<Result<List<Map<String, dynamic>>>> searchPkmFiles(
-    String query,
-  ) async {
+    String query, {
+    PkmScanCancellationToken? cancelToken,
+  }) async {
     return runResult(() async {
+      if (cancelToken?.isCancelled ?? false) return <Map<String, dynamic>>[];
       await _ensureInitialized();
+      if (cancelToken?.isCancelled ?? false) return <Map<String, dynamic>>[];
       final userId = await UserStorage.getUserId();
-      if (userId == null) return <Map<String, dynamic>>[];
-      return await SearchService.instance.searchPkmFiles(userId, query);
+      if (userId == null || (cancelToken?.isCancelled ?? false)) {
+        return <Map<String, dynamic>>[];
+      }
+      return await SearchService.instance.searchPkmFiles(
+        userId,
+        query,
+        cancelToken: cancelToken,
+      );
     });
   }
 
