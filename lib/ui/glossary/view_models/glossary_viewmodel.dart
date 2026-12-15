@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/glossary.dart';
+import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
 
 /// The user's terms (names, acronyms, products) sent along with report prompts.
@@ -8,21 +9,28 @@ class GlossaryViewModel extends ChangeNotifier {
   GlossaryViewModel({required MemexRouter router}) : _router = router;
 
   final MemexRouter _router;
+  final _logger = getLogger('GlossaryViewModel');
 
   List<String> terms = const [];
   bool isLoading = false;
-  String? errorMessage;
+  bool loadFailed = false;
 
   /// Exactly the text appended to the model request; empty without terms.
   String get preview => glossaryPromptBlock(terms);
 
   Future<void> load() async {
     isLoading = true;
-    errorMessage = null;
+    loadFailed = false;
     notifyListeners();
     (await _router.loadGlossary()).when(
-      onOk: (list) => terms = list,
-      onError: (error, _) => errorMessage = error.toString(),
+      onOk: (list) {
+        terms = list;
+        loadFailed = false;
+      },
+      onError: (error, st) {
+        _logger.warning('Failed to load glossary', error, st);
+        loadFailed = true;
+      },
     );
     isLoading = false;
     notifyListeners();
@@ -47,8 +55,8 @@ class GlossaryViewModel extends ChangeNotifier {
         ok = accepted?.call(list) ?? true;
         terms = list;
       },
-      onError: (error, _) {
-        errorMessage = error.toString();
+      onError: (error, st) {
+        _logger.warning('Failed to update glossary', error, st);
         ok = false;
       },
     );

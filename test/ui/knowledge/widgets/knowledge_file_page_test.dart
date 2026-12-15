@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge_file_page.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,12 +13,27 @@ class _FakeRouter implements MemexRouter {
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
 
-  _FakeRouter(this.content);
+  _FakeRouter(this.content) : _responses = null;
+
+  _FakeRouter.sequence(List<Object> responses)
+      : content = '',
+        _responses = responses;
 
   final String content;
+  final List<Object>? _responses;
+  int readCalls = 0;
 
   @override
   Future<Map<String, dynamic>> readPkmFile(String filePath) async {
+    readCalls++;
+    final responses = _responses;
+    if (responses != null) {
+      final index =
+          readCalls - 1 < responses.length ? readCalls - 1 : responses.length - 1;
+      final item = responses[index];
+      if (item is Exception) throw item;
+      return {'content': item as String};
+    }
     return {'content': content};
   }
 
@@ -24,6 +42,8 @@ class _FakeRouter implements MemexRouter {
 }
 
 void main() {
+  setUpAll(configureBundledGoogleFonts);
+
   setUp(() async {
     SharedPreferences.setMockInitialValues({'language': 'pt'});
     await UserStorage.initL10n();
@@ -38,6 +58,7 @@ void main() {
         ),
       ),
     );
+    await tester.runAsync(() => GoogleFonts.pendingFonts());
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -84,5 +105,65 @@ void main() {
     expect(find.text(UserStorage.l10n.userGuideTitle), findsOneWidget);
     expect(find.text('Memex Guide'), findsNothing);
     expect(find.textContaining('Texto original.'), findsOneWidget);
+  });
+
+  testWidgets(
+      'erro ao ler arquivo esconde metadados e compartilhar e recarrega ao tentar novamente',
+      (tester) async {
+    final router = _FakeRouter.sequence([
+      Exception('RAW_FILE_READ_ERROR'),
+      '# Notas de projeto\n\nConteúdo recuperado.',
+    ]);
+    await pump(tester, router);
+
+    expect(find.text(UserStorage.l10n.knowledgeFileLoadFailed), findsOneWidget);
+    expect(find.textContaining('RAW_FILE_READ_ERROR'), findsNothing);
+    expect(find.textContaining('Conhecimento · Markdown'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('knowledge_file_download_button')),
+      findsNothing,
+    );
+
+    final retryButton =
+        find.widgetWithText(TextButton, UserStorage.l10n.retry);
+    expect(retryButton, findsOneWidget);
+    expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
+    expect(
+      tester.widget<Text>(find.text(UserStorage.l10n.retry)).style?.color,
+      AppColors.primary,
+    );
+
+    await tester.tap(retryButton);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(router.readCalls, 2);
+    expect(find.text('Notas de projeto'), findsOneWidget);
+    expect(find.text('Conhecimento · Markdown · 1 min'), findsOneWidget);
+    expect(find.textContaining('Conteúdo recuperado.'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('knowledge_file_download_button')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('puxar para atualizar recupera erro de leitura do arquivo',
+      (tester) async {
+    final router = _FakeRouter.sequence([
+      Exception('RAW_FILE_PULL_ERROR'),
+      '# Notas de projeto\n\nRecuperado por gesto.',
+    ]);
+    await pump(tester, router);
+
+    expect(find.text(UserStorage.l10n.knowledgeFileLoadFailed), findsOneWidget);
+    await tester.fling(
+      find.text(UserStorage.l10n.knowledgeFileLoadFailed),
+      const Offset(0, 300),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(router.readCalls, 2);
+    expect(find.textContaining('Recuperado por gesto.'), findsOneWidget);
   });
 }

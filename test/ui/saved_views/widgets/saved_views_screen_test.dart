@@ -5,6 +5,7 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/saved_view.dart';
 import 'package:memex/domain/models/tag_model.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/saved_views/view_models/saved_views_viewmodel.dart';
 import 'package:memex/ui/saved_views/widgets/saved_views_screen.dart';
 import 'package:memex/utils/result.dart';
@@ -138,18 +139,72 @@ void main() {
     expect(router.views.single.tags, ['obra', '@prop:open_task']);
     expect(find.text('obra + Tarefa aberta'), findsOneWidget);
   });
+
+  testWidgets('load failure hides raw exception and recovers on retry tap',
+      (tester) async {
+    final router = _FakeRouter(
+      views: addSavedView(const [], id: 'v1', name: 'Casa', tags: ['casa']),
+      failLoadsRemaining: 1,
+    );
+    await pump(tester, router);
+
+    expect(find.text(UserStorage.l10n.savedViewsLoadFailed), findsOneWidget);
+    expect(find.textContaining('RAW_SAVED_VIEWS_ERROR'), findsNothing);
+
+    final retryButton =
+        find.widgetWithText(TextButton, UserStorage.l10n.retry);
+    expect(retryButton, findsOneWidget);
+    expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
+    expect(
+      tester.widget<Text>(find.text(UserStorage.l10n.retry)).style?.color,
+      AppColors.primary,
+    );
+
+    await tester.tap(retryButton);
+    await tester.pumpAndSettle();
+
+    expect(router.loadCalls, 2);
+    expect(find.text('Casa'), findsOneWidget);
+  });
+
+  testWidgets('load failure recovers on pull-to-refresh', (tester) async {
+    final router = _FakeRouter(
+      views: addSavedView(const [], id: 'v1', name: 'Trabalho', tags: ['obra']),
+      failLoadsRemaining: 1,
+    );
+    await pump(tester, router);
+
+    await tester.fling(
+      find.text(UserStorage.l10n.savedViewsLoadFailed),
+      const Offset(0, 300),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(router.loadCalls, 2);
+    expect(find.text('Trabalho'), findsOneWidget);
+  });
 }
 
 class _FakeRouter implements MemexRouter {
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
 
-  _FakeRouter({this.views = const []});
+  _FakeRouter({this.views = const [], this.failLoadsRemaining = 0});
 
   List<SavedView> views;
+  int failLoadsRemaining;
+  int loadCalls = 0;
 
   @override
-  Future<Result<List<SavedView>>> loadSavedViews() async => Ok(views);
+  Future<Result<List<SavedView>>> loadSavedViews() async {
+    loadCalls++;
+    if (failLoadsRemaining > 0) {
+      failLoadsRemaining--;
+      return Error(Exception('RAW_SAVED_VIEWS_ERROR'));
+    }
+    return Ok(views);
+  }
 
   @override
   Future<Result<List<SavedView>>> updateSavedViews(

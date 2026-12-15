@@ -3,6 +3,7 @@ import 'package:memex/domain/models/tag_tree.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/tags/view_models/tag_tree_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -39,26 +40,28 @@ class _TagTreeScreenState extends State<TagTreeScreen> {
             surfaceTintColor: AppColors.background,
             leading: const AppBackButton(),
           ),
-          body: _body(vm),
+          body: vm.isLoading && vm.roots.isEmpty
+              ? const Center(child: AgentLogoLoading())
+              : RefreshIndicator(onRefresh: vm.load, child: _body(vm)),
         );
       },
     );
   }
 
   Widget _body(TagTreeViewModel vm) {
-    if (vm.isLoading && vm.roots.isEmpty) {
-      return const Center(child: AgentLogoLoading());
+    final l10n = UserStorage.l10n;
+    if (vm.loadFailed && vm.roots.isEmpty) {
+      return EditorialStateView(
+        message: l10n.tagTreeLoadFailed,
+        actionLabel: l10n.retry,
+        onAction: vm.load,
+        scrollable: true,
+      );
     }
     if (vm.roots.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            vm.errorMessage ?? UserStorage.l10n.tagTreeEmpty,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textSecondary),
-          ),
-        ),
+      return EditorialStateView(
+        message: l10n.tagTreeEmpty,
+        scrollable: true,
       );
     }
     final rows = <Widget>[];
@@ -74,7 +77,11 @@ class _TagTreeScreenState extends State<TagTreeScreen> {
     for (final root in vm.roots) {
       add(root, 0);
     }
-    return ListView(padding: const EdgeInsets.only(bottom: 24), children: rows);
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 24),
+      children: rows,
+    );
   }
 
   Widget _row(TagTreeViewModel vm, TagTreeNode node, int depth) {

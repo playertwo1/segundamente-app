@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/glossary/view_models/glossary_viewmodel.dart';
 import 'package:memex/ui/glossary/widgets/glossary_screen.dart';
 import 'package:memex/utils/result.dart';
@@ -76,18 +77,91 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.terms, ['B']);
   });
+
+  testWidgets(
+      'load failure hides raw exception and input field, recovers on retry tap',
+      (tester) async {
+    final router = _FakeRouter(['Alvarenga'], failLoadsRemaining: 1);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          ...AppLocalizations.localizationsDelegates,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: GlossaryScreen(viewModel: GlossaryViewModel(router: router)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(UserStorage.l10n.glossaryLoadFailed), findsOneWidget);
+    expect(find.textContaining('RAW_GLOSSARY_ERROR'), findsNothing);
+    expect(find.byKey(const ValueKey('glossary_field')), findsNothing);
+
+    final retryButton =
+        find.widgetWithText(TextButton, UserStorage.l10n.retry);
+    expect(retryButton, findsOneWidget);
+    expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
+    expect(
+      tester.widget<Text>(find.text(UserStorage.l10n.retry)).style?.color,
+      AppColors.primary,
+    );
+
+    await tester.tap(retryButton);
+    await tester.pumpAndSettle();
+
+    expect(router.loadCalls, 2);
+    expect(find.byKey(const ValueKey('glossary_field')), findsOneWidget);
+    expect(find.text('Alvarenga'), findsOneWidget);
+  });
+
+  testWidgets('load failure recovers on pull-to-refresh', (tester) async {
+    final router = _FakeRouter(['Lumen'], failLoadsRemaining: 1);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          ...AppLocalizations.localizationsDelegates,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: GlossaryScreen(viewModel: GlossaryViewModel(router: router)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.fling(
+      find.text(UserStorage.l10n.glossaryLoadFailed),
+      const Offset(0, 300),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(router.loadCalls, 2);
+    expect(find.text('Lumen'), findsOneWidget);
+  });
 }
 
 class _FakeRouter implements MemexRouter {
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
 
-  _FakeRouter(this.terms);
+  _FakeRouter(this.terms, {this.failLoadsRemaining = 0});
 
   List<String> terms;
+  int failLoadsRemaining;
+  int loadCalls = 0;
 
   @override
-  Future<Result<List<String>>> loadGlossary() async => Ok(terms);
+  Future<Result<List<String>>> loadGlossary() async {
+    loadCalls++;
+    if (failLoadsRemaining > 0) {
+      failLoadsRemaining--;
+      return Error(Exception('RAW_GLOSSARY_ERROR'));
+    }
+    return Ok(terms);
+  }
 
   @override
   Future<Result<List<String>>> updateGlossary(

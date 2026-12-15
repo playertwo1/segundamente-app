@@ -2392,5 +2392,13 @@
   "modelFallbackPrioritySheetSubtitle": "Arraste para definir a ordem em que os modelos serão tentados em caso de falha.",
   "modelFallbackToggleTitle": "Fallback automático",
   "modelFallbackToggleSubtitle": "Se o provedor atual falhar (rate limit, offline, erro), tenta os outros automaticamente.",
-  "modelFallbackPriorityOrderTitle": "Ordem de prioridade do fallback"
+  "modelFallbackPriorityOrderTitle": "Ordem de prioridade do fallback",
+  "knowledgeDirectoryLoadFailed": "Não foi possível carregar esta pasta.",
+  "knowledgeFileLoadFailed": "Não foi possível carregar este arquivo.",
+  "memoryLoadFailed": "Não foi possível carregar a memória.",
+  "tagTreeLoadFailed": "Não foi possível carregar as etiquetas.",
+  "savedViewsLoadFailed": "Não foi possível carregar as visualizações salvas.",
+  "topicsLoadFailed": "Não foi possível carregar os tópicos.",
+  "glossaryLoadFailed": "Não foi possível carregar o glossário.",
+  "reportRevisionsLoadFailed": "Não foi possível carregar o histórico de revisões."
 }

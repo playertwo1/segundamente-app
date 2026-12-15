@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/saved_view.dart';
+import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
 
 /// Saved timeline views and the tags a new one can be built from.
@@ -8,23 +9,30 @@ class SavedViewsViewModel extends ChangeNotifier {
   SavedViewsViewModel({required MemexRouter router}) : _router = router;
 
   final MemexRouter _router;
+  final _logger = getLogger('SavedViewsViewModel');
 
   List<SavedView> views = const [];
   List<String> tagNames = const [];
   bool isLoading = false;
-  String? errorMessage;
+  bool loadFailed = false;
 
   Future<void> load() async {
     isLoading = true;
-    errorMessage = null;
+    loadFailed = false;
     notifyListeners();
     (await _router.loadSavedViews()).when(
       onOk: (list) => views = list,
-      onError: (error, _) => errorMessage = error.toString(),
+      onError: (error, st) {
+        _logger.warning('Failed to load saved views', error, st);
+        loadFailed = true;
+      },
     );
     (await _router.fetchTags()).when(
       onOk: (list) => tagNames = [for (final t in list) t.name],
-      onError: (error, _) => errorMessage = error.toString(),
+      onError: (error, st) {
+        _logger.warning('Failed to load tags for saved views', error, st);
+        loadFailed = true;
+      },
     );
     isLoading = false;
     notifyListeners();
@@ -56,8 +64,8 @@ class SavedViewsViewModel extends ChangeNotifier {
         views = list;
         ok = accepted?.call(list) ?? true;
       },
-      onError: (error, _) {
-        errorMessage = error.toString();
+      onError: (error, st) {
+        _logger.warning('Failed to update saved views', error, st);
         ok = false;
       },
     );
