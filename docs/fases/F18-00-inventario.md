@@ -135,3 +135,5 @@ Só leitura no app oficial; a conta não foi trocada, porque o diário é real. 
 | F15 bolha | BLOCKED: o app publica a notificação, mas os balões estão desligados no Android (`notification_bubbles=0`). Chave devolvida desligada |
 | F15 widgets e painel rápido | NOT_RUN: widget e botão não foram adicionados |
 | Estabilidade | 0 crash, 0 ANR e 0 token no logcat da sessão |
+
+**1.0.27+163 instalada em 2026-12-15** sobre a 1.0.26 com `adb install -r` (Success). Três aberturas com o processo ativo, 0 crash, 0 ANR e 0 token no logcat. Tela NOT_RUN: o aparelho estava bloqueado e foi desconectado em seguida.

@@ -48,6 +48,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - **Depois:** a troca espera a tarefa e fecha o banco antes; se passar de 30 s, falha e mantém a conta atual. Publicado na 1.0.27.
 - `flutter analyze --no-pub`: 162 issues, 0 erros. Suíte completa: 2.615 aprovados (3 novos), 2 ignorados e as mesmas 6 falhas de ambiente.
 - **Excluir conta:** apagava a pasta inteira, com outras contas; agora só a conta ativa. **Restauração:** agora espera o banco fechar de verdade. Suíte da [1.0.27](docs/releases/v1.0.27.md): 2.623 aprovados e 5 falhas de ambiente conhecidas.
+- 1.0.27 instalada no S25 sobre a 1.0.26, sem crash em três aberturas; tela `NOT_RUN` (aparelho bloqueado).
 - S25 com a 1.0.26: fotos PASS; F14 NOT_RUN (nenhuma tarefa aberta); bolha BLOCKED (balões desligados no Android). Detalhes no [inventário](docs/fases/F18-00-inventario.md).
 
 ### F18-00: servidor de anexos e restauração (2026-12-15)
