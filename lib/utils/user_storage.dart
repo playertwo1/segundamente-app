@@ -1643,12 +1643,33 @@ class UserStorage {
   }
 
   /// Clear all SharedPreferences data (used for account deletion).
-  static Future<void> clearAllData() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.clear();
-    } catch (e) {
-      _logger.warning('Failed to clear SharedPreferences: $e');
+  ///
+  /// Settings are shared by all local accounts and are reset. The storage and
+  /// backup locations of the other accounts stay, or their data would be lost
+  /// from view.
+  static Future<void> clearAllData({required String userId}) async {
+    const perUserPrefixes = [
+      _keyLatestSuperAgentHomeSessionIdPrefix,
+      _keyMemexAgentNotificationPermissionPromptedPrefix,
+      _keyStorageLocationPrefix,
+      _keyCustomDataRootPathPrefix,
+      _keyAutoBackupEnabledPrefix,
+      _keyAutoBackupRetentionDaysPrefix,
+      _keyAutoBackupMaxBytesPrefix,
+      _keyLastAutoBackupAtPrefix,
+      _keyLastAutoBackupFingerprintPrefix,
+      _keyAndroidBackupTreeUriPrefix,
+      _keyAndroidBackupTreeNamePrefix,
+    ];
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in prefs.getKeys().toList()) {
+      final isOtherAccount = perUserPrefixes.any(
+        (prefix) => key.startsWith(prefix) && key != '$prefix$userId',
+      );
+      if (isOtherAccount) continue;
+      if (!await prefs.remove(key)) {
+        throw StateError('Could not reset local settings');
+      }
     }
     try {
       await SecretStorage.deleteAll();

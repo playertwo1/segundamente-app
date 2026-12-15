@@ -113,6 +113,7 @@ import 'package:memex/data/services/llm_call_record_service.dart';
 import 'package:memex/data/services/agent_activity_service.dart';
 import 'package:memex/data/services/avatar_media_service.dart';
 import 'package:memex/data/services/hydrated_card_cache.dart';
+import 'package:memex/data/services/local_account_data.dart';
 import 'package:memex/agent/state_util.dart';
 import 'package:memex/agent/skills/knowledge_insight/native_widgets.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -142,6 +143,8 @@ class MemexRouter {
 
   Future<void>? _initFuture;
   Future<void>? _fullInitFuture;
+  Future<void>? _accountChange;
+  bool _isClosingWorkspace = false;
   int _initGeneration = 0;
 
   Future<Result<PreparedPhotoAttachment>> preparePhotoAttachment(
@@ -199,7 +202,12 @@ class MemexRouter {
 
   /// Workspace, DB, task queue, and search. Timeline first paint waits here.
   Future<String?> _initCore() async {
-    final userId = await UserStorage.getUserId();
+    var userId = await UserStorage.getUserId();
+    if (userId != null) {
+      // Can put back the previous account after an unfinished restore.
+      await BackupService.recoverInterruptedRestore();
+      userId = await UserStorage.getUserId();
+    }
     final dataRoot = await UserStorage.resolveDataRoot(userId);
     await FileSystemService.init(dataRoot);
 
@@ -368,6 +376,14 @@ class MemexRouter {
     // We double check if a user is logged in now, and if we need to re-init.
     final currentUser = await UserStorage.getUserId();
 
+    // The old workspace stays usable while its tasks finish (they may call the
+    // router), so only wait once it is actually being closed.
+    final change = _accountChange;
+    if (_isClosingWorkspace && change != null) {
+      await change.catchError((Object _) {});
+      return _ensureInitialized();
+    }
+
     // If we are already initializing (or have initialized) for this user, return the existing future.
     // This prevents infinite loops when multiple calls happen while initialization is in progress.
     if (_targetUserIdForInit == currentUser && _initFuture != null) {
@@ -503,15 +519,6 @@ class MemexRouter {
     );
   }
 
-  /// External hook to force switch user (e.g. on login)
-  Future<void> switchUser(String userId) async {
-    _logger.info('Switching user to $userId');
-    _initGeneration += 1;
-    _targetUserIdForInit = null;
-    _initFuture = null;
-    await _ensureInitialized();
-  }
-
   /// Apply latest per-user workspace storage configuration immediately.
   /// Rebuilds card cache for current user so reads reflect new workspace root.
   Future<void> applyWorkspaceStorageChange() async {
@@ -549,19 +556,86 @@ class MemexRouter {
     );
   }
 
-  /// Clear init state and stop executor on logout so next login re-inits for new user.
-  void resetForLogout() {
-    _logger.info('Resetting MemexRouter for logout');
-    HydratedCardCache.instance.clearAll();
-    _initGeneration += 1;
-    _targetUserIdForInit = null;
-    _initFuture = null;
-    unawaited(AgentBackgroundCoordinator.instance.stop());
-    unawaited(
-      AgentBackgroundTaskService.instance.stopMonitoring(reason: 'logout'),
-    );
-    LocalTaskExecutor.instance.stop();
-    SearchService.instance.reset();
+  /// Signs out ([nextUserId] null) or switches to another local account.
+  ///
+  /// The old account and its database stay in place until its last running task
+  /// has written its result. If a task outlives [taskTimeout] this throws and
+  /// nothing changes: the old account stays signed in and its queue resumes.
+  Future<void> changeLocalUser(
+    String? nextUserId, {
+    Duration taskTimeout = const Duration(seconds: 30),
+  }) =>
+      _changeAccount(taskTimeout, () async {
+        if (nextUserId == null) {
+          await UserStorage.clearUser();
+        } else {
+          await UserStorage.saveUser(nextUserId);
+        }
+      });
+
+  /// Deletes [userId]'s local data, then resets the app settings. Other local
+  /// accounts and other files in the storage folder are kept. Fails like
+  /// [changeLocalUser], with nothing deleted, while a task is still running.
+  Future<void> deleteLocalAccount(
+    String userId, {
+    Duration taskTimeout = const Duration(seconds: 30),
+  }) async {
+    await _ensureInitialized();
+    await _changeAccount(taskTimeout, () async {
+      if (await UserStorage.getUserId() != userId) {
+        throw StateError('Active account changed before deletion');
+      }
+      await deleteLocalAccountFiles(fileSystemService, userId);
+      await _todoRepository.clearDeviceSurfaces();
+      await UserStorage.clearAllData(userId: userId);
+    });
+  }
+
+  Future<void> _changeAccount(
+    Duration taskTimeout,
+    Future<void> Function() apply,
+  ) {
+    final previous = _accountChange ?? Future<void>.value();
+    late final Future<void> change;
+    change = previous
+        .catchError((Object _) {})
+        .then((_) => _closeWorkspaceAndApply(taskTimeout, apply))
+        .whenComplete(() {
+      if (identical(change, _accountChange)) _accountChange = null;
+    });
+    _accountChange = change;
+    return change;
+  }
+
+  Future<void> _closeWorkspaceAndApply(
+    Duration taskTimeout,
+    Future<void> Function() apply,
+  ) async {
+    _logger.info('Closing the current account workspace');
+    try {
+      await _fullInitFuture;
+    } catch (e, st) {
+      _logger.warning('Closing a partially initialized workspace', e, st);
+    }
+    await LocalTaskExecutor.instance
+        .stopAndWaitForActiveTasks(timeout: taskTimeout);
+
+    _isClosingWorkspace = true;
+    try {
+      await AgentBackgroundCoordinator.instance.stop();
+      await AgentBackgroundTaskService.instance
+          .stopMonitoring(reason: 'account change');
+      TableChangeNotifier.instance.dispose();
+      await AppDatabase.closeCurrent();
+      await apply();
+    } finally {
+      HydratedCardCache.instance.clearAll();
+      SearchService.instance.reset();
+      _initGeneration += 1;
+      _targetUserIdForInit = null;
+      _initFuture = null;
+      _isClosingWorkspace = false;
+    }
   }
 
   void dispose() {

@@ -61,6 +61,18 @@ class TodoService {
     await _syncWidgetSnapshot(items);
   }
 
+  /// After an account is deleted: cancels its reminders and empties the widget
+  /// without reading (and so recreating) its stored list.
+  Future<void> clearDeviceSurfaces() async {
+    try {
+      await waitForAlarmSync();
+      await alarmSynchronizer(const []);
+    } catch (error, stackTrace) {
+      _logger.warning('Could not cancel Todo alarms', error, stackTrace);
+    }
+    await _syncWidgetSnapshot(const []);
+  }
+
   /// Name of the newest legacy file kept aside as damaged, or null.
   Future<String?> damagedLegacyFileName(String userId) async {
     final folder = Directory(_files.getTodoPath(userId));

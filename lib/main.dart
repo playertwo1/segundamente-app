@@ -131,6 +131,15 @@ void main() async {
 
   await setupLogger();
 
+  // Before anything reads preferences, the workspace or the database.
+  try {
+    await BackupService.recoverInterruptedRestore();
+  } catch (error, stackTrace) {
+    // MemexRouter tries again and blocks the workspace if it still fails.
+    getLogger('BackupService')
+        .severe('Could not undo interrupted restore', error, stackTrace);
+  }
+
   if (kDebugMode || AppFlavor.isDev) {
     await WakelockManager.acquire('debug_session');
   }

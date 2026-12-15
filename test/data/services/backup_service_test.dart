@@ -11,6 +11,7 @@ import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/image_preview_cache_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
+import 'package:memex/data/services/restore_journal.dart';
 import 'package:memex/db/app_database.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:path/path.dart' as p;
@@ -591,6 +592,196 @@ void main() {
     }
   });
 
+  group('interrupted restore', () {
+    const user = 'backup-service-user';
+    late String workspace;
+    late File card;
+    late File later;
+    late String backup;
+
+    Future<List<Object?>> databaseRows() async => [
+          for (final row in await AppDatabase.instance
+              .customSelect('SELECT value FROM prior_state')
+              .get())
+            row.data['value'],
+        ];
+
+    setUp(() async {
+      workspace = FileSystemService.instance.getWorkspacePath(user);
+      card = File(p.join(workspace, 'Cards', 'card.md'));
+      later = File(p.join(workspace, 'Later', 'note.md'));
+      await AppDatabase.init(user);
+      await AppDatabase.instance
+          .customStatement('CREATE TABLE prior_state (value TEXT)');
+      await File(p.join(workspace, 'Cards', 'only-in-backup.md'))
+          .writeAsString('old');
+      backup = await BackupService.createBackup(
+        outputDirectory: p.join(tempDir.path, 'Out'),
+      );
+      await File(p.join(workspace, 'Cards', 'only-in-backup.md')).delete();
+      await AppDatabase.instance
+          .customStatement("INSERT INTO prior_state VALUES ('current')");
+      await card.writeAsString('current');
+      await later.create(recursive: true);
+      await later.writeAsString('written after the backup');
+      await UserStorage.saveUserAvatar('current-avatar');
+    });
+
+    tearDown(() async {
+      if (AppDatabase.isInitialized) await AppDatabase.instance.close();
+    });
+
+    Future<void> expectCurrentData() async {
+      expect(await card.readAsString(), 'current');
+      expect(await later.readAsString(), 'written after the backup');
+      expect(
+        await File(p.join(workspace, 'Cards', 'only-in-backup.md')).exists(),
+        isFalse,
+      );
+      expect(await databaseRows(), ['current']);
+      expect(await BackupService.hasPendingRestore(), isFalse);
+    }
+
+    test('puts the diary and the database back when a late step fails',
+        () async {
+      await expectLater(
+        BackupService.restoreBackup(
+          backup,
+          onProgress: (stage) {
+            if (stage == BackupProgressStage.rebuildingCache) {
+              throw StateError('interrupted');
+            }
+          },
+        ),
+        throwsStateError,
+      );
+
+      await expectCurrentData();
+      expect(await UserStorage.getUserId(), user);
+    });
+
+    test('an automatic backup waits until the restore is over', () async {
+      final events = <String>[];
+      late Future<void> autoBackup;
+      await BackupService.restoreBackup(
+        backup,
+        onProgress: (stage) {
+          if (stage == BackupProgressStage.restoringDatabase) {
+            autoBackup = BackupService.maybeCreateAutoBackup(
+              force: true,
+              onProgress: (_) => events.add('backup'),
+            );
+          }
+          events.add('restore');
+        },
+      );
+      await autoBackup;
+
+      expect(events, contains('backup'));
+      expect(
+          events.indexOf('backup'), greaterThan(events.lastIndexOf('restore')));
+    });
+
+    test('restores normally after a failed attempt', () async {
+      await expectLater(
+        BackupService.restoreBackup(
+          backup,
+          onProgress: (stage) {
+            if (stage == BackupProgressStage.rebuildingCache) {
+              throw StateError('interrupted');
+            }
+          },
+        ),
+        throwsStateError,
+      );
+
+      expect(await BackupService.restoreBackup(backup), isTrue);
+
+      expect(await card.readAsString(), 'hello backup');
+      expect(await later.exists(), isFalse);
+      expect(await databaseRows(), isEmpty);
+      expect(await BackupService.hasPendingRestore(), isFalse);
+    });
+
+    test('the next launch undoes a restore whose process died', () async {
+      final journal = RestoreJournal(
+        Directory(p.join(tempDir.path, '.restore_journal')),
+      );
+      final staging = p.join(tempDir.path, 'staging');
+      final stagedCard = File(p.join(staging, 'workspace', 'Cards', 'card.md'));
+      await stagedCard.create(recursive: true);
+      await stagedCard.writeAsString('from backup');
+      await File(p.join(staging, 'workspace', 'New', 'extra.md'))
+          .create(recursive: true);
+      final stagedDb = File(p.join(staging, 'db', 'memex_local_$user.sqlite'));
+      await stagedDb.create(recursive: true);
+      await stagedDb.writeAsString('from backup');
+      await AppDatabase.instance.close();
+
+      final prefs = await SharedPreferences.getInstance();
+      await journal.open({'user_id': user, 'added_by_backup': null});
+      await prefs.setString('user_id', 'someone-else');
+      await prefs.setString('added_by_backup', 'x');
+      await applyStagedBackupRestore(
+        journal: journal,
+        stagingWorkspacePath: p.join(staging, 'workspace'),
+        stagingDbPath: p.join(staging, 'db'),
+        workspacePath: workspace,
+        appDocumentsPath: tempDir.path,
+        appSupportPath: tempDir.path,
+        activeDbName: 'memex_local_$user.sqlite',
+      );
+      expect(await card.readAsString(), 'from backup');
+      expect(await later.exists(), isFalse);
+      expect(await BackupService.hasPendingRestore(), isTrue);
+
+      // The first undo can die too: run the file part once on its own.
+      await journal.undoFiles();
+      await BackupService.recoverInterruptedRestore();
+
+      expect(prefs.getString('user_id'), user);
+      expect(prefs.containsKey('added_by_backup'), isFalse);
+      await AppDatabase.init(user);
+      await expectCurrentData();
+      expect(
+        await File(p.join(workspace, 'New', 'extra.md')).exists(),
+        isFalse,
+      );
+    });
+
+    test('undo leaves files alone when the restore died before moving them',
+        () async {
+      final journal = RestoreJournal(
+        Directory(p.join(tempDir.path, '.restore_journal')),
+      );
+      await journal.open({'user_id': user});
+      await journal.setAside(moved: [card.path], copied: const []);
+      // As if the process had died right after the plan was written.
+      await File(p.join(journal.directory.path, '0')).rename(card.path);
+
+      await BackupService.recoverInterruptedRestore();
+
+      await expectCurrentData();
+    });
+
+    test('a committed restore is never undone', () async {
+      final journal = RestoreJournal(
+        Directory(p.join(tempDir.path, '.restore_journal')),
+      );
+      await journal.open({'user_id': 'previous'});
+      await journal.setAside(moved: [card.path], copied: const []);
+      await card.writeAsString('restored');
+      await journal.commit();
+      expect(await BackupService.hasPendingRestore(), isFalse);
+
+      await BackupService.recoverInterruptedRestore();
+
+      expect(await card.readAsString(), 'restored');
+      expect(await UserStorage.getUserId(), user);
+      expect(await journal.directory.exists(), isFalse);
+    });
+  });
+
   test('restore removes workspace files that are not in the backup', () async {
     final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
     final backupPath = await BackupService.createBackup(
@@ -878,10 +1069,12 @@ void main() {
         }
       }
 
-      expect(stages, isNot(contains(BackupProgressStage.creatingSafetySnapshot)));
+      expect(
+          stages, isNot(contains(BackupProgressStage.creatingSafetySnapshot)));
       final snapshots = await BackupService.listStoredBackups();
       expect(
-        snapshots.where((s) => s.name.startsWith('memex_safety_before_restore_')),
+        snapshots
+            .where((s) => s.name.startsWith('memex_safety_before_restore_')),
         isEmpty,
       );
     },

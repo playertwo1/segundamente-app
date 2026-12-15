@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 // Import tables
 import 'tables.dart';
@@ -85,16 +89,21 @@ class AppDatabase extends _$AppDatabase {
 
   /// Initialize the database for a specific user
   static Future<void> init(String userId) async {
-    if (_instance != null) {
-      await _instance!.close();
-      _instance = null;
-    }
-
+    await closeCurrent();
     _instance = AppDatabase._(userId);
   }
 
+  static Future<void> closeCurrent() async {
+    final db = _instance;
+    if (db == null) return;
+    await db.close();
+    if (identical(db, _instance)) _instance = null;
+  }
+
   /// Private constructor
-  AppDatabase._(String userId) : super(_openConnection(userId));
+  AppDatabase._(String userId)
+      : _userId = userId,
+        super(_openConnection(userId));
 
   @visibleForTesting
   static void setTestInstance(AppDatabase database) {
@@ -102,7 +111,30 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @visibleForTesting
-  AppDatabase.forTesting(super.executor);
+  AppDatabase.forTesting(super.executor) : _userId = null;
+
+  final String? _userId;
+
+  /// The connection is shared across isolates, so drift returns from close
+  /// before SQLite folds the WAL into the main file and removes it. Callers
+  /// move or delete the files next, so wait for that. The limit covers another
+  /// isolate that still holds the database open.
+  @override
+  Future<void> close() async {
+    await super.close();
+    final userId = _userId;
+    if (userId == null) return;
+    final name = 'memex_local_$userId.sqlite-wal';
+    final logs = [
+      File(p.join((await getApplicationDocumentsDirectory()).path, name)),
+      File(p.join((await getApplicationSupportDirectory()).path, name)),
+    ];
+    for (var attempt = 0; attempt < 100; attempt++) {
+      if (!logs.any((log) => log.existsSync())) return;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    _logger.warning('Database still open elsewhere after close');
+  }
 
   @visibleForTesting
   static int get sqliteBusyTimeoutMilliseconds =>

@@ -51,6 +51,8 @@ class TodoRepository {
   Future<Result<TodoAlarmStatus>> synchronizeAlarms(String userId) =>
       runResult(() => _service.synchronizeAlarms(userId));
 
+  Future<void> clearDeviceSurfaces() => _service.clearDeviceSurfaces();
+
   Future<Result<void>> refreshWidgetSnapshot(String userId) =>
       runResultVoid(() => _service.refreshWidgetSnapshot(userId));
 
