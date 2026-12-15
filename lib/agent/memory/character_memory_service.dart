@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:memex/db/app_database.dart';
+import 'package:memex/db/daos/search_dao.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:path/path.dart' as p;
@@ -427,18 +428,18 @@ class CharacterMemoryService {
     try {
       final dao = AppDatabase.instance.searchDao;
       await dao.createCharacterFtsTables();
-      await dao.clearCharacterWorldFts(characterId);
+      final entriesById = <String, CharacterWorldFtsEntry>{};
       for (final entry in entries) {
         final id = (entry['uid'] ?? entry['id'] ?? '').toString();
         if (id.isEmpty) continue;
-        await dao.upsertCharacterWorldFts(
-          characterId: characterId,
+        entriesById[id] = CharacterWorldFtsEntry(
           entryId: id,
           keys: ((entry['keys'] as List?) ?? const []).join(' '),
           comment: (entry['comment'] ?? '').toString(),
           content: (entry['content'] ?? '').toString(),
         );
       }
+      await dao.replaceCharacterWorldFts(characterId, entriesById.values);
     } catch (e) {
       _logger.warning('Failed to rebuild character world FTS: $e');
     }
@@ -627,8 +628,14 @@ class CharacterMemoryService {
       final path = _archivedTimelinePath(userId, characterId);
       final content = '${lines.map((e) => e.trimRight()).join('\n')}\n';
       await File(path).writeAsString(content, mode: FileMode.append);
-      for (final line in lines) {
-        await _upsertTimelineFtsFromLine(characterId, line, source: 'archived');
+      if (!AppDatabase.isInitialized) return;
+      try {
+        final dao = AppDatabase.instance.searchDao;
+        await dao.createCharacterFtsTables();
+        final entries = _parseTimelineFtsEntries(lines, source: 'archived');
+        await dao.upsertCharacterTimelineFtsBatch(characterId, entries);
+      } catch (e) {
+        _logger.warning('Failed to upsert archived character timeline FTS: $e');
       }
     });
   }
@@ -643,6 +650,33 @@ class CharacterMemoryService {
     return lines.where((l) => l.trim().isNotEmpty).length;
   }
 
+  List<CharacterTimelineFtsEntry> _parseTimelineFtsEntries(
+    List<String> lines, {
+    required String source,
+  }) {
+    final entriesByKey = <(String, String), CharacterTimelineFtsEntry>{};
+    for (final line in lines) {
+      try {
+        final obj = jsonDecode(line);
+        if (obj is! Map) continue;
+        final event = Map<String, dynamic>.from(obj);
+        final eventId = (event['event_id'] ?? '').toString();
+        if (eventId.isEmpty) continue;
+        entriesByKey[(source, eventId)] = CharacterTimelineFtsEntry(
+          eventId: eventId,
+          source: source,
+          scene: (event['scene'] ?? '').toString(),
+          threadId: (event['thread_id'] ?? '').toString(),
+          ts: (event['ts'] ?? '').toString(),
+          eventType: (event['event_type'] ?? '').toString(),
+          content: (event['content'] ?? '').toString(),
+          factId: (event['fact_id'] ?? '').toString(),
+        );
+      } catch (_) {}
+    }
+    return entriesByKey.values.toList(growable: false);
+  }
+
   Future<void> _rebuildTimelineFts(
     String characterId,
     List<String> lines, {
@@ -652,33 +686,19 @@ class CharacterMemoryService {
     try {
       final dao = AppDatabase.instance.searchDao;
       await dao.createCharacterFtsTables();
+      final entries = _parseTimelineFtsEntries(lines, source: source);
       if (source == 'recent') {
-        await dao.clearCharacterTimelineFts(characterId, source: 'recent');
-      }
-      for (final line in lines) {
-        await _upsertTimelineFtsFromLine(characterId, line, source: source);
+        await dao.replaceCharacterTimelineFts(
+          characterId,
+          entries,
+          source: 'recent',
+        );
+      } else {
+        await dao.upsertCharacterTimelineFtsBatch(characterId, entries);
       }
     } catch (e) {
       _logger.warning('Failed to rebuild character timeline FTS: $e');
     }
-  }
-
-  Future<void> _upsertTimelineFtsFromLine(
-    String characterId,
-    String line, {
-    required String source,
-  }) async {
-    if (!AppDatabase.isInitialized) return;
-    try {
-      final obj = jsonDecode(line);
-      if (obj is Map) {
-        await _upsertTimelineFts(
-          characterId,
-          Map<String, dynamic>.from(obj),
-          source: source,
-        );
-      }
-    } catch (_) {}
   }
 
   Future<void> _upsertTimelineFts(
