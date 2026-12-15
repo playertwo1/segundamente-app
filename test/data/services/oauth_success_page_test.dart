@@ -49,15 +49,13 @@ void main() {
     expect(html, isNot(contains('window.close')));
   });
 
-  test('renders localized AMOLED OAuth callback states in Portuguese',
-      () async {
+  test('renders localized AMOLED OAuth callback states in Portuguese', () async {
     await UserStorage.setLocale(const Locale('pt'));
 
     final successHtml = oauthSuccessPage();
     expect(successHtml, contains('<html lang="pt">'));
     expect(successHtml, contains('<title>Autorização concluída</title>'));
-    expect(
-        successHtml, contains('<h1 role="status">Autorização concluída</h1>'));
+    expect(successHtml, contains('<h1 role="status">Autorização concluída</h1>'));
     expect(
       successHtml,
       contains(
@@ -111,8 +109,7 @@ void main() {
     expect(scriptHtml, contains('<html lang="pt-Latn-BR">'));
   });
 
-  test('escapes interpolated HTML special characters including error detail',
-      () {
+  test('escapes interpolated HTML special characters including error detail', () {
     final html = oauthCallbackPage(
       status: OAuthCallbackStatus.error,
       title: 'Auth <Done> & "Ready"',
@@ -130,8 +127,7 @@ void main() {
     );
     expect(
       html,
-      contains(
-          '<h1 role="alert">Auth &lt;Done&gt; &amp; &quot;Ready&quot;</h1>'),
+      contains('<h1 role="alert">Auth &lt;Done&gt; &amp; &quot;Ready&quot;</h1>'),
     );
     expect(
       html,

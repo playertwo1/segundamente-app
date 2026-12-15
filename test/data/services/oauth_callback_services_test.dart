@@ -88,14 +88,12 @@ void main() {
         expectedState: 'st1',
         completer: missingCodeCompleter,
       );
-      _expectAmoledOAuthDocument(missingCodeHtml,
-          expectedStatus: 'missingCode');
+      _expectAmoledOAuthDocument(missingCodeHtml, expectedStatus: 'missingCode');
       await missingCodeFuture;
 
       final successCompleter = Completer<Map<String, String>?>();
       final successHtml = OpenAiAuthService.handleOAuthCallback(
-        uri:
-            Uri.parse('http://localhost:1455/auth/callback?state=st1&code=abc'),
+        uri: Uri.parse('http://localhost:1455/auth/callback?state=st1&code=abc'),
         expectedState: 'st1',
         completer: successCompleter,
       );
@@ -156,8 +154,7 @@ void main() {
         expectedState: 'st2',
         completer: missingCodeCompleter,
       );
-      _expectAmoledOAuthDocument(missingCodeHtml,
-          expectedStatus: 'missingCode');
+      _expectAmoledOAuthDocument(missingCodeHtml, expectedStatus: 'missingCode');
       await missingCodeFuture;
 
       final successCompleter = Completer<Map<String, String>?>();
@@ -223,8 +220,7 @@ void main() {
         expectedState: 'st3',
         completer: missingCodeCompleter,
       );
-      _expectAmoledOAuthDocument(missingCodeHtml,
-          expectedStatus: 'missingCode');
+      _expectAmoledOAuthDocument(missingCodeHtml, expectedStatus: 'missingCode');
       await missingCodeFuture;
 
       final successCompleter = Completer<Map<String, String>?>();

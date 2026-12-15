@@ -419,6 +419,10 @@ class AppLocalizationsExtPt extends AppLocalizationsPt
   String get oauthReturnToApp => 'Voltar à Segunda Mente';
 
   @override
+  String oauthErrorMessageWithDetail(String detail) =>
+      'Falha na autorização: $detail';
+
+  @override
   String get sharePreviewTitle => 'Prévia de compartilhamento';
 
   @override

@@ -419,6 +419,10 @@ class AppLocalizationsExtEn extends AppLocalizationsEn
   String get oauthReturnToApp => 'Return to Segunda Mente';
 
   @override
+  String oauthErrorMessageWithDetail(String detail) =>
+      'Authorization failed: $detail';
+
+  @override
   String get sharePreviewTitle => 'Share Preview';
 
   @override
