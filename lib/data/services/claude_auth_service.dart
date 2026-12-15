@@ -57,7 +57,7 @@ class ClaudeAuthService {
             ? rawCode.split('#').last
             : null);
 
-    if (receivedState != null && receivedState != expectedState) {
+    if (receivedState != expectedState) {
       if (!completer.isCompleted) {
         completer.completeError('Invalid state received from callback');
       }
@@ -76,6 +76,7 @@ class ClaudeAuthService {
     }
     return oauthCallbackPage(status: OAuthCallbackStatus.missingCode);
   }
+
   static final Logger _logger = Logger('ClaudeAuthService');
 
   static String _generateRandomString(int length) {

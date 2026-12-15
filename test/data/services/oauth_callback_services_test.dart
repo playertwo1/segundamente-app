@@ -88,12 +88,14 @@ void main() {
         expectedState: 'st1',
         completer: missingCodeCompleter,
       );
-      _expectAmoledOAuthDocument(missingCodeHtml, expectedStatus: 'missingCode');
+      _expectAmoledOAuthDocument(missingCodeHtml,
+          expectedStatus: 'missingCode');
       await missingCodeFuture;
 
       final successCompleter = Completer<Map<String, String>?>();
       final successHtml = OpenAiAuthService.handleOAuthCallback(
-        uri: Uri.parse('http://localhost:1455/auth/callback?state=st1&code=abc'),
+        uri:
+            Uri.parse('http://localhost:1455/auth/callback?state=st1&code=abc'),
         expectedState: 'st1',
         completer: successCompleter,
       );
@@ -154,7 +156,8 @@ void main() {
         expectedState: 'st2',
         completer: missingCodeCompleter,
       );
-      _expectAmoledOAuthDocument(missingCodeHtml, expectedStatus: 'missingCode');
+      _expectAmoledOAuthDocument(missingCodeHtml,
+          expectedStatus: 'missingCode');
       await missingCodeFuture;
 
       final successCompleter = Completer<Map<String, String>?>();
@@ -165,6 +168,82 @@ void main() {
       );
       _expectAmoledOAuthDocument(successHtml, expectedStatus: 'success');
       expect(await successCompleter.future, {'code': 'xyz'});
+    });
+
+    test('rejects missing or empty state and validates code#state callbacks',
+        () async {
+      final missingStateCompleter = Completer<Map<String, String>?>();
+      final missingStateFuture = expectLater(
+        missingStateCompleter.future,
+        throwsA(anything),
+      );
+      final missingStateHtml = ClaudeAuthService.handleOAuthCallback(
+        uri: Uri.parse('http://localhost:1455/callback?code=xyz'),
+        expectedState: 'st2',
+        completer: missingStateCompleter,
+      );
+      _expectAmoledOAuthDocument(
+        missingStateHtml,
+        expectedStatus: 'invalidState',
+      );
+      await missingStateFuture;
+
+      final emptyStateCompleter = Completer<Map<String, String>?>();
+      final emptyStateFuture = expectLater(
+        emptyStateCompleter.future,
+        throwsA(anything),
+      );
+      final emptyStateHtml = ClaudeAuthService.handleOAuthCallback(
+        uri: Uri.parse('http://localhost:1455/callback?state=&code=xyz'),
+        expectedState: 'st2',
+        completer: emptyStateCompleter,
+      );
+      _expectAmoledOAuthDocument(
+        emptyStateHtml,
+        expectedStatus: 'invalidState',
+      );
+      await emptyStateFuture;
+
+      final emptyHashStateCompleter = Completer<Map<String, String>?>();
+      final emptyHashStateFuture = expectLater(
+        emptyHashStateCompleter.future,
+        throwsA(anything),
+      );
+      final emptyHashStateHtml = ClaudeAuthService.handleOAuthCallback(
+        uri: Uri.parse('http://localhost:1455/callback?code=xyz%23'),
+        expectedState: 'st2',
+        completer: emptyHashStateCompleter,
+      );
+      _expectAmoledOAuthDocument(
+        emptyHashStateHtml,
+        expectedStatus: 'invalidState',
+      );
+      await emptyHashStateFuture;
+
+      final wrongHashStateCompleter = Completer<Map<String, String>?>();
+      final wrongHashStateFuture = expectLater(
+        wrongHashStateCompleter.future,
+        throwsA(anything),
+      );
+      final wrongHashStateHtml = ClaudeAuthService.handleOAuthCallback(
+        uri: Uri.parse('http://localhost:1455/callback?code=xyz%23wrong'),
+        expectedState: 'st2',
+        completer: wrongHashStateCompleter,
+      );
+      _expectAmoledOAuthDocument(
+        wrongHashStateHtml,
+        expectedStatus: 'invalidState',
+      );
+      await wrongHashStateFuture;
+
+      final validHashStateCompleter = Completer<Map<String, String>?>();
+      final validHashStateHtml = ClaudeAuthService.handleOAuthCallback(
+        uri: Uri.parse('http://localhost:1455/callback?code=xyz%23st2'),
+        expectedState: 'st2',
+        completer: validHashStateCompleter,
+      );
+      _expectAmoledOAuthDocument(validHashStateHtml, expectedStatus: 'success');
+      expect(await validHashStateCompleter.future, {'code': 'xyz'});
     });
   });
 
@@ -220,7 +299,8 @@ void main() {
         expectedState: 'st3',
         completer: missingCodeCompleter,
       );
-      _expectAmoledOAuthDocument(missingCodeHtml, expectedStatus: 'missingCode');
+      _expectAmoledOAuthDocument(missingCodeHtml,
+          expectedStatus: 'missingCode');
       await missingCodeFuture;
 
       final successCompleter = Completer<Map<String, String>?>();
