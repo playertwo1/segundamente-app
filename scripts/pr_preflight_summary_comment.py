@@ -254,7 +254,7 @@ def trigger_context(client: GitHubClient, *, trigger_run_id: int) -> dict[str, A
     for target in TARGETS:
         try:
             files = client.artifact_files(run_id=trigger_run_id, artifact_name=target.artifact_name)
-        except (urllib.error.URLError, KeyError, ValueError, zipfile.BadZipFile) as exc:
+        except (GitHubApiError, urllib.error.URLError, KeyError, ValueError, zipfile.BadZipFile) as exc:
             print(
                 f"::warning::Could not read {target.workflow_name} artifact "
                 f"from trigger run {trigger_run_id}: {exc}"
@@ -284,7 +284,11 @@ def find_matching_result(
                 run_id=int(run["id"]),
                 artifact_name=target.artifact_name,
             )
-        except (urllib.error.URLError, KeyError, ValueError, zipfile.BadZipFile):
+        except (GitHubApiError, urllib.error.URLError, KeyError, ValueError, zipfile.BadZipFile) as exc:
+            print(
+                f"::warning::Could not read {target.workflow_name} artifact "
+                f"from run {run.get('id')}: {exc}"
+            )
             continue
         if not files:
             continue
@@ -519,9 +523,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         client.upsert_comment(pr_number=pr_number, body=body)
-    except GitHubApiError as exc:
-        print(f"::warning::Could not update combined preflight comment for PR #{pr_number}. {exc}")
-        return 0
+    except (GitHubApiError, urllib.error.URLError) as exc:
+        print(f"::error::Could not update combined preflight comment for PR #{pr_number}. {exc}")
+        return 1
 
     print(f"Updated combined preflight comment for PR #{pr_number}.")
     return 0

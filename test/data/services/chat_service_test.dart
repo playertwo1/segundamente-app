@@ -399,6 +399,90 @@ void main() {
         await subscription.cancel();
       }
     });
+
+    test(
+        'retrying sendMessage with the same turnId persists only one user record in messages.jsonl',
+        () async {
+      const retryTurnId = 'turn-retry-idempotent-1';
+      final firstSession = Completer<String>();
+      final firstSub = ChatService.instance
+          .sendMessage(
+        'Persist only once',
+        turnId: retryTurnId,
+        agentName: 'memex_agent',
+        scene: 'super_agent_home',
+      )
+          .listen((event) {
+        if (event is ChatSessionCreatedEvent && !firstSession.isCompleted) {
+          firstSession.complete(event.sessionId);
+        }
+      });
+
+      late final String createdSessionId;
+      try {
+        createdSessionId = await firstSession.future.timeout(
+          const Duration(seconds: 3),
+        );
+        await _waitForQueuedChatTask(db, createdSessionId);
+      } finally {
+        await firstSub.cancel();
+      }
+
+      // Simulate two inline retries reusing the same sessionId and turnId.
+      for (var attempt = 0; attempt < 2; attempt++) {
+        final expectedTaskCount = attempt + 2;
+        final retrySession = Completer<String>();
+        final retrySub = ChatService.instance
+            .sendMessage(
+          'Persist only once',
+          sessionId: createdSessionId,
+          turnId: retryTurnId,
+          agentName: 'memex_agent',
+          scene: 'super_agent_home',
+        )
+            .listen((event) {
+          if (event is ChatSessionCreatedEvent && !retrySession.isCompleted) {
+            retrySession.complete(event.sessionId);
+          }
+        });
+        try {
+          final returnedSessionId = await retrySession.future.timeout(
+            const Duration(seconds: 3),
+          );
+          expect(returnedSessionId, createdSessionId);
+
+          final deadline = DateTime.now().add(const Duration(seconds: 3));
+          var matchingCount = 0;
+          while (DateTime.now().isBefore(deadline)) {
+            final tasks = await db.select(db.tasks).get();
+            matchingCount = tasks.where((task) {
+              if (task.type != 'super_agent_chat_turn_task') return false;
+              final payload =
+                  jsonDecode(task.payload ?? '{}') as Map<String, dynamic>;
+              return payload['session_id'] == createdSessionId &&
+                  payload['turn_id'] == retryTurnId;
+            }).length;
+            if (matchingCount >= expectedTaskCount) break;
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          }
+          expect(matchingCount, expectedTaskCount);
+        } finally {
+          await retrySub.cancel();
+        }
+      }
+
+      final rawLines = await File(
+        ChatSessionStorage.instance.messagesPath(userId, createdSessionId),
+      ).readAsLines();
+      expect(rawLines, hasLength(1));
+
+      final sessionData = await _readSession(userId, createdSessionId);
+      final messages = sessionData['messages'] as List<dynamic>;
+      expect(messages, hasLength(1));
+      expect(messages.single['role'], 'user');
+      expect(messages.single['turn_id'], retryTurnId);
+      expect(messages.single['content'].single['text'], 'Persist only once');
+    });
   });
 }
 

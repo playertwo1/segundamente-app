@@ -71,18 +71,26 @@ class OpenAiAuthService {
       LocalServerService.setAuthCallback((Uri uri) {
         if (uri.path == '/cancel') {
           completer.complete(null); // Cancelled
-          return 'Flow cancelled. You can close this window.';
+          return oauthErrorPage(
+            title: UserStorage.l10n.oauthCancelledTitle,
+            message: UserStorage.l10n.oauthCancelledMessage,
+          );
         }
 
         if (uri.queryParameters['state'] != state) {
           completer.completeError('Invalid state received from callback');
-          return 'Invalid state. Please try again.';
+          return oauthErrorPage(
+            title: UserStorage.l10n.oauthInvalidStateTitle,
+            message: UserStorage.l10n.oauthInvalidStateMessage,
+          );
         }
 
         if (uri.queryParameters.containsKey('error')) {
           completer
               .completeError(uri.queryParameters['error'] ?? 'Unknown error');
-          return 'Authorization failed: ${uri.queryParameters['error']}';
+          return oauthErrorPage(
+            detail: uri.queryParameters['error'],
+          );
         }
 
         final code = uri.queryParameters['code'];
