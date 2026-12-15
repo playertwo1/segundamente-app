@@ -13,7 +13,7 @@
 3. **F13:** Google, quando o dono criar o projeto Google Cloud.
 4. **Pausadas por D-050:** F5V, F9 e F10, sem perda; retomar exige nova decisão. F8 segue BLOCKED.
 
-O lado desktop (Lumen) tem roadmap próprio no repositório `playertwo1/coucou`.
+O lado desktop (Lumen) tem [roadmap próprio](https://github.com/playertwo1/lumen/blob/main/docs/ROADMAP-FORK.md).
 
 ## Fases abertas
 
@@ -38,6 +38,7 @@ O lado desktop (Lumen) tem roadmap próprio no repositório `playertwo1/coucou`.
 
 | Plano | Estado |
 |---|---|
+| [F18 — Assistente pessoal Android](docs/roadmap/F18-assistente-android/README.md) | BACKLOG · Planejamento aprovado em 15/12/2026 (D-086–D-089). Piloto 00–06 após os pré-requisitos de F14, F15 e F12. Expansão 07–11 condicionada ao aceite no S25 e Windows. |
 | [Google Agenda e Google Tasks com o Bento](docs/fases/google-agenda-tasks-bento.md) | Definição de integração encerrada em 29/11/2026. Implementação e aceite entre os três produtos pendentes. |
 
 Ideias aprovadas para pensar depois, sem autorização de implementação: [docs/roadmap/IDEIAS-FUTURAS.md](docs/roadmap/IDEIAS-FUTURAS.md).
