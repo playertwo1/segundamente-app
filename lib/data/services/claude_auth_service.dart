@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:memex/llm_client/codex_responses_client.dart'
@@ -23,6 +24,58 @@ const _scopes =
     'org:create_api_key user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload';
 
 class ClaudeAuthService {
+  @visibleForTesting
+  static String? handleOAuthCallback({
+    required Uri uri,
+    required String expectedState,
+    required Completer<Map<String, String>?> completer,
+  }) {
+    if (uri.path == '/cancel') {
+      if (!completer.isCompleted) completer.complete(null);
+      return oauthCallbackPage(status: OAuthCallbackStatus.cancelled);
+    }
+    if (uri.path != '/callback' && uri.path != '/auth/callback') {
+      return null;
+    }
+
+    if (uri.queryParameters.containsKey('error')) {
+      final errorDetail = uri.queryParameters['error_description'] ??
+          uri.queryParameters['error'];
+      if (!completer.isCompleted) {
+        completer.completeError(errorDetail ?? 'Unknown error');
+      }
+      return oauthCallbackPage(
+        status: OAuthCallbackStatus.error,
+        detail: errorDetail,
+      );
+    }
+
+    final rawCode = uri.queryParameters['code'];
+    final cleanCode = rawCode?.split('#').first;
+    final receivedState = uri.queryParameters['state'] ??
+        (rawCode != null && rawCode.contains('#')
+            ? rawCode.split('#').last
+            : null);
+
+    if (receivedState != null && receivedState != expectedState) {
+      if (!completer.isCompleted) {
+        completer.completeError('Invalid state received from callback');
+      }
+      return oauthCallbackPage(status: OAuthCallbackStatus.invalidState);
+    }
+
+    if (cleanCode != null && cleanCode.isNotEmpty) {
+      if (!completer.isCompleted) {
+        completer.complete({'code': cleanCode});
+      }
+      return oauthCallbackPage(status: OAuthCallbackStatus.success);
+    }
+
+    if (!completer.isCompleted) {
+      completer.completeError('No code found in callback');
+    }
+    return oauthCallbackPage(status: OAuthCallbackStatus.missingCode);
+  }
   static final Logger _logger = Logger('ClaudeAuthService');
 
   static String _generateRandomString(int length) {
@@ -67,61 +120,13 @@ class ClaudeAuthService {
       final completer = Completer<Map<String, String>?>();
       await LocalServerService.start();
 
-      LocalServerService.setAuthCallback((Uri uri) {
-        if (uri.path == '/cancel') {
-          if (!completer.isCompleted) completer.complete(null);
-          return oauthErrorPage(
-            title: UserStorage.l10n.oauthCancelledTitle,
-            message: UserStorage.l10n.oauthCancelledMessage,
-          );
-        }
-        if (uri.path != '/callback' && uri.path != '/auth/callback') {
-          return null;
-        }
-
-        if (uri.queryParameters.containsKey('error')) {
-          if (!completer.isCompleted) {
-            completer.completeError(
-              uri.queryParameters['error_description'] ??
-                  uri.queryParameters['error'] ??
-                  'Unknown error',
-            );
-          }
-          return oauthErrorPage(
-            detail: uri.queryParameters['error_description'] ??
-                uri.queryParameters['error'],
-          );
-        }
-
-        final rawCode = uri.queryParameters['code'];
-        final cleanCode = rawCode?.split('#').first;
-        final receivedState = uri.queryParameters['state'] ??
-            (rawCode != null && rawCode.contains('#')
-                ? rawCode.split('#').last
-                : null);
-
-        if (receivedState != null && receivedState != state) {
-          if (!completer.isCompleted) {
-            completer.completeError('Invalid state received from callback');
-          }
-          return oauthErrorPage(
-            title: UserStorage.l10n.oauthInvalidStateTitle,
-            message: UserStorage.l10n.oauthInvalidStateMessage,
-          );
-        }
-
-        if (cleanCode != null && cleanCode.isNotEmpty) {
-          if (!completer.isCompleted) {
-            completer.complete({'code': cleanCode});
-          }
-          return oauthSuccessPage();
-        }
-
-        if (!completer.isCompleted) {
-          completer.completeError('No code found in callback');
-        }
-        return oauthMissingCodePage();
-      });
+      LocalServerService.setAuthCallback(
+        (Uri uri) => handleOAuthCallback(
+          uri: uri,
+          expectedState: state,
+          completer: completer,
+        ),
+      );
 
       if (!await launchUrl(authUrl, mode: LaunchMode.inAppBrowserView)) {
         throw Exception(UserStorage.l10n.oauthCouldNotLaunchBrowser);

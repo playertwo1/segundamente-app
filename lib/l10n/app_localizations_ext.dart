@@ -37,22 +37,21 @@ mixin AppLocalizationsExt on AppLocalizations {
   String get oauthHintTitle;
   String get oauthHintMessage;
 
-  /// OAuth success page (HTML) after redirect.
+  /// OAuth callback pages (HTML) after redirect.
   String get oauthSuccessTitle;
   String get oauthSuccessMessage;
-  String get oauthReturnToApp;
-
-  /// OAuth error, cancel, invalid-state, and missing-code pages (HTML) after redirect.
-  String get oauthErrorTitle;
-  String get oauthErrorMessage;
-  String oauthErrorMessageWithDetail(String detail);
   String get oauthCancelledTitle;
   String get oauthCancelledMessage;
   String get oauthInvalidStateTitle;
   String get oauthInvalidStateMessage;
   String get oauthMissingCodeTitle;
   String get oauthMissingCodeMessage;
+  String get oauthErrorTitle;
+  String get oauthErrorMessage;
+  String get oauthReturnToApp;
 
+  /// OAuth error, cancel, invalid-state, and missing-code pages (HTML) after redirect.
+  String oauthErrorMessageWithDetail(String detail);
   /// Share poster localization.
   String get sharePreviewTitle;
   String get shareNow;

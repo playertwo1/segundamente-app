@@ -388,39 +388,39 @@ class AppLocalizationsExtEn extends AppLocalizationsEn
       'You can now close this browser and return to Segunda Mente.';
 
   @override
-  String get oauthReturnToApp => 'Return to Segunda Mente';
-
-  @override
-  String get oauthErrorTitle => 'Authorization failed';
-
-  @override
-  String get oauthErrorMessage =>
-      'Authorization could not be completed. You can close this browser and return to Segunda Mente.';
-
-  @override
-  String oauthErrorMessageWithDetail(String detail) =>
-      'Authorization failed: $detail';
-
-  @override
   String get oauthCancelledTitle => 'Authorization cancelled';
 
   @override
   String get oauthCancelledMessage =>
-      'Sign-in was cancelled. You can close this browser and return to Segunda Mente.';
+      'The sign-in flow was cancelled. You can close this browser and return to Segunda Mente.';
 
   @override
   String get oauthInvalidStateTitle => 'Invalid authorization state';
 
   @override
   String get oauthInvalidStateMessage =>
-      'The authorization session could not be verified. Please return to Segunda Mente and try again.';
+      'The security check failed. Return to Segunda Mente and try again.';
 
   @override
-  String get oauthMissingCodeTitle => 'Authorization incomplete';
+  String get oauthMissingCodeTitle => 'Authorization code missing';
 
   @override
   String get oauthMissingCodeMessage =>
-      'No authorization code was received. Please return to Segunda Mente and try again.';
+      'No authorization code was returned. Return to Segunda Mente and try again.';
+
+  @override
+  String get oauthErrorTitle => 'Authorization failed';
+
+  @override
+  String get oauthErrorMessage =>
+      'Could not complete authorization. Return to Segunda Mente and try again.';
+
+  @override
+  String get oauthReturnToApp => 'Return to Segunda Mente';
+
+  @override
+  String oauthErrorMessageWithDetail(String detail) =>
+      'Authorization failed: $detail';
 
   @override
   String get sharePreviewTitle => 'Share Preview';
