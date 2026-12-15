@@ -141,8 +141,10 @@ class SearchService {
               await dao.searchCards(trimmed, limit: factIdLimit);
           if (cancelToken?.isCancelled ?? false) return [];
           if (cardResults.isNotEmpty) {
-            factIds =
-                cardResults.map((r) => r['fact_id'] as String).toSet().toList();
+            factIds = cardResults
+                .map((r) => r['fact_id'] as String)
+                .toSet()
+                .toList();
           }
         }
       }
