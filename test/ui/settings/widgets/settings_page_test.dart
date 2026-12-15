@@ -350,4 +350,23 @@ void main() {
     expect(tester.widget<SwitchListTile>(tile).value, isFalse);
     expect(await UserStorage.isSemanticSearchEnabled(), isFalse);
   });
+
+  testWidgets('ESP32-S3 tile uses localized title and subtitle in English',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'en'});
+    await UserStorage.initL10n();
+
+    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
+    await tester.pumpAndSettle();
+
+    final esp32Tile = find.byKey(const ValueKey('esp32-board-settings'));
+    await tester.scrollUntilVisible(esp32Tile, 250);
+    await tester.ensureVisible(esp32Tile);
+    await tester.pumpAndSettle();
+
+    expect(find.text(UserStorage.l10n.esp32BoardTitle), findsOneWidget);
+    expect(find.text(UserStorage.l10n.esp32BoardSubtitle), findsOneWidget);
+    expect(find.text('Placa ESP32-S3'), findsNothing);
+    expect(find.text('Pareamento MQTT, tarefas e notificações'), findsNothing);
+  });
 }

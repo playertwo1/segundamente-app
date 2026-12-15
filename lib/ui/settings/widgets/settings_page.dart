@@ -1110,9 +1110,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _currentLocaleTag.startsWith('pt')
-                                ? 'Placa ESP32-S3'
-                                : 'ESP32-S3 Board',
+                            UserStorage.l10n.esp32BoardTitle,
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w500,
@@ -1121,9 +1119,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            _currentLocaleTag.startsWith('pt')
-                                ? 'Pareamento MQTT, tarefas e notificações'
-                                : 'MQTT pairing, tasks & notifications',
+                            UserStorage.l10n.esp32BoardSubtitle,
                             style: const TextStyle(
                               fontSize: 13,
                               color: AppColors.textTertiary,
