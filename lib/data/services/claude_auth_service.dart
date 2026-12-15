@@ -70,7 +70,10 @@ class ClaudeAuthService {
       LocalServerService.setAuthCallback((Uri uri) {
         if (uri.path == '/cancel') {
           if (!completer.isCompleted) completer.complete(null);
-          return 'Flow cancelled. You can close this window.';
+          return oauthErrorPage(
+            title: UserStorage.l10n.oauthCancelledTitle,
+            message: UserStorage.l10n.oauthCancelledMessage,
+          );
         }
         if (uri.path != '/callback' && uri.path != '/auth/callback') {
           return null;
@@ -84,7 +87,10 @@ class ClaudeAuthService {
                   'Unknown error',
             );
           }
-          return 'Authorization failed. You can close this window.';
+          return oauthErrorPage(
+            detail: uri.queryParameters['error_description'] ??
+                uri.queryParameters['error'],
+          );
         }
 
         final rawCode = uri.queryParameters['code'];
@@ -98,7 +104,10 @@ class ClaudeAuthService {
           if (!completer.isCompleted) {
             completer.completeError('Invalid state received from callback');
           }
-          return 'Invalid state. Please try again.';
+          return oauthErrorPage(
+            title: UserStorage.l10n.oauthInvalidStateTitle,
+            message: UserStorage.l10n.oauthInvalidStateMessage,
+          );
         }
 
         if (cleanCode != null && cleanCode.isNotEmpty) {
