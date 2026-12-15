@@ -615,7 +615,7 @@ void main() {
         executor.stopAndWaitForActiveTasks(
           timeout: const Duration(milliseconds: 20),
         ),
-        throwsA(isA<StateError>()),
+        throwsA(isA<ActiveTasksTimeoutException>()),
       );
       expect(executor.isRunning, isTrue);
 

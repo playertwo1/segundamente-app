@@ -21,6 +21,7 @@ class DebugSettingsPage extends StatelessWidget {
   final Future<void> Function() onReprocessCards;
   final Future<void> Function() onReprocessComments;
   final Future<void> Function() onRebuildSearchIndex;
+  final bool isClearingToken;
   final bool isClearingData;
   final bool isClearingFailedAgentContexts;
   final bool isCloningTestUser;
@@ -37,6 +38,7 @@ class DebugSettingsPage extends StatelessWidget {
     required this.onReprocessCards,
     required this.onReprocessComments,
     required this.onRebuildSearchIndex,
+    required this.isClearingToken,
     required this.isClearingData,
     required this.isClearingFailedAgentContexts,
     required this.isCloningTestUser,
@@ -93,202 +95,218 @@ class DebugSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(UserStorage.l10n.debugging),
-      ),
-      backgroundColor: AppColors.background,
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        children: [
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.bar_chart_outlined,
-            title: UserStorage.l10n.modelUsageStats,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const ModelStatsPage(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.list_alt,
-            title: UserStorage.l10n.asyncTaskList,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AsyncTaskListPage(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.extension_outlined,
-            title: UserStorage.l10n.customAgents,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const CustomAgentConfigPage(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.people_outline,
-            title: UserStorage.l10n.agentConfig,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AgentConfigListPage(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.folder_special_outlined,
-            title: UserStorage.l10n.skillsManagement,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const SkillsManagementPage(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.dashboard_customize_outlined,
-            title: UserStorage.l10n.insightCardTemplates,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const InsightTemplateGalleryPage(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.view_timeline_outlined,
-            title: UserStorage.l10n.timelineCardTemplates,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const TimelineTemplateGalleryPage(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.delete_outline,
-            title: UserStorage.l10n.clearLocalToken,
-            onTap: onClearToken,
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.copy_all_outlined,
-            title: UserStorage.l10n.cloneToTestUser,
-            onTap: onCloneToTestUser,
-            isLoading: isCloningTestUser,
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.delete_sweep_outlined,
-            title: UserStorage.l10n.deleteSpeechModel,
-            onTap: () => _deleteSpeechModel(context),
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.cleaning_services_outlined,
-            title: UserStorage.l10n.clearData,
-            onTap: onClearData,
-            isLoading: isClearingData,
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.psychology_alt_outlined,
-            title: UserStorage.l10n.clearFailedAgentContexts,
-            onTap: onClearFailedAgentContexts,
-            isLoading: isClearingFailedAgentContexts,
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.credit_card_outlined,
-            title: UserStorage.l10n.reprocessCards,
-            onTap: onReprocessCards,
-            isLoading: isReprocessingCards,
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.chat_bubble_outline,
-            title: UserStorage.l10n.regenerateComments,
-            onTap: onReprocessComments,
-            isLoading: isReprocessingComments,
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.article_outlined,
-            title: UserStorage.l10n.viewLogs,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const LogViewerPage(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.psychology_alt_outlined,
-            title: UserStorage.l10n.agentStates,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AgentStateViewerPage(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildFunctionTab(
-            context: context,
-            icon: Icons.search_outlined,
-            title: UserStorage.l10n.rebuildSearchIndex,
-            onTap: onRebuildSearchIndex,
-            isLoading: isRebuildingSearchIndex,
-          ),
-        ],
+    final canPopRoute = Navigator.canPop(context);
+    return PopScope(
+      canPop: !isClearingToken,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(UserStorage.l10n.debugging),
+          leading: isClearingToken && canPopRoute
+              ? IconButton(
+                  key: const ValueKey('debug-settings-back-button'),
+                  icon: const Icon(
+                    Icons.arrow_back,
+                    color: AppColors.textTertiary,
+                  ),
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: null,
+                )
+              : null,
+        ),
+        backgroundColor: AppColors.background,
+        body: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          children: [
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.bar_chart_outlined,
+              title: UserStorage.l10n.modelUsageStats,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ModelStatsPage(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.list_alt,
+              title: UserStorage.l10n.asyncTaskList,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AsyncTaskListPage(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.extension_outlined,
+              title: UserStorage.l10n.customAgents,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const CustomAgentConfigPage(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.people_outline,
+              title: UserStorage.l10n.agentConfig,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AgentConfigListPage(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.folder_special_outlined,
+              title: UserStorage.l10n.skillsManagement,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const SkillsManagementPage(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.dashboard_customize_outlined,
+              title: UserStorage.l10n.insightCardTemplates,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const InsightTemplateGalleryPage(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.view_timeline_outlined,
+              title: UserStorage.l10n.timelineCardTemplates,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const TimelineTemplateGalleryPage(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.delete_outline,
+              title: UserStorage.l10n.clearLocalToken,
+              onTap: onClearToken,
+              isLoading: isClearingToken,
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.copy_all_outlined,
+              title: UserStorage.l10n.cloneToTestUser,
+              onTap: onCloneToTestUser,
+              isLoading: isCloningTestUser,
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.delete_sweep_outlined,
+              title: UserStorage.l10n.deleteSpeechModel,
+              onTap: () => _deleteSpeechModel(context),
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.cleaning_services_outlined,
+              title: UserStorage.l10n.clearData,
+              onTap: onClearData,
+              isLoading: isClearingData,
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.psychology_alt_outlined,
+              title: UserStorage.l10n.clearFailedAgentContexts,
+              onTap: onClearFailedAgentContexts,
+              isLoading: isClearingFailedAgentContexts,
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.credit_card_outlined,
+              title: UserStorage.l10n.reprocessCards,
+              onTap: onReprocessCards,
+              isLoading: isReprocessingCards,
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.chat_bubble_outline,
+              title: UserStorage.l10n.regenerateComments,
+              onTap: onReprocessComments,
+              isLoading: isReprocessingComments,
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.article_outlined,
+              title: UserStorage.l10n.viewLogs,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const LogViewerPage(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.psychology_alt_outlined,
+              title: UserStorage.l10n.agentStates,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AgentStateViewerPage(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildFunctionTab(
+              context: context,
+              icon: Icons.search_outlined,
+              title: UserStorage.l10n.rebuildSearchIndex,
+              onTap: onRebuildSearchIndex,
+              isLoading: isRebuildingSearchIndex,
+            ),
+          ],
+        ),
       ),
     );
   }

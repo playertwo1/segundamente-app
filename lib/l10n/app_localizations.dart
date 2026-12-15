@@ -4257,6 +4257,30 @@ abstract class AppLocalizations {
   /// **'Permanently delete all local data and reset the app.'**
   String get deleteAccountDesc;
 
+  /// No description provided for @deleteAccountBusySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for background tasks to finish...'**
+  String get deleteAccountBusySubtitle;
+
+  /// No description provided for @deleteAccountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the account right now.'**
+  String get deleteAccountFailed;
+
+  /// No description provided for @activeTasksTimeoutError.
+  ///
+  /// In en, this message translates to:
+  /// **'Background tasks are still running; try again after they finish.'**
+  String get activeTasksTimeoutError;
+
+  /// No description provided for @clearTokenUnexpectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clear the local user right now.'**
+  String get clearTokenUnexpectedError;
+
   /// No description provided for @deleteAccountConfirmTitle.
   ///
   /// In en, this message translates to:

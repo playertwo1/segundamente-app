@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/local_task_executor.dart'
+    show ActiveTasksTimeoutException;
 import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/settings/view_models/debug_settings_viewmodel.dart';
@@ -103,6 +105,8 @@ class _DebugSettingsScreenState extends State<DebugSettingsScreen> {
   }
 
   Future<void> _clearToken() async {
+    if (_viewModel.isClearingToken) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -122,22 +126,45 @@ class _DebugSettingsScreenState extends State<DebugSettingsScreen> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+
+    await _runClearToken();
+  }
+
+  Future<void> _runClearToken() async {
+    if (_viewModel.isClearingToken) return;
 
     try {
-      await _viewModel.clearToken();
-      if (!mounted) return;
+      final cleared = await _viewModel.clearToken();
+      if (!mounted || !cleared) return;
       ToastHelper.showSuccessWithKey(
         _scaffoldMessengerKey,
         UserStorage.l10n.tokenCleared,
       );
       context.go(AppRoutes.userSetup);
+    } on ActiveTasksTimeoutException catch (e, stack) {
+      _logger.warning('Clear token timed out: $e', e, stack);
+      if (!mounted) return;
+      ToastHelper.showErrorWithKey(
+        _scaffoldMessengerKey,
+        UserStorage.l10n.activeTasksTimeoutError,
+        action: SnackBarAction(
+          label: UserStorage.l10n.retry,
+          textColor: AppColors.primary,
+          onPressed: _runClearToken,
+        ),
+      );
     } catch (e, stack) {
       _logger.severe('Clear token failed: $e', e, stack);
       if (!mounted) return;
       ToastHelper.showErrorWithKey(
         _scaffoldMessengerKey,
-        UserStorage.l10n.clearTokenFailed(e.toString()),
+        UserStorage.l10n.clearTokenUnexpectedError,
+        action: SnackBarAction(
+          label: UserStorage.l10n.retry,
+          textColor: AppColors.primary,
+          onPressed: _runClearToken,
+        ),
       );
     }
   }
@@ -532,6 +559,7 @@ class _DebugSettingsScreenState extends State<DebugSettingsScreen> {
             onReprocessCards: _reprocessCards,
             onReprocessComments: _reprocessComments,
             onRebuildSearchIndex: _rebuildSearchIndex,
+            isClearingToken: _viewModel.isClearingToken,
             isClearingData: _viewModel.isClearingData,
             isClearingFailedAgentContexts:
                 _viewModel.isClearingFailedAgentContexts,

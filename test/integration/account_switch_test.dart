@@ -157,7 +157,7 @@ void main() {
         'bia',
         taskTimeout: const Duration(milliseconds: 100),
       ),
-      throwsStateError,
+      throwsA(isA<ActiveTasksTimeoutException>()),
     );
 
     expect(await UserStorage.getUserId(), 'ana');
@@ -231,7 +231,7 @@ void main() {
           'ana',
           taskTimeout: const Duration(milliseconds: 100),
         ),
-        throwsStateError,
+        throwsA(isA<ActiveTasksTimeoutException>()),
       );
 
       expect(await UserStorage.getUserId(), 'ana');

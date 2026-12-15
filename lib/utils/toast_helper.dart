@@ -35,9 +35,10 @@ class ToastHelper {
   /// Show error toast using GlobalKey
   static void showErrorWithKey(
     GlobalKey<ScaffoldMessengerState> key,
-    dynamic error,
-  ) {
-    key.currentState?.showSnackBar(_buildErrorSnackBar(error));
+    dynamic error, {
+    SnackBarAction? action,
+  }) {
+    key.currentState?.showSnackBar(_buildErrorSnackBar(error, action: action));
   }
 
   /// Show info toast
