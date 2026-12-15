@@ -45,9 +45,9 @@ class ProcedureCard extends StatelessWidget {
                           width: 24,
                           height: 24,
                           decoration: BoxDecoration(
-                            color: AppColors.iconBgLight,
+                            color: AppColors.background,
                             shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFC7D2FE)),
+                            border: Border.all(color: AppColors.primary),
                           ),
                           child: Center(
                             child: Text(
@@ -55,7 +55,7 @@ class ProcedureCard extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF3730A3),
+                                color: AppColors.primary,
                               ),
                             ),
                           ),
@@ -64,7 +64,7 @@ class ProcedureCard extends StatelessWidget {
                           Expanded(
                             child: Container(
                               width: 2,
-                              color: AppColors.iconBgLight, // vertical line
+                              color: AppColors.divider, // vertical line
                             ),
                           ),
                       ],
@@ -78,7 +78,7 @@ class ProcedureCard extends StatelessWidget {
                           steps[index],
                           style: const TextStyle(
                             fontSize: 15,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textPrimary,
                             height: 1.4,
                           ),
                         ),
