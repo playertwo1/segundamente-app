@@ -113,4 +113,62 @@ void main() {
     // "task" must not match inside "open_task" only.
     expect(await ask(['@prop:link', '@prop:task']), {'p2'});
   });
+
+  group('replaceAllCards', () {
+    test('atomically replaces existing rows with the new batch', () async {
+      await db.cardDao.replaceAllCards([
+        CardCacheCompanion.insert(
+          factId: '2026/11/05.md#ts_1',
+          cardPath: 'Cards/2026/11/05_ts_1.yaml',
+          timestamp: 3001,
+          tags: '["work"]',
+          props: const Value('|task|open_task|'),
+        ),
+        CardCacheCompanion.insert(
+          factId: '2026/11/05.md#ts_2',
+          cardPath: 'Cards/2026/11/05_ts_2.yaml',
+          timestamp: 3002,
+          tags: '["personal"]',
+          props: const Value('|link|'),
+        ),
+      ]);
+
+      final rows = await db.cardDao.getCards(limit: 50);
+      expect(rows.map((r) => r.factId).toList(), [
+        '2026/11/05.md#ts_2',
+        '2026/11/05.md#ts_1',
+      ]);
+      expect(rows[0].cardPath, 'Cards/2026/11/05_ts_2.yaml');
+      expect(rows[0].timestamp, 3002);
+      expect(rows[0].tags, '["personal"]');
+      expect(rows[0].props, '|link|');
+      expect(rows[1].props, '|task|open_task|');
+    });
+
+    test('clears all rows when given an empty list', () async {
+      expect(await db.cardDao.isCacheEmpty(), isFalse);
+      await db.cardDao.replaceAllCards(const []);
+      expect(await db.cardDao.isCacheEmpty(), isTrue);
+      expect(await db.cardDao.getCards(limit: 50), isEmpty);
+    });
+
+    test('rolls back and preserves existing rows if batch insert fails',
+        () async {
+      final beforeIds =
+          (await db.cardDao.getCards(limit: 50)).map((r) => r.factId).toSet();
+      expect(beforeIds, hasLength(10));
+
+      // Missing required non-nullable columns causes SQLite NOT NULL failure.
+      await expectLater(
+        () => db.cardDao.replaceAllCards(const [
+          CardCacheCompanion(factId: Value('broken')),
+        ]),
+        throwsA(anything),
+      );
+
+      final afterIds =
+          (await db.cardDao.getCards(limit: 50)).map((r) => r.factId).toSet();
+      expect(afterIds, equals(beforeIds));
+    });
+  });
 }
