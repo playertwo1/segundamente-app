@@ -141,10 +141,8 @@ class SearchService {
               await dao.searchCards(trimmed, limit: factIdLimit);
           if (cancelToken?.isCancelled ?? false) return [];
           if (cardResults.isNotEmpty) {
-            factIds = cardResults
-                .map((r) => r['fact_id'] as String)
-                .toSet()
-                .toList();
+            factIds =
+                cardResults.map((r) => r['fact_id'] as String).toSet().toList();
           }
         }
       }
@@ -354,11 +352,10 @@ class SearchService {
 
     // Ensure jieba is loaded for tokenization during rebuild
     await JiebaSegmenter.instance.ensureLoaded();
-    await dao.clearCardFts();
     final fs = FileSystemService.instance;
     final cardFiles = await fs.listAllCardFiles(userId);
 
-    int count = 0;
+    final entriesByFactId = <String, CardFtsEntry>{};
     for (final cardFile in cardFiles) {
       try {
         final factId = fs.factIdFromCardPath(cardFile);
@@ -368,19 +365,21 @@ class SearchService {
         if (cardData == null || cardData.deleted == true) continue;
 
         // The card's `fact` field is the source text used for card search.
-        await dao.upsertCardFts(
+        entriesByFactId[factId] = CardFtsEntry(
           factId: factId,
           title: cardData.title ?? '',
           tags: cardData.tags.join(' '),
           content: cardData.fact ?? '',
           insight: cardData.insight?.text ?? '',
         );
-        count++;
       } catch (e) {
         _logger.warning('Error indexing card file $cardFile: $e');
       }
     }
-    _logger.info('Card FTS rebuild complete. Indexed $count cards.');
+
+    await dao.replaceAllCardFts(entriesByFactId.values);
+    _logger.info(
+        'Card FTS rebuild complete. Indexed ${entriesByFactId.length} cards.');
   }
 
   /// Rebuild only the PKM FTS index by scanning all PKM files.
@@ -391,11 +390,14 @@ class SearchService {
 
     // Ensure jieba is loaded for tokenization during rebuild
     await JiebaSegmenter.instance.ensureLoaded();
-    await dao.clearPkmFts();
     final fs = FileSystemService.instance;
     final pkmPath = fs.getPkmPath(userId);
     final dir = Directory(pkmPath);
-    if (!await dir.exists()) return;
+    if (!await dir.exists()) {
+      await dao.replaceAllPkmFts(const []);
+      _logger.info('PKM FTS rebuild complete. Indexed 0 files.');
+      return;
+    }
 
     List<FileSystemEntity> entities = [];
     try {
@@ -405,7 +407,7 @@ class SearchService {
       return;
     }
 
-    int count = 0;
+    final entriesByPath = <String, PkmFtsEntry>{};
     for (final file in entities.whereType<File>()) {
       final name = p.basename(file.path);
       if (name.startsWith('.')) continue;
@@ -418,17 +420,19 @@ class SearchService {
             content = await file.readAsString();
           } catch (_) {}
         }
-        await dao.upsertPkmFts(
+        entriesByPath[relativePath] = PkmFtsEntry(
           filePath: relativePath,
           fileName: name,
           content: content,
         );
-        count++;
       } catch (e) {
         _logger.warning('Error indexing PKM file ${file.path}: $e');
       }
     }
-    _logger.info('PKM FTS rebuild complete. Indexed $count files.');
+
+    await dao.replaceAllPkmFts(entriesByPath.values);
+    _logger.info(
+        'PKM FTS rebuild complete. Indexed ${entriesByPath.length} files.');
   }
 
   // ---------------------------------------------------------------------------
