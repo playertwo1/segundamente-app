@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/db/app_database.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
@@ -28,9 +29,11 @@ void main() {
               .single
               .toString()
               .toLowerCase();
-          final busyTimeout =
-              database.select('PRAGMA busy_timeout;').first.values.single
-                  as int;
+          final busyTimeout = database
+              .select('PRAGMA busy_timeout;')
+              .first
+              .values
+              .single as int;
 
           expect(journalMode, 'wal');
           expect(busyTimeout, AppDatabase.sqliteBusyTimeoutMilliseconds);
@@ -40,5 +43,30 @@ void main() {
         }
       },
     );
+  });
+
+  group('AppDatabase.closeCurrent', () {
+    tearDown(() async {
+      await AppDatabase.closeCurrent();
+    });
+
+    test('closes the active database and clears the singleton', () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      AppDatabase.setTestInstance(db);
+      expect(AppDatabase.isInitialized, isTrue);
+
+      await AppDatabase.closeCurrent();
+
+      expect(AppDatabase.isInitialized, isFalse);
+      await expectLater(AppDatabase.checkpointForBackup(), completes);
+    });
+
+    test('is a no-op when no database instance is initialized', () async {
+      await AppDatabase.closeCurrent();
+      expect(AppDatabase.isInitialized, isFalse);
+
+      await expectLater(AppDatabase.closeCurrent(), completes);
+      expect(AppDatabase.isInitialized, isFalse);
+    });
   });
 }

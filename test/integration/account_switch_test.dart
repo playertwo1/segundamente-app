@@ -210,6 +210,7 @@ void main() {
       expect(cleared, ['alarms', 'widget']);
 
       expect(await UserStorage.getUserId(), isNull);
+      expect(AppDatabase.isInitialized, isFalse);
       expect(
           await Directory('${shared.path}/workspace/_ana').exists(), isFalse);
       expect(
