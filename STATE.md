@@ -47,7 +47,8 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - **Antes (reproduzido com dados sintéticos):** `..%2f` na URL de anexo lia o diário, inclusive de outra conta; uma falha no fim da restauração deixava o diário trocado e apagava notas posteriores ao backup.
 - **Depois:** só a conta ativa e só `Facts/assets`; restauração interrompida devolve diário, banco e preferências, inclusive na próxima abertura. Branch `fix/anexos-e-restauracao`.
 - `flutter analyze --no-pub`: 162 issues, 0 erros, igual à base. Suíte completa: 2.612 aprovados (19 novos), 2 ignorados e as mesmas 6 falhas de ambiente da base. Rodada em duas partes (277 e 134 arquivos), porque a primeira atingiu o limite de tempo.
-- `NOT_RUN`: S25, build Android e restauração interrompida no aparelho. Detalhes e limites no [inventário](docs/fases/F18-00-inventario.md).
+- APK release 1.0.26+162 (não publicado) instalado no S25 sobre a 1.0.23, com dados preservados: abre sem crash nem ANR.
+- `NOT_RUN`: anexos na tela, F14, F15, repouso e restauração interrompida no aparelho. Detalhes e limites no [inventário](docs/fases/F18-00-inventario.md).
 
 ### Release 1.0.25: mensagem diária das personas e revisão de memória (2026-12-07)
 

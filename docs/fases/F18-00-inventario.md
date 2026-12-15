@@ -10,9 +10,9 @@ Bases lidas: Segunda Mente `c30f2054`; Lumen `origin/main` `f69b75f2` (a árvore
 |---|---|---|
 | Nenhuma leitura entre contas | FAIL na base; corrigido no servidor de anexos, com testes sintéticos. A troca de conta (item 3) segue aberta | Sonda e `local_asset_server_path_test.dart` |
 | Falha de restauração não perde o diário anterior | FAIL na base; corrigido, com testes sintéticos. S25 NOT_RUN | Sonda e `backup_service_test.dart` |
-| 00.1 versão instalada no S25 | NOT_RUN | Aparelho fora do `adb` |
+| 00.1 versão instalada no S25 | PASS | 1.0.23+159 oficial, sem os pacotes dev e early; atualizada para 1.0.26+162 (seção S25) |
 | 00.2 estado de F12, F14 e F15 reproduzido | NOT_RUN no S25 | Só código e testes |
-| 00.3 abertura, repouso e chamadas sem missão | NOT_RUN | Exige o S25 |
+| 00.3 abertura, repouso e chamadas sem missão | Parcial: abertura observada; repouso e chamadas NOT_RUN | Seção S25 |
 
 A ficha manda corrigir as proteções que faltam como P0 antes de cruzar dados. O item 3 e a sessão no S25 ainda seguram 02, 03 e 05.
 
@@ -97,6 +97,13 @@ A sobreposição própria existe só em `globalDev`. Os avisos de hora em hora n
 - Suíte completa no Windows: 2.593 aprovados, 2 ignorados, 6 falhas na base. As 6 são do ambiente Windows (separador `\` e arquivo preso ao apagar pasta temporária), em `pkm_single_pass_search_test.dart` e `agent_chat_dialog_error_recovery_test.dart`. Com as correções: 2.612 aprovados (19 novos), 2 ignorados e as mesmas 6 falhas de ambiente da base. Rodada em duas partes (277 e 134 arquivos), porque a primeira atingiu o limite de tempo.
 - Evidência no S25: F12-02 a F12-05 (2026-11-15, dev 1.0.50). F14 e F15-02 a F15-08 seguem NOT_RUN.
 
+## S25 (2026-12-15, Android 17, One UI 9)
+
+- APK release assinado `segundamente_global_1.0.26_162.apk`, da `main` em `36006fe2` com `--build-name 1.0.26 --build-number 162`. Não publicado; o `pubspec.yaml` continua em 1.0.25+161. SHA-256 `c6b938127aa7661d809d7459709f01c5836bd06d131368d3e37e25bf4a8d2e97`, 129.754.755 bytes, mesmo certificado do app instalado.
+- `adb install -r` sobre a 1.0.23: `Success`, com a data da primeira instalação preservada. PASS.
+- Três aberturas: 0 crash, 0 ANR e nenhum token no `logcat`. Primeira janela em 470 ms e 777 ms (só duas amostras registradas; não mede o conteúdo pronto). Memória após abrir: 389 MB PSS. Não é uma linha de base: faltam as dez repetições da matriz.
+- NOT_RUN: anexos conferidos na tela, F14, F15, consumo em repouso e restauração interrompida. Esta última não será feita no app oficial, que guarda o diário real; o dono não quer o app dev.
+
 ## Impeccable
 
 N/A nas cinco rodadas: a 00 não altera nenhuma superfície.
@@ -105,7 +112,7 @@ N/A nas cinco rodadas: a 00 não altera nenhuma superfície.
 
 1. ~~Servidor de anexos~~ e ~~restauração~~: corrigidos.
 2. Troca de conta: teste que reproduza a corrida e, se falhar, porte do trecho do #500.
-3. Sessão no S25: versão instalada, F14, F15, medições da 00.3 e uma restauração interrompida de verdade (parada forçada), em perfil sintético.
+3. Sessão no S25: F14, F15 e o resto das medições da 00.3.
 
 01.1 (protótipo da Órbita com dados fictícios) não cruza dados, mas depende do aceite da 00.
 
