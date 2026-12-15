@@ -808,10 +808,9 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
         .map((part) => part.trim())
         .where((part) => part.isNotEmpty)
         .where((part) {
-          final key = part.split('=').first.trim().toLowerCase();
-          return key != 'user-scalable' && key != 'maximum-scale';
-        })
-        .toList();
+      final key = part.split('=').first.trim().toLowerCase();
+      return key != 'user-scalable' && key != 'maximum-scale';
+    }).toList();
     if (directives.isEmpty) {
       return _defaultViewportContent;
     }
@@ -896,7 +895,8 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
         (lang != null && lang.trim().isNotEmpty) ? lang : languageTag;
     final String resolvedLang = _resolveLanguageTag(explicitLang);
     final String escapedLang = _escapeHtml(resolvedLang);
-    final String interactiveAttr = interactive ? ' data-interactive="true"' : '';
+    final String interactiveAttr =
+        interactive ? ' data-interactive="true"' : '';
     final String resolvedTitle = _resolveTitle(html, title, resolvedLang);
     final String escapedTitle = _escapeHtml(resolvedTitle);
 
@@ -1139,8 +1139,7 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
               return;
             }
 
-            final exceedsMaxHeight =
-                HtmlWebViewCard.shouldAllowVerticalScroll(
+            final exceedsMaxHeight = HtmlWebViewCard.shouldAllowVerticalScroll(
               contentHeight: height,
               heightPadding: widget.config.heightPadding,
               maxHeight: widget.config.maxHeight,
@@ -1197,8 +1196,7 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final nextTextScaleFactor = MediaQuery.textScalerOf(context).scale(1.0);
-    final scaleChanged =
-        (nextTextScaleFactor - _textScaleFactor).abs() > 0.01;
+    final scaleChanged = (nextTextScaleFactor - _textScaleFactor).abs() > 0.01;
     _textScaleFactor = nextTextScaleFactor;
     _localeTag = _resolveLanguageTag(widget.lang);
 

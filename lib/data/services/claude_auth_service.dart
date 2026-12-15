@@ -76,6 +76,7 @@ class ClaudeAuthService {
     }
     return oauthCallbackPage(status: OAuthCallbackStatus.missingCode);
   }
+
   static final Logger _logger = Logger('ClaudeAuthService');
 
   static String _generateRandomString(int length) {

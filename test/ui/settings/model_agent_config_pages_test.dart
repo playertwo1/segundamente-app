@@ -198,7 +198,8 @@ void main() {
     await stopLocalAssetServer(tester);
   });
 
-  testWidgets('fallback controls and priority sheet render localized English copy',
+  testWidgets(
+      'fallback controls and priority sheet render localized English copy',
       (tester) async {
     SharedPreferences.setMockInitialValues({'language': 'en'});
     await UserStorage.initL10n();
@@ -212,7 +213,8 @@ void main() {
     await tester.tap(advancedSettings);
     await tester.pumpAndSettle();
 
-    expect(find.text(UserStorage.l10n.modelFallbackToggleTitle), findsOneWidget);
+    expect(
+        find.text(UserStorage.l10n.modelFallbackToggleTitle), findsOneWidget);
     expect(
       find.text(UserStorage.l10n.modelFallbackToggleSubtitle),
       findsOneWidget,

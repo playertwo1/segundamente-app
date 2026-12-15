@@ -2710,8 +2710,8 @@ class FileSystemService {
       cancelToken: cancelToken,
     );
     if (result.errorMessage != null) {
-      _logger
-          .warning('Error listing PKM directory for grep: ${result.errorMessage}');
+      _logger.warning(
+          'Error listing PKM directory for grep: ${result.errorMessage}');
     }
     return result;
   }

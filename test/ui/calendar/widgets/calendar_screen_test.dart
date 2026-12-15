@@ -231,7 +231,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Previous month: August 2026 -> July 2026
-    await tester.tap(find.byKey(const ValueKey('calendar_previous_month_button')));
+    await tester
+        .tap(find.byKey(const ValueKey('calendar_previous_month_button')));
     await tester.pumpAndSettle();
     expect(vm.focusedMonth, DateTime(2026, 7));
     expect(router.fetchCount, greaterThan(initialFetches));
@@ -312,7 +313,8 @@ void main() {
         today: 'Today',
       ),
     ]) {
-      testWidgets('exposes localized semantics and >=48dp targets in ${spec.code}',
+      testWidgets(
+          'exposes localized semantics and >=48dp targets in ${spec.code}',
           (tester) async {
         SharedPreferences.setMockInitialValues({'language': spec.code});
         await UserStorage.initL10n();

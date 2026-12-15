@@ -12,7 +12,8 @@ void main() {
     await UserStorage.initL10n();
   });
 
-  test('OAuth missing-code page renders localized AMOLED HTML document in English',
+  test(
+      'OAuth missing-code page renders localized AMOLED HTML document in English',
       () async {
     await UserStorage.setLocale(const Locale('en'));
 
@@ -26,12 +27,14 @@ void main() {
     expect(html, contains('color-scheme: dark;'));
     expect(html, contains('--sm-bg: #000000;'));
     expect(html, contains('min-height: 48px;'));
-    expect(html, contains('<a class="btn" href="memex://">Return to Segunda Mente</a>'));
+    expect(html,
+        contains('<a class="btn" href="memex://">Return to Segunda Mente</a>'));
     expect(html.toUpperCase(), isNot(contains('#FFFFFF')));
     expect(html.toLowerCase(), isNot(contains('box-shadow')));
   });
 
-  test('OAuth missing-code page renders localized AMOLED HTML document in Portuguese',
+  test(
+      'OAuth missing-code page renders localized AMOLED HTML document in Portuguese',
       () async {
     await UserStorage.setLocale(const Locale('pt'));
 
@@ -39,7 +42,8 @@ void main() {
 
     expect(html, contains('<html lang="pt">'));
     expect(html, contains('Código de autorização ausente'));
-    expect(html, contains('<a class="btn" href="memex://">Voltar à Segunda Mente</a>'));
+    expect(html,
+        contains('<a class="btn" href="memex://">Voltar à Segunda Mente</a>'));
   });
 
   test('OAuth error page renders localized AMOLED HTML and escapes XSS detail',
@@ -62,7 +66,8 @@ void main() {
         '<p class="detail">&lt;script&gt;alert(&quot;xss&quot;)&lt;&#47;script&gt; &amp; access_denied</p>',
       ),
     );
-    expect(html, contains('<a class="btn" href="memex://">Return to Segunda Mente</a>'));
+    expect(html,
+        contains('<a class="btn" href="memex://">Return to Segunda Mente</a>'));
     expect(html.toUpperCase(), isNot(contains('#FFFFFF')));
     expect(html.toLowerCase(), isNot(contains('box-shadow')));
   });

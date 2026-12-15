@@ -121,7 +121,8 @@ void main() {
   });
 
   group('HtmlWebViewCard.buildTimelineHtmlDocument - fragment wrapping', () {
-    test('wraps fragment with doctype, lang, heading title, and zoom-safe viewport',
+    test(
+        'wraps fragment with doctype, lang, heading title, and zoom-safe viewport',
         () {
       final doc = HtmlWebViewCard.buildTimelineHtmlDocument(
         '<div class="card"><h1>Lunch</h1></div>',
@@ -165,10 +166,12 @@ void main() {
         withoutHeading,
         contains('<title>Cartão da linha do tempo</title>'),
       );
-      expect(withoutHeading.toLowerCase(), isNot(contains('<title>untitled</title>')));
+      expect(withoutHeading.toLowerCase(),
+          isNot(contains('<title>untitled</title>')));
     });
 
-    test('uses English localized fallback title when no title or heading exists',
+    test(
+        'uses English localized fallback title when no title or heading exists',
         () {
       UserStorage.localeNotifier.value = const Locale('en');
 
@@ -181,7 +184,8 @@ void main() {
       expect(doc.toLowerCase(), isNot(contains('<title>untitled</title>')));
     });
 
-    test('resolves title precedence: explicit title > heading > localized fallback',
+    test(
+        'resolves title precedence: explicit title > heading > localized fallback',
         () {
       final explicitWins = HtmlWebViewCard.buildTimelineHtmlDocument(
         '<div class="card"><h1>Heading Title</h1></div>',
@@ -236,7 +240,8 @@ void main() {
       );
     });
 
-    test('preserves backward-compatible snapshot invocation with single argument',
+    test(
+        'preserves backward-compatible snapshot invocation with single argument',
         () {
       final doc = HtmlWebViewCard.buildTimelineHtmlDocument(
         '<div class="sm-card"><p>Snapshot preview</p></div>',
@@ -250,9 +255,11 @@ void main() {
     });
   });
 
-  group('HtmlWebViewCard.buildTimelineHtmlDocument - full document normalization',
+  group(
+      'HtmlWebViewCard.buildTimelineHtmlDocument - full document normalization',
       () {
-    test('normalizes full document with missing lang, missing title, and blocked zoom',
+    test(
+        'normalizes full document with missing lang, missing title, and blocked zoom',
         () {
       const fullDoc = '''
 <!DOCTYPE html>
@@ -273,13 +280,15 @@ void main() {
       expect(normalized, contains('<title>Daily Digest</title>'));
       expect(
         normalized,
-        contains('<meta name="viewport" content="width=device-width, initial-scale=1.0">'),
+        contains(
+            '<meta name="viewport" content="width=device-width, initial-scale=1.0">'),
       );
       expect(normalized.toLowerCase(), isNot(contains('user-scalable')));
       expect(normalized.toLowerCase(), isNot(contains('maximum-scale')));
     });
 
-    test('handles reversed viewport attributes, empty title, and underscored lang',
+    test(
+        'handles reversed viewport attributes, empty title, and underscored lang',
         () {
       const fullDoc = '''
 <!DOCTYPE html>
@@ -306,7 +315,8 @@ void main() {
       expect(normalized.toLowerCase(), isNot(contains('maximum-scale')));
     });
 
-    test('inserts default viewport when missing and preserves existing non-empty title',
+    test(
+        'inserts default viewport when missing and preserves existing non-empty title',
         () {
       const fullDoc = '''
 <!DOCTYPE html>
@@ -339,7 +349,8 @@ void main() {
       expect(overridden, contains('<title>Novo &lt;Título&gt;</title>'));
     });
 
-    test('replaces viewport content with default when only scaling blocks were present',
+    test(
+        'replaces viewport content with default when only scaling blocks were present',
         () {
       const fullDoc = '''
 <!DOCTYPE html>
@@ -483,7 +494,8 @@ void main() {
   });
 
   group('HtmlWebViewCard vertical overflow scrolling', () {
-    test('keeps overflow: hidden by default and unlocks overflow-y: auto when requested',
+    test(
+        'keeps overflow: hidden by default and unlocks overflow-y: auto when requested',
         () {
       final defaultDoc = HtmlWebViewCard.buildTimelineHtmlDocument(
         '<div class="card"><p>Normal card</p></div>',
@@ -499,7 +511,8 @@ void main() {
       expect(scrollableDoc, contains('overflow-y: auto;'));
     });
 
-    test('shouldAllowVerticalScroll unlocks only when content exceeds maxHeight',
+    test(
+        'shouldAllowVerticalScroll unlocks only when content exceeds maxHeight',
         () {
       expect(
         HtmlWebViewCard.shouldAllowVerticalScroll(
@@ -586,7 +599,8 @@ void main() {
         expect(controller!.channels.containsKey('ActionChannel'), isTrue);
         expect(controller.lastLoadedHtml, contains('pointer-events: auto;'));
         expect(controller.lastLoadedHtml, contains('data-interactive="true"'));
-        expect(controller.lastLoadedHtml, contains('ActionChannel.postMessage'));
+        expect(
+            controller.lastLoadedHtml, contains('ActionChannel.postMessage'));
 
         controller.channels['ActionChannel']!(
           const JavaScriptMessage(message: 'retry'),
@@ -620,7 +634,8 @@ void main() {
         );
         await tester.pump();
 
-        final textFinder = find.text(UserStorage.l10n.webHtmlPreviewUnavailable);
+        final textFinder =
+            find.text(UserStorage.l10n.webHtmlPreviewUnavailable);
         expect(textFinder, findsOneWidget);
 
         final textWidget = tester.widget<Text>(textFinder);

@@ -99,8 +99,7 @@ void main() {
     expect(find.textContaining('RAW_GLOSSARY_ERROR'), findsNothing);
     expect(find.byKey(const ValueKey('glossary_field')), findsNothing);
 
-    final retryButton =
-        find.widgetWithText(TextButton, UserStorage.l10n.retry);
+    final retryButton = find.widgetWithText(TextButton, UserStorage.l10n.retry);
     expect(retryButton, findsOneWidget);
     expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
     expect(

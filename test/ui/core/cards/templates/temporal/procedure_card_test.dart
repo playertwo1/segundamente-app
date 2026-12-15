@@ -48,9 +48,7 @@ void main() {
     expect(badgeText.style?.color, AppColors.primary);
 
     final badgeContainer = tester.widget<Container>(
-      find
-          .ancestor(of: find.text('1'), matching: find.byType(Container))
-          .first,
+      find.ancestor(of: find.text('1'), matching: find.byType(Container)).first,
     );
     final decoration = badgeContainer.decoration! as BoxDecoration;
     expect(decoration.color, AppColors.background);
@@ -60,7 +58,8 @@ void main() {
       greaterThanOrEqualTo(4.5),
     );
 
-    final stepText = tester.widget<Text>(find.text('Confirmar prioridades de Q3'));
+    final stepText =
+        tester.widget<Text>(find.text('Confirmar prioridades de Q3'));
     expect(stepText.style?.color, AppColors.textPrimary);
     expect(
       _contrastRatio(stepText.style!.color!, AppColors.surface),

@@ -67,9 +67,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
         (maxWidth - (_gridHorizontalPadding * 2)).clamp(0.0, double.infinity);
     final cellWidth = innerWidth / 7;
     final widthBasedHeight = (cellWidth / 0.85).clamp(_minRowHeight, 64.0);
-    final scaledTextHeight =
-        textScaler.scale(52.0).clamp(_minRowHeight, 76.0);
-    return math.max(_minRowHeight, math.max(widthBasedHeight, scaledTextHeight));
+    final scaledTextHeight = textScaler.scale(52.0).clamp(_minRowHeight, 76.0);
+    return math.max(
+        _minRowHeight, math.max(widthBasedHeight, scaledTextHeight));
   }
 
   void _stepMonth(int delta) {
@@ -86,10 +86,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
       _programmaticTargetPage = targetPage;
       _pageController
           .animateToPage(
-            targetPage,
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeInOut,
-          )
+        targetPage,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeInOut,
+      )
           .whenComplete(() {
         if (_programmaticTargetPage == targetPage) {
           _programmaticTargetPage = null;
@@ -116,10 +116,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
         if ((targetPage - currentPage).abs() == 1) {
           _pageController
               .animateToPage(
-                targetPage,
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeInOut,
-              )
+            targetPage,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeInOut,
+          )
               .whenComplete(() {
             if (_programmaticTargetPage == targetPage) {
               _programmaticTargetPage = null;

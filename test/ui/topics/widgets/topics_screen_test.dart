@@ -176,8 +176,7 @@ void main() {
     expect(find.text(UserStorage.l10n.topicsLoadFailed), findsOneWidget);
     expect(find.textContaining('RAW_TOPICS_ERROR'), findsNothing);
 
-    final retryButton =
-        find.widgetWithText(TextButton, UserStorage.l10n.retry);
+    final retryButton = find.widgetWithText(TextButton, UserStorage.l10n.retry);
     expect(retryButton, findsOneWidget);
     expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
     expect(

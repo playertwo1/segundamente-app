@@ -153,8 +153,7 @@ void main() {
     expect(find.text(UserStorage.l10n.tagTreeLoadFailed), findsOneWidget);
     expect(find.textContaining('RAW_TAG_TREE_ERROR'), findsNothing);
 
-    final retryButton =
-        find.widgetWithText(TextButton, UserStorage.l10n.retry);
+    final retryButton = find.widgetWithText(TextButton, UserStorage.l10n.retry);
     expect(retryButton, findsOneWidget);
     expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
     expect(
@@ -220,8 +219,7 @@ class _FakeRouter implements MemexRouter {
     calls++;
     final results = _results;
     if (results != null) {
-      final index =
-          calls - 1 < results.length ? calls - 1 : results.length - 1;
+      final index = calls - 1 < results.length ? calls - 1 : results.length - 1;
       return results[index];
     }
     return Ok(cards);

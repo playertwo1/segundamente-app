@@ -538,7 +538,8 @@ class PkmFileScanner {
     };
   }
 
-  static String _buildCenteredSnippet(String content, int idx, int matchLength) {
+  static String _buildCenteredSnippet(
+      String content, int idx, int matchLength) {
     final start = (idx - 40).clamp(0, content.length);
     final end = (idx + matchLength + 60).clamp(0, content.length);
     return (start > 0 ? '...' : '') +
