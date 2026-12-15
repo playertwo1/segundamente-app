@@ -66,8 +66,7 @@ void main() {
     final router = _FakeRouter(revisions: const []);
     await pump(tester, router: router);
 
-    expect(
-        find.byKey(const ValueKey('report_revisions_empty')), findsOneWidget);
+    expect(find.byKey(const ValueKey('report_revisions_empty')), findsOneWidget);
     expect(find.text(UserStorage.l10n.reportRevisionsEmpty), findsOneWidget);
   });
 
@@ -106,8 +105,7 @@ void main() {
     expect(find.text('Status modificado'), findsOneWidget);
     expect(find.text('fechar o escopo', skipOffstage: false), findsWidgets);
     expect(find.text('fechar depois', skipOffstage: false), findsWidgets);
-    expect(
-        find.byKey(const ValueKey('revision_reason_item_1_0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('revision_reason_item_1_0')), findsOneWidget);
     expect(find.text('alinhamento com liderança'), findsOneWidget);
   });
 
@@ -134,7 +132,8 @@ void main() {
     );
     expect(find.textContaining('RAW_REVISIONS_ERROR'), findsNothing);
 
-    final retryButton = find.widgetWithText(TextButton, UserStorage.l10n.retry);
+    final retryButton =
+        find.widgetWithText(TextButton, UserStorage.l10n.retry);
     expect(retryButton, findsOneWidget);
     expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
     expect(

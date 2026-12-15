@@ -79,7 +79,8 @@ void main() {
     expect(find.text(UserStorage.l10n.emptyFolder), findsNothing);
     expect(find.textContaining('RAW_DIR_FAILURE_TOKEN'), findsNothing);
 
-    final retryButton = find.widgetWithText(TextButton, UserStorage.l10n.retry);
+    final retryButton =
+        find.widgetWithText(TextButton, UserStorage.l10n.retry);
     expect(retryButton, findsOneWidget);
     expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
     expect(

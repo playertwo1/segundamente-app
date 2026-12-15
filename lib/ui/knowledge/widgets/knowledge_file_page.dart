@@ -73,8 +73,7 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
         _fetchSourceCards(ids);
       }
     } catch (e, st) {
-      _logger.warning(
-          'Failed to load knowledge file ${widget.filePath}', e, st);
+      _logger.warning('Failed to load knowledge file ${widget.filePath}', e, st);
       if (mounted) {
         setState(() {
           _content = '';
@@ -277,73 +276,71 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Divider(height: 1, color: AppColors.divider),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 16,
-                          ),
-                          child: MarkdownBody(
-                            data: _preprocessMarkdown(_body),
-                            selectable: true,
-                            styleSheet: _markdownStyle,
-                            onTapLink: (text, href, title) {
-                              if (href != null && href.startsWith('fact:')) {
-                                _scrollToCardOrOpen(href.substring(5));
-                              }
-                            },
-                          ),
-                        ),
-                        if (_factIds.isNotEmpty) ...[
-                          const Divider(height: 1, color: AppColors.divider),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.link,
-                                  size: 16,
-                                  color: AppColors.textSecondary,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  l10n.sourceTraceWithCount(_uniqueFactIdCount),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    letterSpacing: 1,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (_isLoadingCards)
-                            const Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(20),
-                                child: CircularProgressIndicator(),
-                              ),
-                            )
-                          else
-                            ListView.separated(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 16),
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: _sourceCards.length,
-                              separatorBuilder: (c, i) =>
-                                  const SizedBox(height: 12),
-                              itemBuilder: (context, index) =>
-                                  _buildSourceCard(_sourceCards[index]),
-                            ),
-                          const SizedBox(height: 24),
-                        ],
-                      ],
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Divider(height: 1, color: AppColors.divider),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 16,
+                    ),
+                    child: MarkdownBody(
+                      data: _preprocessMarkdown(_body),
+                      selectable: true,
+                      styleSheet: _markdownStyle,
+                      onTapLink: (text, href, title) {
+                        if (href != null && href.startsWith('fact:')) {
+                          _scrollToCardOrOpen(href.substring(5));
+                        }
+                      },
                     ),
                   ),
-                ),
+                  if (_factIds.isNotEmpty) ...[
+                    const Divider(height: 1, color: AppColors.divider),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.link,
+                            size: 16,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            l10n.sourceTraceWithCount(_uniqueFactIdCount),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              letterSpacing: 1,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_isLoadingCards)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(20),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    else
+                      ListView.separated(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _sourceCards.length,
+                        separatorBuilder: (c, i) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) =>
+                            _buildSourceCard(_sourceCards[index]),
+                      ),
+                    const SizedBox(height: 24),
+                  ],
+                ],
+              ),
+            ),
+          ),
     );
   }
 
