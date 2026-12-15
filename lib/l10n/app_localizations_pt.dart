@@ -591,6 +591,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get calendarShortSat => 'Sáb';
 
   @override
+  String get calendarPreviousMonth => 'Mês anterior';
+
+  @override
+  String get calendarNextMonth => 'Próximo mês';
+
+  @override
   String noRecordsOnDate(Object date) {
     return 'Sem registros em $date';
   }
