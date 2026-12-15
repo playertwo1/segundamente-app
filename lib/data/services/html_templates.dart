@@ -419,15 +419,24 @@ String getDiscoveryHtmlFallback(Map<String, dynamic> discovery) {
 String getFallbackCardHtml(
   String content, {
   String? failedLabel,
+  String? failureMessage,
+  String? retryLabel,
   String? imageFallbackAlt,
 }) {
   final processedContent = _processForDisplay(
     content,
     imageFallbackAlt: imageFallbackAlt,
   );
+  final l10n = _tryL10n();
   final titleText = _escapeHtml(
-    failedLabel ?? _tryL10n()?.processingFailed ?? 'Processing failed',
+    failedLabel ?? l10n?.processingFailed ?? 'Processing failed',
   );
+  final messageText = _escapeHtml(
+    failureMessage ??
+        l10n?.unableToParseRecord ??
+        'Unable to parse your record.',
+  );
+  final retryText = _escapeHtml(retryLabel ?? l10n?.retry ?? 'Retry');
 
   return '''
 <div class="fallback-card">
@@ -443,6 +452,12 @@ String getFallbackCardHtml(
         <div class="fallback-header-text">
             <div class="fallback-title" role="alert">$titleText</div>
         </div>
+    </div>
+
+    <p class="fallback-message">$messageText</p>
+
+    <div class="fallback-actions">
+        <button type="button" class="retry-button" data-action="retry">$retryText</button>
     </div>
 
     <div class="separator-line"></div>
@@ -504,6 +519,45 @@ String getFallbackCardHtml(
         margin-bottom: 0;
     }
 
+    .fallback-message {
+        margin: 0 0 4px 0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--sm-text-secondary, ${AmoledCssTokens.textSecondaryHex});
+    }
+
+    .fallback-actions {
+        display: flex;
+        align-items: center;
+        margin-bottom: 4px;
+    }
+
+    .retry-button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        min-width: 48px;
+        padding: 12px 4px;
+        background: transparent;
+        border: none;
+        color: var(--sm-accent, ${AmoledCssTokens.accentHex});
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 20px;
+        cursor: pointer;
+        text-align: left;
+    }
+
+    .retry-button:focus-visible {
+        outline: 2px solid var(--sm-accent, ${AmoledCssTokens.accentHex});
+        outline-offset: 2px;
+    }
+
+    .retry-button:active {
+        opacity: 0.7;
+    }
+
     .separator-line {
         height: 1px;
         background: var(--sm-divider, ${AmoledCssTokens.dividerHex});
@@ -543,5 +597,19 @@ String getFallbackCardHtml(
         height: 40px;
         margin-top: 4px;
     }
-</style>''';
+</style>
+<script>
+    (function() {
+        document.querySelectorAll('.fallback-card .retry-button').forEach(function(btn) {
+            if (btn.dataset.bound === 'true') return;
+            btn.dataset.bound = 'true';
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (window.ActionChannel) {
+                    window.ActionChannel.postMessage('retry');
+                }
+            });
+        });
+    })();
+</script>''';
 }

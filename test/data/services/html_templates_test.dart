@@ -8,7 +8,7 @@ final _cjkPattern = RegExp(r'[\u4E00-\u9FFF]');
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('html_templates accessibility and localization', () {
+  group('html_templates accessibility, AMOLED tokens, and localization', () {
     test('works safely with optional overrides before l10n initialization', () {
       final processing = getProcessingCardHtml(
         'Note ![Sales chart](fs://img/1.png)',
@@ -28,9 +28,13 @@ void main() {
       final fallback = getFallbackCardHtml(
         '![](fs://img/2.png)',
         failedLabel: 'Custom "Failed"',
+        failureMessage: 'Could not <save> entry.',
+        retryLabel: 'Try & again',
         imageFallbackAlt: 'Fallback <Img>',
       );
       expect(fallback, contains('Custom &quot;Failed&quot;'));
+      expect(fallback, contains('Could not &lt;save&gt; entry.'));
+      expect(fallback, contains('Try &amp; again'));
       expect(fallback, contains('alt="Fallback &lt;Img&gt;"'));
     });
 
@@ -182,6 +186,21 @@ void main() {
             '<div class="fallback-title" role="alert">Falha no processamento</div>',
           ),
         );
+        expect(
+          html,
+          contains(
+            '<p class="fallback-message">Não foi possível analisar seu registro.</p>',
+          ),
+        );
+        expect(
+          html,
+          contains(
+            '<button type="button" class="retry-button" data-action="retry">Tentar novamente</button>',
+          ),
+        );
+        expect(html, contains('min-height: 48px;'));
+        expect(html, contains('min-width: 48px;'));
+        expect(html, contains("ActionChannel.postMessage('retry')"));
         expect(_cjkPattern.hasMatch(html), isFalse);
         expect(html, contains('aria-hidden="true" focusable="false"'));
         expect(html, contains('color-scheme: dark;'));
@@ -217,6 +236,13 @@ void main() {
 
         final fallback = getFallbackCardHtml('![](fs://img/1.png)');
         expect(fallback, contains('Processing failed'));
+        expect(fallback, contains('Unable to parse your record.'));
+        expect(
+          fallback,
+          contains(
+            '<button type="button" class="retry-button" data-action="retry">Retry</button>',
+          ),
+        );
         expect(fallback, contains('alt="Attached image"'));
       });
     });

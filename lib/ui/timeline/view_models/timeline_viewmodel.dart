@@ -9,6 +9,7 @@ import 'package:memex/domain/models/card_detail_model.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/card_attachment_service.dart';
+import 'package:memex/data/services/html_templates.dart';
 import 'package:memex/ui/card_attachments/card_attachment_data.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
@@ -33,6 +34,7 @@ typedef TimelineAttachmentsPageFetcher
     = Future<Map<String, List<CardAttachmentData>>> Function(
         List<String> factIds);
 typedef PendingAttachmentsFetcher = Future<List<CardAttachmentData>> Function();
+typedef TimelineCardRetrier = Future<Result<void>> Function(String cardId);
 
 /// Upserts a card into a timeline list by stable card id.
 ///
@@ -106,6 +108,7 @@ class TimelineViewModel extends ChangeNotifier {
     TimelineAttachmentFetcher? fetchAttachmentForCard,
     TimelineAttachmentsPageFetcher? fetchAttachmentsForCards,
     PendingAttachmentsFetcher? fetchPendingAttachments,
+    TimelineCardRetrier? retryCard,
     Duration auxiliaryQueryTimeout = defaultAuxiliaryQueryTimeout,
     bool autoLoad = true,
   }) : this._(
@@ -131,6 +134,7 @@ class TimelineViewModel extends ChangeNotifier {
               CardAttachmentService.instance.getAttachmentsForFacts,
           fetchPendingAttachments: fetchPendingAttachments ??
               CardAttachmentService.instance.getPendingAttachments,
+          retryCard: retryCard ?? router.retryCardProcessing,
           auxiliaryQueryTimeout: auxiliaryQueryTimeout,
           autoLoad: autoLoad,
         );
@@ -142,6 +146,7 @@ class TimelineViewModel extends ChangeNotifier {
     TimelineAttachmentFetcher? fetchAttachmentForCard,
     TimelineAttachmentsPageFetcher? fetchAttachmentsForCards,
     PendingAttachmentsFetcher? fetchPendingAttachments,
+    TimelineCardRetrier? retryCard,
     Duration auxiliaryQueryTimeout = defaultAuxiliaryQueryTimeout,
     bool autoLoad = false,
   }) {
@@ -169,6 +174,7 @@ class TimelineViewModel extends ChangeNotifier {
           },
       fetchPendingAttachments:
           fetchPendingAttachments ?? () async => const <CardAttachmentData>[],
+      retryCard: retryCard ?? (_) async => const Ok.v(),
       auxiliaryQueryTimeout: auxiliaryQueryTimeout,
       autoLoad: autoLoad,
     );
@@ -180,6 +186,7 @@ class TimelineViewModel extends ChangeNotifier {
     required TimelineAttachmentFetcher fetchAttachmentForCard,
     required TimelineAttachmentsPageFetcher fetchAttachmentsForCards,
     required PendingAttachmentsFetcher fetchPendingAttachments,
+    required TimelineCardRetrier retryCard,
     required Duration auxiliaryQueryTimeout,
     required bool autoLoad,
   })  : _fetchTimelineCards = fetchTimelineCards,
@@ -187,6 +194,7 @@ class TimelineViewModel extends ChangeNotifier {
         _fetchAttachmentForCard = fetchAttachmentForCard,
         _fetchAttachmentsForCards = fetchAttachmentsForCards,
         _fetchPendingAttachments = fetchPendingAttachments,
+        _retryCard = retryCard,
         _auxiliaryQueryTimeout = auxiliaryQueryTimeout {
     load = Command0<void>(_loadInitial);
     if (autoLoad) {
@@ -200,6 +208,7 @@ class TimelineViewModel extends ChangeNotifier {
   final TimelineAttachmentFetcher _fetchAttachmentForCard;
   final TimelineAttachmentsPageFetcher _fetchAttachmentsForCards;
   final PendingAttachmentsFetcher _fetchPendingAttachments;
+  final TimelineCardRetrier _retryCard;
   final Duration _auxiliaryQueryTimeout;
 
   static const int pageLimit = 20;
@@ -678,6 +687,48 @@ class TimelineViewModel extends ChangeNotifier {
       tags = <TagModel>[];
     }
     notifyListeners();
+  }
+
+  /// Optimistically switches a failed card back to `processing` and queues
+  /// reprocessing via the configured router pipeline.
+  Future<Result<void>> retryCard(String cardId) async {
+    final index = cards.indexWhere((c) => c.id == cardId);
+    final previous = index >= 0 ? cards[index] : null;
+    if (previous != null) {
+      final processingHtml = previous.uiConfigs.isEmpty
+          ? getProcessingCardHtml(
+              previous.rawText?.isNotEmpty == true
+                  ? previous.rawText!
+                  : (previous.title ?? ''),
+            )
+          : previous.html;
+      final optimistic = TimelineCardModel(
+        id: previous.id,
+        html: processingHtml,
+        timestamp: previous.timestamp,
+        tags: previous.tags,
+        status: 'processing',
+        title: previous.title,
+        uiConfigs: previous.uiConfigs,
+        assets: previous.assets,
+        rawText: previous.rawText,
+        address: previous.address,
+        failureReason: null,
+      );
+      updateCard(optimistic);
+    }
+
+    final result = await _retryCard(cardId);
+    result.when(
+      onOk: (_) {},
+      onError: (e, st) {
+        _logger.warning('Failed to retry card $cardId: $e', e, st);
+        if (previous != null) {
+          updateCard(previous);
+        }
+      },
+    );
+    return result;
   }
 
   void _beginVisibleLoad(int generation) {
