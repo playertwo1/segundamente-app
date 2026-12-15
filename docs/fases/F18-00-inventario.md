@@ -53,7 +53,8 @@ Branch `fix/anexos-e-restauracao`.
 - **Restauração:** `restore_journal.dart` grava o plano inteiro antes da primeira mudança e guarda os arquivos antigos até a confirmação. Falha ou morte do processo devolve diário, banco e preferências, na hora ou na próxima abertura. Não é o porte literal do #507, que exige `sqlite3` 3.x e sincroniza o disco a cada arquivo.
 - **Troca de conta** (branch `fix/troca-de-conta`): `MemexRouter.changeLocalUser` espera a tarefa em curso, fecha o banco e só então troca a conta. Se a tarefa passar de 30 s, a troca falha e a conta atual continua aberta. Não é o porte literal do #500: lá, uma tarefa que chama o roteador durante a saída trava até o limite de tempo, e o limite estourado deixa a conta sem inicializar (lido, não reproduzido).
 - **Revisão independente (Haiku, leitura; só anexos e restauração):** sem CRITICAL ou HIGH. Dois MEDIUM corrigidos (terceiro log com token; backup automático durante a restauração).
-- **Fora desta correção:** excluir a conta (`settings_page.dart`) apaga a pasta de dados inteira, com todas as contas, e não espera a tarefa em curso. Lido, não testado.
+- **Excluir conta** (`e0f82787`): apagava a pasta de dados inteira, com todas as contas, sem esperar a tarefa em curso. Agora apaga só o diário e o banco da conta ativa. Os backups ficam.
+- **Fechamento do banco** (`ce4b47eb`): o `close()` do drift voltava antes de o SQLite remover o WAL, e a restauração da 1.0.26 podia falhar (e ser desfeita). Reproduzido em `app_database_close_test.dart`; agora o fechamento espera.
 - **Limites que continuam:** uma tarefa em segundo plano iniciada durante a cópia de segurança, ou uma gravação feita pelo próprio app durante a restauração, ainda pode concorrer com a troca dos arquivos. Desfazer não recria pastas vazias. Já era assim antes.
 
 ## Conversa ao vivo com o Lumen (entrada da 02)
@@ -124,7 +125,7 @@ N/A nas cinco rodadas: a 00 não altera nenhuma superfície.
 
 ## S25 · conferência da 1.0.26 (2026-12-15)
 
-Só leitura no app oficial; a conta não foi trocada, porque o diário é real. O aparelho não tem ainda a correção da troca de conta.
+Só leitura no app oficial; a conta não foi trocada, porque o diário é real. A correção da troca de conta saiu depois, na 1.0.27.
 
 | Item | Resultado |
 |---|---|

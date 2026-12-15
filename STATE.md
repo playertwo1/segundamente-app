@@ -1,10 +1,10 @@
 # STATE — ponto de retomada
 
-**Atualizado:** 2026-12-15 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.26 (2026-12-15, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
+**Atualizado:** 2026-12-15 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.27 (2026-12-15, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
 
 Este arquivo guarda só o estado atual, a próxima ação e as evidências recentes. O estado de cada fase está no [ROADMAP](ROADMAP.md). Evidências antigas ficam em [docs/arquivadas/state/](docs/arquivadas/state/).
 
-**F18 · 15/12/2026.** [Planejamento aprovado](docs/roadmap/F18-assistente-android/README.md) (D-086–D-089). São 12 entregas e 36 fatias. F18-00 `IN_PROGRESS`: [inventário](docs/fases/F18-00-inventario.md) feito e três falhas de proteção corrigidas (anexos, restauração e troca de conta). Falta completar a sessão no S25 (F14, F15 e medições). As demais seguem em BACKLOG. O protótipo HTML usa dados fictícios. Implementação, chat real entre S25 e Lumen, missões e validação física da Órbita seguem NOT_RUN. As prioridades ativas permanecem.
+**F18 · 15/12/2026.** [Planejamento aprovado](docs/roadmap/F18-assistente-android/README.md) (D-086–D-089). São 12 entregas e 36 fatias. F18-00 `IN_PROGRESS`: [inventário](docs/fases/F18-00-inventario.md) feito e falhas de proteção corrigidas (anexos, restauração, troca e exclusão de conta). Falta completar a sessão no S25 (F14, F15 e medições). As demais seguem em BACKLOG. O protótipo HTML usa dados fictícios. Implementação, chat real entre S25 e Lumen, missões e validação física da Órbita seguem NOT_RUN. As prioridades ativas permanecem.
 
 ## Fases em andamento
 
@@ -45,8 +45,9 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 ### F18-00: troca de conta (2026-12-15)
 
 - **Antes (reproduzido com dados sintéticos):** ao trocar de conta com uma tarefa em curso, ela gravava no banco da conta nova e rodava de novo na volta.
-- **Depois:** a troca espera a tarefa e fecha o banco antes; se passar de 30 s, falha e mantém a conta atual. Branch `fix/troca-de-conta`, ainda fora de release.
+- **Depois:** a troca espera a tarefa e fecha o banco antes; se passar de 30 s, falha e mantém a conta atual. Publicado na 1.0.27.
 - `flutter analyze --no-pub`: 162 issues, 0 erros. Suíte completa: 2.615 aprovados (3 novos), 2 ignorados e as mesmas 6 falhas de ambiente.
+- **Excluir conta:** apagava a pasta inteira, com outras contas; agora só a conta ativa. **Restauração:** agora espera o banco fechar de verdade. Suíte da [1.0.27](docs/releases/v1.0.27.md): 2.623 aprovados e 5 falhas de ambiente conhecidas.
 - S25 com a 1.0.26: fotos PASS; F14 NOT_RUN (nenhuma tarefa aberta); bolha BLOCKED (balões desligados no Android). Detalhes no [inventário](docs/fases/F18-00-inventario.md).
 
 ### F18-00: servidor de anexos e restauração (2026-12-15)
