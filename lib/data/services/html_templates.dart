@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:memex/l10n/app_localizations_ext.dart';
+import 'package:memex/ui/core/themes/amoled_css_tokens.dart';
 import 'package:memex/utils/user_storage.dart';
 
 // HTML转义工具函数
@@ -96,13 +97,7 @@ String getProcessingCardHtml(
                     <div class="sparkle-icon">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                             <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"
-                                fill="url(#grad1)" />
-                            <defs>
-                                <linearGradient id="grad1" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-                                    <stop stop-color="#8B5CF6" />
-                                    <stop offset="1" stop-color="#3B82F6" />
-                                </linearGradient>
-                            </defs>
+                                fill="${AmoledCssTokens.accentHex}" />
                         </svg>
                     </div>
                     <div class="pulse-ring" aria-hidden="true"></div>
@@ -121,26 +116,24 @@ String getProcessingCardHtml(
         </div>
 
         <style>
+            ${AmoledCssTokens.rootStyleBlock}
+
             .processing-card {
-                background: #FFFFFF;
-                backdrop-filter: blur(10px);
-                border-radius: 20px;
+                background: var(--sm-bg, ${AmoledCssTokens.bgHex});
+                color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
+                border-radius: 12px;
                 padding: 16px;
-                box-shadow:
-                    0 4px 6px -1px rgba(0, 0, 0, 0.05),
-                    0 10px 15px -3px rgba(0, 0, 0, 0.05),
-                    0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-                border: 1px solid rgba(229, 231, 235, 0.5);
+                border: 1px solid var(--sm-divider, ${AmoledCssTokens.dividerHex});
                 position: relative;
                 overflow: hidden;
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                font-family: ${AmoledCssTokens.fontFamily};
             }
 
             .processing-content {
                 display: flex;
                 align-items: center;
-                gap: 16px;
-                margin-bottom: 20px;
+                gap: 12px;
+                margin-bottom: 12px;
             }
 
             .processing-icon-area {
@@ -150,13 +143,17 @@ String getProcessingCardHtml(
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                background: linear-gradient(135deg, #F3F4F6 0%, #FFFFFF 100%);
+                background: var(--sm-icon-bg, ${AmoledCssTokens.iconBgHex});
+                border: 1px solid var(--sm-divider, ${AmoledCssTokens.dividerHex});
                 border-radius: 14px;
-                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+                flex-shrink: 0;
             }
 
             .sparkle-icon {
                 z-index: 2;
+                display: flex;
+                align-items: center;
+                justify-content: center;
                 animation: spin-slow 5s linear 1;
             }
 
@@ -167,19 +164,20 @@ String getProcessingCardHtml(
                 right: 0;
                 bottom: 0;
                 border-radius: 14px;
-                border: 2px solid #8B5CF6;
+                border: 2px solid var(--sm-accent, ${AmoledCssTokens.accentHex});
                 opacity: 0;
                 animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) 2;
             }
 
             .processing-text-area {
                 flex: 1;
+                min-width: 0;
             }
 
             .processing-title {
-                font-size: 14px;
-                font-weight: 400;
-                color: #4B5563;
+                font-size: 15px;
+                font-weight: 500;
+                color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
                 margin-bottom: 0;
             }
 
@@ -187,18 +185,23 @@ String getProcessingCardHtml(
                 display: none;
                 align-items: center;
                 justify-content: center;
-                min-height: 28px;
-                min-width: 28px;
-                padding: 4px 10px;
-                font-size: 12px;
+                min-height: 48px;
+                min-width: 48px;
+                padding: 0 16px;
+                font-size: 14px;
                 font-weight: 500;
                 line-height: 1.2;
-                color: #374151;
-                background: #F3F4F6;
-                border: 1px solid #D1D5DB;
+                color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
+                background: var(--sm-surface, ${AmoledCssTokens.surfaceHex});
+                border: 1px solid var(--sm-divider, ${AmoledCssTokens.dividerHex});
                 border-radius: 9999px;
                 cursor: pointer;
                 flex-shrink: 0;
+            }
+
+            .motion-toggle:focus-visible {
+                outline: 2px solid var(--sm-accent, ${AmoledCssTokens.accentHex});
+                outline-offset: 2px;
             }
 
             .processing-card[data-interactive="true"] .motion-toggle,
@@ -214,11 +217,11 @@ String getProcessingCardHtml(
 
             .shimmer-line {
                 height: 2px;
-                background: #F3F4F6;
+                background: var(--sm-divider, ${AmoledCssTokens.dividerHex});
                 border-radius: 1px;
                 overflow: hidden;
                 position: relative;
-                margin-bottom: 20px;
+                margin-bottom: 12px;
             }
 
             .shimmer-line::after {
@@ -228,20 +231,20 @@ String getProcessingCardHtml(
                 left: 0;
                 height: 100%;
                 width: 50%;
-                background: linear-gradient(90deg, transparent, #8B5CF6, transparent);
+                background: var(--sm-accent, ${AmoledCssTokens.accentHex});
                 animation: shimmer 1.5s 3 forwards;
             }
 
-            .original-input {
-                background: #F9FAFB;
-                border-radius: 12px;
-                padding: 12px 16px;
-                border: 1px solid #F3F4F6;
+            .processing-card .original-input {
+                background: var(--sm-surface, ${AmoledCssTokens.surfaceHex});
+                border-radius: 10px;
+                padding: 12px 14px;
+                border: 1px solid var(--sm-divider, ${AmoledCssTokens.dividerHex});
             }
 
-            .input-content {
+            .processing-card .input-content {
                 font-size: 14px;
-                color: #4B5563;
+                color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
                 line-height: 1.5;
             }
 
@@ -295,8 +298,8 @@ String getProcessingCardHtml(
                 .shimmer-line::after {
                     width: 100%;
                     transform: none;
-                    background: #8B5CF6;
-                    opacity: 0.35;
+                    background: var(--sm-accent, ${AmoledCssTokens.accentHex});
+                    opacity: 0.45;
                 }
 
                 .motion-toggle {
@@ -333,15 +336,39 @@ String getChartHtmlFallback(Map<String, dynamic> chart) {
   final insight = _escapeHtml(chart['insight'] as String? ?? '');
   final data = chart['data'] as Map<String, dynamic>? ?? {};
 
-  final dataJson = const JsonEncoder().convert(data);
+  final dataJson = _escapeHtml(const JsonEncoder().convert(data));
   final templateIdEscaped = _escapeHtml(templateId);
 
   return '''
 <div class="insight-chart">
   <h3>$title</h3>
   <p class="insight-text">$insight</p>
-  <div class="chart-data" data-template="$templateIdEscaped" data-chart='$dataJson'></div>
-</div>''';
+  <div class="chart-data" data-template="$templateIdEscaped" data-chart="$dataJson"></div>
+</div>
+<style>
+  ${AmoledCssTokens.rootStyleBlock}
+  .insight-chart {
+    padding: 16px;
+    background: var(--sm-bg, ${AmoledCssTokens.bgHex});
+    color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
+    border: 1px solid var(--sm-divider, ${AmoledCssTokens.dividerHex});
+    border-radius: 12px;
+    font-family: ${AmoledCssTokens.fontFamily};
+  }
+  .insight-chart h3 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
+    line-height: 1.4;
+  }
+  .insight-chart .insight-text {
+    margin: 0;
+    font-size: 14px;
+    color: var(--sm-text-secondary, ${AmoledCssTokens.textSecondaryHex});
+    line-height: 1.5;
+  }
+</style>''';
 }
 
 /// Generate discovery HTML fallback
@@ -354,23 +381,35 @@ String getDiscoveryHtmlFallback(Map<String, dynamic> discovery) {
   return '''
 <div class="alert-card">
   <div class="card-header">
-    <div class="icon-box theme-blue-bg">
+    <div class="icon-box theme-amber-bg">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
     </div>
     <span class="header-title">$title</span>
-    <div class="status-dot theme-blue-dot" aria-hidden="true"></div>
+    <div class="status-dot theme-amber-dot" aria-hidden="true"></div>
   </div>
   <p class="alert-text">$alertText</p>
 </div>
 <style>
-  .alert-card { padding: 24px; background: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-  .card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-  .icon-box { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-  .theme-blue-bg { background: #DBEAFE; color: #2563EB; }
-  .header-title { font-size: 14px; font-weight: bold; color: #1E293B; }
-  .status-dot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; }
-  .theme-blue-dot { background: #60A5FA; }
-  .alert-text { font-size: 14px; color: #475569; line-height: 1.6; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  ${AmoledCssTokens.rootStyleBlock}
+  .alert-card {
+    padding: 16px;
+    background: var(--sm-bg, ${AmoledCssTokens.bgHex});
+    color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
+    border: 1px solid var(--sm-divider, ${AmoledCssTokens.dividerHex});
+    border-radius: 12px;
+    font-family: ${AmoledCssTokens.fontFamily};
+  }
+  .card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .icon-box { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .theme-amber-bg {
+    background: var(--sm-icon-bg, ${AmoledCssTokens.iconBgHex});
+    color: var(--sm-accent, ${AmoledCssTokens.accentHex});
+    border: 1px solid var(--sm-divider, ${AmoledCssTokens.dividerHex});
+  }
+  .header-title { font-size: 15px; font-weight: 600; color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex}); }
+  .status-dot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .theme-amber-dot { background: var(--sm-accent, ${AmoledCssTokens.accentHex}); }
+  .alert-text { font-size: 14px; color: var(--sm-text-secondary, ${AmoledCssTokens.textSecondaryHex}); line-height: 1.6; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 </style>''';
 }
 
@@ -397,7 +436,7 @@ String getFallbackCardHtml(
             <div class="warning-icon">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                     <path d="M12 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10zm-1-7v2h2v-2h-2zm0-8v6h2V7h-2z"
-                        fill="#B45309" />
+                        fill="${AmoledCssTokens.warningHex}" />
                 </svg>
             </div>
         </div>
@@ -414,26 +453,24 @@ String getFallbackCardHtml(
 </div>
 
 <style>
+    ${AmoledCssTokens.rootStyleBlock}
+
     .fallback-card {
-        background: #FFFFFF;
-        backdrop-filter: blur(10px);
-        border-radius: 20px;
+        background: var(--sm-bg, ${AmoledCssTokens.bgHex});
+        color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
+        border-radius: 12px;
         padding: 16px;
-        box-shadow:
-            0 4px 6px -1px rgba(0, 0, 0, 0.05),
-            0 10px 15px -3px rgba(0, 0, 0, 0.05),
-            0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-        border: 1px solid rgba(252, 211, 77, 0.3);
+        border: 1px solid var(--sm-warning-border, ${AmoledCssTokens.warningBorderHex});
         position: relative;
         overflow: hidden;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-family: ${AmoledCssTokens.fontFamily};
     }
 
     .fallback-header {
         display: flex;
         align-items: center;
-        gap: 16px;
-        margin-bottom: 20px;
+        gap: 12px;
+        margin-bottom: 12px;
     }
 
     .fallback-icon-area {
@@ -443,9 +480,10 @@ String getFallbackCardHtml(
         display: flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);
+        background: var(--sm-warning-surface, ${AmoledCssTokens.warningSurfaceHex});
+        border: 1px solid var(--sm-warning-border, ${AmoledCssTokens.warningBorderHex});
         border-radius: 14px;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        flex-shrink: 0;
     }
 
     .warning-icon {
@@ -456,31 +494,32 @@ String getFallbackCardHtml(
 
     .fallback-header-text {
         flex: 1;
+        min-width: 0;
     }
 
     .fallback-title {
-        font-size: 14px;
+        font-size: 15px;
         font-weight: 500;
-        color: #92400E;
+        color: var(--sm-warning, ${AmoledCssTokens.warningHex});
         margin-bottom: 0;
     }
 
     .separator-line {
         height: 1px;
-        background: #FEF3C7;
-        margin-bottom: 20px;
+        background: var(--sm-divider, ${AmoledCssTokens.dividerHex});
+        margin-bottom: 12px;
     }
 
-    .original-input {
-        background: #FFFBEB;
-        border-radius: 12px;
-        padding: 12px 16px;
-        border: 1px solid #FEF3C7;
+    .fallback-card .original-input {
+        background: var(--sm-warning-surface, ${AmoledCssTokens.warningSurfaceHex});
+        border-radius: 10px;
+        padding: 12px 14px;
+        border: 1px solid var(--sm-warning-border, ${AmoledCssTokens.warningBorderHex});
     }
 
-    .input-content {
+    .fallback-card .input-content {
         font-size: 14px;
-        color: #92400E;
+        color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
         line-height: 1.5;
     }
 

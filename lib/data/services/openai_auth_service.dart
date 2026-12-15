@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:async';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:logging/logging.dart';
@@ -18,6 +19,50 @@ class OpenAiAuthService {
   static const String issuer = 'https://auth.openai.com';
   static const int oauthPort = 1455;
   static const String redirectUri = 'http://localhost:$oauthPort/auth/callback';
+
+  @visibleForTesting
+  static String handleOAuthCallback({
+    required Uri uri,
+    required String expectedState,
+    required Completer<Map<String, String>?> completer,
+  }) {
+    if (uri.path == '/cancel') {
+      if (!completer.isCompleted) completer.complete(null); // Cancelled
+      return oauthCallbackPage(status: OAuthCallbackStatus.cancelled);
+    }
+
+    if (uri.queryParameters['state'] != expectedState) {
+      if (!completer.isCompleted) {
+        completer.completeError('Invalid state received from callback');
+      }
+      return oauthCallbackPage(status: OAuthCallbackStatus.invalidState);
+    }
+
+    if (uri.queryParameters.containsKey('error')) {
+      final errorDetail = uri.queryParameters['error_description'] ??
+          uri.queryParameters['error'];
+      if (!completer.isCompleted) {
+        completer.completeError(errorDetail ?? 'Unknown error');
+      }
+      return oauthCallbackPage(
+        status: OAuthCallbackStatus.error,
+        detail: errorDetail,
+      );
+    }
+
+    final code = uri.queryParameters['code'];
+    if (code != null && code.isNotEmpty) {
+      if (!completer.isCompleted) {
+        completer.complete({'code': code});
+      }
+      return oauthCallbackPage(status: OAuthCallbackStatus.success);
+    }
+
+    if (!completer.isCompleted) {
+      completer.completeError('No code found in callback');
+    }
+    return oauthCallbackPage(status: OAuthCallbackStatus.missingCode);
+  }
 
   /// Generates a random string of a given length
   static String _generateRandomString(int length) {
@@ -68,34 +113,13 @@ class OpenAiAuthService {
       // 3. Setup Local Server Listener for Callback
       final completer = Completer<Map<String, String>?>();
       await LocalServerService.start();
-      LocalServerService.setAuthCallback((Uri uri) {
-        if (uri.path == '/cancel') {
-          completer.complete(null); // Cancelled
-          return 'Flow cancelled. You can close this window.';
-        }
-
-        if (uri.queryParameters['state'] != state) {
-          completer.completeError('Invalid state received from callback');
-          return 'Invalid state. Please try again.';
-        }
-
-        if (uri.queryParameters.containsKey('error')) {
-          completer
-              .completeError(uri.queryParameters['error'] ?? 'Unknown error');
-          return 'Authorization failed: ${uri.queryParameters['error']}';
-        }
-
-        final code = uri.queryParameters['code'];
-        if (code != null) {
-          if (!completer.isCompleted) {
-            completer.complete({'code': code});
-          }
-          return oauthSuccessPage();
-        }
-
-        completer.completeError('No code found in callback');
-        return oauthMissingCodePage();
-      });
+      LocalServerService.setAuthCallback(
+        (Uri uri) => handleOAuthCallback(
+          uri: uri,
+          expectedState: state,
+          completer: completer,
+        ),
+      );
 
       // 4. Launch In-App Browser (prevents the app from going to the background and being killed by the OS)
       if (!await launchUrl(authUrl, mode: LaunchMode.inAppBrowserView)) {

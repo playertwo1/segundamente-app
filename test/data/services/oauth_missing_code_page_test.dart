@@ -12,7 +12,33 @@ void main() {
     await UserStorage.initL10n();
   });
 
-  test('OAuth missing-code page uses unknownError', () {
-    expect(oauthMissingCodePage(), UserStorage.l10n.unknownError);
+  test('OAuth missing-code page renders localized AMOLED HTML document in English',
+      () async {
+    await UserStorage.setLocale(const Locale('en'));
+
+    final html = oauthMissingCodePage();
+
+    expect(html, startsWith('<!DOCTYPE html>'));
+    expect(html, contains('<html lang="en">'));
+    expect(html, contains('data-status="missingCode"'));
+    expect(html, contains('role="alert"'));
+    expect(html, contains('Authorization code missing'));
+    expect(html, contains('color-scheme: dark;'));
+    expect(html, contains('--sm-bg: #000000;'));
+    expect(html, contains('min-height: 48px;'));
+    expect(html, contains('<a class="btn" href="memex://">Return to Segunda Mente</a>'));
+    expect(html.toUpperCase(), isNot(contains('#FFFFFF')));
+    expect(html.toLowerCase(), isNot(contains('box-shadow')));
+  });
+
+  test('OAuth missing-code page renders localized AMOLED HTML document in Portuguese',
+      () async {
+    await UserStorage.setLocale(const Locale('pt'));
+
+    final html = oauthMissingCodePage();
+
+    expect(html, contains('<html lang="pt">'));
+    expect(html, contains('Código de autorização ausente'));
+    expect(html, contains('<a class="btn" href="memex://">Voltar à Segunda Mente</a>'));
   });
 }

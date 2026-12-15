@@ -40,7 +40,7 @@ void main() {
         await UserStorage.initL10n();
       });
 
-      test('getProcessingCardHtml meets contrast, motion, ARIA, and l10n rules',
+      test('getProcessingCardHtml meets AMOLED, contrast, motion, ARIA, and l10n rules',
           () {
         final html = getProcessingCardHtml(
           'Nota ![Grafico de vendas](fs://img/1.png) ![](fs://img/2.png)',
@@ -50,10 +50,26 @@ void main() {
         expect(html, contains('Processando...'));
         expect(_cjkPattern.hasMatch(html), isFalse);
 
-        // Accessible contrast on opaque white card background
-        expect(html, contains('background: #FFFFFF;'));
-        expect(html, contains('color: #4B5563;'));
-        expect(html, isNot(contains('#9CA3AF')));
+        // AMOLED palette and dark color-scheme tokens (zero light/blue/purple/shadow/gradient)
+        expect(html, contains('color-scheme: dark;'));
+        expect(html, contains('--sm-bg: #000000;'));
+        expect(html, contains('--sm-text-primary: #F3EEE6;'));
+        expect(html, contains('--sm-divider: #33312E;'));
+        expect(html, contains('--sm-accent: #E99A3D;'));
+        expect(html, contains('background: var(--sm-bg, #000000);'));
+        expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
+        expect(html.toUpperCase(), isNot(contains('#FFFFFF')));
+        expect(html.toUpperCase(), isNot(contains('#F9FAFB')));
+        expect(html.toUpperCase(), isNot(contains('#F3F4F6')));
+        expect(html.toUpperCase(), isNot(contains('#8B5CF6')));
+        expect(html.toUpperCase(), isNot(contains('#3B82F6')));
+        expect(html.toLowerCase(), isNot(contains('box-shadow')));
+        expect(html.toLowerCase(), isNot(contains('linear-gradient')));
+        expect(html.toLowerCase(), isNot(contains('<lineargradient')));
+
+        // 48dp minimum touch target for interactive motion toggle
+        expect(html, contains('min-height: 48px;'));
+        expect(html, contains('min-width: 48px;'));
 
         // Finite animations bounded to <= 5s and guarded by prefers-reduced-motion
         expect(html, isNot(contains('infinite')));
@@ -109,7 +125,7 @@ void main() {
         );
       });
 
-      test('getDiscoveryHtmlFallback hides decorative SVG and status dot', () {
+      test('getDiscoveryHtmlFallback uses AMOLED amber tokens and hides decorative icons', () {
         final html = getDiscoveryHtmlFallback({
           'title': 'Insight <novo>',
           'alert_text': 'Texto de alerta & detalhe',
@@ -118,14 +134,43 @@ void main() {
         expect(html, contains('aria-hidden="true" focusable="false"'));
         expect(
           html,
-          contains('<div class="status-dot theme-blue-dot" aria-hidden="true"></div>'),
+          contains('<div class="status-dot theme-amber-dot" aria-hidden="true"></div>'),
         );
         expect(html, contains('Insight &lt;novo&gt;'));
         expect(html, contains('Texto de alerta &amp; detalhe'));
-        expect(html, contains('background: #FFFFFF;'));
+        expect(html, contains('color-scheme: dark;'));
+        expect(html, contains('background: var(--sm-bg, #000000);'));
+        expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
+        expect(html, contains('var(--sm-accent, #E99A3D)'));
+        expect(html.toUpperCase(), isNot(contains('#FFFFFF')));
+        expect(html.toUpperCase(), isNot(contains('#DBEAFE')));
+        expect(html.toUpperCase(), isNot(contains('#2563EB')));
+        expect(html.toUpperCase(), isNot(contains('#60A5FA')));
+        expect(html.toLowerCase(), isNot(contains('box-shadow')));
+        expect(html.toLowerCase(), isNot(contains('linear-gradient')));
       });
 
-      test('getFallbackCardHtml renders localized alert and hides warning SVG',
+      test('getChartHtmlFallback renders AMOLED styles and escapes chart attributes', () {
+        final html = getChartHtmlFallback({
+          'template_id': 'trend_<v1>',
+          'title': 'Tendência & <Resumo>',
+          'insight': 'Crescimento "constante"',
+          'data': {'label': '<script>alert(1)</script>'},
+        });
+
+        expect(html, contains('color-scheme: dark;'));
+        expect(html, contains('background: var(--sm-bg, #000000);'));
+        expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
+        expect(html, contains('Tendência &amp; &lt;Resumo&gt;'));
+        expect(html, contains('Crescimento &quot;constante&quot;'));
+        expect(html, contains('data-template="trend_&lt;v1&gt;"'));
+        expect(html, isNot(contains('<script>')));
+        expect(html.toUpperCase(), isNot(contains('#FFFFFF')));
+        expect(html.toLowerCase(), isNot(contains('box-shadow')));
+        expect(html.toLowerCase(), isNot(contains('linear-gradient')));
+      });
+
+      test('getFallbackCardHtml renders localized alert with AMOLED warning tokens',
           () {
         final html = getFallbackCardHtml(
           'Falha com ![Recibo](fs://img/r.png) e ![](fs://img/empty.png)',
@@ -139,7 +184,15 @@ void main() {
         );
         expect(_cjkPattern.hasMatch(html), isFalse);
         expect(html, contains('aria-hidden="true" focusable="false"'));
-        expect(html, contains('background: #FFFFFF;'));
+        expect(html, contains('color-scheme: dark;'));
+        expect(html, contains('background: var(--sm-bg, #000000);'));
+        expect(html, contains('background: var(--sm-warning-surface, #231A0C);'));
+        expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
+        expect(html.toUpperCase(), isNot(contains('#FFFFFF')));
+        expect(html.toUpperCase(), isNot(contains('#FFFBEB')));
+        expect(html.toUpperCase(), isNot(contains('#FEF3C7')));
+        expect(html.toLowerCase(), isNot(contains('box-shadow')));
+        expect(html.toLowerCase(), isNot(contains('linear-gradient')));
         expect(html, contains('<img src="fs://img/r.png" alt="Recibo">'));
         expect(
           html,
