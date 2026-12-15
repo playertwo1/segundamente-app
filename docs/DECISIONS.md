@@ -560,3 +560,19 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 ### Recomendação do agente (não é decisão)
 
 (c) com FCM, só para acordar o app, mantendo (a) como base. É a única opção com custo de bateria próximo de zero que cumpre os ≤ 10 s com o app fechado. A (b) cumpre o tempo, mas com notificação fixa e o maior gasto de bateria. Se o dono não quiser Google no caminho, a alternativa é (c) com ntfy pelo UnifiedPush.
+
+## D-086 — F18, assistente pessoal Android (2026-12-15)
+
+**ACCEPTED.** O dono aprovou a opção A e a publicação do [plano completo](roadmap/F18-assistente-android/README.md). Preservar a ordem de trabalho. Planejar primeiro 00–06 e condicionar 07–11 ao aceite do piloto no S25 Ultra e Windows. O celular mantém diário, memória, tarefas e captura sem o PC. Nenhuma dependência de placa, Bento ou MQTT na F18. A F17 anterior permanece separada. Esta aprovação não libera implementação, implantação de Worker nem release.
+
+## D-087 — Órbita e acessos Android (2026-12-15)
+
+**ACCEPTED.** Adotar a [Órbita](roadmap/F18-assistente-android/orbita.md) como direção visual no app, com arco no cabeçalho, área segura, Inter, AMOLED e âmbar. Preservar D-065, D-073, D-078 e D-079. Usar a bolha oficial para conversa fora do app. A sobreposição permanece apenas no protótipo de desenvolvimento. Produção depende de nova decisão após medição no S25. O desenho e a interação finais ainda exigem aceite no aparelho.
+
+## D-088 — Conversa e missões com o Lumen (2026-12-15)
+
+**ACCEPTED.** Estender F12 por [contrato bilateral](roadmap/F18-assistente-android/relay.md). Provar primeiro chat ao vivo com o PC autorizado. Separar histórico sem execução, conversa interrompível e missão persistente solicitada explicitamente. O recibo da caixa não representa execução. Negociar capacidades, garantir compatibilidade com tarefas v1, deduplicar e testar revogação e downgrade antes de habilitar emissão. Não reabrir a ponte de CLI cancelada. O formato técnico ainda precisa de revisão nas duas pontas.
+
+## D-089 — Dados, autonomia e entrega da F18 (2026-12-15)
+
+**ACCEPTED.** Contexto do app e conteúdo compartilhado explicitamente, com prévia e destino visível. Manter D-051 e D-054, sem espelhamento integral da timeline, fotos ou áudios. Permissões para consultar, aprender, iniciar contato e sincronizar são independentes. Sem controle global de outros apps. Manter operações sensíveis no PC com confirmação. Ampliar dados sincronizados ou aprovar operações sensíveis no celular exige nova decisão. Usar consulta manual e periódica e sessão ao vivo em primeiro plano. Push adicional fica para avaliação posterior. Aplicar a [matriz de validação](roadmap/F18-assistente-android/validacao.md) e as cinco rodadas de qualidade por etapa.

@@ -1,8 +1,10 @@
 # STATE — ponto de retomada
 
-**Atualizado:** 2026-12-07 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.25 (2026-12-07, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
+**Atualizado:** 2026-12-15 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.25 (2026-12-07, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
 
 Este arquivo guarda só o estado atual, a próxima ação e as evidências recentes. O estado de cada fase está no [ROADMAP](ROADMAP.md). Evidências antigas ficam em [docs/arquivadas/state/](docs/arquivadas/state/).
+
+**F18 · 15/12/2026.** [Planejamento aprovado](docs/roadmap/F18-assistente-android/README.md) em BACKLOG (D-086–D-089). São 12 entregas e 36 fatias. Quando a frente entrar na ordem de trabalho, começar pelo [inventário F18-00](docs/roadmap/F18-assistente-android/00.md). O protótipo HTML usa dados fictícios. Implementação, chat real entre S25 e Lumen, missões e validação física da Órbita seguem NOT_RUN. As prioridades ativas permanecem.
 
 ## Fases em andamento
 
