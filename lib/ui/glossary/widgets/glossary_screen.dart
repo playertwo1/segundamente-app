@@ -3,6 +3,7 @@ import 'package:memex/domain/models/glossary.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/glossary/view_models/glossary_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -61,54 +62,66 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
           ),
           body: vm.isLoading && vm.terms.isEmpty
               ? const Center(child: AgentLogoLoading())
-              : ListView(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              key: const ValueKey('glossary_field'),
-                              controller: _controller,
-                              onSubmitted: (_) => _add(),
-                              decoration: InputDecoration(
-                                labelText: l10n.glossaryAddLabel,
+              : RefreshIndicator(
+                  onRefresh: vm.load,
+                  child: vm.loadFailed && vm.terms.isEmpty
+                      ? EditorialStateView(
+                          message: l10n.glossaryLoadFailed,
+                          actionLabel: l10n.retry,
+                          onAction: vm.load,
+                          scrollable: true,
+                        )
+                      : ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.only(bottom: 24),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      key: const ValueKey('glossary_field'),
+                                      controller: _controller,
+                                      onSubmitted: (_) => _add(),
+                                      decoration: InputDecoration(
+                                        labelText: l10n.glossaryAddLabel,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    key: const ValueKey('glossary_add'),
+                                    onPressed: _add,
+                                    child: Text(l10n.glossaryAdd),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                          TextButton(
-                            key: const ValueKey('glossary_add'),
-                            onPressed: _add,
-                            child: Text(l10n.glossaryAdd),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                      child: Text(
-                        l10n.glossaryCount(vm.terms.length, glossaryMaxTerms),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                              child: Text(
+                                l10n.glossaryCount(
+                                    vm.terms.length, glossaryMaxTerms),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                            if (vm.terms.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Text(
+                                  l10n.glossaryEmpty,
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            for (final term in vm.terms) _row(vm, term),
+                            _preview(vm),
+                          ],
                         ),
-                      ),
-                    ),
-                    if (vm.terms.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Text(
-                          vm.errorMessage ?? l10n.glossaryEmpty,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    for (final term in vm.terms) _row(vm, term),
-                    _preview(vm),
-                  ],
                 ),
         );
       },

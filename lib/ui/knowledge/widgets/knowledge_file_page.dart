@@ -11,6 +11,7 @@ import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 
 final _logger = getLogger('KnowledgeFilePage');
@@ -33,6 +34,7 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
   List<String> _factIds = [];
   List<TimelineCardModel> _sourceCards = [];
   bool _isLoading = true;
+  bool _loadFailed = false;
   bool _isLoadingCards = false;
   bool _isDownloading = false;
 
@@ -43,7 +45,12 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
   }
 
   Future<void> _loadFile() async {
-    setState(() => _isLoading = true);
+    if (mounted && _content.isEmpty) {
+      setState(() {
+        _isLoading = true;
+        _loadFailed = false;
+      });
+    }
     try {
       // 1. Read file content
       final response = await _memexRouter.readPkmFile(widget.filePath);
@@ -56,6 +63,7 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
         setState(() {
           _content = content;
           _factIds = ids;
+          _loadFailed = false;
           _isLoading = false;
         });
       }
@@ -64,10 +72,16 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
       if (ids.isNotEmpty) {
         _fetchSourceCards(ids);
       }
-    } catch (e) {
+    } catch (e, st) {
+      _logger.warning('Failed to load knowledge file ${widget.filePath}', e, st);
       if (mounted) {
-        setState(() => _isLoading = false);
-        // ToastHelper.showError(context, e);
+        setState(() {
+          _content = '';
+          _factIds = [];
+          _sourceCards = [];
+          _loadFailed = true;
+          _isLoading = false;
+        });
       }
     }
   }
@@ -210,11 +224,14 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
   @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
+    final hideLoadedChrome = _isLoading || _loadFailed;
     return EditorialScaffold(
-      title:
-          _isLoading ? path.basenameWithoutExtension(widget.filePath) : _title,
-      subtitle: _isLoading ? null : l10n.knowledgeReaderMeta(_readingMinutes),
-      bottom: _isLoading
+      title: hideLoadedChrome
+          ? path.basenameWithoutExtension(widget.filePath)
+          : _title,
+      subtitle:
+          hideLoadedChrome ? null : l10n.knowledgeReaderMeta(_readingMinutes),
+      bottom: hideLoadedChrome
           ? null
           : TextButton.icon(
               key: const ValueKey('knowledge_file_download_button'),
@@ -238,10 +255,27 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
                 ),
               ),
             ),
-      body: _isLoading
+      body: _isLoading && _content.isEmpty
           ? const Center(child: AgentLogoLoading())
-          : SingleChildScrollView(
-              child: Column(
+          : _loadFailed
+              ? Column(
+                  children: [
+                    const Divider(height: 1, color: AppColors.divider),
+                    Expanded(
+                      child: EditorialStateView(
+                        message: l10n.knowledgeFileLoadFailed,
+                        actionLabel: l10n.retry,
+                        onAction: _loadFile,
+                        onRefresh: _loadFile,
+                      ),
+                    ),
+                  ],
+                )
+              : RefreshIndicator(
+                  onRefresh: _loadFile,
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Divider(height: 1, color: AppColors.divider),
@@ -306,6 +340,7 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
                 ],
               ),
             ),
+          ),
     );
   }
 
