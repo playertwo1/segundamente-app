@@ -1,6 +1,6 @@
 # STATE — ponto de retomada
 
-**Atualizado:** 2026-12-15 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.25 (2026-12-07, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
+**Atualizado:** 2026-12-15 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.26 (2026-12-15, GitHub Release) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
 
 Este arquivo guarda só o estado atual, a próxima ação e as evidências recentes. O estado de cada fase está no [ROADMAP](ROADMAP.md). Evidências antigas ficam em [docs/arquivadas/state/](docs/arquivadas/state/).
 
@@ -47,7 +47,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - **Antes (reproduzido com dados sintéticos):** `..%2f` na URL de anexo lia o diário, inclusive de outra conta; uma falha no fim da restauração deixava o diário trocado e apagava notas posteriores ao backup.
 - **Depois:** só a conta ativa e só `Facts/assets`; restauração interrompida devolve diário, banco e preferências, inclusive na próxima abertura. Branch `fix/anexos-e-restauracao`.
 - `flutter analyze --no-pub`: 162 issues, 0 erros, igual à base. Suíte completa: 2.612 aprovados (19 novos), 2 ignorados e as mesmas 6 falhas de ambiente da base. Rodada em duas partes (277 e 134 arquivos), porque a primeira atingiu o limite de tempo.
-- APK release 1.0.26+162 (não publicado) instalado no S25 sobre a 1.0.23, com dados preservados: abre sem crash nem ANR.
+- APK release 1.0.26+162 ([notas](docs/releases/v1.0.26.md), publicado em `11d123a0`) instalado no S25 sobre a 1.0.23, com dados preservados: abre sem crash nem ANR.
 - `NOT_RUN`: anexos na tela, F14, F15, repouso e restauração interrompida no aparelho. Detalhes e limites no [inventário](docs/fases/F18-00-inventario.md).
 
 ### Release 1.0.25: mensagem diária das personas e revisão de memória (2026-12-07)

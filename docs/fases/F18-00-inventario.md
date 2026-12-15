@@ -99,7 +99,7 @@ A sobreposição própria existe só em `globalDev`. Os avisos de hora em hora n
 
 ## S25 (2026-12-15, Android 17, One UI 9)
 
-- APK release assinado `segundamente_global_1.0.26_162.apk`, da `main` em `36006fe2` com `--build-name 1.0.26 --build-number 162`. Não publicado; o `pubspec.yaml` continua em 1.0.25+161. SHA-256 `c6b938127aa7661d809d7459709f01c5836bd06d131368d3e37e25bf4a8d2e97`, 129.754.755 bytes, mesmo certificado do app instalado.
+- APK release assinado `segundamente_global_1.0.26_162.apk`, da `main` em `36006fe2` com `--build-name 1.0.26 --build-number 162`. Publicado no mesmo dia como v1.0.26 (`11d123a0`, que só muda versão e notas). SHA-256 `c6b938127aa7661d809d7459709f01c5836bd06d131368d3e37e25bf4a8d2e97`, 129.754.755 bytes, mesmo certificado do app instalado.
 - `adb install -r` sobre a 1.0.23: `Success`, com a data da primeira instalação preservada. PASS.
 - Três aberturas: 0 crash, 0 ANR e nenhum token no `logcat`. Primeira janela em 470 ms e 777 ms (só duas amostras registradas; não mede o conteúdo pronto). Memória após abrir: 389 MB PSS. Não é uma linha de base: faltam as dez repetições da matriz.
 - NOT_RUN: anexos conferidos na tela, F14, F15, consumo em repouso e restauração interrompida. Esta última não será feita no app oficial, que guarda o diário real; o dono não quer o app dev.
