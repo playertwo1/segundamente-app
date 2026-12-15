@@ -249,7 +249,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
 
   String _buildFallbackChainSubtitle() {
     final validConfigs = _configs.where((c) => c.isValid).toList();
-    if (validConfigs.isEmpty) return 'Nenhum provedor configurado';
+    if (validConfigs.isEmpty) return UserStorage.l10n.modelFallbackNoProviders;
     if (_fallbackOrder.isNotEmpty) {
       validConfigs.sort((a, b) {
         final iA = _fallbackOrder.indexOf(a.key);
@@ -296,9 +296,9 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Prioridade de Fallback',
-                        style: TextStyle(
+                      Text(
+                        UserStorage.l10n.modelFallbackPrioritySheetTitle,
+                        style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
@@ -311,9 +311,9 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Arraste para definir a ordem em que os modelos serão tentados em caso de falha.',
-                    style: TextStyle(
+                  Text(
+                    UserStorage.l10n.modelFallbackPrioritySheetSubtitle,
+                    style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
                     ),
@@ -431,10 +431,10 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
               SwitchListTile(
                 key: const ValueKey('model-fallback-toggle'),
                 secondary: const Icon(Icons.alt_route_rounded),
-                title: const Text('Fallback automático'),
-                subtitle: const Text(
-                  'Se o provedor atual falhar (rate limit, offline, erro), tenta os outros automaticamente.',
-                  style: TextStyle(fontSize: 12),
+                title: Text(UserStorage.l10n.modelFallbackToggleTitle),
+                subtitle: Text(
+                  UserStorage.l10n.modelFallbackToggleSubtitle,
+                  style: const TextStyle(fontSize: 12),
                 ),
                 value: _isFallbackEnabled,
                 onChanged: (val) async {
@@ -446,7 +446,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                 ListTile(
                   key: const ValueKey('model-fallback-order-action'),
                   leading: const Icon(Icons.low_priority_rounded),
-                  title: const Text('Ordem de prioridade do fallback'),
+                  title: Text(UserStorage.l10n.modelFallbackPriorityOrderTitle),
                   subtitle: Text(
                     _buildFallbackChainSubtitle(),
                     style: const TextStyle(fontSize: 12),
