@@ -113,6 +113,7 @@ import 'package:memex/data/services/llm_call_record_service.dart';
 import 'package:memex/data/services/agent_activity_service.dart';
 import 'package:memex/data/services/avatar_media_service.dart';
 import 'package:memex/data/services/hydrated_card_cache.dart';
+import 'package:memex/data/services/local_account_data.dart';
 import 'package:memex/agent/state_util.dart';
 import 'package:memex/agent/skills/knowledge_insight/native_widgets.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -563,12 +564,42 @@ class MemexRouter {
   Future<void> changeLocalUser(
     String? nextUserId, {
     Duration taskTimeout = const Duration(seconds: 30),
-  }) {
+  }) =>
+      _changeAccount(taskTimeout, () async {
+        if (nextUserId == null) {
+          await UserStorage.clearUser();
+        } else {
+          await UserStorage.saveUser(nextUserId);
+        }
+      });
+
+  /// Deletes [userId]'s local data, then resets the app settings. Other local
+  /// accounts and other files in the storage folder are kept. Fails like
+  /// [changeLocalUser], with nothing deleted, while a task is still running.
+  Future<void> deleteLocalAccount(
+    String userId, {
+    Duration taskTimeout = const Duration(seconds: 30),
+  }) async {
+    await _ensureInitialized();
+    await _changeAccount(taskTimeout, () async {
+      if (await UserStorage.getUserId() != userId) {
+        throw StateError('Active account changed before deletion');
+      }
+      await deleteLocalAccountFiles(fileSystemService, userId);
+      await _todoRepository.clearDeviceSurfaces();
+      await UserStorage.clearAllData(userId: userId);
+    });
+  }
+
+  Future<void> _changeAccount(
+    Duration taskTimeout,
+    Future<void> Function() apply,
+  ) {
     final previous = _accountChange ?? Future<void>.value();
     late final Future<void> change;
     change = previous
         .catchError((Object _) {})
-        .then((_) => _changeLocalUser(nextUserId, taskTimeout))
+        .then((_) => _closeWorkspaceAndApply(taskTimeout, apply))
         .whenComplete(() {
       if (identical(change, _accountChange)) _accountChange = null;
     });
@@ -576,9 +607,9 @@ class MemexRouter {
     return change;
   }
 
-  Future<void> _changeLocalUser(
-    String? nextUserId,
+  Future<void> _closeWorkspaceAndApply(
     Duration taskTimeout,
+    Future<void> Function() apply,
   ) async {
     _logger.info('Closing the current account workspace');
     try {
@@ -596,11 +627,7 @@ class MemexRouter {
           .stopMonitoring(reason: 'account change');
       TableChangeNotifier.instance.dispose();
       await AppDatabase.closeCurrent();
-      if (nextUserId == null) {
-        await UserStorage.clearUser();
-      } else {
-        await UserStorage.saveUser(nextUserId);
-      }
+      await apply();
     } finally {
       HydratedCardCache.instance.clearAll();
       SearchService.instance.reset();

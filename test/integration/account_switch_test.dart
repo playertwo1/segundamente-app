@@ -8,8 +8,10 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/local_asset_server.dart';
 import 'package:memex/data/services/local_task_executor.dart';
+import 'package:memex/data/services/todo_service.dart';
 import 'package:memex/db/app_database.dart';
 import 'package:memex/domain/models/card_model.dart';
+import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/ui/settings/view_models/debug_settings_viewmodel.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -168,6 +170,83 @@ void main() {
     expect(await UserStorage.getUserId(), 'bia');
     expect(await visibleText(), isEmpty);
     expect(await hasAnaRow(), isFalse);
+  });
+
+  group('deleting an account', () {
+    test('keeps other accounts and other files of a shared folder', () async {
+      final shared = await Directory('${root.path}/escolhida').create();
+      final ownFile = File('${shared.path}/ferias.txt');
+      await ownFile.writeAsString('arquivo do dono');
+      await UserStorage.setWorkspaceStorageToCustom('ana', shared.path);
+      await UserStorage.setWorkspaceStorageToCustom('bia', shared.path);
+      await router().changeLocalUser('bia');
+      await router().ensureInitialized();
+      await FileSystemService.instance
+          .safeWriteCardFile('bia', _cardId, _card.copyWith(fact: 'Da bia'));
+      await router().changeLocalUser('ana');
+      await router().ensureInitialized();
+      await FileSystemService.instance.safeWriteCardFile('ana', _cardId, _card);
+      final task = await startBlockedTask();
+
+      final widgetSync = TodoService.widgetSnapshotSynchronizer;
+      final alarmSync = TodoService.alarmSynchronizer;
+      addTearDown(() {
+        TodoService.widgetSnapshotSynchronizer = widgetSync;
+        TodoService.alarmSynchronizer = alarmSync;
+      });
+      final cleared = <String>[];
+      TodoService.widgetSnapshotSynchronizer = (items) async {
+        if (items.isEmpty) cleared.add('widget');
+      };
+      TodoService.alarmSynchronizer = (items) async {
+        if (items.isEmpty) cleared.add('alarms');
+        return TodoAlarmStatus.unsupported;
+      };
+      final deleting = router().deleteLocalAccount('ana');
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(await UserStorage.getUserId(), 'ana');
+      task.release.complete();
+      await deleting;
+      expect(cleared, ['alarms', 'widget']);
+
+      expect(await UserStorage.getUserId(), isNull);
+      expect(
+          await Directory('${shared.path}/workspace/_ana').exists(), isFalse);
+      expect(
+        await File('${root.path}/memex_local_ana.sqlite').exists(),
+        isFalse,
+      );
+      expect(await ownFile.readAsString(), 'arquivo do dono');
+
+      await UserStorage.saveUser('bia');
+      expect(await visibleText(), ['Da bia']);
+    });
+
+    test('deletes nothing while a task is still running', () async {
+      await FileSystemService.instance.safeWriteCardFile('ana', _cardId, _card);
+      final task = await startBlockedTask();
+
+      await expectLater(
+        router().deleteLocalAccount(
+          'ana',
+          taskTimeout: const Duration(milliseconds: 100),
+        ),
+        throwsStateError,
+      );
+
+      expect(await UserStorage.getUserId(), 'ana');
+      expect(await visibleText(), ['Passeio da ana']);
+      task.release.complete();
+    });
+
+    test('refuses an account that is not the active one', () async {
+      await FileSystemService.instance.safeWriteCardFile('ana', _cardId, _card);
+
+      await expectLater(router().deleteLocalAccount('bia'), throwsStateError);
+
+      expect(await UserStorage.getUserId(), 'ana');
+      expect(await visibleText(), ['Passeio da ana']);
+    });
   });
 
   test('two account changes in a row run in order', () async {

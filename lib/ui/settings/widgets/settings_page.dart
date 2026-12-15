@@ -23,10 +23,6 @@ import 'package:memex/ui/todo/widgets/active_assistant_settings_page.dart';
 import 'package:memex/ui/todo/widgets/todo_shortcut_settings_page.dart';
 import 'package:memex/ui/settings/widgets/early_update_settings_card.dart';
 import 'package:memex/ui/settings/view_models/data_import_viewmodel.dart';
-import 'package:memex/db/app_database.dart';
-import 'package:memex/data/services/file_system_service.dart';
-import 'package:memex/data/services/local_task_executor.dart';
-import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/semantic_search_model_service.dart';
 import 'package:memex/data/services/whisper_service.dart';
 import 'package:memex/utils/toast_helper.dart';
@@ -1315,7 +1311,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _showDeleteAccountDialog() async {
     final l10n = UserStorage.l10n;
     final userId = await UserStorage.getUserId() ?? '';
-    if (!mounted) return;
+    if (!mounted || userId.trim().isEmpty) return;
     final controller = TextEditingController();
 
     final confirmed = await showDialog<bool>(
@@ -1381,30 +1377,9 @@ class _SettingsPageState extends State<SettingsPage> {
 
     // Perform deletion
     try {
-      // 1. Stop background services that use the database
-      await LocalTaskExecutor.instance.stop();
-      await EventBusService.instance.disconnect();
+      await MemexRouter().deleteLocalAccount(userId);
 
-      // 2. Close and delete database
-      if (AppDatabase.isInitialized) {
-        await AppDatabase.instance.close();
-      }
-
-      // 3. Delete workspace files
-      try {
-        final dataRoot = FileSystemService.instance.dataRoot;
-        final dir = Directory(dataRoot);
-        if (await dir.exists()) {
-          await dir.delete(recursive: true);
-        }
-      } catch (_) {
-        // workspace may not exist
-      }
-
-      // 4. Clear all SharedPreferences
-      await UserStorage.clearAllData();
-
-      // 5. Navigate back to home and let RootShell re-check user state
+      // Navigate back to home and let RootShell re-check user state
       if (mounted) {
         // Pop settings page first so we're back at the main screen
         Navigator.of(context).popUntil((route) => route.isFirst);
