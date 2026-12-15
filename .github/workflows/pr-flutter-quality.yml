@@ -83,6 +83,13 @@ jobs:
       - name: Show Flutter version
         run: flutter --version
 
+      - name: Install base Flutter dependencies
+        working-directory: ../memex-base
+        run: flutter pub get
+
+      - name: Install PR Flutter dependencies
+        run: flutter pub get
+
       - name: Check Dart formatting for changed files
         shell: bash
         run: |
@@ -104,13 +111,6 @@ jobs:
           fi
 
           dart format --output=none --set-exit-if-changed "${dart_files[@]}"
-
-      - name: Install base Flutter dependencies
-        working-directory: ../memex-base
-        run: flutter pub get
-
-      - name: Install PR Flutter dependencies
-        run: flutter pub get
 
       - name: Analyze base and PR code
         id: flutter_analyze
