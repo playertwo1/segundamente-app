@@ -3,6 +3,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/memory/view_models/memory_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -52,16 +53,17 @@ class _MemoryScreenState extends State<MemoryScreen> {
   }
 
   Widget _buildBody(MemoryViewModel vm) {
-    if (vm.isLoading) {
+    final l10n = UserStorage.l10n;
+    if (vm.isLoading && vm.memoryData == null) {
       return const Center(child: AgentLogoLoading());
     }
 
-    if (vm.error != null) {
-      return Center(
-        child: Text(
-          UserStorage.l10n.errorLoadingMemory(vm.error!),
-          style: const TextStyle(color: AppColors.danger),
-        ),
+    if (vm.loadFailed) {
+      return EditorialStateView(
+        message: l10n.memoryLoadFailed,
+        actionLabel: l10n.retry,
+        onAction: vm.loadMemory,
+        onRefresh: vm.loadMemory,
       );
     }
 
@@ -83,15 +85,15 @@ class _MemoryScreenState extends State<MemoryScreen> {
             dividerColor: AppColors.divider,
             labelStyle: const TextStyle(fontWeight: FontWeight.w600),
             tabs: [
-              Tab(text: UserStorage.l10n.longTermProfile),
-              Tab(text: UserStorage.l10n.recentBuffer),
+              Tab(text: l10n.longTermProfile),
+              Tab(text: l10n.recentBuffer),
             ],
           ),
           Expanded(
             child: TabBarView(
               children: [
-                _buildArchivedView(archived),
-                _buildRecentView(buffer),
+                _buildArchivedView(vm, archived),
+                _buildRecentView(vm, buffer),
               ],
             ),
           ),
@@ -100,70 +102,77 @@ class _MemoryScreenState extends State<MemoryScreen> {
     );
   }
 
-  Widget _buildArchivedView(String content) {
+  Widget _buildArchivedView(MemoryViewModel vm, String content) {
     if (content.isEmpty) {
-      return Center(
-        child: Text(
-          UserStorage.l10n.memoryNoLongTermYet,
-          style: const TextStyle(color: AppColors.textSecondary),
-        ),
+      return EditorialStateView(
+        message: UserStorage.l10n.memoryNoLongTermYet,
+        onRefresh: vm.loadMemory,
       );
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      child: MarkdownBody(
-        data: content,
-        styleSheet: MarkdownStyleSheet(
-          h1: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary),
-          h2: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary),
-          h3: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textSecondary),
-          p: const TextStyle(
-              fontSize: 15, color: AppColors.textSecondary, height: 1.5),
-          listBullet: const TextStyle(color: AppColors.primary),
+    return RefreshIndicator(
+      onRefresh: vm.loadMemory,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: MarkdownBody(
+          data: content,
+          styleSheet: MarkdownStyleSheet(
+            h1: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary),
+            h2: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary),
+            h3: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textSecondary),
+            p: const TextStyle(
+                fontSize: 15, color: AppColors.textSecondary, height: 1.5),
+            listBullet: const TextStyle(color: AppColors.primary),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildRecentView(List<Map<String, dynamic>> buffer) {
+  Widget _buildRecentView(
+    MemoryViewModel vm,
+    List<Map<String, dynamic>> buffer,
+  ) {
     if (buffer.isEmpty) {
-      return Center(
-        child: Text(
-          UserStorage.l10n.memoryNoRecentBuffer,
-          style: const TextStyle(color: AppColors.textSecondary),
-        ),
+      return EditorialStateView(
+        message: UserStorage.l10n.memoryNoRecentBuffer,
+        onRefresh: vm.loadMemory,
       );
     }
 
     final reversedBuffer = buffer.reversed.toList();
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      itemCount: reversedBuffer.length,
-      itemBuilder: (context, index) {
-        final item = reversedBuffer[index];
-        return EditorialRow(
-          title: item['subject'] ?? UserStorage.l10n.memoryGeneralSubject,
-          subtitle: item['content'] ?? '',
-          trailing: Text(
-            _formatDate(item['created_at']),
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textTertiary,
+    return RefreshIndicator(
+      onRefresh: vm.loadMemory,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        itemCount: reversedBuffer.length,
+        itemBuilder: (context, index) {
+          final item = reversedBuffer[index];
+          return EditorialRow(
+            title: item['subject'] ?? UserStorage.l10n.memoryGeneralSubject,
+            subtitle: item['content'] ?? '',
+            trailing: Text(
+              _formatDate(item['created_at']),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textTertiary,
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 

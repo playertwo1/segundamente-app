@@ -5,6 +5,7 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/report_memory.dart';
 import 'package:memex/domain/models/session_report.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/revisions/view_models/report_revisions_viewmodel.dart';
 import 'package:memex/ui/revisions/widgets/report_revisions_screen.dart';
 import 'package:memex/utils/result.dart';
@@ -116,6 +117,54 @@ void main() {
     expect(find.text('Status modificado'), findsOneWidget);
     expect(find.text('Texto modificado'), findsNothing);
   });
+
+  testWidgets('load failure hides raw exception and recovers on retry tap',
+      (tester) async {
+    final router = _FakeRouter(
+      revisions: const [rev1],
+      failLoadsRemaining: 1,
+    );
+    await pump(tester, router: router);
+
+    expect(
+      find.text(UserStorage.l10n.reportRevisionsLoadFailed),
+      findsOneWidget,
+    );
+    expect(find.textContaining('RAW_REVISIONS_ERROR'), findsNothing);
+
+    final retryButton =
+        find.widgetWithText(TextButton, UserStorage.l10n.retry);
+    expect(retryButton, findsOneWidget);
+    expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
+    expect(
+      tester.widget<Text>(find.text(UserStorage.l10n.retry)).style?.color,
+      AppColors.primary,
+    );
+
+    await tester.tap(retryButton);
+    await tester.pumpAndSettle();
+
+    expect(router.loadCalls, 2);
+    expect(find.text('Texto modificado'), findsOneWidget);
+  });
+
+  testWidgets('load failure recovers on pull-to-refresh', (tester) async {
+    final router = _FakeRouter(
+      revisions: const [rev2],
+      failLoadsRemaining: 1,
+    );
+    await pump(tester, router: router);
+
+    await tester.fling(
+      find.text(UserStorage.l10n.reportRevisionsLoadFailed),
+      const Offset(0, 300),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(router.loadCalls, 2);
+    expect(find.text('Status modificado'), findsOneWidget);
+  });
 }
 
 class _FakeRouter implements MemexRouter {
@@ -125,16 +174,24 @@ class _FakeRouter implements MemexRouter {
   _FakeRouter({
     this.revisions = const [],
     this.report,
+    this.failLoadsRemaining = 0,
   });
 
   final List<ReportRevision> revisions;
   final SessionReport? report;
+  int failLoadsRemaining;
+  int loadCalls = 0;
 
   @override
   Future<Result<List<ReportRevision>>> loadSessionRevisions({
     required String sessionId,
     String? itemId,
   }) async {
+    loadCalls++;
+    if (failLoadsRemaining > 0) {
+      failLoadsRemaining--;
+      return Error(Exception('RAW_REVISIONS_ERROR'));
+    }
     if (itemId == null) return Ok(revisions);
     return Ok(revisions.where((r) => r.itemId == itemId).toList());
   }

@@ -4,6 +4,7 @@ import 'package:memex/domain/models/saved_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/saved_views/view_models/saved_views_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -93,12 +94,26 @@ class _SavedViewsScreenState extends State<SavedViewsScreen> {
           ),
           body: vm.isLoading && vm.views.isEmpty
               ? const Center(child: AgentLogoLoading())
-              : vm.views.isEmpty
-                  ? _message(vm.errorMessage ?? l10n.savedViewsEmpty)
-                  : ListView(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      children: [for (final v in vm.views) _row(v)],
-                    ),
+              : RefreshIndicator(
+                  onRefresh: vm.load,
+                  child: vm.loadFailed && vm.views.isEmpty
+                      ? EditorialStateView(
+                          message: l10n.savedViewsLoadFailed,
+                          actionLabel: l10n.retry,
+                          onAction: vm.load,
+                          scrollable: true,
+                        )
+                      : vm.views.isEmpty
+                          ? EditorialStateView(
+                              message: l10n.savedViewsEmpty,
+                              scrollable: true,
+                            )
+                          : ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.only(bottom: 24),
+                              children: [for (final v in vm.views) _row(v)],
+                            ),
+                ),
         );
       },
     );
@@ -190,17 +205,6 @@ String _tagLabel(String tag) {
 const _rowBorder = BoxDecoration(
   border: Border(bottom: BorderSide(color: AppColors.divider, width: 0.5)),
 );
-
-Widget _message(String text) => Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.textSecondary),
-        ),
-      ),
-    );
 
 Future<String?> _askName(BuildContext context, String initial) {
   final l10n = UserStorage.l10n;

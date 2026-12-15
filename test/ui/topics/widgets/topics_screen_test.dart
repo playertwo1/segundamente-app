@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/topic.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/topics/view_models/topics_viewmodel.dart';
 import 'package:memex/ui/topics/widgets/topics_screen.dart';
 import 'package:memex/utils/result.dart';
@@ -152,18 +153,94 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(router.topics, isEmpty);
   });
+
+  testWidgets('load failure hides raw exception and recovers on retry tap',
+      (tester) async {
+    final router = _FakeRouter(
+      addTopic(const [], id: 't1', name: 'Casa'),
+      failLoadsRemaining: 1,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          ...AppLocalizations.localizationsDelegates,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: TopicsScreen(viewModel: TopicsViewModel(router: router)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(UserStorage.l10n.topicsLoadFailed), findsOneWidget);
+    expect(find.textContaining('RAW_TOPICS_ERROR'), findsNothing);
+
+    final retryButton =
+        find.widgetWithText(TextButton, UserStorage.l10n.retry);
+    expect(retryButton, findsOneWidget);
+    expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
+    expect(
+      tester.widget<Text>(find.text(UserStorage.l10n.retry)).style?.color,
+      AppColors.primary,
+    );
+
+    await tester.tap(retryButton);
+    await tester.pumpAndSettle();
+
+    expect(router.loadCalls, 2);
+    expect(find.text('Casa'), findsOneWidget);
+  });
+
+  testWidgets('load failure recovers on pull-to-refresh', (tester) async {
+    final router = _FakeRouter(
+      addTopic(const [], id: 't1', name: 'Projeto'),
+      failLoadsRemaining: 1,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          ...AppLocalizations.localizationsDelegates,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: TopicsScreen(viewModel: TopicsViewModel(router: router)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.fling(
+      find.text(UserStorage.l10n.topicsLoadFailed),
+      const Offset(0, 300),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(router.loadCalls, 2);
+    expect(find.text('Projeto'), findsOneWidget);
+  });
 }
 
 class _FakeRouter implements MemexRouter {
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
 
-  _FakeRouter(this.topics);
+  _FakeRouter(this.topics, {this.failLoadsRemaining = 0});
 
   List<Topic> topics;
+  int failLoadsRemaining;
+  int loadCalls = 0;
 
   @override
-  Future<Result<List<Topic>>> loadTopics() async => Ok(topics);
+  Future<Result<List<Topic>>> loadTopics() async {
+    loadCalls++;
+    if (failLoadsRemaining > 0) {
+      failLoadsRemaining--;
+      return Error(Exception('RAW_TOPICS_ERROR'));
+    }
+    return Ok(topics);
+  }
 
   @override
   Future<Result<List<Topic>>> updateTopics(
