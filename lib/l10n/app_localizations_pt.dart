@@ -2393,6 +2393,21 @@ class AppLocalizationsPt extends AppLocalizations {
       'Excluir permanentemente todos os dados locais e redefinir o app.';
 
   @override
+  String get deleteAccountBusySubtitle =>
+      'Aguardando tarefas em segundo plano terminarem...';
+
+  @override
+  String get deleteAccountFailed => 'Não foi possível excluir a conta agora.';
+
+  @override
+  String get activeTasksTimeoutError =>
+      'Há tarefas em segundo plano em andamento; tente novamente quando terminarem.';
+
+  @override
+  String get clearTokenUnexpectedError =>
+      'Não foi possível limpar o usuário local agora.';
+
+  @override
   String get deleteAccountConfirmTitle => 'Excluir conta?';
 
   @override

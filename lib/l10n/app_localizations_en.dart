@@ -2371,6 +2371,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Permanently delete all local data and reset the app.';
 
   @override
+  String get deleteAccountBusySubtitle =>
+      'Waiting for background tasks to finish...';
+
+  @override
+  String get deleteAccountFailed => 'Could not delete the account right now.';
+
+  @override
+  String get activeTasksTimeoutError =>
+      'Background tasks are still running; try again after they finish.';
+
+  @override
+  String get clearTokenUnexpectedError =>
+      'Could not clear the local user right now.';
+
+  @override
   String get deleteAccountConfirmTitle => 'Delete Account?';
 
   @override

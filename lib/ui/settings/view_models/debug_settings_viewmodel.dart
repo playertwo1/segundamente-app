@@ -166,6 +166,7 @@ class DebugSettingsViewModel extends ChangeNotifier {
 
   final DebugSettingsDataController _dataController;
 
+  bool _isClearingToken = false;
   bool _isClearingData = false;
   bool _isClearingFailedAgentContexts = false;
   bool _isCloningTestUser = false;
@@ -173,6 +174,7 @@ class DebugSettingsViewModel extends ChangeNotifier {
   bool _isReprocessingComments = false;
   bool _isRebuildingSearchIndex = false;
 
+  bool get isClearingToken => _isClearingToken;
   bool get isClearingData => _isClearingData;
   bool get isClearingFailedAgentContexts => _isClearingFailedAgentContexts;
   bool get isCloningTestUser => _isCloningTestUser;
@@ -180,8 +182,14 @@ class DebugSettingsViewModel extends ChangeNotifier {
   bool get isReprocessingComments => _isReprocessingComments;
   bool get isRebuildingSearchIndex => _isRebuildingSearchIndex;
 
-  Future<void> clearToken() async {
-    await _dataController.changeLocalUser(null);
+  Future<bool> clearToken() async {
+    if (_isClearingToken) return false;
+
+    await _runWithLoading(
+      setLoading: (value) => _isClearingToken = value,
+      action: () => _dataController.changeLocalUser(null),
+    );
+    return true;
   }
 
   Future<bool> clearData() async {

@@ -11,6 +11,20 @@ import 'package:memex/db/app_database.dart';
 import 'package:memex/domain/models/task_exceptions.dart';
 import 'package:memex/utils/logger.dart';
 
+/// Thrown when [LocalTaskExecutor.stopAndWaitForActiveTasks] times out while
+/// background tasks are still executing.
+class ActiveTasksTimeoutException implements Exception {
+  const ActiveTasksTimeoutException([
+    this.message =
+        'Background tasks are still running. Try again after they finish.',
+  ]);
+
+  final String message;
+
+  @override
+  String toString() => 'ActiveTasksTimeoutException: $message';
+}
+
 /// Context for task execution
 class TaskContext {
   final String taskId;
@@ -798,9 +812,7 @@ class LocalTaskExecutor {
           _scheduleNextPoll();
         }
       }
-      throw StateError(
-        'Background tasks are still running. Try again after they finish.',
-      );
+      throw const ActiveTasksTimeoutException();
     }
   }
 
