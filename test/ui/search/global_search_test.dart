@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/search/pkm_file_scanner.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/search/view_models/global_search_viewmodel.dart';
 import 'package:memex/ui/search/widgets/global_search_screen.dart';
 import 'package:memex/utils/result.dart';
@@ -270,5 +271,49 @@ void main() {
     firstCompleter.complete(const Ok([]));
     secondCompleter.complete(const Ok([]));
     await Future.wait([firstSearch, submitFuture]);
+  });
+
+  testWidgets(
+      'destaca termos acentuados em âmbar para NFC, NFD e ligaduras sem RangeError',
+      (tester) async {
+    router.cards = [
+      _card('c-nfc', 'Consulta médica com Maria'),
+      _card('c-nfd', 'Pre\u0301via da localizac\u0327a\u0303o'),
+      _card('c-lig', 'Cœur aberto'),
+    ];
+    await pump(tester);
+
+    String? highlightedTextForCard(String cardId) {
+      final rowFinder = find.byKey(ValueKey('search-card-$cardId'));
+      final textWidget = tester.widget<Text>(
+        find.descendant(of: rowFinder, matching: find.byType(Text)).first,
+      );
+      final span = textWidget.textSpan;
+      if (span is! TextSpan || span.children == null) return null;
+      for (final child in span.children!) {
+        if (child is TextSpan && child.style?.color == AppColors.primary) {
+          return child.text;
+        }
+      }
+      return null;
+    }
+
+    // 1. Unaccented query with surrounding spaces highlights accented NFC word
+    await tester.enterText(find.byType(TextField), '  medica  ');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(highlightedTextForCard('c-nfc'), 'médica');
+
+    // 2. Prefix query on NFD text expands highlight end across trailing combining accent
+    await tester.enterText(find.byType(TextField), 'pre');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(highlightedTextForCard('c-nfd'), 'Pre\u0301');
+
+    // 3. Folded ligature query highlights original ligature character safely
+    await tester.enterText(find.byType(TextField), 'coeur');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(highlightedTextForCard('c-lig'), 'Cœur');
   });
 }
