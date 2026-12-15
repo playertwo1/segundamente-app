@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:memex/utils/text_folding.dart';
 import 'package:path/path.dart' as p;
 
 /// Supported text extensions scanned for PKM content search.
@@ -306,14 +307,14 @@ class PkmFileScanner {
       );
     }
 
-    final lowerQuery = trimmedQuery.toLowerCase();
-    final snippetQueryLength = rawQuery.length;
-    final lowerQueryWords = queryWords
-        .map((w) => w.trim().toLowerCase())
+    final foldedQuery = foldText(trimmedQuery);
+    final hasFoldedDirectQuery = hasDirectQuery && foldedQuery.isNotEmpty;
+    final foldedQueryWords = queryWords
+        .map((w) => foldText(w.trim()))
         .where((w) => w.isNotEmpty)
         .toList(growable: false);
-    final lowerFactIds =
-        factIds.map((id) => id.trim().toLowerCase()).toList(growable: false);
+    final foldedFactIds =
+        factIds.map((id) => foldText(id.trim())).toList(growable: false);
 
     final directMatches = <Map<String, dynamic>>[];
     final ftsMatchesByPath = <String, Map<String, dynamic>>{};
@@ -349,35 +350,38 @@ class PkmFileScanner {
       final name = p.basename(entity.path);
       if (name.startsWith('.')) continue;
 
-      if (hasDirectQuery && directMatches.length >= directLimit) {
+      if (hasFoldedDirectQuery && directMatches.length >= directLimit) {
         break;
       }
 
       final relativePath = p.relative(entity.path, from: pkmPath);
-      final lowerName = name.toLowerCase();
+      final foldedName = foldText(name);
       final ext = p.extension(entity.path).toLowerCase();
       final isTextFile = pkmSearchTextExtensions.contains(ext);
 
       String? content;
-      String? lowerContent;
+      FoldedText? foldedContent;
       if (isTextFile) {
         try {
           content = entity.readAsStringSync();
           filesRead++;
-          lowerContent = content.toLowerCase();
+          foldedContent = foldTextWithMap(content);
         } catch (_) {}
       }
 
       bool isDirectMatch = false;
-      if (hasDirectQuery) {
-        final nameMatch = lowerName.contains(lowerQuery);
-        final idx =
-            lowerContent != null ? lowerContent.indexOf(lowerQuery) : -1;
-        final contentMatch = idx >= 0;
+      if (hasFoldedDirectQuery) {
+        final nameMatch = foldedName.contains(foldedQuery);
+        final contentRange = foldedContent?.findFirstMatch(foldedQuery);
+        final contentMatch = contentRange != null;
         if (nameMatch || contentMatch) {
           isDirectMatch = true;
           final snippet = contentMatch
-              ? _buildCenteredSnippet(content!, idx, snippetQueryLength)
+              ? _buildCenteredSnippet(
+                  content!,
+                  contentRange.start,
+                  contentRange.end - contentRange.start,
+                )
               : null;
           directMatches.add({
             'name': name,
@@ -396,17 +400,20 @@ class PkmFileScanner {
       if (factIds.isNotEmpty && factIdLimit > 0) {
         for (int i = 0; i < factIds.length; i++) {
           final fid = factIds[i];
-          final lowerFid = lowerFactIds[i];
-          if (lowerFid.isEmpty) continue;
-          final fidNameMatch = lowerName.contains(lowerFid);
-          final fidIdx =
-              lowerContent != null ? lowerContent.indexOf(lowerFid) : -1;
-          if (fidNameMatch || fidIdx >= 0) {
+          final foldedFid = foldedFactIds[i];
+          if (foldedFid.isEmpty) continue;
+          final fidNameMatch = foldedName.contains(foldedFid);
+          final fidRange = foldedContent?.findFirstMatch(foldedFid);
+          if (fidNameMatch || fidRange != null) {
             matchedFactId = fid;
             if (buildFactIdRawMatches &&
                 factIdRawBuckets![i].length < factIdLimit) {
-              final fidSnippet = fidIdx >= 0
-                  ? _buildCenteredSnippet(content!, fidIdx, fid.length)
+              final fidSnippet = fidRange != null
+                  ? _buildCenteredSnippet(
+                      content!,
+                      fidRange.start,
+                      fidRange.end - fidRange.start,
+                    )
                   : null;
               factIdRawBuckets[i].add({
                 'name': name,
@@ -422,10 +429,10 @@ class PkmFileScanner {
                   name: name,
                   relativePath: relativePath,
                   query: trimmedQuery,
-                  lowerQuery: lowerQuery,
-                  lowerQueryWords: lowerQueryWords,
+                  foldedQuery: foldedQuery,
+                  foldedQueryWords: foldedQueryWords,
                   content: content,
-                  lowerContent: lowerContent,
+                  foldedContent: foldedContent,
                   factIdHint: fid,
                 ),
               );
@@ -449,10 +456,10 @@ class PkmFileScanner {
           name: name,
           relativePath: relativePath,
           query: trimmedQuery,
-          lowerQuery: lowerQuery,
-          lowerQueryWords: lowerQueryWords,
+          foldedQuery: foldedQuery,
+          foldedQueryWords: foldedQueryWords,
           content: content,
-          lowerContent: lowerContent,
+          foldedContent: foldedContent,
           factIdHint: matchedFactId,
         );
       }
@@ -497,28 +504,33 @@ class PkmFileScanner {
     required String name,
     required String relativePath,
     required String query,
-    required String lowerQuery,
-    required List<String> lowerQueryWords,
+    required String foldedQuery,
+    required List<String> foldedQueryWords,
     required String? content,
-    required String? lowerContent,
+    required FoldedText? foldedContent,
     String? factIdHint,
   }) {
-    final nameMatch = name.toLowerCase().contains(lowerQuery);
+    final nameMatch =
+        foldedQuery.isNotEmpty && foldText(name).contains(foldedQuery);
     String? snippet;
 
-    if (content != null && lowerContent != null) {
-      var idx = lowerContent.indexOf(lowerQuery);
+    if (content != null && foldedContent != null) {
+      var matchRange = foldedContent.findFirstMatch(foldedQuery);
 
-      if (idx < 0) {
-        for (final word in lowerQueryWords) {
+      if (matchRange == null) {
+        for (final word in foldedQueryWords) {
           if (word.isEmpty) continue;
-          idx = lowerContent.indexOf(word);
-          if (idx >= 0) break;
+          matchRange = foldedContent.findFirstMatch(word);
+          if (matchRange != null) break;
         }
       }
 
-      if (idx >= 0) {
-        snippet = _buildCenteredSnippet(content, idx, query.length);
+      if (matchRange != null) {
+        snippet = _buildCenteredSnippet(
+          content,
+          matchRange.start,
+          matchRange.end - matchRange.start,
+        );
       } else if (factIdHint != null && content.contains(factIdHint)) {
         final markerIdx = content.indexOf(factIdHint);
         snippet = _buildCenteredSnippet(content, markerIdx, factIdHint.length);
@@ -538,7 +550,8 @@ class PkmFileScanner {
     };
   }
 
-  static String _buildCenteredSnippet(String content, int idx, int matchLength) {
+  static String _buildCenteredSnippet(
+      String content, int idx, int matchLength) {
     final start = (idx - 40).clamp(0, content.length);
     final end = (idx + matchLength + 60).clamp(0, content.length);
     return (start > 0 ? '...' : '') +

@@ -424,4 +424,46 @@ void main() {
       ['Projects/other.md', 'Projects/compat.md'],
     );
   });
+
+  test(
+      'matches accented Portuguese PKM filenames and NFC/NFD contents regardless of query accents',
+      () async {
+    await writePkmFile(
+      'Areas/Saúde/Consulta_Médica.md',
+      'Resumo da consulta médica com Maria.\nExame entregue em PDF na clínica.',
+    );
+    await writePkmFile(
+      'Areas/Saúde/Laudo_NFD.md',
+      '${'A' * 60} Acompanhamento me\u0301dico da localizac\u0327a\u0303o ${'B' * 60}',
+    );
+
+    await SearchService.instance.rebuildPkmFtsIndex(userId);
+
+    // Unaccented query matches accented filename & NFC content
+    final unaccentedHits =
+        await SearchService.instance.searchPkmFiles(userId, 'medica');
+    final unaccentedPaths =
+        unaccentedHits.map((r) => r['path'] as String).toList();
+    expect(unaccentedPaths, contains('Areas/Saúde/Consulta_Médica.md'));
+    final consulta = unaccentedHits
+        .firstWhere((r) => r['path'] == 'Areas/Saúde/Consulta_Médica.md');
+    expect(consulta['name_match'], isTrue);
+    expect(consulta['snippet'], contains('médica'));
+
+    // Accented query matches NFD content with valid snippet bounds
+    final nfdHits =
+        await SearchService.instance.searchPkmFiles(userId, 'localização');
+    final nfdPaths = nfdHits.map((r) => r['path'] as String).toList();
+    expect(nfdPaths, contains('Areas/Saúde/Laudo_NFD.md'));
+    final laudo =
+        nfdHits.firstWhere((r) => r['path'] == 'Areas/Saúde/Laudo_NFD.md');
+    expect(laudo['snippet'], contains('localizac\u0327a\u0303o'));
+
+    // Capitalized acronym query matches via direct + FTS
+    final pdfHits = await SearchService.instance.searchPkmFiles(userId, 'PDF');
+    expect(
+      pdfHits.map((r) => r['path']),
+      contains('Areas/Saúde/Consulta_Médica.md'),
+    );
+  });
 }

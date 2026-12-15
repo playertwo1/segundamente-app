@@ -12,6 +12,7 @@ import 'package:memex/domain/models/system_event.dart';
 import 'package:memex/data/services/task_handlers/fts_index_handler.dart';
 import 'package:memex/utils/jieba.dart';
 import 'package:memex/utils/logger.dart';
+import 'package:memex/utils/text_folding.dart';
 
 /// Service responsible for maintaining FTS5 full-text search indexes.
 ///
@@ -125,9 +126,10 @@ class SearchService {
         await JiebaSegmenter.instance.ensureLoaded();
         if (cancelToken?.isCancelled ?? false) return [];
 
+        final foldedForWords = foldText(trimmed);
         queryWords = JiebaSegmenter.instance.isLoaded
-            ? JiebaSegmenter.instance.cut(trimmed)
-            : trimmed.split(' ');
+            ? JiebaSegmenter.instance.cut(foldedForWords)
+            : foldedForWords.split(' ');
 
         // 2a. Direct PKM FTS match
         final ftsResults = await dao.searchPkmFiles(trimmed, limit: limit);
@@ -141,10 +143,8 @@ class SearchService {
               await dao.searchCards(trimmed, limit: factIdLimit);
           if (cancelToken?.isCancelled ?? false) return [];
           if (cardResults.isNotEmpty) {
-            factIds = cardResults
-                .map((r) => r['fact_id'] as String)
-                .toSet()
-                .toList();
+            factIds =
+                cardResults.map((r) => r['fact_id'] as String).toSet().toList();
           }
         }
       }
@@ -276,35 +276,36 @@ class SearchService {
     final name = relativePath.contains('/')
         ? relativePath.substring(relativePath.lastIndexOf('/') + 1)
         : relativePath;
-    final nameMatch = name.toLowerCase().contains(query.toLowerCase());
+    final foldedQuery = foldText(query.trim());
+    final nameMatch =
+        foldedQuery.isNotEmpty && foldText(name).contains(foldedQuery);
 
     String? snippet;
     final ext = p.extension(absPath).toLowerCase();
     if (['.md', '.txt', '.json', '.yaml', '.yml'].contains(ext)) {
       try {
         final content = await file.readAsString();
-        final lowerContent = content.toLowerCase();
-        final lowerQuery = query.toLowerCase();
+        final foldedContent = foldTextWithMap(content);
 
-        // Try exact match first
-        var idx = lowerContent.indexOf(lowerQuery);
+        // Try exact folded match first
+        var matchRange = foldedContent.findFirstMatch(foldedQuery);
 
         // If no exact match, find the first query word that appears
-        if (idx < 0) {
+        if (matchRange == null) {
           final words = JiebaSegmenter.instance.isLoaded
-              ? JiebaSegmenter.instance.cut(query)
-              : query.split(' ');
+              ? JiebaSegmenter.instance.cut(foldedQuery)
+              : foldedQuery.split(' ');
           for (final w in words) {
-            final tw = w.trim().toLowerCase();
+            final tw = foldText(w.trim());
             if (tw.isEmpty) continue;
-            idx = lowerContent.indexOf(tw);
-            if (idx >= 0) break;
+            matchRange = foldedContent.findFirstMatch(tw);
+            if (matchRange != null) break;
           }
         }
 
-        if (idx >= 0) {
-          final start = (idx - 40).clamp(0, content.length);
-          final end = (idx + query.length + 60).clamp(0, content.length);
+        if (matchRange != null) {
+          final start = (matchRange.start - 40).clamp(0, content.length);
+          final end = (matchRange.end + 60).clamp(0, content.length);
           snippet = (start > 0 ? '...' : '') +
               content.substring(start, end).replaceAll('\n', ' ') +
               (end < content.length ? '...' : '');

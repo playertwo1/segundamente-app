@@ -4,6 +4,7 @@ import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/search/view_models/global_search_viewmodel.dart';
+import 'package:memex/utils/text_folding.dart';
 import 'package:memex/utils/user_storage.dart';
 
 /// "Buscar" (reference 16): recent searches, results grouped by type and the
@@ -358,18 +359,28 @@ class _ResultRow extends StatelessWidget {
       fontWeight: FontWeight.w500,
       color: AppColors.textPrimary,
     );
-    final i = query.isEmpty ? -1 : text.toLowerCase().indexOf(query.toLowerCase());
-    if (i < 0) return Text(text, style: base, maxLines: 2);
+    final foldedQuery = foldText(query.trim());
+    final matchRange = foldedQuery.isEmpty
+        ? null
+        : foldTextWithMap(text).findFirstMatch(foldedQuery);
+    if (matchRange == null || matchRange.start >= matchRange.end) {
+      return Text(
+        text,
+        style: base,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
     return Text.rich(
       TextSpan(
         style: base,
         children: [
-          TextSpan(text: text.substring(0, i)),
+          TextSpan(text: text.substring(0, matchRange.start)),
           TextSpan(
-            text: text.substring(i, i + query.length),
+            text: text.substring(matchRange.start, matchRange.end),
             style: const TextStyle(color: AppColors.primary),
           ),
-          TextSpan(text: text.substring(i + query.length)),
+          TextSpan(text: text.substring(matchRange.end)),
         ],
       ),
       maxLines: 2,
