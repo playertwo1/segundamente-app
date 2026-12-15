@@ -23,8 +23,7 @@ void main() {
     await UserStorage.initL10n();
   });
 
-  testWidgets(
-      'CardProcessingBanner renders high-contrast ivory text on AMOLED surface',
+  testWidgets('CardProcessingBanner renders high-contrast ivory text on AMOLED surface',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(

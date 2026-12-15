@@ -121,8 +121,7 @@ void main() {
   });
 
   group('HtmlWebViewCard.buildTimelineHtmlDocument - fragment wrapping', () {
-    test(
-        'wraps fragment with doctype, lang, heading title, and zoom-safe viewport',
+    test('wraps fragment with doctype, lang, heading title, and zoom-safe viewport',
         () {
       final doc = HtmlWebViewCard.buildTimelineHtmlDocument(
         '<div class="card"><h1>Lunch</h1></div>',
@@ -166,12 +165,10 @@ void main() {
         withoutHeading,
         contains('<title>Cartão da linha do tempo</title>'),
       );
-      expect(withoutHeading.toLowerCase(),
-          isNot(contains('<title>untitled</title>')));
+      expect(withoutHeading.toLowerCase(), isNot(contains('<title>untitled</title>')));
     });
 
-    test(
-        'uses English localized fallback title when no title or heading exists',
+    test('uses English localized fallback title when no title or heading exists',
         () {
       UserStorage.localeNotifier.value = const Locale('en');
 
@@ -184,8 +181,7 @@ void main() {
       expect(doc.toLowerCase(), isNot(contains('<title>untitled</title>')));
     });
 
-    test(
-        'resolves title precedence: explicit title > heading > localized fallback',
+    test('resolves title precedence: explicit title > heading > localized fallback',
         () {
       final explicitWins = HtmlWebViewCard.buildTimelineHtmlDocument(
         '<div class="card"><h1>Heading Title</h1></div>',
@@ -240,8 +236,7 @@ void main() {
       );
     });
 
-    test(
-        'preserves backward-compatible snapshot invocation with single argument',
+    test('preserves backward-compatible snapshot invocation with single argument',
         () {
       final doc = HtmlWebViewCard.buildTimelineHtmlDocument(
         '<div class="sm-card"><p>Snapshot preview</p></div>',
@@ -255,11 +250,9 @@ void main() {
     });
   });
 
-  group(
-      'HtmlWebViewCard.buildTimelineHtmlDocument - full document normalization',
+  group('HtmlWebViewCard.buildTimelineHtmlDocument - full document normalization',
       () {
-    test(
-        'normalizes full document with missing lang, missing title, and blocked zoom',
+    test('normalizes full document with missing lang, missing title, and blocked zoom',
         () {
       const fullDoc = '''
 <!DOCTYPE html>
@@ -280,15 +273,13 @@ void main() {
       expect(normalized, contains('<title>Daily Digest</title>'));
       expect(
         normalized,
-        contains(
-            '<meta name="viewport" content="width=device-width, initial-scale=1.0">'),
+        contains('<meta name="viewport" content="width=device-width, initial-scale=1.0">'),
       );
       expect(normalized.toLowerCase(), isNot(contains('user-scalable')));
       expect(normalized.toLowerCase(), isNot(contains('maximum-scale')));
     });
 
-    test(
-        'handles reversed viewport attributes, empty title, and underscored lang',
+    test('handles reversed viewport attributes, empty title, and underscored lang',
         () {
       const fullDoc = '''
 <!DOCTYPE html>
@@ -315,8 +306,7 @@ void main() {
       expect(normalized.toLowerCase(), isNot(contains('maximum-scale')));
     });
 
-    test(
-        'inserts default viewport when missing and preserves existing non-empty title',
+    test('inserts default viewport when missing and preserves existing non-empty title',
         () {
       const fullDoc = '''
 <!DOCTYPE html>
@@ -349,8 +339,7 @@ void main() {
       expect(overridden, contains('<title>Novo &lt;Título&gt;</title>'));
     });
 
-    test(
-        'replaces viewport content with default when only scaling blocks were present',
+    test('replaces viewport content with default when only scaling blocks were present',
         () {
       const fullDoc = '''
 <!DOCTYPE html>
@@ -491,11 +480,125 @@ void main() {
       expect(doc, contains('<html lang="en">'));
       expect(doc, isNot(contains('lang="pt"')));
     });
+
+    test('injects AMOLED CSS tokens from AppColors with ivory text and transparent body',
+        () {
+      final doc = HtmlWebViewCard.buildTimelineHtmlDocument(
+        getChartHtmlFallback({
+          'template_id': 'trend',
+          'title': 'Weekly Trend',
+          'insight': 'Steady focus',
+          'data': <String, dynamic>{},
+        }),
+      );
+
+      expect(doc, contains('color-scheme: dark;'));
+      expect(doc, contains('--sm-bg: #000000;'));
+      expect(doc, contains('--sm-surface: #161412;'));
+      expect(doc, contains('--sm-surface-elevated: #241D15;'));
+      expect(doc, contains('--sm-divider: #33312E;'));
+      expect(doc, contains('--sm-text-primary: #F3EEE6;'));
+      expect(doc, contains('--sm-text-secondary: #AAA6A0;'));
+      expect(doc, contains('--sm-primary: #E99A3D;'));
+      expect(doc, contains('background: transparent;'));
+      expect(doc, contains('color: var(--sm-text-primary, #F3EEE6);'));
+    });
+  });
+
+  group('HtmlWebViewCard widget - ActionChannel and web fallback', () {
+    testWidgets(
+      'registers ActionChannel, enables pointer events for onRetryTap, and forwards retry clicks',
+      (tester) async {
+        final previousPlatform = WebViewPlatform.instance;
+        final fakePlatform = _FakeWebViewPlatform();
+        WebViewPlatform.instance = fakePlatform;
+        addTearDown(() {
+          if (previousPlatform != null) {
+            WebViewPlatform.instance = previousPlatform;
+          }
+        });
+
+        SharedPreferences.setMockInitialValues({'language': 'pt'});
+        await UserStorage.initL10n();
+
+        var retryCount = 0;
+        var contentTapCount = 0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(useMaterial3: true),
+            home: Scaffold(
+              backgroundColor: AppColors.background,
+              body: HtmlWebViewCard(
+                html: getFallbackCardHtml('Foto do quadro branco'),
+                onRetryTap: () => retryCount++,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final controller = fakePlatform.lastController;
+        expect(controller, isNotNull);
+        expect(controller!.channels.containsKey('ActionChannel'), isTrue);
+        expect(controller.lastLoadedHtml, contains('pointer-events: auto;'));
+        expect(controller.lastLoadedHtml, contains('data-interactive="true"'));
+        expect(controller.lastLoadedHtml, contains('ActionChannel.postMessage'));
+
+        controller.channels['ActionChannel']!(
+          const JavaScriptMessage(message: 'retry'),
+        );
+        expect(retryCount, 1);
+        expect(contentTapCount, 0);
+
+        controller.channels['ActionChannel']!(
+          const JavaScriptMessage(message: 'unknown'),
+        );
+        expect(retryCount, 1);
+      },
+    );
+
+    testWidgets(
+      'web fallback uses AppColors AMOLED tokens with >= 4.5:1 contrast',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'language': 'pt'});
+        await UserStorage.initL10n();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(useMaterial3: true),
+            home: Scaffold(
+              backgroundColor: AppColors.background,
+              body: HtmlWebViewCard.buildWebFallback(
+                const HtmlWebViewConfig.timeline(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final textFinder = find.text(UserStorage.l10n.webHtmlPreviewUnavailable);
+        expect(textFinder, findsOneWidget);
+
+        final textWidget = tester.widget<Text>(textFinder);
+        expect(textWidget.style?.color, AppColors.textPrimary);
+
+        final container = tester.widget<Container>(
+          find.ancestor(of: textFinder, matching: find.byType(Container)).first,
+        );
+        final decoration = container.decoration! as BoxDecoration;
+        expect(decoration.color, AppColors.surface);
+        expect((decoration.border! as Border).top.color, AppColors.divider);
+        expect(
+          _contrastRatio(textWidget.style!.color!, decoration.color!),
+          greaterThanOrEqualTo(4.5),
+        );
+      },
+    );
   });
 
   group('HtmlWebViewCard vertical overflow scrolling', () {
-    test(
-        'keeps overflow: hidden by default and unlocks overflow-y: auto when requested',
+    test('keeps overflow: hidden by default and unlocks overflow-y: auto when requested',
         () {
       final defaultDoc = HtmlWebViewCard.buildTimelineHtmlDocument(
         '<div class="card"><p>Normal card</p></div>',
@@ -511,8 +614,7 @@ void main() {
       expect(scrollableDoc, contains('overflow-y: auto;'));
     });
 
-    test(
-        'shouldAllowVerticalScroll unlocks only when content exceeds maxHeight',
+    test('shouldAllowVerticalScroll unlocks only when content exceeds maxHeight',
         () {
       expect(
         HtmlWebViewCard.shouldAllowVerticalScroll(
@@ -559,99 +661,5 @@ void main() {
       expect(disableScript, contains("overflowY = 'hidden'"));
       expect(disableScript, isNot(contains("overflowY = 'auto'")));
     });
-  });
-
-  group('HtmlWebViewCard widget - ActionChannel and web fallback', () {
-    testWidgets(
-      'registers ActionChannel, enables pointer events for onRetryTap, and forwards retry clicks',
-      (tester) async {
-        final previousPlatform = WebViewPlatform.instance;
-        final fakePlatform = _FakeWebViewPlatform();
-        WebViewPlatform.instance = fakePlatform;
-        addTearDown(() {
-          if (previousPlatform != null) {
-            WebViewPlatform.instance = previousPlatform;
-          }
-        });
-
-        SharedPreferences.setMockInitialValues({'language': 'pt'});
-        await UserStorage.initL10n();
-
-        var retryCount = 0;
-        var contentTapCount = 0;
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData.dark(useMaterial3: true),
-            home: Scaffold(
-              backgroundColor: AppColors.background,
-              body: HtmlWebViewCard(
-                html: getFallbackCardHtml('Foto do quadro branco'),
-                onRetryTap: () => retryCount++,
-              ),
-            ),
-          ),
-        );
-        await tester.pump();
-
-        final controller = fakePlatform.lastController;
-        expect(controller, isNotNull);
-        expect(controller!.channels.containsKey('ActionChannel'), isTrue);
-        expect(controller.lastLoadedHtml, contains('pointer-events: auto;'));
-        expect(controller.lastLoadedHtml, contains('data-interactive="true"'));
-        expect(
-            controller.lastLoadedHtml, contains('ActionChannel.postMessage'));
-
-        controller.channels['ActionChannel']!(
-          const JavaScriptMessage(message: 'retry'),
-        );
-        expect(retryCount, 1);
-        expect(contentTapCount, 0);
-
-        controller.channels['ActionChannel']!(
-          const JavaScriptMessage(message: 'unknown'),
-        );
-        expect(retryCount, 1);
-      },
-    );
-
-    testWidgets(
-      'web fallback uses AppColors AMOLED tokens with >= 4.5:1 contrast',
-      (tester) async {
-        SharedPreferences.setMockInitialValues({'language': 'pt'});
-        await UserStorage.initL10n();
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData.dark(useMaterial3: true),
-            home: Scaffold(
-              backgroundColor: AppColors.background,
-              body: HtmlWebViewCard.buildWebFallback(
-                const HtmlWebViewConfig.timeline(),
-              ),
-            ),
-          ),
-        );
-        await tester.pump();
-
-        final textFinder =
-            find.text(UserStorage.l10n.webHtmlPreviewUnavailable);
-        expect(textFinder, findsOneWidget);
-
-        final textWidget = tester.widget<Text>(textFinder);
-        expect(textWidget.style?.color, AppColors.textPrimary);
-
-        final container = tester.widget<Container>(
-          find.ancestor(of: textFinder, matching: find.byType(Container)).first,
-        );
-        final decoration = container.decoration! as BoxDecoration;
-        expect(decoration.color, AppColors.surface);
-        expect((decoration.border! as Border).top.color, AppColors.divider);
-        expect(
-          _contrastRatio(textWidget.style!.color!, decoration.color!),
-          greaterThanOrEqualTo(4.5),
-        );
-      },
-    );
   });
 }

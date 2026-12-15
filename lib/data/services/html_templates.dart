@@ -436,18 +436,7 @@ String getFallbackCardHtml(
         l10n?.unableToParseRecord ??
         'Unable to parse your record.',
   );
-  final retryText = _escapeHtml(
-    retryLabel ?? l10n?.retry ?? 'Retry',
-  );
-
-  final previewBlock = processedContent.isNotEmpty
-      ? '''
-    <div class="separator-line" aria-hidden="true"></div>
-
-    <div class="original-input">
-        <div class="input-content">$processedContent</div>
-    </div>'''
-      : '';
+  final retryText = _escapeHtml(retryLabel ?? l10n?.retry ?? 'Retry');
 
   return '''
 <div class="fallback-card">
@@ -469,7 +458,13 @@ String getFallbackCardHtml(
 
     <div class="fallback-actions">
         <button type="button" class="retry-button" data-action="retry">$retryText</button>
-    </div>$previewBlock
+    </div>
+
+    <div class="separator-line"></div>
+
+    <div class="original-input">
+        <div class="input-content">$processedContent</div>
+    </div>
 </div>
 
 <style>
@@ -490,7 +485,7 @@ String getFallbackCardHtml(
         display: flex;
         align-items: center;
         gap: 12px;
-        margin-bottom: 8px;
+        margin-bottom: 12px;
     }
 
     .fallback-icon-area {
@@ -554,19 +549,19 @@ String getFallbackCardHtml(
         text-align: left;
     }
 
-    .retry-button:active {
-        opacity: 0.7;
-    }
-
     .retry-button:focus-visible {
         outline: 2px solid var(--sm-accent, ${AmoledCssTokens.accentHex});
         outline-offset: 2px;
     }
 
+    .retry-button:active {
+        opacity: 0.7;
+    }
+
     .separator-line {
         height: 1px;
         background: var(--sm-divider, ${AmoledCssTokens.dividerHex});
-        margin: 4px 0 12px 0;
+        margin-bottom: 12px;
     }
 
     .fallback-card .original-input {

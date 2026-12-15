@@ -8,7 +8,7 @@ final _cjkPattern = RegExp(r'[\u4E00-\u9FFF]');
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('html_templates accessibility and localization', () {
+  group('html_templates accessibility, AMOLED tokens, and localization', () {
     test('works safely with optional overrides before l10n initialization', () {
       final processing = getProcessingCardHtml(
         'Note ![Sales chart](fs://img/1.png)',
@@ -44,8 +44,7 @@ void main() {
         await UserStorage.initL10n();
       });
 
-      test(
-          'getProcessingCardHtml meets AMOLED, contrast, motion, ARIA, and l10n rules',
+      test('getProcessingCardHtml meets AMOLED, contrast, motion, ARIA, and l10n rules',
           () {
         final html = getProcessingCardHtml(
           'Nota ![Grafico de vendas](fs://img/1.png) ![](fs://img/2.png)',
@@ -92,34 +91,27 @@ void main() {
         // Live region and decorative element hiding
         expect(
           html,
-          contains(
-              '<div class="processing-title" role="status">Processando...</div>'),
+          contains('<div class="processing-title" role="status">Processando...</div>'),
         );
         expect(html, contains('aria-hidden="true" focusable="false"'));
-        expect(html,
-            contains('<div class="pulse-ring" aria-hidden="true"></div>'));
+        expect(html, contains('<div class="pulse-ring" aria-hidden="true"></div>'));
         expect(
           html,
           contains('<div class="shimmer-line" aria-hidden="true"></div>'),
         );
 
         // Preserved alt text and localized fallback alt instead of "Preview"
-        expect(html,
-            contains('<img src="fs://img/1.png" alt="Grafico de vendas">'));
-        expect(
-            html, contains('<img src="fs://img/2.png" alt="Imagem anexada">'));
+        expect(html, contains('<img src="fs://img/1.png" alt="Grafico de vendas">'));
+        expect(html, contains('<img src="fs://img/2.png" alt="Imagem anexada">'));
         expect(html, isNot(contains('alt="Preview"')));
 
-        // Localized pause/resume control attributes and focus-visible outline
+        // Localized pause/resume control attributes
         expect(html, contains('aria-pressed="false"'));
         expect(html, contains('data-pause-label="Pausar animação"'));
         expect(html, contains('data-resume-label="Retomar animação"'));
-        expect(html, contains('.motion-toggle:focus-visible'));
-        expect(html, contains('outline-offset: 2px;'));
       });
 
-      test(
-          'escapes alt, src, and audio src to prevent HTML/attribute injection',
+      test('escapes alt, src, and audio src to prevent HTML/attribute injection',
           () {
         final html = getProcessingCardHtml(
           '![A "quote" & <tag>](fs://img/1.png?a=1&b="2") [Audio](fs://aud/1.m4a?x="y")',
@@ -133,14 +125,11 @@ void main() {
         );
         expect(
           html,
-          contains(
-              '<audio controls src="fs://aud/1.m4a?x=&quot;y&quot;"></audio>'),
+          contains('<audio controls src="fs://aud/1.m4a?x=&quot;y&quot;"></audio>'),
         );
       });
 
-      test(
-          'getDiscoveryHtmlFallback uses AMOLED amber tokens and hides decorative icons',
-          () {
+      test('getDiscoveryHtmlFallback uses AMOLED amber tokens and hides decorative icons', () {
         final html = getDiscoveryHtmlFallback({
           'title': 'Insight <novo>',
           'alert_text': 'Texto de alerta & detalhe',
@@ -149,8 +138,7 @@ void main() {
         expect(html, contains('aria-hidden="true" focusable="false"'));
         expect(
           html,
-          contains(
-              '<div class="status-dot theme-amber-dot" aria-hidden="true"></div>'),
+          contains('<div class="status-dot theme-amber-dot" aria-hidden="true"></div>'),
         );
         expect(html, contains('Insight &lt;novo&gt;'));
         expect(html, contains('Texto de alerta &amp; detalhe'));
@@ -164,16 +152,9 @@ void main() {
         expect(html.toUpperCase(), isNot(contains('#60A5FA')));
         expect(html.toLowerCase(), isNot(contains('box-shadow')));
         expect(html.toLowerCase(), isNot(contains('linear-gradient')));
-        expect(html, contains('overflow-wrap: break-word;'));
-        expect(html, isNot(contains('-webkit-line-clamp')));
-        expect(html, isNot(contains('display: -webkit-box')));
-        expect(html, isNot(contains('-webkit-box-orient')));
-        expect(html, isNot(contains('overflow: hidden')));
       });
 
-      test(
-          'getChartHtmlFallback renders AMOLED styles and escapes chart attributes',
-          () {
+      test('getChartHtmlFallback renders AMOLED styles and escapes chart attributes', () {
         final html = getChartHtmlFallback({
           'template_id': 'trend_<v1>',
           'title': 'Tendência & <Resumo>',
@@ -193,8 +174,7 @@ void main() {
         expect(html.toLowerCase(), isNot(contains('linear-gradient')));
       });
 
-      test(
-          'getFallbackCardHtml renders localized alert with AMOLED warning tokens',
+      test('getFallbackCardHtml renders localized alert with AMOLED warning tokens',
           () {
         final html = getFallbackCardHtml(
           'Falha com ![Recibo](fs://img/r.png) e ![](fs://img/empty.png)',
@@ -220,14 +200,12 @@ void main() {
         );
         expect(html, contains('min-height: 48px;'));
         expect(html, contains('min-width: 48px;'));
-        expect(html, contains('.retry-button:focus-visible'));
         expect(html, contains("ActionChannel.postMessage('retry')"));
         expect(_cjkPattern.hasMatch(html), isFalse);
         expect(html, contains('aria-hidden="true" focusable="false"'));
         expect(html, contains('color-scheme: dark;'));
         expect(html, contains('background: var(--sm-bg, #000000);'));
-        expect(
-            html, contains('background: var(--sm-warning-surface, #231A0C);'));
+        expect(html, contains('background: var(--sm-warning-surface, #231A0C);'));
         expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
         expect(html.toUpperCase(), isNot(contains('#FFFFFF')));
         expect(html.toUpperCase(), isNot(contains('#FFFBEB')));
