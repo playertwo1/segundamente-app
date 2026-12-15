@@ -1,9 +1,20 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/html_templates.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final _cjkPattern = RegExp(r'[\u4E00-\u9FFF]');
+
+double _contrastRatio(Color a, Color b) {
+  final l1 = a.computeLuminance();
+  final l2 = b.computeLuminance();
+  final hi = l1 > l2 ? l1 : l2;
+  final lo = l1 > l2 ? l2 : l1;
+  return (hi + 0.05) / (lo + 0.05);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,7 +55,8 @@ void main() {
         await UserStorage.initL10n();
       });
 
-      test('getProcessingCardHtml meets AMOLED, contrast, motion, ARIA, and l10n rules',
+      test(
+          'getProcessingCardHtml meets AMOLED, contrast, motion, ARIA, and l10n rules',
           () {
         final html = getProcessingCardHtml(
           'Nota ![Grafico de vendas](fs://img/1.png) ![](fs://img/2.png)',
@@ -59,6 +71,7 @@ void main() {
         expect(html, contains('--sm-bg: #000000;'));
         expect(html, contains('--sm-text-primary: #F3EEE6;'));
         expect(html, contains('--sm-divider: #33312E;'));
+        expect(html, contains('--sm-control-border: #6B6762;'));
         expect(html, contains('--sm-accent: #E99A3D;'));
         expect(html, contains('background: var(--sm-bg, #000000);'));
         expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
@@ -71,9 +84,28 @@ void main() {
         expect(html.toLowerCase(), isNot(contains('linear-gradient')));
         expect(html.toLowerCase(), isNot(contains('<lineargradient')));
 
-        // 48dp minimum touch target for interactive motion toggle
+        // 48dp minimum touch target and >= 3:1 control border contrast for interactive motion toggle
         expect(html, contains('min-height: 48px;'));
         expect(html, contains('min-width: 48px;'));
+        final motionToggleMatch = RegExp(
+          r'\.motion-toggle\s*\{([^}]*)\}',
+          dotAll: true,
+        ).firstMatch(html);
+        expect(motionToggleMatch, isNotNull);
+        final motionToggleCss = motionToggleMatch!.group(1)!;
+        expect(
+          motionToggleCss,
+          contains('border: 1px solid var(--sm-control-border, #6B6762);'),
+        );
+        expect(motionToggleCss, isNot(contains('--sm-divider')));
+        expect(
+          _contrastRatio(AppColors.controlBorder, AppColors.background),
+          greaterThanOrEqualTo(3.0),
+        );
+        expect(
+          _contrastRatio(AppColors.controlBorder, AppColors.surface),
+          greaterThanOrEqualTo(3.0),
+        );
 
         // Finite animations bounded to <= 5s and guarded by prefers-reduced-motion
         expect(html, isNot(contains('infinite')));
@@ -91,18 +123,22 @@ void main() {
         // Live region and decorative element hiding
         expect(
           html,
-          contains('<div class="processing-title" role="status">Processando...</div>'),
+          contains(
+              '<div class="processing-title" role="status">Processando...</div>'),
         );
         expect(html, contains('aria-hidden="true" focusable="false"'));
-        expect(html, contains('<div class="pulse-ring" aria-hidden="true"></div>'));
+        expect(html,
+            contains('<div class="pulse-ring" aria-hidden="true"></div>'));
         expect(
           html,
           contains('<div class="shimmer-line" aria-hidden="true"></div>'),
         );
 
         // Preserved alt text and localized fallback alt instead of "Preview"
-        expect(html, contains('<img src="fs://img/1.png" alt="Grafico de vendas">'));
-        expect(html, contains('<img src="fs://img/2.png" alt="Imagem anexada">'));
+        expect(html,
+            contains('<img src="fs://img/1.png" alt="Grafico de vendas">'));
+        expect(
+            html, contains('<img src="fs://img/2.png" alt="Imagem anexada">'));
         expect(html, isNot(contains('alt="Preview"')));
 
         // Localized pause/resume control attributes
@@ -111,7 +147,8 @@ void main() {
         expect(html, contains('data-resume-label="Retomar animação"'));
       });
 
-      test('escapes alt, src, and audio src to prevent HTML/attribute injection',
+      test(
+          'escapes alt, src, and audio src to prevent HTML/attribute injection',
           () {
         final html = getProcessingCardHtml(
           '![A "quote" & <tag>](fs://img/1.png?a=1&b="2") [Audio](fs://aud/1.m4a?x="y")',
@@ -125,11 +162,14 @@ void main() {
         );
         expect(
           html,
-          contains('<audio controls src="fs://aud/1.m4a?x=&quot;y&quot;"></audio>'),
+          contains(
+              '<audio controls src="fs://aud/1.m4a?x=&quot;y&quot;"></audio>'),
         );
       });
 
-      test('getDiscoveryHtmlFallback uses AMOLED amber tokens and hides decorative icons', () {
+      test(
+          'getDiscoveryHtmlFallback uses AMOLED amber tokens and hides decorative icons',
+          () {
         final html = getDiscoveryHtmlFallback({
           'title': 'Insight <novo>',
           'alert_text': 'Texto de alerta & detalhe',
@@ -138,7 +178,8 @@ void main() {
         expect(html, contains('aria-hidden="true" focusable="false"'));
         expect(
           html,
-          contains('<div class="status-dot theme-amber-dot" aria-hidden="true"></div>'),
+          contains(
+              '<div class="status-dot theme-amber-dot" aria-hidden="true"></div>'),
         );
         expect(html, contains('Insight &lt;novo&gt;'));
         expect(html, contains('Texto de alerta &amp; detalhe'));
@@ -154,7 +195,9 @@ void main() {
         expect(html.toLowerCase(), isNot(contains('linear-gradient')));
       });
 
-      test('getChartHtmlFallback renders AMOLED styles and escapes chart attributes', () {
+      test(
+          'getChartHtmlFallback renders AMOLED styles and escapes chart attributes',
+          () {
         final html = getChartHtmlFallback({
           'template_id': 'trend_<v1>',
           'title': 'Tendência & <Resumo>',
@@ -174,7 +217,8 @@ void main() {
         expect(html.toLowerCase(), isNot(contains('linear-gradient')));
       });
 
-      test('getFallbackCardHtml renders localized alert with AMOLED warning tokens',
+      test(
+          'getFallbackCardHtml renders localized alert with AMOLED warning tokens',
           () {
         final html = getFallbackCardHtml(
           'Falha com ![Recibo](fs://img/r.png) e ![](fs://img/empty.png)',
@@ -205,7 +249,8 @@ void main() {
         expect(html, contains('aria-hidden="true" focusable="false"'));
         expect(html, contains('color-scheme: dark;'));
         expect(html, contains('background: var(--sm-bg, #000000);'));
-        expect(html, contains('background: var(--sm-warning-surface, #231A0C);'));
+        expect(
+            html, contains('background: var(--sm-warning-surface, #231A0C);'));
         expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
         expect(html.toUpperCase(), isNot(contains('#FFFFFF')));
         expect(html.toUpperCase(), isNot(contains('#FFFBEB')));

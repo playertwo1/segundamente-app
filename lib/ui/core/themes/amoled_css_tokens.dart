@@ -25,6 +25,7 @@ class AmoledCssTokens {
   static final String surfaceHex = colorToCssHex(AppColors.surface);
   static final String iconBgHex = colorToCssHex(AppColors.iconBgLight);
   static final String dividerHex = colorToCssHex(AppColors.divider);
+  static final String controlBorderHex = colorToCssHex(AppColors.controlBorder);
 
   static final String textPrimaryHex = colorToCssHex(AppColors.textPrimary);
   static final String textSecondaryHex = colorToCssHex(AppColors.textSecondary);
@@ -54,6 +55,7 @@ class AmoledCssTokens {
   --sm-surface: $surfaceHex;
   --sm-icon-bg: $iconBgHex;
   --sm-divider: $dividerHex;
+  --sm-control-border: $controlBorderHex;
   --sm-text-primary: $textPrimaryHex;
   --sm-text-secondary: $textSecondaryHex;
   --sm-text-tertiary: $textTertiaryHex;
