@@ -5915,6 +5915,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clearSearchTooltip => 'Clear search';
 
   @override
+  String get esp32BoardSubtitle => 'MQTT pairing, tasks & notifications';
+
+  @override
+  String get modelFallbackNoProviders => 'No provider configured';
+
+  @override
+  String get modelFallbackPrioritySheetTitle => 'Fallback priority';
+
+  @override
+  String get modelFallbackPrioritySheetSubtitle =>
+      'Drag to set the order in which models are tried if a request fails.';
+
+  @override
+  String get modelFallbackToggleTitle => 'Automatic fallback';
+
+  @override
+  String get modelFallbackToggleSubtitle =>
+      'If the current provider fails (rate limit, offline, error), try the others automatically.';
+
+  @override
+  String get modelFallbackPriorityOrderTitle => 'Fallback priority order';
+
+  @override
   String get knowledgeDirectoryLoadFailed => 'Could not load this folder.';
 
   @override

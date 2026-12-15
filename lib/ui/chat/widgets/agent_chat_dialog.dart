@@ -1290,6 +1290,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     Map<String, String>? imageOriginalFilenames,
     List<Map<String, String>> files = const [],
     List<Map<String, String>>? refsOverride,
+    String? turnIdOverride,
     bool appendUserBubble = true,
     bool clearComposer = true,
   }) {
@@ -1314,7 +1315,9 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       _contextSent = true;
     }
 
-    final turnId = _turnUuid.v4();
+    final turnId = (turnIdOverride != null && turnIdOverride.isNotEmpty)
+        ? turnIdOverride
+        : _turnUuid.v4();
     final snapshotImages = List<XFile>.from(images);
     final snapshotOriginalFilenames = Map<String, String>.from(
       imageOriginalFilenames ?? const {},
@@ -1335,7 +1338,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       refs: snapshotRefs,
     );
 
-    if (clearComposer) {
+    if (clearComposer || _messageController.text.isEmpty) {
       _draftSaveDebounce?.cancel();
       _hasPendingDraftClear = true;
     }
@@ -1976,6 +1979,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       imageOriginalFilenames: payload.imageOriginalFilenames,
       files: payload.files,
       refsOverride: payload.refs,
+      turnIdOverride: payload.turnId,
       appendUserBubble: false,
       clearComposer: false,
     );

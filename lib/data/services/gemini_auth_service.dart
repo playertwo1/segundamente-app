@@ -188,12 +188,18 @@ class GeminiAuthService {
           completer.completeError(uri.queryParameters['error_description'] ??
               uri.queryParameters['error'] ??
               'Unknown error');
-          return 'Authorization failed. You can close this window.';
+          return oauthErrorPage(
+            detail: uri.queryParameters['error_description'] ??
+                uri.queryParameters['error'],
+          );
         }
 
         if (uri.queryParameters['state'] != state) {
           completer.completeError('State mismatch (possible CSRF attempt)');
-          return 'Invalid state. Please try again.';
+          return oauthErrorPage(
+            title: UserStorage.l10n.oauthInvalidStateTitle,
+            message: UserStorage.l10n.oauthInvalidStateMessage,
+          );
         }
 
         final code = uri.queryParameters['code'];

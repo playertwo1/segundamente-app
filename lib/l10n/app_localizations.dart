@@ -10437,6 +10437,48 @@ abstract class AppLocalizations {
   /// **'Clear search'**
   String get clearSearchTooltip;
 
+  /// No description provided for @esp32BoardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'MQTT pairing, tasks & notifications'**
+  String get esp32BoardSubtitle;
+
+  /// No description provided for @modelFallbackNoProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'No provider configured'**
+  String get modelFallbackNoProviders;
+
+  /// No description provided for @modelFallbackPrioritySheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback priority'**
+  String get modelFallbackPrioritySheetTitle;
+
+  /// No description provided for @modelFallbackPrioritySheetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to set the order in which models are tried if a request fails.'**
+  String get modelFallbackPrioritySheetSubtitle;
+
+  /// No description provided for @modelFallbackToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic fallback'**
+  String get modelFallbackToggleTitle;
+
+  /// No description provided for @modelFallbackToggleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'If the current provider fails (rate limit, offline, error), try the others automatically.'**
+  String get modelFallbackToggleSubtitle;
+
+  /// No description provided for @modelFallbackPriorityOrderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback priority order'**
+  String get modelFallbackPriorityOrderTitle;
+
   /// No description provided for @knowledgeDirectoryLoadFailed.
   ///
   /// In en, this message translates to:

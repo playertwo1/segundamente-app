@@ -19,6 +19,7 @@ import 'package:memex/domain/models/card_model.dart';
 import 'package:memex/domain/models/card_props.dart';
 import 'package:memex/domain/models/system_event.dart';
 import 'package:memex/data/services/global_event_bus.dart';
+import 'package:memex/data/services/search/pkm_file_scanner.dart';
 import 'package:drift/drift.dart' as drift;
 
 /// Result of [FileSystemService.syncSkillsIfNeeded].
@@ -2680,74 +2681,65 @@ class FileSystemService {
     return fileList.take(limit).toList();
   }
 
+  /// Single-pass multi-pattern PKM scan running off the main UI isolate.
+  ///
+  /// Lists the PKM directory once, skips dotfiles, reads each text file at most
+  /// once, and evaluates the direct query, FTS candidate paths, and card
+  /// `fact_id` patterns in memory with cooperative cancellation.
+  Future<PkmMultiPatternScanResult> scanPkmFilesMultiPattern(
+    String userId, {
+    String? query,
+    List<String> queryWords = const [],
+    Set<String> ftsCandidatePaths = const {},
+    List<String> factIds = const [],
+    int directLimit = 50,
+    int factIdLimit = 50,
+    bool buildFactIdRawMatches = false,
+    PkmScanCancellationToken? cancelToken,
+  }) async {
+    final pkmPath = getPkmPath(userId);
+    final result = await PkmFileScanner.scanPkmDirectory(
+      pkmPath: pkmPath,
+      query: query,
+      queryWords: queryWords,
+      ftsCandidatePaths: ftsCandidatePaths,
+      factIds: factIds,
+      directLimit: directLimit,
+      factIdLimit: factIdLimit,
+      buildFactIdRawMatches: buildFactIdRawMatches,
+      cancelToken: cancelToken,
+    );
+    if (result.errorMessage != null) {
+      _logger
+          .warning('Error listing PKM directory for grep: ${result.errorMessage}');
+    }
+    return result;
+  }
+
   /// Grep PKM files by keyword — scans file names and content on disk.
   ///
   /// This is a brute-force search that reads every text file in the PKM
   /// directory. It does not depend on any index and always reflects the
   /// current file-system state.
-  Future<List<Map<String, dynamic>>> grepPkmFiles(String userId, String query,
-      {int limit = 50}) async {
-    final pkmPath = getPkmPath(userId);
-    final dir = Directory(pkmPath);
-
-    if (!await dir.exists() || query.trim().isEmpty) {
+  Future<List<Map<String, dynamic>>> grepPkmFiles(
+    String userId,
+    String query, {
+    int limit = 50,
+    PkmScanCancellationToken? cancelToken,
+  }) async {
+    if (query.trim().isEmpty || (cancelToken?.isCancelled ?? false)) {
       return [];
     }
 
-    final lowerQuery = query.trim().toLowerCase();
-    final results = <Map<String, dynamic>>[];
-
-    List<FileSystemEntity> entities = [];
-    try {
-      entities = await dir.list(recursive: true, followLinks: false).toList();
-    } catch (e) {
-      _logger.warning('Error listing PKM directory for grep: $e');
-      return [];
-    }
-
-    final files = entities.whereType<File>().where((f) {
-      final name = path.basename(f.path);
-      return !name.startsWith('.');
-    }).toList();
-
-    for (final file in files) {
-      if (results.length >= limit) break;
-      final name = path.basename(file.path);
-      final relativePath = path.relative(file.path, from: pkmPath);
-      final nameMatch = name.toLowerCase().contains(lowerQuery);
-
-      String? snippet;
-      bool contentMatch = false;
-
-      final ext = path.extension(file.path).toLowerCase();
-      if (['.md', '.txt', '.json', '.yaml', '.yml'].contains(ext)) {
-        try {
-          final content = await file.readAsString();
-          final lowerContent = content.toLowerCase();
-          final idx = lowerContent.indexOf(lowerQuery);
-          if (idx >= 0) {
-            contentMatch = true;
-            final start = (idx - 40).clamp(0, content.length);
-            final end = (idx + query.length + 60).clamp(0, content.length);
-            snippet = (start > 0 ? '...' : '') +
-                content.substring(start, end).replaceAll('\n', ' ') +
-                (end < content.length ? '...' : '');
-          }
-        } catch (_) {}
-      }
-
-      if (nameMatch || contentMatch) {
-        results.add({
-          'name': name,
-          'path': relativePath,
-          'is_directory': false,
-          'snippet': snippet,
-          'name_match': nameMatch,
-        });
-      }
-    }
-
-    return results;
+    final scan = await scanPkmFilesMultiPattern(
+      userId,
+      query: query,
+      directLimit: limit,
+      factIdLimit: 0,
+      cancelToken: cancelToken,
+    );
+    if (scan.cancelled) return [];
+    return scan.directMatches;
   }
 
   /// Get count of child items under given PKM paths (batch).

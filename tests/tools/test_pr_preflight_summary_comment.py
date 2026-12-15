@@ -9,6 +9,8 @@ from scripts.pr_preflight_summary_comment import (
     TARGETS,
     TargetResult,
     build_comment,
+    find_matching_result,
+    main,
     trigger_context,
 )
 
@@ -80,29 +82,28 @@ class PreflightSummaryCommentTest(unittest.TestCase):
     def test_trigger_context_skips_transient_artifact_download_error(self):
         class Client:
             def artifact_files(self, *, run_id, artifact_name):  # noqa: ANN001
-                raise urllib.error.HTTPError(
-                    "https://api.github.com/repos/memex-lab/memex/actions/artifacts/1/zip",
-                    502,
-                    "Bad Gateway",
-                    {},
-                    BytesIO(b"bad gateway"),
+                raise GitHubApiError(
+                    method="GET",
+                    path=f"/actions/runs/{run_id}/artifacts",
+                    status=502,
+                    body="bad gateway",
                 )
 
-        with mock.patch("sys.stdout", new_callable=StringIO):
+        with mock.patch("sys.stdout", new_callable=StringIO) as stdout:
             context = trigger_context(Client(), trigger_run_id=123)
 
         self.assertIsNone(context)
+        self.assertIn("::warning::", stdout.getvalue())
 
     def test_trigger_context_continues_after_one_artifact_download_error(self):
         class Client:
             def artifact_files(self, *, run_id, artifact_name):  # noqa: ANN001
                 if artifact_name == TARGETS[0].artifact_name:
-                    raise urllib.error.HTTPError(
-                        "https://api.github.com/repos/memex-lab/memex/actions/artifacts/1/zip",
-                        502,
-                        "Bad Gateway",
-                        {},
-                        BytesIO(b"bad gateway"),
+                    raise GitHubApiError(
+                        method="GET",
+                        path=f"/actions/runs/{run_id}/artifacts",
+                        status=502,
+                        body="bad gateway",
                     )
                 return {
                     "preflight-context.json": """
@@ -113,11 +114,181 @@ class PreflightSummaryCommentTest(unittest.TestCase):
                     """
                 }
 
-        with mock.patch("sys.stdout", new_callable=StringIO):
+        with mock.patch("sys.stdout", new_callable=StringIO) as stdout:
             context = trigger_context(Client(), trigger_run_id=123)
 
         self.assertEqual(context["pr_number"], 120)
         self.assertEqual(context["head_sha"], "abc123")
+        self.assertIn("::warning::", stdout.getvalue())
+
+    def test_find_matching_result_skips_github_api_error_and_continues(self):
+        class Client:
+            def workflow_runs(self, target):  # noqa: ANN001
+                return [
+                    {"id": 10, "status": "completed", "html_url": "https://example.com/10"},
+                    {"id": 11, "status": "completed", "html_url": "https://example.com/11"},
+                ]
+
+            def artifact_files(self, *, run_id, artifact_name):  # noqa: ANN001
+                if run_id == 10:
+                    raise GitHubApiError(
+                        method="GET",
+                        path=f"/actions/runs/{run_id}/artifacts",
+                        status=502,
+                        body="bad gateway",
+                    )
+                return {
+                    "preflight-context.json": '{"pr_number": 120, "head_sha": "abc123"}'
+                }
+
+        with mock.patch("sys.stdout", new_callable=StringIO) as stdout:
+            result = find_matching_result(
+                Client(),
+                target=TARGETS[0],
+                pr_number=120,
+                head_sha="abc123",
+            )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result.run["id"], 11)
+        self.assertIn("::warning::", stdout.getvalue())
+
+    def test_artifact_files_raises_github_api_error_on_http_502(self):
+        client = GitHubClient(repo="memex-lab/memex", token="token")
+
+        def fail_urlopen(*args, **kwargs):  # noqa: ANN002, ANN003
+            raise urllib.error.HTTPError(
+                "https://api.github.com/repos/memex-lab/memex/actions/runs/123/artifacts?per_page=100",
+                502,
+                "Bad Gateway",
+                {},
+                BytesIO(b"bad gateway"),
+            )
+
+        with mock.patch("urllib.request.urlopen", side_effect=fail_urlopen):
+            with self.assertRaises(GitHubApiError) as context:
+                client.artifact_files(run_id=123, artifact_name=TARGETS[0].artifact_name)
+
+        self.assertEqual(context.exception.status, 502)
+
+    def test_trigger_context_and_find_matching_result_handle_http_502_from_github_client(self):
+        client = GitHubClient(repo="memex-lab/memex", token="token")
+
+        def fail_urlopen(*args, **kwargs):  # noqa: ANN002, ANN003
+            raise urllib.error.HTTPError(
+                "https://api.github.com/repos/memex-lab/memex/actions/runs/123/artifacts?per_page=100",
+                502,
+                "Bad Gateway",
+                {},
+                BytesIO(b"bad gateway"),
+            )
+
+        with mock.patch("urllib.request.urlopen", side_effect=fail_urlopen):
+            with mock.patch("sys.stdout", new_callable=StringIO) as stdout:
+                context = trigger_context(client, trigger_run_id=123)
+        self.assertIsNone(context)
+        self.assertIn("::warning::", stdout.getvalue())
+
+        with mock.patch.object(
+            client,
+            "workflow_runs",
+            return_value=[{"id": 123, "status": "completed", "html_url": "https://example.com/123"}],
+        ):
+            with mock.patch("urllib.request.urlopen", side_effect=fail_urlopen):
+                with mock.patch("sys.stdout", new_callable=StringIO) as stdout:
+                    result = find_matching_result(
+                        client,
+                        target=TARGETS[0],
+                        pr_number=120,
+                        head_sha="abc123",
+                    )
+        self.assertIsNone(result)
+        self.assertIn("::warning::", stdout.getvalue())
+
+    def test_main_returns_one_and_emits_error_on_upsert_comment_github_api_error(self):
+        context = {"pr_number": 120, "head_sha": "abc123"}
+        policy = TargetResult(
+            target=TARGETS[0],
+            run={"id": 1, "html_url": "https://example.com/policy", "conclusion": "success"},
+            context=context,
+            files={"preflight.json": '{"decision": "low_risk", "findings": []}', "preflight.md": "ok"},
+        )
+        flutter = TargetResult(
+            target=TARGETS[1],
+            run={"id": 2, "html_url": "https://example.com/flutter", "conclusion": "success"},
+            context=context,
+            files={
+                "flutter-quality.json": '{"overall": "passed"}',
+                "flutter-analyze.json": '{"new_count": 0}',
+                "flutter-test.json": '{"new_count": 0}',
+                "flutter-quality.md": "ok",
+            },
+        )
+
+        with (
+            mock.patch.dict("os.environ", {"GITHUB_TOKEN": "token"}, clear=False),
+            mock.patch("scripts.pr_preflight_summary_comment.trigger_context", return_value=context),
+            mock.patch("scripts.pr_preflight_summary_comment.current_pr_head", return_value="abc123"),
+            mock.patch(
+                "scripts.pr_preflight_summary_comment.find_matching_result",
+                side_effect=[policy, flutter],
+            ),
+            mock.patch.object(
+                GitHubClient,
+                "upsert_comment",
+                side_effect=GitHubApiError(
+                    method="POST",
+                    path="/issues/120/comments",
+                    status=403,
+                    body="Resource not accessible by integration",
+                ),
+            ),
+            mock.patch("sys.stdout", new_callable=StringIO) as stdout,
+        ):
+            exit_code = main(["--repo", "memex-lab/memex", "--trigger-run-id", "123"])
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("::error::Could not update combined preflight comment for PR #120.", stdout.getvalue())
+
+    def test_main_returns_one_and_emits_error_on_upsert_comment_url_error(self):
+        context = {"pr_number": 120, "head_sha": "abc123"}
+        policy = TargetResult(
+            target=TARGETS[0],
+            run={"id": 1, "html_url": "https://example.com/policy", "conclusion": "success"},
+            context=context,
+            files={"preflight.json": '{"decision": "low_risk", "findings": []}', "preflight.md": "ok"},
+        )
+        flutter = TargetResult(
+            target=TARGETS[1],
+            run={"id": 2, "html_url": "https://example.com/flutter", "conclusion": "success"},
+            context=context,
+            files={
+                "flutter-quality.json": '{"overall": "passed"}',
+                "flutter-analyze.json": '{"new_count": 0}',
+                "flutter-test.json": '{"new_count": 0}',
+                "flutter-quality.md": "ok",
+            },
+        )
+
+        with (
+            mock.patch.dict("os.environ", {"GITHUB_TOKEN": "token"}, clear=False),
+            mock.patch("scripts.pr_preflight_summary_comment.trigger_context", return_value=context),
+            mock.patch("scripts.pr_preflight_summary_comment.current_pr_head", return_value="abc123"),
+            mock.patch(
+                "scripts.pr_preflight_summary_comment.find_matching_result",
+                side_effect=[policy, flutter],
+            ),
+            mock.patch.object(
+                GitHubClient,
+                "upsert_comment",
+                side_effect=urllib.error.URLError("connection timed out"),
+            ),
+            mock.patch("sys.stdout", new_callable=StringIO) as stdout,
+        ):
+            exit_code = main(["--repo", "memex-lab/memex", "--trigger-run-id", "123"])
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("::error::Could not update combined preflight comment for PR #120.", stdout.getvalue())
 
 
 if __name__ == "__main__":
