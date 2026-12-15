@@ -101,10 +101,17 @@ void main() {
         expect(html, contains('<img src="fs://img/2.png" alt="Imagem anexada">'));
         expect(html, isNot(contains('alt="Preview"')));
 
-        // Localized pause/resume control attributes
+        // Localized pause/resume control attributes and WCAG 1.4.11 / 2.4.7 AMOLED styles
         expect(html, contains('aria-pressed="false"'));
         expect(html, contains('data-pause-label="Pausar animação"'));
         expect(html, contains('data-resume-label="Retomar animação"'));
+        expect(html, contains('border: 1px solid var(--sm-divider, #33312E);'));
+        expect(html, isNot(contains('border: 1px solid #D1D5DB;')));
+        expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
+        expect(html, contains('background: var(--sm-surface, #161412);'));
+        expect(html, contains('.motion-toggle:focus-visible'));
+        expect(html, contains('outline: 2px solid var(--sm-accent, #E99A3D);'));
+        expect(html, contains('outline-offset: 2px;'));
       });
 
       test('escapes alt, src, and audio src to prevent HTML/attribute injection',
@@ -125,7 +132,9 @@ void main() {
         );
       });
 
-      test('getDiscoveryHtmlFallback uses AMOLED amber tokens and hides decorative icons', () {
+      test(
+          'getDiscoveryHtmlFallback uses AMOLED amber tokens, hides decorative icons, and avoids line clamping',
+          () {
         final html = getDiscoveryHtmlFallback({
           'title': 'Insight <novo>',
           'alert_text': 'Texto de alerta & detalhe',
@@ -148,6 +157,11 @@ void main() {
         expect(html.toUpperCase(), isNot(contains('#60A5FA')));
         expect(html.toLowerCase(), isNot(contains('box-shadow')));
         expect(html.toLowerCase(), isNot(contains('linear-gradient')));
+        expect(html, contains('overflow-wrap: break-word;'));
+        expect(html, isNot(contains('-webkit-line-clamp')));
+        expect(html, isNot(contains('display: -webkit-box')));
+        expect(html, isNot(contains('-webkit-box-orient')));
+        expect(html, isNot(contains('overflow: hidden')));
       });
 
       test('getChartHtmlFallback renders AMOLED styles and escapes chart attributes', () {

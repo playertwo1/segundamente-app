@@ -409,7 +409,7 @@ String getDiscoveryHtmlFallback(Map<String, dynamic> discovery) {
   .header-title { font-size: 15px; font-weight: 600; color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex}); }
   .status-dot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .theme-amber-dot { background: var(--sm-accent, ${AmoledCssTokens.accentHex}); }
-  .alert-text { font-size: 14px; color: var(--sm-text-secondary, ${AmoledCssTokens.textSecondaryHex}); line-height: 1.6; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .alert-text { font-size: 14px; color: var(--sm-text-secondary, ${AmoledCssTokens.textSecondaryHex}); line-height: 1.6; margin: 0; overflow-wrap: break-word; }
 </style>''';
 }
 

@@ -48,6 +48,7 @@ mixin AppLocalizationsExt on AppLocalizations {
   String get oauthMissingCodeMessage;
   String get oauthErrorTitle;
   String get oauthErrorMessage;
+  String oauthErrorMessageWithDetail(String detail);
   String get oauthReturnToApp;
 
   /// Share poster localization.

@@ -416,6 +416,10 @@ class AppLocalizationsExtPt extends AppLocalizationsPt
       'Não foi possível concluir a autorização. Volte à Segunda Mente e tente novamente.';
 
   @override
+  String oauthErrorMessageWithDetail(String detail) =>
+      'Falha na autorização: $detail';
+
+  @override
   String get oauthReturnToApp => 'Voltar à Segunda Mente';
 
   @override

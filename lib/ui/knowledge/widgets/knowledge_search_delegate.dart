@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/search/pkm_file_scanner.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge_file_page.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -12,11 +13,16 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 /// Search delegate for knowledge base files.
 /// Greps file names and content in the PKM directory.
 class KnowledgeSearchDelegate extends SearchDelegate<String?> {
-  KnowledgeSearchDelegate()
-      : super(
+  KnowledgeSearchDelegate({
+    this.router,
+    this.debounce = const Duration(milliseconds: 400),
+  }) : super(
           searchFieldLabel: UserStorage.l10n.searchKnowledgeBase,
           searchFieldStyle: const TextStyle(fontSize: 16),
         );
+
+  final MemexRouter? router;
+  final Duration debounce;
 
   @override
   List<Widget>? buildActions(BuildContext context) {
@@ -36,8 +42,11 @@ class KnowledgeSearchDelegate extends SearchDelegate<String?> {
   }
 
   @override
-  Widget buildResults(BuildContext context) =>
-      _SearchResultsWidget(query: query);
+  Widget buildResults(BuildContext context) => _SearchResultsWidget(
+        query: query,
+        router: router,
+        debounce: debounce,
+      );
 
   @override
   Widget buildSuggestions(BuildContext context) {
@@ -55,14 +64,24 @@ class KnowledgeSearchDelegate extends SearchDelegate<String?> {
         ),
       );
     }
-    return _SearchResultsWidget(query: query);
+    return _SearchResultsWidget(
+      query: query,
+      router: router,
+      debounce: debounce,
+    );
   }
 }
 
 /// Stateful widget that performs the actual search with debounce.
 class _SearchResultsWidget extends StatefulWidget {
-  const _SearchResultsWidget({required this.query});
+  const _SearchResultsWidget({
+    required this.query,
+    this.router,
+    this.debounce = const Duration(milliseconds: 400),
+  });
   final String query;
+  final MemexRouter? router;
+  final Duration debounce;
 
   @override
   State<_SearchResultsWidget> createState() => _SearchResultsWidgetState();
@@ -70,9 +89,16 @@ class _SearchResultsWidget extends StatefulWidget {
 
 class _SearchResultsWidgetState extends State<_SearchResultsWidget> {
   Timer? _debounce;
+  int _requestToken = 0;
+  PkmScanCancellationToken? _scanToken;
   List<Map<String, dynamic>> _results = [];
   bool _isSearching = false;
   String _lastQuery = '';
+
+  void _cancelActiveScan() {
+    _scanToken?.cancel();
+    _scanToken = null;
+  }
 
   @override
   void initState() {
@@ -90,22 +116,38 @@ class _SearchResultsWidgetState extends State<_SearchResultsWidget> {
 
   void _triggerSearch() {
     _debounce?.cancel();
+    _requestToken++;
+    _cancelActiveScan();
     final q = widget.query.trim();
     if (q.isEmpty) {
-      setState(() {
-        _results = [];
-        _isSearching = false;
-      });
+      if (_results.isNotEmpty || _isSearching) {
+        setState(() {
+          _results = [];
+          _isSearching = false;
+        });
+      }
       return;
     }
-    _debounce = Timer(const Duration(milliseconds: 400), () => _doSearch(q));
+    final generation = _requestToken;
+    _debounce = Timer(widget.debounce, () => _doSearch(q, generation));
   }
 
-  Future<void> _doSearch(String q) async {
-    if (!mounted) return;
+  Future<void> _doSearch(String q, int generation) async {
+    if (!mounted || generation != _requestToken) return;
+    _cancelActiveScan();
+    final scanToken = PkmScanCancellationToken();
+    _scanToken = scanToken;
     setState(() => _isSearching = true);
-    final result = await MemexRouter().searchPkmFiles(q);
-    if (!mounted) return;
+    final result = await (widget.router ?? MemexRouter()).searchPkmFiles(
+      q,
+      cancelToken: scanToken,
+    );
+    if (identical(_scanToken, scanToken)) {
+      _scanToken = null;
+    }
+    if (!mounted || generation != _requestToken || scanToken.isCancelled) {
+      return;
+    }
     setState(() {
       _lastQuery = q;
       _results = result.when(
@@ -119,6 +161,8 @@ class _SearchResultsWidgetState extends State<_SearchResultsWidget> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _requestToken++;
+    _cancelActiveScan();
     super.dispose();
   }
 
@@ -169,53 +213,59 @@ class _SearchResultsWidgetState extends State<_SearchResultsWidget> {
           ),
         ],
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(10),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.description_outlined,
+                color: AppColors.textSecondary, size: 20),
           ),
-          child: const Icon(Icons.description_outlined,
-              color: AppColors.textSecondary, size: 20),
-        ),
-        title: Text(name,
-            style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            Text(filePath,
-                style: const TextStyle(
-                    fontSize: 11, color: AppColors.textTertiary)),
-            if (snippet != null) ...[
+          title: Text(name,
+              style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary)),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               const SizedBox(height: 4),
-              Text(snippet,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+              Text(filePath,
                   style: const TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary)),
+                      fontSize: 11, color: AppColors.textTertiary)),
+              if (snippet != null) ...[
+                const SizedBox(height: 4),
+                Text(snippet,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textSecondary)),
+              ],
             ],
-          ],
+          ),
+          onTap: () {
+            if (isMd) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => KnowledgeFilePage(filePath: filePath),
+                ),
+              );
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(UserStorage.l10n.onlyMarkdownPreview)));
+            }
+          },
         ),
-        onTap: () {
-          if (isMd) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => KnowledgeFilePage(filePath: filePath),
-              ),
-            );
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(UserStorage.l10n.onlyMarkdownPreview)));
-          }
-        },
       ),
     );
   }

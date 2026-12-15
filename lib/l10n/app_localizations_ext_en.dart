@@ -416,6 +416,10 @@ class AppLocalizationsExtEn extends AppLocalizationsEn
       'Could not complete authorization. Return to Segunda Mente and try again.';
 
   @override
+  String oauthErrorMessageWithDetail(String detail) =>
+      'Authorization failed: $detail';
+
+  @override
   String get oauthReturnToApp => 'Return to Segunda Mente';
 
   @override

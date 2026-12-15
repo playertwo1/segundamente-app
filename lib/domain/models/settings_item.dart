@@ -33,7 +33,7 @@ class SettingsItem {
   /// Returns the localized description using the current l10n.
   final String Function() descriptionGetter;
 
-  /// Searchable keywords (both Chinese and English, always searched regardless of locale).
+  /// Searchable keywords (Portuguese and English, always searched regardless of locale).
   final List<String> keywords;
 
   /// Display icon.
