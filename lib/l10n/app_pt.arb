@@ -290,6 +290,8 @@
   "calendarShortThu": "Qui",
   "calendarShortFri": "Sex",
   "calendarShortSat": "Sáb",
+  "calendarPreviousMonth": "Mês anterior",
+  "calendarNextMonth": "Próximo mês",
   "noRecordsOnDate": "Sem registros em {date}",
   "@noRecordsOnDate": {
     "placeholders": {

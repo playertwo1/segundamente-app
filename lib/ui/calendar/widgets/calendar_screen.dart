@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -25,12 +27,18 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
+  static const int _initialPage = 1000;
+  static const double _gridHorizontalPadding = 16;
+  static const double _gridBottomPadding = 8;
+  static const double _minRowHeight = 48;
+
   late PageController _pageController;
+  int? _programmaticTargetPage;
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(initialPage: 1000);
+    _pageController = PageController(initialPage: _initialPage);
     widget.viewModel.refreshGoogle();
   }
 
@@ -40,52 +48,174 @@ class _CalendarScreenState extends State<CalendarScreen> {
     super.dispose();
   }
 
+  int _pageForMonth(DateTime month) {
+    final monthDiff = (month.year - widget.initialDate.year) * 12 +
+        (month.month - widget.initialDate.month);
+    return _initialPage + monthDiff;
+  }
+
+  int _monthRowCount(DateTime month) {
+    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+    final firstDayWeekday = DateTime(month.year, month.month, 1).weekday;
+    final firstDayIndex = firstDayWeekday == 7 ? 0 : firstDayWeekday;
+    final totalSlots = daysInMonth + firstDayIndex;
+    return (totalSlots / 7).ceil();
+  }
+
+  double _computeRowHeight(double maxWidth, TextScaler textScaler) {
+    final innerWidth =
+        (maxWidth - (_gridHorizontalPadding * 2)).clamp(0.0, double.infinity);
+    final cellWidth = innerWidth / 7;
+    final widthBasedHeight = (cellWidth / 0.85).clamp(_minRowHeight, 64.0);
+    final scaledTextHeight =
+        textScaler.scale(52.0).clamp(_minRowHeight, 76.0);
+    return math.max(_minRowHeight, math.max(widthBasedHeight, scaledTextHeight));
+  }
+
+  void _stepMonth(int delta) {
+    final vm = widget.viewModel;
+    final targetMonth = DateTime(
+      vm.focusedMonth.year,
+      vm.focusedMonth.month + delta,
+    );
+    final targetPage = _pageForMonth(targetMonth);
+    vm.setFocusedMonth(targetMonth);
+    vm.fetchMonthData(targetMonth);
+
+    if (_pageController.hasClients) {
+      _programmaticTargetPage = targetPage;
+      _pageController
+          .animateToPage(
+            targetPage,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeInOut,
+          )
+          .whenComplete(() {
+        if (_programmaticTargetPage == targetPage) {
+          _programmaticTargetPage = null;
+        }
+      });
+    }
+  }
+
+  void _goToToday() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final todayMonth = DateTime(today.year, today.month);
+    final vm = widget.viewModel;
+    final targetPage = _pageForMonth(todayMonth);
+
+    vm.setFocusedMonth(todayMonth);
+    vm.setSelectedDate(today);
+    vm.fetchMonthData(todayMonth);
+
+    if (_pageController.hasClients) {
+      final currentPage = _pageController.page?.round() ?? _initialPage;
+      if (currentPage != targetPage) {
+        _programmaticTargetPage = targetPage;
+        if ((targetPage - currentPage).abs() == 1) {
+          _pageController
+              .animateToPage(
+                targetPage,
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+              )
+              .whenComplete(() {
+            if (_programmaticTargetPage == targetPage) {
+              _programmaticTargetPage = null;
+            }
+          });
+        } else {
+          _pageController.jumpToPage(targetPage);
+          _programmaticTargetPage = null;
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: widget.viewModel,
       builder: (context, _) {
         final vm = widget.viewModel;
+        final textScaler = MediaQuery.textScalerOf(context);
+        final focusedRows = _monthRowCount(vm.focusedMonth);
         return Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
             title: Text(
-              DateFormat.yMMM(UserStorage.l10n.localeName)
-                  .format(vm.focusedMonth),
+              UserStorage.l10n.calendar,
               style: const TextStyle(
-                  color: AppColors.textPrimary, fontWeight: FontWeight.bold),
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             backgroundColor: AppColors.background,
             surfaceTintColor: AppColors.background,
             elevation: 0,
             leading: const AppBackButton(),
             centerTitle: true,
+            actions: [
+              TextButton(
+                key: const ValueKey('calendar_today_button'),
+                onPressed: _goToToday,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                child: Text(
+                  UserStorage.l10n.today,
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
           body: Column(
             children: [
+              _buildMonthBar(vm),
               _buildCalendarHeader(),
-              SizedBox(
-                height: 300,
-                child: PageView.builder(
-                  controller: _pageController,
-                  onPageChanged: (int pageIndex) {
-                    const initialPage = 1000;
-                    final monthDiff = pageIndex - initialPage;
-                    final newMonth = DateTime(widget.initialDate.year,
-                        widget.initialDate.month + monthDiff);
-                    vm.setFocusedMonth(newMonth);
-                    vm.fetchMonthData(newMonth);
-                  },
-                  itemBuilder: (context, index) {
-                    const initialPage = 1000;
-                    final monthDiff = index - initialPage;
-                    final month = DateTime(widget.initialDate.year,
-                        widget.initialDate.month + monthDiff);
-                    return _buildMonthGrid(context, vm, month);
-                  },
-                ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final rowHeight =
+                      _computeRowHeight(constraints.maxWidth, textScaler);
+                  final gridHeight =
+                      focusedRows * rowHeight + _gridBottomPadding;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeInOut,
+                    height: gridHeight,
+                    child: PageView.builder(
+                      controller: _pageController,
+                      onPageChanged: (int pageIndex) {
+                        if (_programmaticTargetPage != null) {
+                          if (pageIndex == _programmaticTargetPage) {
+                            _programmaticTargetPage = null;
+                          }
+                          return;
+                        }
+                        final monthDiff = pageIndex - _initialPage;
+                        final newMonth = DateTime(widget.initialDate.year,
+                            widget.initialDate.month + monthDiff);
+                        vm.setFocusedMonth(newMonth);
+                        vm.fetchMonthData(newMonth);
+                      },
+                      itemBuilder: (context, index) {
+                        final monthDiff = index - _initialPage;
+                        final month = DateTime(widget.initialDate.year,
+                            widget.initialDate.month + monthDiff);
+                        return _buildMonthGrid(context, vm, month, rowHeight);
+                      },
+                    ),
+                  );
+                },
               ),
-              const Divider(height: 1),
+              const Divider(height: 1, color: AppColors.divider),
               Expanded(
                 child: _buildDayList(context, vm),
               ),
@@ -93,6 +223,54 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildMonthBar(CalendarViewModel vm) {
+    final monthLabel =
+        DateFormat.yMMM(UserStorage.l10n.localeName).format(vm.focusedMonth);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        children: [
+          IconButton(
+            key: const ValueKey('calendar_previous_month_button'),
+            onPressed: () => _stepMonth(-1),
+            tooltip: UserStorage.l10n.calendarPreviousMonth,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: Icon(
+              Icons.chevron_left,
+              color: AppColors.textSecondary,
+              semanticLabel: UserStorage.l10n.calendarPreviousMonth,
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: Text(
+                monthLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('calendar_next_month_button'),
+            onPressed: () => _stepMonth(1),
+            tooltip: UserStorage.l10n.calendarNextMonth,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: Icon(
+              Icons.chevron_right,
+              color: AppColors.textSecondary,
+              semanticLabel: UserStorage.l10n.calendarNextMonth,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -107,33 +285,52 @@ class _CalendarScreenState extends State<CalendarScreen> {
       UserStorage.l10n.calendarShortSat,
     ];
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: _gridHorizontalPadding,
+        vertical: 8,
+      ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: days
-            .map((e) => Text(
-                  e,
-                  style: const TextStyle(
-                      color: AppColors.textTertiary, fontSize: 13),
-                ))
+            .map(
+              (e) => Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      e,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: AppColors.textTertiary,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
             .toList(),
       ),
     );
   }
 
-  Widget _buildMonthGrid(
-      BuildContext context, CalendarViewModel vm, DateTime month) {
+  Widget _buildMonthGrid(BuildContext context, CalendarViewModel vm,
+      DateTime month, double rowHeight) {
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final firstDayWeekday = DateTime(month.year, month.month, 1).weekday;
     final firstDayIndex = firstDayWeekday == 7 ? 0 : firstDayWeekday;
     final totalSlots = daysInMonth + firstDayIndex;
 
     return GridView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(
+        _gridHorizontalPadding,
+        0,
+        _gridHorizontalPadding,
+        _gridBottomPadding,
+      ),
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 7,
-        childAspectRatio: 0.85,
+        mainAxisExtent: rowHeight,
       ),
       itemCount: totalSlots,
       itemBuilder: (context, index) {
@@ -273,6 +470,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             .toLocal();
         return Card(
           margin: const EdgeInsets.only(bottom: 12),
+          color: AppColors.cardBackground,
           elevation: 0,
           shape: RoundedRectangleBorder(
             side: const BorderSide(color: AppColors.divider),
@@ -294,32 +492,52 @@ class _CalendarScreenState extends State<CalendarScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        DateFormat('HH:mm').format(time),
-                        style: const TextStyle(
-                          color: AppColors.textTertiary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ...card.tags.map((tag) => Container(
-                            margin: const EdgeInsets.only(right: 6),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppColors.background,
-                              borderRadius: BorderRadius.circular(4),
+                  LayoutBuilder(
+                    builder: (context, cardConstraints) {
+                      final maxTagWidth = (cardConstraints.maxWidth - 18)
+                          .clamp(80.0, double.infinity);
+                      return Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            DateFormat('HH:mm').format(time),
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
                             ),
-                            child: Text(
-                              tag,
-                              style: const TextStyle(
-                                  fontSize: 12, color: AppColors.textSecondary),
+                          ),
+                          ...card.tags.map(
+                            (tag) => Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.background,
+                                border: Border.all(color: AppColors.divider),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: ConstrainedBox(
+                                constraints:
+                                    BoxConstraints(maxWidth: maxTagWidth),
+                                child: Text(
+                                  tag,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
                             ),
-                          )),
-                    ],
+                          ),
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 8),
                   Text(

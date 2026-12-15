@@ -1118,6 +1118,18 @@ abstract class AppLocalizations {
   /// **'Sat'**
   String get calendarShortSat;
 
+  /// No description provided for @calendarPreviousMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get calendarPreviousMonth;
+
+  /// No description provided for @calendarNextMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get calendarNextMonth;
+
   /// No description provided for @noRecordsOnDate.
   ///
   /// In en, this message translates to:

@@ -290,6 +290,8 @@
   "calendarShortThu": "Thu",
   "calendarShortFri": "Fri",
   "calendarShortSat": "Sat",
+  "calendarPreviousMonth": "Previous month",
+  "calendarNextMonth": "Next month",
   "@noRecordsOnDate": {
     "placeholders": {
       "date": {}
