@@ -79,7 +79,8 @@ void main() {
       }
     });
 
-    test('textPrimary and textSecondary meet AA on all dark and semantic surfaces',
+    test(
+        'textPrimary and textSecondary meet AA on all dark and semantic surfaces',
         () {
       final foregrounds = <String, Color>{
         'textPrimary': AppColors.textPrimary,
