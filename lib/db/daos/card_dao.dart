@@ -31,6 +31,17 @@ class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
     await into(cardCache).insertOnConflictUpdate(card);
   }
 
+  /// Atomically replace all cached cards in a single transaction
+  Future<void> replaceAllCards(List<CardCacheCompanion> cards) async {
+    await transaction(() async {
+      await delete(cardCache).go();
+      if (cards.isEmpty) return;
+      await batch((b) {
+        b.insertAllOnConflictUpdate(cardCache, cards);
+      });
+    });
+  }
+
   /// Delete a card from cache by factId
   Future<void> deleteCard(String factId) async {
     await (delete(cardCache)..where((tbl) => tbl.factId.equals(factId))).go();
@@ -80,10 +91,10 @@ class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
         final prop = propOfTag(t);
         final one = prop != null
             ? cardCache.props.like('%|$prop|%')
-            : cardCache.tags.like('%"${_likeLiteral(t)}"%',
-                    escapeChar: _likeEscape) |
-                cardCache.tags.like('%"${_likeLiteral(t)}/%',
-                    escapeChar: _likeEscape);
+            : cardCache.tags
+                    .like('%"${_likeLiteral(t)}"%', escapeChar: _likeEscape) |
+                cardCache.tags
+                    .like('%"${_likeLiteral(t)}/%', escapeChar: _likeEscape);
         query.where((tbl) => one);
       }
     }
