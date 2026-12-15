@@ -632,6 +632,7 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
           --sm-surface: ${_toCssHex(AppColors.surface)};
           --sm-surface-elevated: ${_toCssHex(AppColors.iconBgLight)};
           --sm-divider: ${_toCssHex(AppColors.divider)};
+          --sm-control-border: ${_toCssHex(AppColors.controlBorder)};
           --sm-text-primary: ${_toCssHex(AppColors.textPrimary)};
           --sm-text-secondary: ${_toCssHex(AppColors.textSecondary)};
           --sm-text-tertiary: ${_toCssHex(AppColors.textTertiary)};

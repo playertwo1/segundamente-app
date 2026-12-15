@@ -1,9 +1,20 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/html_templates.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final _cjkPattern = RegExp(r'[\u4E00-\u9FFF]');
+
+double _contrastRatio(Color a, Color b) {
+  final l1 = a.computeLuminance();
+  final l2 = b.computeLuminance();
+  final hi = l1 > l2 ? l1 : l2;
+  final lo = l1 > l2 ? l2 : l1;
+  return (hi + 0.05) / (lo + 0.05);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -59,6 +70,7 @@ void main() {
         expect(html, contains('--sm-bg: #000000;'));
         expect(html, contains('--sm-text-primary: #F3EEE6;'));
         expect(html, contains('--sm-divider: #33312E;'));
+        expect(html, contains('--sm-control-border: #6B6762;'));
         expect(html, contains('--sm-accent: #E99A3D;'));
         expect(html, contains('background: var(--sm-bg, #000000);'));
         expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
@@ -71,9 +83,28 @@ void main() {
         expect(html.toLowerCase(), isNot(contains('linear-gradient')));
         expect(html.toLowerCase(), isNot(contains('<lineargradient')));
 
-        // 48dp minimum touch target for interactive motion toggle
+        // 48dp minimum touch target and >= 3:1 control border contrast for interactive motion toggle
         expect(html, contains('min-height: 48px;'));
         expect(html, contains('min-width: 48px;'));
+        final motionToggleMatch = RegExp(
+          r'\.motion-toggle\s*\{([^}]*)\}',
+          dotAll: true,
+        ).firstMatch(html);
+        expect(motionToggleMatch, isNotNull);
+        final motionToggleCss = motionToggleMatch!.group(1)!;
+        expect(
+          motionToggleCss,
+          contains('border: 1px solid var(--sm-control-border, #6B6762);'),
+        );
+        expect(motionToggleCss, isNot(contains('--sm-divider')));
+        expect(
+          _contrastRatio(AppColors.controlBorder, AppColors.background),
+          greaterThanOrEqualTo(3.0),
+        );
+        expect(
+          _contrastRatio(AppColors.controlBorder, AppColors.surface),
+          greaterThanOrEqualTo(3.0),
+        );
 
         // Finite animations bounded to <= 5s and guarded by prefers-reduced-motion
         expect(html, isNot(contains('infinite')));

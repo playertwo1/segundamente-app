@@ -24,6 +24,10 @@ class AppColors {
   /// Thin dividers and outlines.
   static const Color divider = Color(0xFF33312E);
 
+  /// Interactive control borders meeting WCAG 2.2 SC 1.4.11 (>= 3:1) on AMOLED
+  /// backgrounds and raised surfaces.
+  static const Color controlBorder = Color(0xFF6B6762);
+
   // Text
   static const Color textPrimary = Color(0xFFF3EEE6);
   static const Color textSecondary = Color(0xFFAAA6A0);

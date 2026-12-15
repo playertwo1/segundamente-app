@@ -497,6 +497,7 @@ void main() {
       expect(doc, contains('--sm-surface: #161412;'));
       expect(doc, contains('--sm-surface-elevated: #241D15;'));
       expect(doc, contains('--sm-divider: #33312E;'));
+      expect(doc, contains('--sm-control-border: #6B6762;'));
       expect(doc, contains('--sm-text-primary: #F3EEE6;'));
       expect(doc, contains('--sm-text-secondary: #AAA6A0;'));
       expect(doc, contains('--sm-primary: #E99A3D;'));

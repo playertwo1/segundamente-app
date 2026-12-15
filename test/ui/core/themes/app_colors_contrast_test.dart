@@ -42,6 +42,16 @@ void main() {
     expect(_ratio(AppColors.divider, AppColors.background), lessThan(3));
   });
 
+  test(
+      'controlBorder meets WCAG 2.2 SC 1.4.11 (>= 3:1) on background and surface',
+      () {
+    expect(AppColors.controlBorder, const Color(0xFF6B6762));
+    expect(_ratio(AppColors.controlBorder, AppColors.background),
+        greaterThanOrEqualTo(3.0));
+    expect(_ratio(AppColors.controlBorder, AppColors.surface),
+        greaterThanOrEqualTo(3.0));
+  });
+
   const minAaNormalText = 4.5;
 
   group('AppColors WCAG 2.1 AA contrast ratios', () {
