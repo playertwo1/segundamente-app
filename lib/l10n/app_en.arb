@@ -928,6 +928,8 @@
   "noSearchResults": "No results found for \"{query}\"",
   "onlyMarkdownPreview": "Only Markdown preview supported",
   "backupAndRestore": "Backup & Restore",
+  "manualBackupAndRestore": "Manual Backup & Restore",
+  "backupOperationInProgressNotice": "Please wait until the current backup or restore operation finishes.",
   "createBackup": "Create Backup",
   "restoreBackup": "Restore Backup",
   "backupDescription": "Pack all your data (cards, knowledge base, insights, settings) into a .memex file. Save it to iCloud Drive, Google Drive, or any location via the share sheet.",

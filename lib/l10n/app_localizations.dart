@@ -3687,6 +3687,18 @@ abstract class AppLocalizations {
   /// **'Backup & Restore'**
   String get backupAndRestore;
 
+  /// No description provided for @manualBackupAndRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual Backup & Restore'**
+  String get manualBackupAndRestore;
+
+  /// No description provided for @backupOperationInProgressNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait until the current backup or restore operation finishes.'**
+  String get backupOperationInProgressNotice;
+
   /// No description provided for @createBackup.
   ///
   /// In en, this message translates to:
