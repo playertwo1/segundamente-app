@@ -7,6 +7,7 @@ import 'package:memex/db/daos/search_dao.dart';
 import 'package:memex/data/services/file_operation_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/global_event_bus.dart';
+import 'package:memex/data/services/search/pkm_file_scanner.dart';
 import 'package:memex/domain/models/system_event.dart';
 import 'package:memex/data/services/task_handlers/fts_index_handler.dart';
 import 'package:memex/utils/jieba.dart';
@@ -86,92 +87,139 @@ class SearchService {
   SearchDao? get _dao =>
       AppDatabase.isInitialized ? AppDatabase.instance.searchDao : null;
 
-  /// Search PKM knowledge-base files using multiple strategies:
-  ///   1. FTS5 index search (fast, tokenized)
-  ///   2. Card FTS → fact_id association (finds PKM files linked to matching cards)
-  ///   3. File-system grep (brute-force content scan, always available)
-  /// Results are deduplicated by file path.
-  Future<List<Map<String, dynamic>>> searchPkmFiles(String userId, String query,
-      {int limit = 50}) async {
-    final trimmed = query.trim();
-    if (trimmed.isEmpty) return [];
+  /// Optional test hook invoked after each single-pass PKM scan completes.
+  @visibleForTesting
+  void Function(PkmMultiPatternScanResult)? onLastPkmScanForTesting;
 
-    final seenPaths = <String>{};
-    final results = <Map<String, dynamic>>[];
+  /// Search PKM knowledge-base files using multiple strategies in a single
+  /// background-isolate disk pass:
+  ///   1. File-system exact substring match (highest relevance)
+  ///   2. FTS5 index search (fast, tokenized)
+  ///   3. Card FTS → fact_id association (finds PKM files linked to matching cards)
+  /// Results are deduplicated by file path.
+  Future<List<Map<String, dynamic>>> searchPkmFiles(
+    String userId,
+    String query, {
+    int limit = 50,
+    PkmScanCancellationToken? cancelToken,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty || limit <= 0 || (cancelToken?.isCancelled ?? false)) {
+      return [];
+    }
+
     final fs = FileSystemService.instance;
     final pkmPath = fs.getPkmPath(userId);
 
-    // Strategy 1: File-system grep (exact substring match — highest relevance)
+    // Fetch FTS5 PKM matches and matching card fact_ids before scanning disk
+    // so direct query, FTS paths, and all fact_id patterns are evaluated in a
+    // single pass.
+    var ftsPaths = <String>[];
+    var factIds = <String>[];
+    var queryWords = <String>[];
+    var factIdLimit = limit;
+
     try {
-      final grepResults = await fs.grepPkmFiles(userId, trimmed, limit: limit);
-      for (final r in grepResults) {
-        final filePath = r['path'] as String;
-        if (seenPaths.add(filePath)) {
-          results.add(r);
+      final dao = _dao;
+      if (dao != null && !(cancelToken?.isCancelled ?? false)) {
+        await JiebaSegmenter.instance.ensureLoaded();
+        if (cancelToken?.isCancelled ?? false) return [];
+
+        queryWords = JiebaSegmenter.instance.isLoaded
+            ? JiebaSegmenter.instance.cut(trimmed)
+            : trimmed.split(' ');
+
+        // 2a. Direct PKM FTS match
+        final ftsResults = await dao.searchPkmFiles(trimmed, limit: limit);
+        if (cancelToken?.isCancelled ?? false) return [];
+        ftsPaths = ftsResults.map((r) => r['path'] as String).toList();
+
+        // 2b. Card FTS → fact_id list
+        factIdLimit = (limit - ftsPaths.length).clamp(0, limit);
+        if (factIdLimit > 0) {
+          final cardResults =
+              await dao.searchCards(trimmed, limit: factIdLimit);
+          if (cancelToken?.isCancelled ?? false) return [];
+          if (cardResults.isNotEmpty) {
+            factIds = cardResults
+                .map((r) => r['fact_id'] as String)
+                .toSet()
+                .toList();
+          }
         }
       }
+    } catch (e) {
+      _logger.warning('FTS search failed: $e');
+      ftsPaths = <String>[];
+      factIds = <String>[];
+      queryWords = <String>[];
+      factIdLimit = 0;
+    }
+
+    if (cancelToken?.isCancelled ?? false) return [];
+
+    PkmMultiPatternScanResult scan = PkmMultiPatternScanResult.empty;
+    try {
+      scan = await fs.scanPkmFilesMultiPattern(
+        userId,
+        query: trimmed,
+        queryWords: queryWords,
+        ftsCandidatePaths: ftsPaths.toSet(),
+        factIds: factIds,
+        directLimit: limit,
+        factIdLimit: factIdLimit,
+        cancelToken: cancelToken,
+      );
+      onLastPkmScanForTesting?.call(scan);
     } catch (e) {
       _logger.warning('File grep search failed: $e');
     }
 
-    // Strategy 2 & 3: FTS index search + card fact_id association
-    // Appended after grep results; deduped by path.
+    if (scan.cancelled || (cancelToken?.isCancelled ?? false)) {
+      return [];
+    }
+
+    final seenPaths = <String>{};
+    final results = <Map<String, dynamic>>[];
+
+    // Strategy 1: Direct query matches (highest relevance)
+    for (final r in scan.directMatches) {
+      if (results.length >= limit) break;
+      final filePath = r['path'] as String;
+      if (seenPaths.add(filePath)) {
+        results.add(r);
+      }
+    }
+
+    // Strategy 2a: FTS5 matches (in FTS rank order, pre-built during scan)
     if (results.length < limit) {
-      try {
-        final dao = _dao;
-        if (dao != null) {
-          await JiebaSegmenter.instance.ensureLoaded();
-
-          final candidatePaths = <String>[];
-          // Maps file path → fact_id for results found via card association
-          // (Strategy 2b), so the snippet can centre on the fact_id marker
-          // when the search query itself does not appear in the file.
-          final factIdHintForPath = <String, String>{};
-
-          // 2a. Direct PKM FTS match
-          final ftsResults = await dao.searchPkmFiles(trimmed, limit: limit);
-          for (final r in ftsResults) {
-            candidatePaths.add(r['path'] as String);
-          }
-
-          // 2b. Card FTS → fact_id → associated PKM files
-          if (candidatePaths.length < limit) {
-            final remaining = limit - candidatePaths.length;
-            final cardResults =
-                await dao.searchCards(trimmed, limit: remaining);
-            if (cardResults.isNotEmpty) {
-              final factIds = cardResults
-                  .map((r) => r['fact_id'] as String)
-                  .toSet()
-                  .toList();
-              final associated = await findPkmFilesByFactIds(userId, factIds,
-                  limit: limit - candidatePaths.length);
-              for (final f in associated) {
-                final filePath = f['path'] as String;
-                candidatePaths.add(filePath);
-                // Remember which fact_id led us to this file so we can
-                // centre the snippet around it when the query itself does
-                // not appear in the file content.
-                factIdHintForPath[filePath] ??= factIds.firstWhere(
-                  (id) => (f['snippet'] as String? ?? '').contains(id),
-                  orElse: () => factIds.first,
-                );
-              }
-            }
-          }
-
-          for (final relativePath in candidatePaths) {
-            if (results.length >= limit) break;
-            if (!seenPaths.add(relativePath)) continue;
-            try {
-              final result = await _buildResultFromFile(pkmPath, relativePath,
-                  trimmed, factIdHintForPath[relativePath]);
-              if (result != null) results.add(result);
-            } catch (_) {}
-          }
+      for (final relativePath in ftsPaths) {
+        if (results.length >= limit) break;
+        if (!seenPaths.add(relativePath)) continue;
+        final prebuilt = scan.ftsMatchesByPath[relativePath];
+        if (prebuilt != null) {
+          results.add(prebuilt);
+        } else if (p.basename(relativePath).startsWith('.')) {
+          try {
+            final fallback = await _buildResultFromFile(
+              pkmPath,
+              relativePath,
+              trimmed,
+            );
+            if (fallback != null) results.add(fallback);
+          } catch (_) {}
         }
-      } catch (e) {
-        _logger.warning('FTS search failed: $e');
+      }
+    }
+
+    // Strategy 2b: Card-associated fact_id matches (in fact_id priority +
+    // traversal order, pre-built during scan)
+    if (results.length < limit) {
+      for (final item in scan.factIdMatches) {
+        if (results.length >= limit) break;
+        final relativePath = item['path'] as String;
+        if (!seenPaths.add(relativePath)) continue;
+        results.add(item);
       }
     }
 
@@ -185,25 +233,30 @@ class SearchService {
   }
 
   /// Find PKM files that reference any of the given fact_ids.
-  /// Uses file-system grep because fact_id markers contain special characters
-  /// that get broken up by FTS tokenization.
+  /// Uses a single-pass file-system scan because fact_id markers contain
+  /// special characters that get broken up by FTS tokenization.
   Future<List<Map<String, dynamic>>> findPkmFilesByFactIds(
-      String userId, List<String> factIds,
-      {int limit = 20}) async {
-    if (factIds.isEmpty) return [];
-    final fs = FileSystemService.instance;
-    final seenPaths = <String>{};
-    final results = <Map<String, dynamic>>[];
-    for (final fid in factIds) {
-      if (results.length >= limit) break;
-      final matches =
-          await fs.grepPkmFiles(userId, fid, limit: limit - results.length);
-      for (final m in matches) {
-        final path = m['path'] as String;
-        if (seenPaths.add(path)) results.add(m);
-      }
+    String userId,
+    List<String> factIds, {
+    int limit = 20,
+    PkmScanCancellationToken? cancelToken,
+  }) async {
+    if (factIds.isEmpty || limit <= 0 || (cancelToken?.isCancelled ?? false)) {
+      return [];
     }
-    return results;
+    final fs = FileSystemService.instance;
+    final scan = await fs.scanPkmFilesMultiPattern(
+      userId,
+      factIds: factIds,
+      directLimit: 0,
+      factIdLimit: limit,
+      buildFactIdRawMatches: true,
+      cancelToken: cancelToken,
+    );
+    if (scan.cancelled || (cancelToken?.isCancelled ?? false)) {
+      return [];
+    }
+    return scan.factIdRawMatches;
   }
 
   /// Read the original file and build a search result map with a raw snippet,

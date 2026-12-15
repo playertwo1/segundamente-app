@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/search/pkm_file_scanner.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/ui/search/view_models/global_search_viewmodel.dart';
 import 'package:memex/ui/search/widgets/global_search_screen.dart';
@@ -15,6 +18,11 @@ class _FakeRouter implements MemexRouter {
   List<TimelineCardModel> cards = [];
   List<Map<String, dynamic>> files = [];
   final queries = <String>[];
+  final scanTokens = <PkmScanCancellationToken?>[];
+  Future<Result<List<Map<String, dynamic>>>> Function(
+    String query,
+    PkmScanCancellationToken? cancelToken,
+  )? onSearchPkmFiles;
 
   @override
   Future<Result<List<TimelineCardModel>>> searchCards(
@@ -27,9 +35,16 @@ class _FakeRouter implements MemexRouter {
 
   @override
   Future<Result<List<Map<String, dynamic>>>> searchPkmFiles(
-    String query,
-  ) async =>
-      Ok(files);
+    String query, {
+    PkmScanCancellationToken? cancelToken,
+  }) async {
+    scanTokens.add(cancelToken);
+    final handler = onSearchPkmFiles;
+    if (handler != null) {
+      return handler(query, cancelToken);
+    }
+    return Ok(files);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -171,5 +186,89 @@ void main() {
     expect(vm.recents.first, 'q5');
     expect(vm.recents.where((r) => r == 'q5').length, 1);
     vm.dispose();
+  });
+
+  test('onQueryChanged cancels prior scan token and ignores stale results',
+      () async {
+    final firstCompleter = Completer<Result<List<Map<String, dynamic>>>>();
+    final secondCompleter = Completer<Result<List<Map<String, dynamic>>>>();
+    var callCount = 0;
+
+    router.onSearchPkmFiles = (query, token) {
+      callCount++;
+      return callCount == 1 ? firstCompleter.future : secondCompleter.future;
+    };
+
+    final vm = GlobalSearchViewModel(
+      router: router,
+      debounce: const Duration(milliseconds: 5),
+    );
+
+    final firstSearch = vm.search('alpha');
+    expect(router.scanTokens, hasLength(1));
+    final firstToken = router.scanTokens.first!;
+    expect(firstToken.isCancelled, isFalse);
+
+    // Typing a new query cancels the in-flight scan immediately.
+    vm.onQueryChanged('beta');
+    expect(firstToken.isCancelled, isTrue);
+
+    // Trigger second search.
+    final secondSearch = vm.search('beta');
+    expect(router.scanTokens, hasLength(2));
+    final secondToken = router.scanTokens.last!;
+    expect(secondToken.isCancelled, isFalse);
+
+    // Second search completes first with fresh results.
+    secondCompleter.complete(const Ok([
+      {'name': 'beta.md', 'path': 'Resources/beta.md'},
+    ]));
+    await secondSearch;
+    expect(vm.files.map((f) => f['path']).toList(), ['Resources/beta.md']);
+
+    // Stale first search completes later and must not overwrite results.
+    firstCompleter.complete(const Ok([
+      {'name': 'alpha.md', 'path': 'Resources/alpha.md'},
+    ]));
+    await firstSearch;
+    expect(vm.files.map((f) => f['path']).toList(), ['Resources/beta.md']);
+
+    vm.dispose();
+  });
+
+  test('submit and dispose cancel active scan tokens', () async {
+    final firstCompleter = Completer<Result<List<Map<String, dynamic>>>>();
+    final secondCompleter = Completer<Result<List<Map<String, dynamic>>>>();
+    var callCount = 0;
+
+    router.onSearchPkmFiles = (query, token) {
+      callCount++;
+      return callCount == 1 ? firstCompleter.future : secondCompleter.future;
+    };
+
+    final vm = GlobalSearchViewModel(
+      router: router,
+      debounce: const Duration(milliseconds: 5),
+    );
+
+    final firstSearch = vm.search('first');
+    final firstToken = router.scanTokens.first!;
+    expect(firstToken.isCancelled, isFalse);
+
+    final submitFuture = vm.submit('second');
+    expect(firstToken.isCancelled, isTrue);
+
+    // Allow remember() to finish and second search to start.
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(router.scanTokens, hasLength(2));
+    final secondToken = router.scanTokens.last!;
+    expect(secondToken.isCancelled, isFalse);
+
+    vm.dispose();
+    expect(secondToken.isCancelled, isTrue);
+
+    firstCompleter.complete(const Ok([]));
+    secondCompleter.complete(const Ok([]));
+    await Future.wait([firstSearch, submitFuture]);
   });
 }
