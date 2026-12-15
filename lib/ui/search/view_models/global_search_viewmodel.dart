@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/search/pkm_file_scanner.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
@@ -31,7 +32,13 @@ class GlobalSearchViewModel extends ChangeNotifier {
 
   Timer? _timer;
   int _token = 0;
+  PkmScanCancellationToken? _scanToken;
   bool _disposed = false;
+
+  void _cancelActiveScan() {
+    _scanToken?.cancel();
+    _scanToken = null;
+  }
 
   bool get hasQuery => query.trim().isNotEmpty;
   int get resultCount => cards.length + files.length;
@@ -46,6 +53,7 @@ class GlobalSearchViewModel extends ChangeNotifier {
   void onQueryChanged(String value) {
     query = value;
     _timer?.cancel();
+    _cancelActiveScan();
     if (!hasQuery) {
       _token++;
       cards = const [];
@@ -61,24 +69,32 @@ class GlobalSearchViewModel extends ChangeNotifier {
 
   Future<void> search(String q) async {
     final token = ++_token;
+    _cancelActiveScan();
+    final scanToken = PkmScanCancellationToken();
+    _scanToken = scanToken;
     searching = true;
     _notify();
     try {
       final cardsRequest = _router.searchCards(q);
-      final filesRequest = _router.searchPkmFiles(q);
+      final filesRequest = _router.searchPkmFiles(q, cancelToken: scanToken);
       final cardsResult = await cardsRequest;
       final filesResult = await filesRequest;
-      if (token != _token) return; // a newer query took over
+      if (token != _token || scanToken.isCancelled) {
+        return; // a newer query took over
+      }
       cards = cardsResult.isOk ? cardsResult.valueOrThrow : const [];
       files = filesResult.isOk ? filesResult.valueOrThrow : const [];
       searched = true;
     } catch (e, st) {
       _log.warning('Search failed', e, st);
-      if (token != _token) return;
+      if (token != _token || scanToken.isCancelled) return;
       cards = const [];
       files = const [];
       searched = true;
     } finally {
+      if (identical(_scanToken, scanToken)) {
+        _scanToken = null;
+      }
       if (token == _token) {
         searching = false;
         _notify();
@@ -91,6 +107,7 @@ class GlobalSearchViewModel extends ChangeNotifier {
     final q = value.trim();
     if (q.isEmpty) return;
     _timer?.cancel();
+    _cancelActiveScan();
     query = q;
     await remember(q);
     await search(q);
@@ -121,6 +138,7 @@ class GlobalSearchViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _cancelActiveScan();
     super.dispose();
   }
 }
