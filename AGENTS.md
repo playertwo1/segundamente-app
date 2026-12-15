@@ -64,12 +64,25 @@ dart run build_runner build --delete-conflicting-outputs   # after changing Drif
 flutter run --flavor globalDev   # Android local Dev overseas, isolated package/data
 flutter run --flavor globalEarly # Android Early overseas, isolated package/data
 flutter run --flavor global      # Stable overseas; avoid for local dev
+dart format --output=none --set-exit-if-changed lib test   # or pass changed non-generated *.dart paths
 flutter analyze
 flutter test
+python3 scripts/check_arb_key_parity.py
+python3 scripts/check_hardcoded_colors.py
+python3 scripts/compare_flutter_analyze_test.py
+python3 scripts/check_hardcoded_colors_test.py
+python3 -m unittest discover -s tests -p "test_*.py" -v
+python3 scripts/pr_policy_check.py --base origin/main --head HEAD --fail-on reject
+gradle -p android :app:testGlobalDevDebugUnitTest   # requires android/local.properties with flutter.sdk and sdk.dir
+pre-commit install                                  # install local git hooks from .pre-commit-config.yaml
+pre-commit run --all-files                          # run pre-commit hooks manually
 cd ios && pod install && cd ..
 ```
 
-Never edit `*.g.dart` files — always regenerate.
+Notes:
+- Never edit `*.g.dart` files — always regenerate.
+- If Flutter lives outside `PATH` (see `STATE.md`, seção Ambiente), add Flutter's `bin/` directory to `PATH` before running `pre-commit` hooks so `dart format` can run.
+- Do not commit `analysis_options.yaml` or `android/gradle.properties` rewritten by Flutter, and never commit `android/local.properties`, `android/gradlew`, or signing keystores.
 
 ### Testing Requirements
 
@@ -213,7 +226,7 @@ All agents are built on `dart_agent_core`'s `StatefulAgent`. When creating or mo
 ### Localization
 
 Two approaches — pick the right one based on string length:
-- **Short UI strings** (labels, buttons, toasts): ARB files in `lib/l10n/` (standard Flutter l10n). The app ships only English and Portuguese (D-012): keep `app_en.arb` and `app_pt.arb` in sync and regenerate the `app_localizations*.dart` files.
+- **Short UI strings** (labels, buttons, toasts): ARB files in `lib/l10n/` (standard Flutter l10n). The app ships only English and Portuguese (D-012): keep `app_en.arb` and `app_pt.arb` in sync, verify parity with `python3 scripts/check_arb_key_parity.py`, and regenerate the `app_localizations*.dart` files.
 - **Multi-line text** (long descriptions, agent prompts, onboarding copy): defined directly in `AppLocalizationsExt` (`lib/l10n/app_localizations_ext.dart`) as Dart code — better readability than JSON for multi-line content.
 
 Access all strings via `UserStorage.l10n` (static, initialized in `main()`).

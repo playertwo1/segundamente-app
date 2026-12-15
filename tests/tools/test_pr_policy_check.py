@@ -1,4 +1,10 @@
+from contextlib import redirect_stdout
+import io
+import json
+from pathlib import Path
+import tempfile
 import unittest
+from unittest import mock
 
 from scripts.pr_policy_check import (
     ChangedFile,
@@ -7,6 +13,7 @@ from scripts.pr_policy_check import (
     DECISION_REJECT,
     build_parser,
     evaluate_policy,
+    main,
     result_to_dict,
     result_to_markdown,
 )
@@ -133,6 +140,150 @@ class PolicyPreflightTest(unittest.TestCase):
         self.assertIn("### Findings", markdown)
         self.assertNotIn("Risk score", markdown)
         self.assertNotIn("风险分", markdown)
+
+    def test_main_fail_on_reject_allows_low_risk(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out_json = root / "preflight.json"
+            out_md = root / "preflight.md"
+            with (
+                mock.patch(
+                    "scripts.pr_policy_check.collect_changed_files",
+                    return_value=("base123", "head456", [ChangedFile(status="M", path="docs/readme.md", additions=2)]),
+                ),
+                mock.patch("scripts.pr_policy_check.collect_diff", return_value=("", False, 0)),
+            ):
+                stdout = io.StringIO()
+                with redirect_stdout(stdout):
+                    exit_code = main(
+                        [
+                            "--output",
+                            str(out_json),
+                            "--markdown-output",
+                            str(out_md),
+                            "--fail-on",
+                            "reject",
+                        ]
+                    )
+
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertEqual(json.loads(out_json.read_text(encoding="utf-8"))["decision"], DECISION_LOW_RISK)
+
+    def test_main_fail_on_reject_warns_and_passes_on_high_risk(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out_json = root / "preflight.json"
+            out_md = root / "preflight.md"
+            with (
+                mock.patch(
+                    "scripts.pr_policy_check.collect_changed_files",
+                    return_value=(
+                        "base123",
+                        "head456",
+                        [ChangedFile(status="M", path=".github/workflows/ci-main.yml", additions=10)],
+                    ),
+                ),
+                mock.patch("scripts.pr_policy_check.collect_diff", return_value=("", False, 0)),
+            ):
+                stdout = io.StringIO()
+                with redirect_stdout(stdout):
+                    exit_code = main(
+                        [
+                            "--output",
+                            str(out_json),
+                            "--markdown-output",
+                            str(out_md),
+                            "--fail-on",
+                            "reject",
+                        ]
+                    )
+
+            self.assertEqual(exit_code, 0)
+            self.assertIn("::warning title=PR Policy Preflight::", stdout.getvalue())
+            self.assertEqual(json.loads(out_json.read_text(encoding="utf-8"))["decision"], DECISION_HIGH_RISK)
+
+    def test_main_fail_on_reject_blocks_on_reject(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out_json = root / "preflight.json"
+            out_md = root / "preflight.md"
+            with (
+                mock.patch(
+                    "scripts.pr_policy_check.collect_changed_files",
+                    return_value=(
+                        "base123",
+                        "head456",
+                        [ChangedFile(status="A", path="android/key.properties", additions=4)],
+                    ),
+                ),
+                mock.patch("scripts.pr_policy_check.collect_diff", return_value=("", False, 0)),
+            ):
+                stdout = io.StringIO()
+                with redirect_stdout(stdout):
+                    exit_code = main(
+                        [
+                            "--output",
+                            str(out_json),
+                            "--markdown-output",
+                            str(out_md),
+                            "--fail-on",
+                            "reject",
+                        ]
+                    )
+
+            self.assertEqual(exit_code, 1)
+            self.assertIn("::error title=PR Policy Preflight::", stdout.getvalue())
+            self.assertEqual(json.loads(out_json.read_text(encoding="utf-8"))["decision"], DECISION_REJECT)
+            self.assertIn("Decision: `REJECT`", out_md.read_text(encoding="utf-8"))
+
+    def test_main_fail_on_reject_blocks_and_writes_fallback_on_exception(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out_json = root / "preflight.json"
+            out_md = root / "preflight.md"
+            with mock.patch(
+                "scripts.pr_policy_check.collect_changed_files",
+                side_effect=RuntimeError("fatal: bad revision"),
+            ):
+                stdout = io.StringIO()
+                with redirect_stdout(stdout):
+                    exit_code = main(
+                        [
+                            "--output",
+                            str(out_json),
+                            "--markdown-output",
+                            str(out_md),
+                            "--fail-on",
+                            "reject",
+                        ]
+                    )
+
+            self.assertEqual(exit_code, 1)
+            self.assertIn("::error title=PR Policy Preflight::", stdout.getvalue())
+            data = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertEqual(data["decision"], DECISION_REJECT)
+            self.assertEqual(data["findings"][0]["rule_id"], "preflight-error")
+            self.assertIn("fatal: bad revision", out_md.read_text(encoding="utf-8"))
+
+    def test_main_default_fail_on_high_risk_exits_two(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out_json = root / "preflight.json"
+            with (
+                mock.patch(
+                    "scripts.pr_policy_check.collect_changed_files",
+                    return_value=(
+                        "base123",
+                        "head456",
+                        [ChangedFile(status="M", path="analysis_options.yaml", additions=1)],
+                    ),
+                ),
+                mock.patch("scripts.pr_policy_check.collect_diff", return_value=("", False, 0)),
+            ):
+                exit_code = main(["--output", str(out_json)])
+
+            self.assertEqual(exit_code, 2)
 
 
 if __name__ == "__main__":
