@@ -615,7 +615,15 @@ void main() {
         executor.stopAndWaitForActiveTasks(
           timeout: const Duration(milliseconds: 20),
         ),
-        throwsA(isA<StateError>()),
+        throwsA(
+          isA<ActiveTasksTimeoutException>()
+              .having(
+                (e) => e.timeout,
+                'timeout',
+                const Duration(milliseconds: 20),
+              )
+              .having((e) => e.activeTaskCount, 'activeTaskCount', 1),
+        ),
       );
       expect(executor.isRunning, isTrue);
 

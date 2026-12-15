@@ -1090,6 +1090,12 @@
     }
   },
   "deleteAccountTypeHint": "Digite seu nome de usuário para confirmar",
+  "deleteAccountInProgress": "Aguardando tarefas em segundo plano para excluir sua conta...",
+  "deleteAccountNotRemovedHint": "Seus dados ainda não foram removidos.",
+  "clearTokenInProgress": "Aguardando tarefas em segundo plano para limpar o usuário...",
+  "clearTokenNotClearedHint": "Sua sessão atual ainda não foi encerrada.",
+  "backgroundTasksStillRunningError": "Algumas tarefas em segundo plano ainda estão em andamento. Tente novamente em instantes.",
+  "workspaceTeardownGenericError": "Não foi possível concluir a operação agora. Tente novamente em instantes.",
   "llmConsentTitle": "Consentimento de compartilhamento de dados",
   "llmConsentMessage": "Para ativar recursos AI, Segunda Mente precisa enviar seus dados para {provider} para processamento. Isso inclui:\n\n• Texto que você digita (notas, transcrições de voz)\n• Metadados de fotos e texto extraído (OCR)\n• Resumos de saúde e fitness\n• Conteúdo de cartões de timeline\n\nSeus dados são enviados diretamente do seu dispositivo para {provider}. Segunda Mente não armazena nem retransmite seus dados por qualquer outro servidor.\n\nRevise a política de privacidade de {provider} para saber como eles lidam com seus dados.\n\nVocê concorda em enviar seus dados para {provider} para processamento AI?",
   "@llmConsentMessage": {

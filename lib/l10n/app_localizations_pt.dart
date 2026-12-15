@@ -2403,6 +2403,30 @@ class AppLocalizationsPt extends AppLocalizations {
       'Digite seu nome de usuário para confirmar';
 
   @override
+  String get deleteAccountInProgress =>
+      'Aguardando tarefas em segundo plano para excluir sua conta...';
+
+  @override
+  String get deleteAccountNotRemovedHint =>
+      'Seus dados ainda não foram removidos.';
+
+  @override
+  String get clearTokenInProgress =>
+      'Aguardando tarefas em segundo plano para limpar o usuário...';
+
+  @override
+  String get clearTokenNotClearedHint =>
+      'Sua sessão atual ainda não foi encerrada.';
+
+  @override
+  String get backgroundTasksStillRunningError =>
+      'Algumas tarefas em segundo plano ainda estão em andamento. Tente novamente em instantes.';
+
+  @override
+  String get workspaceTeardownGenericError =>
+      'Não foi possível concluir a operação agora. Tente novamente em instantes.';
+
+  @override
   String get llmConsentTitle => 'Consentimento de compartilhamento de dados';
 
   @override

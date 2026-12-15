@@ -21,6 +21,7 @@ class DebugSettingsPage extends StatelessWidget {
   final Future<void> Function() onReprocessCards;
   final Future<void> Function() onReprocessComments;
   final Future<void> Function() onRebuildSearchIndex;
+  final bool isClearingToken;
   final bool isClearingData;
   final bool isClearingFailedAgentContexts;
   final bool isCloningTestUser;
@@ -37,6 +38,7 @@ class DebugSettingsPage extends StatelessWidget {
     required this.onReprocessCards,
     required this.onReprocessComments,
     required this.onRebuildSearchIndex,
+    this.isClearingToken = false,
     required this.isClearingData,
     required this.isClearingFailedAgentContexts,
     required this.isCloningTestUser,
@@ -204,6 +206,7 @@ class DebugSettingsPage extends StatelessWidget {
             icon: Icons.delete_outline,
             title: UserStorage.l10n.clearLocalToken,
             onTap: onClearToken,
+            isLoading: isClearingToken,
           ),
           const SizedBox(height: 12),
           _buildFunctionTab(

@@ -2380,6 +2380,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteAccountTypeHint => 'Enter your username to confirm';
 
   @override
+  String get deleteAccountInProgress =>
+      'Waiting for background tasks before deleting your account...';
+
+  @override
+  String get deleteAccountNotRemovedHint =>
+      'Your data has not been removed yet.';
+
+  @override
+  String get clearTokenInProgress =>
+      'Waiting for background tasks before clearing the user...';
+
+  @override
+  String get clearTokenNotClearedHint =>
+      'Your current session has not been signed out yet.';
+
+  @override
+  String get backgroundTasksStillRunningError =>
+      'Some background tasks are still finishing. Try again in a moment.';
+
+  @override
+  String get workspaceTeardownGenericError =>
+      'Could not complete the operation right now. Try again in a moment.';
+
+  @override
   String get llmConsentTitle => 'Data Sharing Consent';
 
   @override

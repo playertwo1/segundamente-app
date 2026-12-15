@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/data/services/sandbox_user_clone_service.dart';
 import 'package:memex/domain/models/reprocess_cards_options.dart';
+import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/themes/app_theme.dart';
 import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
@@ -236,6 +241,128 @@ void main() {
     expect(iconColor, AppColors.textPrimary);
     expect(_contrastRatio(iconColor, bgColor), greaterThanOrEqualTo(4.5));
   });
+
+  testWidgets('disables clearLocalToken tile and shows spinner while loading', (
+    tester,
+  ) async {
+    var clearTokenCount = 0;
+
+    await _pumpDebugPage(
+      tester,
+      isClearingToken: true,
+      onClearToken: () async {
+        clearTokenCount += 1;
+      },
+    );
+
+    final clearTokenTile = find.text(UserStorage.l10n.clearLocalToken);
+    await tester.scrollUntilVisible(
+      clearTokenTile,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    await tester.tap(clearTokenTile);
+    await tester.pump();
+
+    expect(clearTokenCount, 0);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets(
+    'DebugSettingsScreen clear token dialog shows progress, timeout error, and retries to setup',
+    (tester) async {
+      final firstAttemptGate = Completer<void>();
+      var attempts = 0;
+      final dataController = _RecordingDebugSettingsDataController(
+        onChangeLocalUser: (userId) async {
+          expect(userId, isNull);
+          attempts += 1;
+          if (attempts == 1) {
+            await firstAttemptGate.future;
+            throw const ActiveTasksTimeoutException(
+              timeout: Duration(seconds: 30),
+              activeTaskCount: 1,
+            );
+          }
+        },
+      );
+
+      final router = GoRouter(
+        initialLocation: '/debug',
+        routes: [
+          GoRoute(
+            path: '/debug',
+            builder: (_, __) => DebugSettingsScreen(
+              dataController: dataController,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.userSetup,
+            builder: (_, __) => const Scaffold(body: Text('user-setup-screen')),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp.router(
+          theme: AppTheme.amoledTheme,
+          routerConfig: router,
+        ),
+      );
+      await tester.runAsync(() => GoogleFonts.pendingFonts());
+      await tester.pump();
+
+      final clearTokenTile = find.text(UserStorage.l10n.clearLocalToken);
+      await tester.scrollUntilVisible(
+        clearTokenTile,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(clearTokenTile);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(UserStorage.l10n.confirm),
+        ),
+      );
+      await tester.pump();
+
+      expect(attempts, 1);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.text(UserStorage.l10n.clearTokenInProgress),
+        findsOneWidget,
+      );
+
+      firstAttemptGate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.text(UserStorage.l10n.backgroundTasksStillRunningError),
+        findsOneWidget,
+      );
+      expect(
+        find.text(UserStorage.l10n.clearTokenNotClearedHint),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(UserStorage.l10n.retry),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(attempts, 2);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('user-setup-screen'), findsOneWidget);
+    },
+  );
 }
 
 class _QueuedDebugTask {
@@ -252,6 +379,9 @@ class _QueuedDebugTask {
 
 class _RecordingDebugSettingsDataController
     implements DebugSettingsDataController {
+  _RecordingDebugSettingsDataController({this.onChangeLocalUser});
+
+  final Future<void> Function(String? userId)? onChangeLocalUser;
   final enqueuedTasks = <_QueuedDebugTask>[];
   final superAgentReprocesses = <ReprocessCardsDebugOptions>[];
 
@@ -303,11 +433,17 @@ class _RecordingDebugSettingsDataController
   Future<void> rebuildAllFtsIndexes() async {}
 
   @override
-  Future<void> changeLocalUser(String? userId) async {}
+  Future<void> changeLocalUser(String? userId) async {
+    if (onChangeLocalUser != null) {
+      await onChangeLocalUser!(userId);
+    }
+  }
 }
 
 Future<void> _pumpDebugPage(
   WidgetTester tester, {
+  Future<void> Function()? onClearToken,
+  bool isClearingToken = false,
   Future<void> Function()? onClearFailedAgentContexts,
   bool isClearingFailedAgentContexts = false,
 }) async {
@@ -315,13 +451,14 @@ Future<void> _pumpDebugPage(
     MaterialApp(
       theme: AppTheme.amoledTheme,
       home: DebugSettingsPage(
-        onClearToken: () async {},
+        onClearToken: onClearToken ?? () async {},
         onClearData: () async {},
         onClearFailedAgentContexts: onClearFailedAgentContexts ?? () async {},
         onCloneToTestUser: () async {},
         onReprocessCards: () async {},
         onReprocessComments: () async {},
         onRebuildSearchIndex: () async {},
+        isClearingToken: isClearingToken,
         isClearingData: false,
         isClearingFailedAgentContexts: isClearingFailedAgentContexts,
         isCloningTestUser: false,

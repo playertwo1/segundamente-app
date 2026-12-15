@@ -4281,6 +4281,42 @@ abstract class AppLocalizations {
   /// **'Enter your username to confirm'**
   String get deleteAccountTypeHint;
 
+  /// No description provided for @deleteAccountInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for background tasks before deleting your account...'**
+  String get deleteAccountInProgress;
+
+  /// No description provided for @deleteAccountNotRemovedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data has not been removed yet.'**
+  String get deleteAccountNotRemovedHint;
+
+  /// No description provided for @clearTokenInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for background tasks before clearing the user...'**
+  String get clearTokenInProgress;
+
+  /// No description provided for @clearTokenNotClearedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your current session has not been signed out yet.'**
+  String get clearTokenNotClearedHint;
+
+  /// No description provided for @backgroundTasksStillRunningError.
+  ///
+  /// In en, this message translates to:
+  /// **'Some background tasks are still finishing. Try again in a moment.'**
+  String get backgroundTasksStillRunningError;
+
+  /// No description provided for @workspaceTeardownGenericError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the operation right now. Try again in a moment.'**
+  String get workspaceTeardownGenericError;
+
   /// No description provided for @llmConsentTitle.
   ///
   /// In en, this message translates to:
