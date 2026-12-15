@@ -4,7 +4,7 @@
 
 Este arquivo guarda só o estado atual, a próxima ação e as evidências recentes. O estado de cada fase está no [ROADMAP](ROADMAP.md). Evidências antigas ficam em [docs/arquivadas/state/](docs/arquivadas/state/).
 
-**F18 · 15/12/2026.** [Planejamento aprovado](docs/roadmap/F18-assistente-android/README.md) em BACKLOG (D-086–D-089). São 12 entregas e 36 fatias. Quando a frente entrar na ordem de trabalho, começar pelo [inventário F18-00](docs/roadmap/F18-assistente-android/00.md). O protótipo HTML usa dados fictícios. Implementação, chat real entre S25 e Lumen, missões e validação física da Órbita seguem NOT_RUN. As prioridades ativas permanecem.
+**F18 · 15/12/2026.** [Planejamento aprovado](docs/roadmap/F18-assistente-android/README.md) (D-086–D-089). São 12 entregas e 36 fatias. F18-00 `IN_PROGRESS`: [inventário](docs/fases/F18-00-inventario.md) feito e duas falhas de proteção corrigidas. Faltam o teste da troca de conta e a sessão no S25. As demais seguem em BACKLOG. O protótipo HTML usa dados fictícios. Implementação, chat real entre S25 e Lumen, missões e validação física da Órbita seguem NOT_RUN. As prioridades ativas permanecem.
 
 ## Fases em andamento
 
@@ -41,6 +41,13 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### F18-00: servidor de anexos e restauração (2026-12-15)
+
+- **Antes (reproduzido com dados sintéticos):** `..%2f` na URL de anexo lia o diário, inclusive de outra conta; uma falha no fim da restauração deixava o diário trocado e apagava notas posteriores ao backup.
+- **Depois:** só a conta ativa e só `Facts/assets`; restauração interrompida devolve diário, banco e preferências, inclusive na próxima abertura. Branch `fix/anexos-e-restauracao`.
+- `flutter analyze --no-pub`: 162 issues, 0 erros, igual à base. Suíte completa: 2.612 aprovados (19 novos), 2 ignorados e as mesmas 6 falhas de ambiente da base. Rodada em duas partes (277 e 134 arquivos), porque a primeira atingiu o limite de tempo.
+- `NOT_RUN`: S25, build Android e restauração interrompida no aparelho. Detalhes e limites no [inventário](docs/fases/F18-00-inventario.md).
 
 ### Release 1.0.25: mensagem diária das personas e revisão de memória (2026-12-07)
 

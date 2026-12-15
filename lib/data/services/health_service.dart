@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import 'package:workmanager/workmanager.dart'; // Added for Workmanager
 import 'dart:isolate'; // Added for Isolate
 import 'package:flutter/foundation.dart'; // Added for debugPrint
+import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/agent_queue_background_worker.dart';
 import 'package:memex/data/services/agent_queue_drain_scheduler.dart';
 import 'package:memex/data/services/file_logger_service.dart'; // Added
@@ -335,6 +336,11 @@ void callbackDispatcher() {
       logger.severe('BackgroundCallback: Logger setup complete');
     } catch (e) {
       debugPrint('BackgroundCallback: Logger setup failed: $e');
+    }
+
+    if (await BackupService.hasPendingRestore()) {
+      logger.warning('Background task postponed: restore not finished');
+      return false;
     }
 
     if (AgentQueueBackgroundWorker.isAgentQueueDrainTask(task)) {

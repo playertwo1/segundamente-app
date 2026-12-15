@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/image_preview_cache_service.dart';
 import 'package:memex/data/services/local_asset_server.dart';
 import 'package:path/path.dart' as path;
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
 
@@ -41,6 +42,7 @@ void main() {
 
   test('serves shared max768 image cache for asset HTTP requests', () async {
     const userId = 'alice';
+    SharedPreferences.setMockInitialValues({'user_id': userId});
     final assetsDir = Directory(
       path.join(tempDir.path, 'workspace', '_$userId', 'Facts', 'assets'),
     );
