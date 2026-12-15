@@ -142,6 +142,8 @@ class MemexRouter {
 
   Future<void>? _initFuture;
   Future<void>? _fullInitFuture;
+  Future<void>? _accountChange;
+  bool _isClosingWorkspace = false;
   int _initGeneration = 0;
 
   Future<Result<PreparedPhotoAttachment>> preparePhotoAttachment(
@@ -373,6 +375,14 @@ class MemexRouter {
     // We double check if a user is logged in now, and if we need to re-init.
     final currentUser = await UserStorage.getUserId();
 
+    // The old workspace stays usable while its tasks finish (they may call the
+    // router), so only wait once it is actually being closed.
+    final change = _accountChange;
+    if (_isClosingWorkspace && change != null) {
+      await change.catchError((Object _) {});
+      return _ensureInitialized();
+    }
+
     // If we are already initializing (or have initialized) for this user, return the existing future.
     // This prevents infinite loops when multiple calls happen while initialization is in progress.
     if (_targetUserIdForInit == currentUser && _initFuture != null) {
@@ -508,15 +518,6 @@ class MemexRouter {
     );
   }
 
-  /// External hook to force switch user (e.g. on login)
-  Future<void> switchUser(String userId) async {
-    _logger.info('Switching user to $userId');
-    _initGeneration += 1;
-    _targetUserIdForInit = null;
-    _initFuture = null;
-    await _ensureInitialized();
-  }
-
   /// Apply latest per-user workspace storage configuration immediately.
   /// Rebuilds card cache for current user so reads reflect new workspace root.
   Future<void> applyWorkspaceStorageChange() async {
@@ -554,19 +555,60 @@ class MemexRouter {
     );
   }
 
-  /// Clear init state and stop executor on logout so next login re-inits for new user.
-  void resetForLogout() {
-    _logger.info('Resetting MemexRouter for logout');
-    HydratedCardCache.instance.clearAll();
-    _initGeneration += 1;
-    _targetUserIdForInit = null;
-    _initFuture = null;
-    unawaited(AgentBackgroundCoordinator.instance.stop());
-    unawaited(
-      AgentBackgroundTaskService.instance.stopMonitoring(reason: 'logout'),
-    );
-    LocalTaskExecutor.instance.stop();
-    SearchService.instance.reset();
+  /// Signs out ([nextUserId] null) or switches to another local account.
+  ///
+  /// The old account and its database stay in place until its last running task
+  /// has written its result. If a task outlives [taskTimeout] this throws and
+  /// nothing changes: the old account stays signed in and its queue resumes.
+  Future<void> changeLocalUser(
+    String? nextUserId, {
+    Duration taskTimeout = const Duration(seconds: 30),
+  }) {
+    final previous = _accountChange ?? Future<void>.value();
+    late final Future<void> change;
+    change = previous
+        .catchError((Object _) {})
+        .then((_) => _changeLocalUser(nextUserId, taskTimeout))
+        .whenComplete(() {
+      if (identical(change, _accountChange)) _accountChange = null;
+    });
+    _accountChange = change;
+    return change;
+  }
+
+  Future<void> _changeLocalUser(
+    String? nextUserId,
+    Duration taskTimeout,
+  ) async {
+    _logger.info('Closing the current account workspace');
+    try {
+      await _fullInitFuture;
+    } catch (e, st) {
+      _logger.warning('Closing a partially initialized workspace', e, st);
+    }
+    await LocalTaskExecutor.instance
+        .stopAndWaitForActiveTasks(timeout: taskTimeout);
+
+    _isClosingWorkspace = true;
+    try {
+      await AgentBackgroundCoordinator.instance.stop();
+      await AgentBackgroundTaskService.instance
+          .stopMonitoring(reason: 'account change');
+      TableChangeNotifier.instance.dispose();
+      await AppDatabase.closeCurrent();
+      if (nextUserId == null) {
+        await UserStorage.clearUser();
+      } else {
+        await UserStorage.saveUser(nextUserId);
+      }
+    } finally {
+      HydratedCardCache.instance.clearAll();
+      SearchService.instance.reset();
+      _initGeneration += 1;
+      _targetUserIdForInit = null;
+      _initFuture = null;
+      _isClosingWorkspace = false;
+    }
   }
 
   void dispose() {

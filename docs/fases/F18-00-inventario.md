@@ -8,13 +8,13 @@ Bases lidas: Segunda Mente `c30f2054`; Lumen `origin/main` `f69b75f2` (a árvore
 
 | Critério da F18-00 | Resultado | Prova |
 |---|---|---|
-| Nenhuma leitura entre contas | FAIL na base; corrigido no servidor de anexos, com testes sintéticos. A troca de conta (item 3) segue aberta | Sonda e `local_asset_server_path_test.dart` |
+| Nenhuma leitura entre contas | FAIL na base; corrigido no servidor de anexos e na troca de conta, com testes sintéticos. Troca de conta no S25 NOT_RUN | Sondas, `local_asset_server_path_test.dart` e `account_switch_test.dart` |
 | Falha de restauração não perde o diário anterior | FAIL na base; corrigido, com testes sintéticos. S25 NOT_RUN | Sonda e `backup_service_test.dart` |
 | 00.1 versão instalada no S25 | PASS | 1.0.23+159 oficial, sem os pacotes dev e early; atualizada para 1.0.26+162 (seção S25) |
 | 00.2 estado de F12, F14 e F15 reproduzido | NOT_RUN no S25 | Só código e testes |
 | 00.3 abertura, repouso e chamadas sem missão | Parcial: abertura observada; repouso e chamadas NOT_RUN | Seção S25 |
 
-A ficha manda corrigir as proteções que faltam como P0 antes de cruzar dados. O item 3 e a sessão no S25 ainda seguram 02, 03 e 05.
+A ficha manda corrigir as proteções que faltam como P0 antes de cruzar dados. O que falta da sessão no S25 (F14, F15 e 00.3) ainda segura 02, 03 e 05.
 
 ## Falhas na base `c30f2054`
 
@@ -39,9 +39,11 @@ A ficha manda corrigir as proteções que faltam como P0 antes de cruzar dados. 
 
 Falha injetada em `rebuildingCache`, depois de aplicar os arquivos: `restoreBackup` lança erro, mas o cartão atual já virou a versão do backup e a nota criada depois do backup foi apagada. Resta um snapshot de segurança, de recuperação manual. O [Memex #507](https://github.com/memex-lab/memex/pull/507) registra cada troca e desfaz, inclusive na abertura seguinte.
 
-### 3. Troca de conta (achado de leitura, não reproduzido)
+### 3. Troca de conta grava na conta errada
 
-`MemexRouter.resetForLogout` (`memex_router.dart:553`) para a fila com `unawaited`, sem esperar o trabalho em curso. O [Memex #500](https://github.com/memex-lab/memex/pull/500) trata esse ponto. Falta teste próprio.
+`MemexRouter.resetForLogout` (`memex_router.dart:553`) para a fila com `unawaited`, sem esperar o trabalho em curso. O [Memex #500](https://github.com/memex-lab/memex/pull/500) trata esse ponto.
+
+Reproduzido em `55624d7f` com contas sintéticas: ana sai com uma tarefa em curso e bia entra. A tarefa de ana gravou **no banco de bia**, e na volta de ana rodou pela segunda vez.
 
 ## Correções
 
@@ -49,7 +51,9 @@ Branch `fix/anexos-e-restauracao`.
 
 - **Anexos:** caminho decodificado uma vez, segmentos e links que saem da pasta recusados, só a conta ativa atendida e token fora dos três logs que o gravavam. O teste expôs outro defeito, também corrigido: ao reiniciar, o encerramento do servidor antigo derrubava o novo.
 - **Restauração:** `restore_journal.dart` grava o plano inteiro antes da primeira mudança e guarda os arquivos antigos até a confirmação. Falha ou morte do processo devolve diário, banco e preferências, na hora ou na próxima abertura. Não é o porte literal do #507, que exige `sqlite3` 3.x e sincroniza o disco a cada arquivo.
-- **Revisão independente (Haiku, leitura):** sem CRITICAL ou HIGH. Dois MEDIUM corrigidos (terceiro log com token; backup automático durante a restauração).
+- **Troca de conta** (branch `fix/troca-de-conta`): `MemexRouter.changeLocalUser` espera a tarefa em curso, fecha o banco e só então troca a conta. Se a tarefa passar de 30 s, a troca falha e a conta atual continua aberta. Não é o porte literal do #500: lá, uma tarefa que chama o roteador durante a saída trava até o limite de tempo, e o limite estourado deixa a conta sem inicializar (lido, não reproduzido).
+- **Revisão independente (Haiku, leitura; só anexos e restauração):** sem CRITICAL ou HIGH. Dois MEDIUM corrigidos (terceiro log com token; backup automático durante a restauração).
+- **Fora desta correção:** excluir a conta (`settings_page.dart`) apaga a pasta de dados inteira, com todas as contas, e não espera a tarefa em curso. Lido, não testado.
 - **Limites que continuam:** uma tarefa em segundo plano iniciada durante a cópia de segurança, ou uma gravação feita pelo próprio app durante a restauração, ainda pode concorrer com a troca dos arquivos. Desfazer não recria pastas vazias. Já era assim antes.
 
 ## Conversa ao vivo com o Lumen (entrada da 02)
@@ -117,3 +121,16 @@ N/A nas cinco rodadas: a 00 não altera nenhuma superfície.
 01.1 (protótipo da Órbita com dados fictícios) não cruza dados, mas depende do aceite da 00.
 
 **Reversão:** reverter os dois commits da branch. Nenhum formato de dado mudou. Antes de voltar a uma versão sem o diário, abrir o app uma vez para concluir uma restauração pendente.
+
+## S25 · conferência da 1.0.26 (2026-12-15)
+
+Só leitura no app oficial; a conta não foi trocada, porque o diário é real. O aparelho não tem ainda a correção da troca de conta.
+
+| Item | Resultado |
+|---|---|
+| Fotos | PASS: um registro com foto aberto e as 10 miniaturas da Biblioteca de mídia visíveis. Anexo dentro de cartão HTML NOT_RUN |
+| Áudio | NOT_RUN: a biblioteca tem 0 áudios (a fala vira só texto, D-011) |
+| F14 | NOT_RUN: 0 tarefas abertas, sem resumo nem cobrança a mostrar |
+| F15 bolha | BLOCKED: o app publica a notificação, mas os balões estão desligados no Android (`notification_bubbles=0`). Chave devolvida desligada |
+| F15 widgets e painel rápido | NOT_RUN: widget e botão não foram adicionados |
+| Estabilidade | 0 crash, 0 ANR e 0 token no logcat da sessão |
