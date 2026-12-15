@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:memex/config/app_flavor.dart';
@@ -14,6 +15,7 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/image_preview_cache_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
+import 'package:memex/data/services/restore_journal.dart';
 import 'package:memex/db/app_database.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -242,6 +244,7 @@ class UnsupportedBackupVersionException implements Exception {
 class BackupService {
   static final Logger _logger = getLogger('BackupService');
   static final Lock _autoBackupLock = Lock();
+  static final Lock _restoreLock = Lock();
   static const backupMimeType = 'application/x-memex-backup';
   static const currentBackupSchemaVersion = _currentBackupSchemaVersion;
 
@@ -369,6 +372,42 @@ class BackupService {
     return outputPath;
   }
 
+  static Future<RestoreJournal> _restoreJournal() async => RestoreJournal(
+        Directory(
+          path.join(
+            (await getApplicationSupportDirectory()).path,
+            '.restore_journal',
+          ),
+        ),
+      );
+
+  /// Whether a restore is running, or died before it finished. Background
+  /// isolates must not touch user data meanwhile.
+  static Future<bool> hasPendingRestore() async =>
+      (await _restoreJournal()).isPending;
+
+  /// Puts back the data of a restore that died before it finished. Must run in
+  /// the main isolate, before anything opens the workspace or the database.
+  static Future<void> recoverInterruptedRestore() => _restoreLock.synchronized(
+        () async => _undoRestore(await _restoreJournal()),
+      );
+
+  static Future<void> _undoRestore(RestoreJournal journal) async {
+    if (await journal.isPending) {
+      await journal.undoFiles();
+      final prefs = await SharedPreferences.getInstance();
+      for (final entry in (await journal.previousPreferences()).entries) {
+        if (entry.value == null) {
+          await prefs.remove(entry.key);
+        } else {
+          await _writePreference(prefs, entry.key, entry.value);
+        }
+      }
+      _logger.warning('Interrupted restore undone');
+    }
+    await journal.discard();
+  }
+
   /// Restore from a .memex backup file.
   /// Overwrites workspace, DB, and settings.
   /// Creates a `before_restore` safety snapshot by default before modifying
@@ -377,6 +416,24 @@ class BackupService {
     String backupFilePath, {
     BackupProgressCallback? onProgress,
     bool createSafetySnapshot = true,
+  }) {
+    return _restoreLock.synchronized(() async {
+      final journal = await _restoreJournal();
+      await _undoRestore(journal);
+      return _restoreBackup(
+        backupFilePath,
+        journal: journal,
+        onProgress: onProgress,
+        createSafetySnapshot: createSafetySnapshot,
+      );
+    });
+  }
+
+  static Future<bool> _restoreBackup(
+    String backupFilePath, {
+    required RestoreJournal journal,
+    required BackupProgressCallback? onProgress,
+    required bool createSafetySnapshot,
   }) async {
     final currentUserId = await UserStorage.getUserId();
     if (currentUserId == null) throw Exception('No user logged in');
@@ -430,6 +487,11 @@ class BackupService {
 
       // 1. Restore settings FIRST to get the correct userId and data root.
       onProgress?.call(BackupProgressStage.restoringSettings);
+      final prefs = await SharedPreferences.getInstance();
+      await journal.open({
+        for (final key in stagedRestore.settings.keys)
+          if (!UserStorage.isDeviceLocalPreferenceKey(key)) key: prefs.get(key),
+      });
       await _restoreSettings(stagedRestore.settings);
       await UserStorage.initL10n();
       _logger.info('Restored ${stagedRestore.settings.length} settings');
@@ -455,12 +517,14 @@ class BackupService {
       // 3. Apply staged workspace and DB files in a background isolate.
       onProgress?.call(BackupProgressStage.restoringWorkspace);
       await Isolate.run(
-        () => _applyStagedBackupRestore(
+        () => applyStagedBackupRestore(
+          journal: journal,
           stagingWorkspacePath: stagingWorkspacePath,
           stagingDbPath: stagingDbPath,
           workspacePath: workspacePath,
           appDocumentsPath: appDir.path,
           appSupportPath: supportDir.path,
+          activeDbName: 'memex_local_$restoredUserId.sqlite',
         ),
       );
       try {
@@ -484,6 +548,12 @@ class BackupService {
       // 4. Rebuild card cache
       onProgress?.call(BackupProgressStage.rebuildingCache);
       await fs.rebuildCardCache(restoredUserId);
+      await journal.commit();
+      try {
+        await journal.discard();
+      } catch (e) {
+        _logger.warning('Finished restore journal kept until next launch: $e');
+      }
       await _resumeBackgroundWork(
         taskExecutor: taskExecutor,
         backgroundCoordinator: backgroundCoordinator,
@@ -502,6 +572,26 @@ class BackupService {
       return true;
     } catch (e, stack) {
       _logger.severe('Restore failed: $e', e, stack);
+      if (await journal.isPending) {
+        try {
+          if (AppDatabase.isInitialized) {
+            databaseClosedForRestore = true;
+            backgroundDatabaseUserId = null;
+            await AppDatabase.instance.close();
+          }
+          await _undoRestore(journal);
+          resumeUserId = currentUserId;
+          await UserStorage.initL10n();
+          await FileSystemService.init(
+            await UserStorage.resolveDataRoot(currentUserId),
+          );
+        } catch (undoError, undoStack) {
+          // Keep the database closed and the journal in place: the next launch
+          // finishes the undo before anything else runs.
+          _logger.severe('Could not undo restore', undoError, undoStack);
+          Error.throwWithStackTrace(e, stack);
+        }
+      }
       if (databaseClosedForRestore ||
           ((shouldResumeTaskExecutor || shouldResumeBackgroundCoordinator) &&
               backgroundDatabaseUserId != resumeUserId)) {
@@ -577,6 +667,21 @@ class BackupService {
     String trigger = 'automatic',
     bool force = false,
     BackupProgressCallback? onProgress,
+  }) {
+    // Never pack a half-restored workspace.
+    return _restoreLock.synchronized(
+      () => _maybeCreateAutoBackup(
+        trigger: trigger,
+        force: force,
+        onProgress: onProgress,
+      ),
+    );
+  }
+
+  static Future<BackupSnapshot?> _maybeCreateAutoBackup({
+    required String trigger,
+    required bool force,
+    required BackupProgressCallback? onProgress,
   }) async {
     return _autoBackupLock.synchronized(() async {
       final userId = await UserStorage.getUserId();
@@ -962,18 +1067,25 @@ class BackupService {
       // Old backups may contain device-local state from before it was
       // excluded. Preserve the destination device's state instead.
       if (UserStorage.isDeviceLocalPreferenceKey(entry.key)) continue;
-      final value = entry.value;
-      if (value is String) {
-        await prefs.setString(entry.key, value);
-      } else if (value is int) {
-        await prefs.setInt(entry.key, value);
-      } else if (value is double) {
-        await prefs.setDouble(entry.key, value);
-      } else if (value is bool) {
-        await prefs.setBool(entry.key, value);
-      } else if (value is List && value.every((item) => item is String)) {
-        await prefs.setStringList(entry.key, value.cast<String>());
-      }
+      await _writePreference(prefs, entry.key, entry.value);
+    }
+  }
+
+  static Future<void> _writePreference(
+    SharedPreferences prefs,
+    String key,
+    dynamic value,
+  ) async {
+    if (value is String) {
+      await prefs.setString(key, value);
+    } else if (value is int) {
+      await prefs.setInt(key, value);
+    } else if (value is double) {
+      await prefs.setDouble(key, value);
+    } else if (value is bool) {
+      await prefs.setBool(key, value);
+    } else if (value is List && value.every((item) => item is String)) {
+      await prefs.setStringList(key, value.cast<String>());
     }
   }
 
@@ -1505,15 +1617,19 @@ Future<_StagedRestoreResult> _stageBackupRestoreArchive({
   }
 }
 
-Future<void> _applyStagedBackupRestore({
+@visibleForTesting
+Future<void> applyStagedBackupRestore({
+  required RestoreJournal journal,
   required String stagingWorkspacePath,
   required String stagingDbPath,
   required String workspacePath,
   required String appDocumentsPath,
   required String appSupportPath,
+  required String activeDbName,
 }) async {
-  final stagingWorkspace = Directory(stagingWorkspacePath);
+  final incoming = <({File source, String target})>[];
   final sourceRelPaths = <String>{};
+  final stagingWorkspace = Directory(stagingWorkspacePath);
   if (await stagingWorkspace.exists()) {
     await for (final entity in stagingWorkspace.list(
       recursive: true,
@@ -1535,21 +1651,24 @@ Future<void> _applyStagedBackupRestore({
         sourceRelPaths.add(dir);
         dir = path.dirname(dir);
       }
-      await _moveFileReplacing(entity, targetPath);
+      incoming.add((source: entity, target: targetPath));
     }
   }
-
-  await _removeStaleWorkspaceFiles(
+  final stale = await _staleWorkspaceEntities(
     workspacePath: workspacePath,
     sourceRelPaths: sourceRelPaths,
   );
 
+  // The active database is saved even when the backup has none: opening it
+  // after the restore can migrate it.
+  final dbNames = {activeDbName};
   final stagingDb = Directory(stagingDbPath);
   if (await stagingDb.exists()) {
     await for (final entity in stagingDb.list(followLinks: false)) {
       if (entity is! File) continue;
 
       final dbFileName = path.basename(entity.path);
+      dbNames.add(dbFileName);
       final possibleTargets = [
         path.join(appDocumentsPath, dbFileName),
         path.join(appSupportPath, dbFileName),
@@ -1561,45 +1680,55 @@ Future<void> _applyStagedBackupRestore({
           break;
         }
       }
-      await _moveFileReplacing(entity, targetPath);
-      await _deleteSqliteSidecar(targetPath, '-wal');
-      await _deleteSqliteSidecar(targetPath, '-shm');
+      incoming.add((source: entity, target: targetPath));
+    }
+  }
+
+  await journal.setAside(
+    moved: [
+      ...incoming
+          .map((file) => file.target)
+          .where((target) => path.isWithin(workspacePath, target)),
+      ...stale.where((entity) => entity is! Directory).map((e) => e.path),
+    ],
+    copied: {
+      for (final root in [appDocumentsPath, appSupportPath])
+        for (final name in dbNames)
+          for (final suffix in const ['', '-wal', '-shm', '-journal'])
+            path.join(root, '$name$suffix'),
+    },
+  );
+
+  for (final directory in stale.whereType<Directory>()) {
+    await directory.delete();
+  }
+  for (final file in incoming) {
+    await moveFileReplacing(file.source, file.target);
+    if (path.isWithin(workspacePath, file.target)) continue;
+    for (final suffix in const ['-wal', '-shm', '-journal']) {
+      final sidecar = File('${file.target}$suffix');
+      if (await sidecar.exists()) await sidecar.delete();
     }
   }
 }
 
-Future<void> _deleteSqliteSidecar(String databasePath, String suffix) async {
-  final sidecar = File('$databasePath$suffix');
-  if (await sidecar.exists()) {
-    await sidecar.delete();
-  }
-}
-
-/// Delete workspace files that are not in the backup. `Backups/` is excluded
-/// from archives, so it is preserved locally across restore.
-Future<void> _removeStaleWorkspaceFiles({
+/// Workspace entries that are not in the backup, deepest first. `Backups/` is
+/// excluded from archives, so it is preserved locally across restore.
+Future<List<FileSystemEntity>> _staleWorkspaceEntities({
   required String workspacePath,
   required Set<String> sourceRelPaths,
 }) async {
   final destDir = Directory(workspacePath);
-  if (!await destDir.exists()) return;
+  if (!await destDir.exists()) return const [];
 
-  final destEntities = <FileSystemEntity>[];
+  final stale = <FileSystemEntity>[];
   await for (final entity
       in destDir.list(recursive: true, followLinks: false)) {
-    destEntities.add(entity);
-  }
-  destEntities.sort((a, b) => b.path.length.compareTo(a.path.length));
-
-  for (final entity in destEntities) {
     final relativePath = path.relative(entity.path, from: workspacePath);
-    if (relativePath == '.' || relativePath.isEmpty) continue;
-    final firstSegment = path.split(relativePath).first;
-    if (firstSegment == 'Backups') continue;
-    if (sourceRelPaths.contains(relativePath)) continue;
-
-    await entity.delete(recursive: entity is Directory);
+    if (path.split(relativePath).first == 'Backups') continue;
+    if (!sourceRelPaths.contains(relativePath)) stale.add(entity);
   }
+  return stale..sort((a, b) => b.path.length.compareTo(a.path.length));
 }
 
 void _validateBackupManifestHeader(BackupManifest manifest) {
@@ -1674,41 +1803,6 @@ void _verifyEntrySha(
 Future<String> _sha256FilePath(String filePath) async {
   final digest = await sha256.bind(File(filePath).openRead()).first;
   return digest.toString();
-}
-
-/// Windows keeps a just-closed database file locked for a moment (errno 32),
-/// so the delete is retried; any other failure, or the last attempt, throws.
-Future<void> _deleteWithRetry(File file) async {
-  for (var attempt = 0;; attempt++) {
-    try {
-      await file.delete();
-      return;
-    } on PathAccessException {
-      if (attempt >= 4) rethrow;
-      await Future<void>.delayed(Duration(milliseconds: 100 * (attempt + 1)));
-    }
-  }
-}
-
-Future<void> _moveFileReplacing(File source, String targetPath) async {
-  final targetDir = Directory(path.dirname(targetPath));
-  if (!await targetDir.exists()) {
-    await targetDir.create(recursive: true);
-  }
-
-  final targetFile = File(targetPath);
-  if (await targetFile.exists()) {
-    await _deleteWithRetry(targetFile);
-  }
-
-  try {
-    await source.rename(targetPath);
-  } catch (_) {
-    await source.openRead().pipe(targetFile.openWrite());
-    if (await source.exists()) {
-      await source.delete();
-    }
-  }
 }
 
 Future<_BackupArchiveResult> _writeBackupArchive({
