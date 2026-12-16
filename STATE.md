@@ -4,7 +4,7 @@
 
 Este arquivo guarda só o estado atual, a próxima ação e as evidências recentes. O estado de cada fase está no [ROADMAP](ROADMAP.md). Evidências antigas ficam em [docs/arquivadas/state/](docs/arquivadas/state/).
 
-**F18 · 15/12/2026.** [Planejamento aprovado](docs/roadmap/F18-assistente-android/README.md) (D-086–D-089). São 12 entregas e 36 fatias. F18-00 `IN_PROGRESS`: [inventário](docs/fases/F18-00-inventario.md) feito e falhas de proteção corrigidas (anexos, restauração, troca e exclusão de conta). Falta completar a sessão no S25 (F14, F15 e medições). As demais seguem em BACKLOG. O protótipo HTML usa dados fictícios. Implementação, chat real entre S25 e Lumen, missões e validação física da Órbita seguem NOT_RUN. As prioridades ativas permanecem.
+**F18 · 15/12/2026.** [Planejamento aprovado](docs/roadmap/F18-assistente-android/README.md) (D-086–D-089). São 12 entregas e 36 fatias. F18-00 `IN_PROGRESS`: [inventário](docs/fases/F18-00-inventario.md) feito e falhas de proteção corrigidas (anexos, restauração, troca e exclusão de conta). F15 e repouso medidos no S25; faltam F14, tela bloqueada e publicar as correções da branch `fix/folha-flutuante`. As demais seguem em BACKLOG. O protótipo HTML usa dados fictícios. Implementação, chat real entre S25 e Lumen, missões e validação física da Órbita seguem NOT_RUN. As prioridades ativas permanecem.
 
 ## Fases em andamento
 
@@ -41,6 +41,13 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### F18-00: F15 no S25 e microfone preso (2026-12-16)
+
+- **Defeito de privacidade, também na 1.0.27 publicada:** fechar a conversa durante o "Falar" deixava a gravação aberta. Corrigido em `e8adab98`; no S25 ela para em até 2 s por voltar, Fechar e Início.
+- `a840e8e0`: teclado ao abrir, cabeçalho visível, voltar recolhe a bolha e a bolha volta após "Abrir no app".
+- Testes do chat e da folha: 106 aprovados; os dois novos falham sem a correção. Suíte completa em `a840e8e0`: 2.624 aprovados, 2 ignorados, 6 falhas (5 de ambiente e 1 intermitente); em `e8adab98` NOT_RUN.
+- Branch `fix/folha-flutuante`, só local. Tabela do S25 e achados no [inventário](docs/fases/F18-00-inventario.md).
 
 ### F18-00: troca de conta (2026-12-15)
 

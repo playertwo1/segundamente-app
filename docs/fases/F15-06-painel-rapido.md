@@ -42,7 +42,7 @@ Sem mudança em Dart. Nenhum teste automatizado novo: o projeto não tem configu
 
 ## Validação no S25 (checklist)
 
-Estado: `NOT_RUN`. Só se valida no aparelho com o pacote `globalDev`.
+Estado em 2026-12-15, no app oficial: item 2 `PASS` (5/5, com teclado, após a correção de `a840e8e0`). Itens 3 a 6 `NOT_RUN`.
 
 1. Abrir o painel rápido, editar e adicionar "Conversar". O rótulo aparece em pt-BR no aparelho em português.
 2. Tocar em "Conversar" com a tela inicial: a folha abre com o teclado. Ao fechar, volta para a tela inicial.

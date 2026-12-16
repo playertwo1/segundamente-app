@@ -137,3 +137,31 @@ Só leitura no app oficial; a conta não foi trocada, porque o diário é real. 
 | Estabilidade | 0 crash, 0 ANR e 0 token no logcat da sessão |
 
 **1.0.27+163 instalada em 2026-12-15** sobre a 1.0.26 com `adb install -r` (Success). Três aberturas com o processo ativo, 0 crash, 0 ANR e 0 token no logcat. Tela NOT_RUN: o aparelho estava bloqueado e foi desconectado em seguida.
+
+## S25 · F15 e repouso (2026-12-15 e 16)
+
+App oficial com APK release de teste da branch `fix/folha-flutuante` (`a840e8e0` no dia 15, `e8adab98` no dia 16), que ainda mostra 1.0.27+163. Nada foi salvo no diário. Android 17, One UI 9.
+
+| Item | Resultado |
+|---|---|
+| Abertura a frio do app | Mediana 259 ms até a primeira janela (11 medições, 1.0.27 publicada) |
+| Folha com o app fechado | PASS 3/3: primeira janela em 140 a 173 ms, com teclado |
+| Painel rápido | PASS: abre com teclado 5/5 |
+| Widget médio | PASS: Anotar com teclado 5/5; Capturar, Falar, Foto e Colar abrem a tela certa; Colar com texto 4/4, uma delas com o app fechado |
+| Widget grande (7x2) | PASS: todos os botões abrem. Lista só no estado vazio; concluir tarefa NOT_RUN (0 tarefas abertas) |
+| Widget pequeno | NOT_RUN: nesta grade uma linha já tem 155 dp, então o menor tamanho usa o desenho médio |
+| Bolha | PASS: abre, recolhe com voltar, arrasta, volta após "Abrir no app" e funciona sobre outro app |
+| Atalhos do ícone | PASS: os três abrem |
+| Microfone ao sair de Falar | FAIL em `a840e8e0`; PASS em `e8adab98` por voltar, Fechar e Início (parado em até 2 s) |
+| Repouso, 5 min, tela ligada | 1,6 s de CPU (0,5% de um núcleo) e 316 MB PSS, uma medição. Com o microfone preso eram 14,3 s |
+| Tela bloqueada, F14, gasto de bateria | NOT_RUN |
+
+**Defeitos corrigidos na branch:** teclado que não abria, cabeçalho sob o relógio, bolha removida pelo voltar, bolha perdida após "Abrir no app" e microfone que continuava ligado depois de fechar a conversa. O último também existe na 1.0.27 publicada: a folha some antes do quadro seguinte, e o `dispose` que desligava a gravação só rodava ao reabrir o app. O Android silenciou o áudio cerca de 10 s depois; a gravação seguiu aberta por mais de 7 min.
+
+**Achados sem correção:**
+
+- "Mais opções" (⋯) do widget grande só abre o app, igual aos dois botões ao lado.
+- O atalho "Nota rápida" abre o chat no app, não a folha Anotar, e os três atalhos usam o mesmo ícone.
+- Uma escuta de 28 s terminou em "Não deu para ouvir agora". Causa não investigada.
+
+Painel rápido, widget, balões e chave da bolha voltaram ao estado anterior aos testes.
