@@ -51,6 +51,12 @@ class MainActivity : FlutterFragmentActivity() {
         ChatBubble.restore(this)
     }
 
+    override fun onStop() {
+        super.onStop()
+        // "Open in app" ends the bubble task after onResume ran; bring the bubble back on the way out.
+        if (!isFinishing && !isChangingConfigurations) ChatBubble.restore(this)
+    }
+
     override fun onDestroy() {
         if (current?.get() === this) current = null
         super.onDestroy()

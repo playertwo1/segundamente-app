@@ -271,4 +271,44 @@ void main() {
     expect(nativeCalls, ['close']);
     expect(router.routerDelegate.currentConfiguration.uri.path, '/');
   });
+
+  testWidgets('back gesture only collapses the bubble', (tester) async {
+    final platformCalls = <String>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      platformCalls.add(call.method);
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final router = await pumpSheet(
+      tester,
+      FloatingChatMode.bubble,
+      loadSessionId: () async => 'saved-conversation',
+    );
+
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(platformCalls, contains('SystemNavigator.pop'));
+    expect(nativeCalls, isEmpty);
+    expect(find.byType(AgentChatDialog), findsOneWidget);
+    expect(
+        router.routerDelegate.currentConfiguration.uri.path, '/floating-chat');
+  });
+
+  testWidgets('the keyboard never pushes the sheet under the status bar',
+      (tester) async {
+    tester.view.viewPadding = const FakeViewPadding(top: 40);
+    tester.view.padding = const FakeViewPadding(top: 40);
+    addTearDown(tester.view.reset);
+    await pumpSheet(tester, FloatingChatMode.type);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 380);
+    await tester.pumpAndSettle();
+
+    final panel = tester
+        .getRect(find.byKey(const ValueKey('agent_chat_dialog_container')));
+    expect(panel.top, greaterThanOrEqualTo(40));
+    expect(panel.bottom, 420);
+  });
 }

@@ -2,6 +2,8 @@ package com.memexlab.memex
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import com.memexlab.memex.channels.ChannelRegistrar
 import com.memexlab.memex.channels.FloatingChatChannelHandler
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
@@ -18,6 +20,7 @@ open class FloatingChatActivity : FlutterFragmentActivity() {
     }
 
     protected open val defaultMode: String? = null
+    private var showKeyboardOnFocus = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // One engine, one host: the full app gives way to the sheet.
@@ -25,14 +28,42 @@ open class FloatingChatActivity : FlutterFragmentActivity() {
         SharedFlutterEngine.releaseHost(current?.get())
         FloatingChatChannelHandler.setPendingMode(intent?.getStringExtra(EXTRA_MODE) ?: defaultMode)
         super.onCreate(savedInstanceState)
+        applyKeyboardState(intent)
         current = WeakReference(this)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        applyKeyboardState(intent)
         FloatingChatChannelHandler.setPendingMode(intent.getStringExtra(EXTRA_MODE) ?: defaultMode)
         FloatingChatChannelHandler.notifyOpen()
+    }
+
+    /**
+     * Modes that open typing. The window often gets focus after Dart asked for the keyboard (the quick
+     * settings panel is still closing) and Android drops that request, so it is repeated on focus.
+     * With an unspecified state Android would also hide the keyboard at that moment.
+     */
+    private fun applyKeyboardState(intent: Intent?) {
+        showKeyboardOnFocus = FloatingChatChannelHandler.opensKeyboard(intent?.getStringExtra(EXTRA_MODE))
+        val state = if (showKeyboardOnFocus) {
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+        } else {
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+        }
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(state or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || !showKeyboardOnFocus) return
+        // Once per opening: a keyboard the user hid stays hidden.
+        showKeyboardOnFocus = false
+        window.decorView.post {
+            currentFocus?.let { getSystemService(InputMethodManager::class.java).showSoftInput(it, 0) }
+        }
     }
 
     override fun onDestroy() {

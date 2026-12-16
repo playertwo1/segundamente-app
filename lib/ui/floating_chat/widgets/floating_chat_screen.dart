@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:memex/data/services/app_action_service.dart';
 import 'package:memex/data/services/floating_chat_service.dart';
@@ -46,10 +47,20 @@ class _FloatingChatScreenState extends State<FloatingChatScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _close(context);
+        if (didPop) return;
+        // Closing removes the bubble; back only collapses it. Android turns the
+        // default back of a bubble into a collapse, and this call reaches it.
+        if (widget.mode == FloatingChatMode.bubble) {
+          SystemNavigator.pop();
+        } else {
+          _close(context);
+        }
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        // The dialog moves itself above the keyboard and needs the real inset
+        // to keep its header below the status bar.
+        resizeToAvoidBottomInset: false,
         body: FutureBuilder<String?>(
           future: _sessionId,
           builder: (context, snapshot) {

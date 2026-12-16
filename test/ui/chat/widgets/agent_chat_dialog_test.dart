@@ -1650,6 +1650,75 @@ void main() {
         'digitando',
       );
     });
+
+    testWidgets('leaving the screen closes the microphone', (tester) async {
+      final device = FakeAudioDevice();
+      final listenOnce = ListenOnceViewModel(
+        service: device.service,
+        transcribe: (_) async => 'oi, tudo bem',
+        speechModelMissing: () async => false,
+      );
+      addTearDown(listenOnce.dispose);
+      addTearDown(() => tester.binding
+          .handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+
+      await _pumpDialogFrame(
+        tester,
+        dialog: AgentChatDialog(
+          listenOnStart: true,
+          listenOnceForTesting: listenOnce,
+        ),
+      );
+      await settle(tester);
+      expect(device.micHeld, isTrue);
+
+      // A permission prompt or the notification shade only makes it inactive.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.idle();
+      expect(device.micHeld, isTrue);
+
+      // No frame is pumped: the closed window draws none.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.idle();
+      expect(device.micHeld, isFalse);
+    });
+
+    testWidgets('leaving the screen ends a dictation and keeps its text',
+        (tester) async {
+      var stops = 0;
+      final voice = VoiceDictationViewModel(
+        requestPermission: () async => true,
+        startStream: () async => Stream.value(pcm(40, loud: true)),
+        stopStream: () async => stops++,
+        transcribe: (_) async => 'comprar leite',
+      );
+      addTearDown(voice.dispose);
+      addTearDown(() => tester.binding
+          .handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+
+      await _pumpDialogFrame(
+        tester,
+        dialog: AgentChatDialog(voiceDictationForTesting: voice),
+      );
+      await settle(tester);
+      await voice.toggle();
+      await settle(tester);
+      expect(voice.isRecording, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.idle();
+
+      expect(stops, 1);
+      expect(voice.isRecording, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(tester);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText).last).controller.text,
+        'comprar leite',
+      );
+    });
   });
 }
 

@@ -25,7 +25,8 @@ enum ListenOnceState {
 /// Listens for one utterance (F15-02, "Falar"): opens the microphone, closes
 /// it at the first finished utterance, transcribes it and hands the text to
 /// [onText]. The microphone is never left open after a result, a failure or
-/// [dispose].
+/// [dispose]. The owner must [cancel] when it leaves the screen: [dispose] needs
+/// a frame, and an app without a visible window draws none.
 class ListenOnceViewModel extends ChangeNotifier {
   ListenOnceViewModel({
     DuplexVoiceService? service,
