@@ -149,7 +149,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -297,6 +297,24 @@ class AppDatabase extends _$AppDatabase {
               await m.addColumn(cardCache, cardCache.props);
             } catch (e) {
               _logger.info('card_cache.props may already exist: $e');
+            }
+            try {
+              await customStatement('DELETE FROM card_cache');
+            } catch (e) {
+              _logger.info('card_cache not emptied: $e');
+            }
+          }
+          if (from < 21) {
+            // card_cache.title and card_cache.assets are new: add them and
+            // empty the cache so the next read rebuilds rows with titles and
+            // normalized asset filenames filled.
+            for (final column in [cardCache.title, cardCache.assets]) {
+              try {
+                await m.addColumn(cardCache, column);
+              } catch (e) {
+                _logger
+                    .info('card_cache.${column.$name} may already exist: $e');
+              }
             }
             try {
               await customStatement('DELETE FROM card_cache');

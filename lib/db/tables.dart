@@ -68,6 +68,8 @@ class CardCache extends Table {
   TextColumn get tags => text()(); // JSON list of string tags
   // Derived properties as `|link|task|` (see card_props.dart); '' for none.
   TextColumn get props => text().withDefault(const Constant(''))();
+  TextColumn get title => text().nullable()();
+  TextColumn get assets => text().withDefault(const Constant('[]'))();
 
   @override
   Set<Column> get primaryKey => {factId};
