@@ -600,6 +600,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   late final VoiceDictationViewModel _voice =
       widget.voiceDictationForTesting ?? VoiceDictationViewModel();
   ListenOnceViewModel? _listenOnce;
+  late final AppLifecycleListener _lifecycleListener;
 
   // State
   List<ChatDisplayItem> _items = [];
@@ -753,6 +754,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         if (mounted) _messageFocusNode.requestFocus();
       });
     }
+    _lifecycleListener = AppLifecycleListener(onHide: _releaseMicrophone);
     if (widget.listenOnStart) {
       final listenOnce = widget.listenOnceForTesting ?? ListenOnceViewModel();
       listenOnce.onText = _onListenedText;
@@ -767,6 +769,14 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     if (!mounted) return;
     _messageController.text = text;
     _handleSuperAgentSubmit();
+  }
+
+  /// Nothing may keep recording once the conversation is off the screen. The
+  /// floating window closes before the next frame, so dispose() alone would only
+  /// run when the app is opened again. A dictation still goes to the text field.
+  void _releaseMicrophone() {
+    unawaited(_listenOnce?.cancel());
+    if (_voice.isRecording) unawaited(_toggleVoice());
   }
 
   void _dismiss() {
@@ -787,6 +797,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     if (widget.voiceDictationForTesting == null) _voice.dispose();
     if (widget.listenOnceForTesting == null) _listenOnce?.dispose();
     _galleryAttachments?.removeListener(_onAttachmentsChanged);

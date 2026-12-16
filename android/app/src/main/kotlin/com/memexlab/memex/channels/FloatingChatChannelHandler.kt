@@ -25,7 +25,7 @@ object FloatingChatChannelHandler {
     private const val TODO_COMPLETE_PREFIX = "todo_complete:"
 
     /** Modes that open with the cursor in a text field. */
-    fun opensKeyboard(mode: String?): Boolean = mode == "type" || mode == "note" || mode == "todo_add"
+    fun opensKeyboard(mode: String?): Boolean = mode == "type" || mode == "note"
 
     fun setPendingMode(mode: String?) {
         pendingMode = mode?.takeIf {
