@@ -12,10 +12,7 @@ import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 
 class SharedDraft {
-  const SharedDraft({
-    this.text,
-    this.images = const [],
-  });
+  const SharedDraft({this.text, this.images = const []});
 
   final String? text;
   final List<XFile> images;
@@ -58,21 +55,27 @@ class ShareIntentHandler {
     });
 
     // Listen for media shared while app is in memory
-    _mediaSubscription = handler.sharedMediaStream.listen((media) {
-      _handleSharedMedia(media);
-    }, onError: (err) {
-      logger.warning('Error in sharedMediaStream: $err');
-    });
+    _mediaSubscription = handler.sharedMediaStream.listen(
+      (media) {
+        _handleSharedMedia(media);
+      },
+      onError: (err) {
+        logger.warning('Error in sharedMediaStream: $err');
+      },
+    );
 
     if (onBackupFileShared != null) {
       final backupIntentService = BackupImportIntentService.instance;
-      backupIntentService.consumeInitialBackupPath().then((path) {
-        if (path != null) {
-          _handleBackupFile(path);
-        }
-      }).catchError((err, stack) {
-        logger.warning('Error reading initial backup import intent: $err');
-      });
+      backupIntentService
+          .consumeInitialBackupPath()
+          .then((path) {
+            if (path != null) {
+              _handleBackupFile(path);
+            }
+          })
+          .catchError((err, stack) {
+            logger.warning('Error reading initial backup import intent: $err');
+          });
       _backupPathSubscription = backupIntentService.backupPathStream.listen(
         (path) {
           _handleBackupFile(path);
@@ -84,13 +87,18 @@ class ShareIntentHandler {
     }
 
     final externalFileService = ExternalFileImportIntentService.instance;
-    externalFileService.consumeInitialFilePaths().then((paths) {
-      if (paths != null && paths.isNotEmpty) {
-        _handleExternalFiles(paths);
-      }
-    }).catchError((err, stack) {
-      logger.warning('Error reading initial external file import intent: $err');
-    });
+    externalFileService
+        .consumeInitialFilePaths()
+        .then((paths) {
+          if (paths != null && paths.isNotEmpty) {
+            _handleExternalFiles(paths);
+          }
+        })
+        .catchError((err, stack) {
+          logger.warning(
+            'Error reading initial external file import intent: $err',
+          );
+        });
     _externalFileSubscription = externalFileService.filePathStream.listen(
       _handleExternalFiles,
       onError: (err) {
@@ -133,16 +141,13 @@ class ShareIntentHandler {
 
         final isImageAttachment =
             attachment.type == SharedAttachmentType.image ||
-                _looksLikeImageFile(path);
+            _looksLikeImageFile(path);
         if (isImageAttachment) {
           imageFiles.add(XFile(path));
         }
       }
 
-      final inputData = SharedDraft(
-        text: trimmedText,
-        images: imageFiles,
-      );
+      final inputData = SharedDraft(text: trimmedText, images: imageFiles);
 
       if (inputData.isEmpty) return;
 
@@ -220,8 +225,9 @@ class ShareIntentHandler {
       if (filePaths.isNotEmpty) {
         onSharedDraft(
           SharedDraft(
-            images:
-                filePaths.map((path) => XFile(path)).toList(growable: false),
+            images: filePaths
+                .map((path) => XFile(path))
+                .toList(growable: false),
           ),
         );
       }
@@ -259,7 +265,8 @@ class ShareIntentHandler {
       final normalizedPath = _normalizeFilePath(path);
       if (BackupService.isMemexBackupFile(normalizedPath)) continue;
 
-      final isImageAttachment = attachment.type == SharedAttachmentType.image ||
+      final isImageAttachment =
+          attachment.type == SharedAttachmentType.image ||
           _looksLikeImageFile(normalizedPath);
       if (!isImageAttachment) {
         hasNonImageFile = true;

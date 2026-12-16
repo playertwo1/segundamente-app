@@ -1,5 +1,6 @@
 import 'dart:async';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
@@ -69,80 +70,83 @@ void main() {
     ]);
   });
 
-  test('routes initial shared .memex attachment and resets initial media',
-      () async {
-    final received = <String>[];
-    final shareHandler = _FakeShareHandlerPlatform(
-      initialMedia: SharedMedia(
-        attachments: [
-          SharedAttachment(
-            path: 'file:///tmp/shared_backup.memex',
-            type: SharedAttachmentType.file,
-          ),
-        ],
-      ),
-    );
-    addTearDown(shareHandler.close);
+  test(
+    'routes initial shared .memex attachment and resets initial media',
+    () async {
+      final received = <String>[];
+      final shareHandler = _FakeShareHandlerPlatform(
+        initialMedia: SharedMedia(
+          attachments: [
+            SharedAttachment(
+              path: 'file:///tmp/shared_backup.memex',
+              type: SharedAttachmentType.file,
+            ),
+          ],
+        ),
+      );
+      addTearDown(shareHandler.close);
 
-    final handler = BackupIntentHandler(
-      logger: Logger('BackupIntentHandlerTest'),
-      scaffoldMessengerKey: GlobalKey<ScaffoldMessengerState>(),
-      onBackupFileShared: (path) async => received.add(path),
-      consumeInitialBackupPath: () async => null,
-      backupPathStream: const Stream.empty(),
-      shareHandler: shareHandler,
-    )..init();
-    addTearDown(handler.dispose);
+      final handler = BackupIntentHandler(
+        logger: Logger('BackupIntentHandlerTest'),
+        scaffoldMessengerKey: GlobalKey<ScaffoldMessengerState>(),
+        onBackupFileShared: (path) async => received.add(path),
+        consumeInitialBackupPath: () async => null,
+        backupPathStream: const Stream.empty(),
+        shareHandler: shareHandler,
+      )..init();
+      addTearDown(handler.dispose);
 
-    await Future<void>.delayed(Duration.zero);
-    expect(
-      received,
-      [Uri.parse('file:///tmp/shared_backup.memex').toFilePath()],
-    );
-    expect(shareHandler.resetCalled, isTrue);
-  });
+      await Future<void>.delayed(Duration.zero);
+      expect(received, [
+        Uri.parse('file:///tmp/shared_backup.memex').toFilePath(),
+      ]);
+      expect(shareHandler.resetCalled, isTrue);
+    },
+  );
 
-  test('ignores non-memex shared attachments without resetting initial media',
-      () async {
-    final received = <String>[];
-    final shareHandler = _FakeShareHandlerPlatform(
-      initialMedia: SharedMedia(
-        content: 'hello',
-        attachments: [
-          SharedAttachment(
-            path: '/tmp/report.pdf',
-            type: SharedAttachmentType.file,
-          ),
-        ],
-      ),
-    );
-    addTearDown(shareHandler.close);
+  test(
+    'ignores non-memex shared attachments without resetting initial media',
+    () async {
+      final received = <String>[];
+      final shareHandler = _FakeShareHandlerPlatform(
+        initialMedia: SharedMedia(
+          content: 'hello',
+          attachments: [
+            SharedAttachment(
+              path: '/tmp/report.pdf',
+              type: SharedAttachmentType.file,
+            ),
+          ],
+        ),
+      );
+      addTearDown(shareHandler.close);
 
-    final handler = BackupIntentHandler(
-      logger: Logger('BackupIntentHandlerTest'),
-      scaffoldMessengerKey: GlobalKey<ScaffoldMessengerState>(),
-      onBackupFileShared: (path) async => received.add(path),
-      consumeInitialBackupPath: () async => null,
-      backupPathStream: const Stream.empty(),
-      shareHandler: shareHandler,
-    )..init();
-    addTearDown(handler.dispose);
+      final handler = BackupIntentHandler(
+        logger: Logger('BackupIntentHandlerTest'),
+        scaffoldMessengerKey: GlobalKey<ScaffoldMessengerState>(),
+        onBackupFileShared: (path) async => received.add(path),
+        consumeInitialBackupPath: () async => null,
+        backupPathStream: const Stream.empty(),
+        shareHandler: shareHandler,
+      )..init();
+      addTearDown(handler.dispose);
 
-    await Future<void>.delayed(Duration.zero);
-    expect(received, isEmpty);
-    expect(shareHandler.resetCalled, isFalse);
+      await Future<void>.delayed(Duration.zero);
+      expect(received, isEmpty);
+      expect(shareHandler.resetCalled, isFalse);
 
-    shareHandler.controller.add(
-      SharedMedia(
-        attachments: [
-          SharedAttachment(
-            path: '/tmp/later.memex',
-            type: SharedAttachmentType.file,
-          ),
-        ],
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-    expect(received, ['/tmp/later.memex']);
-  });
+      shareHandler.controller.add(
+        SharedMedia(
+          attachments: [
+            SharedAttachment(
+              path: '/tmp/later.memex',
+              type: SharedAttachmentType.file,
+            ),
+          ],
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(received, ['/tmp/later.memex']);
+    },
+  );
 }

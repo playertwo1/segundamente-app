@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter/material.dart';
@@ -24,7 +25,9 @@ import 'package:memex/ui/app_lock/widgets/lock_screen_page.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/themes/app_theme.dart';
 import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
+
 import 'dart:io';
+
 import 'package:memex/ui/main_screen/quick_recording_transcript.dart';
 import 'package:memex/ui/main_screen/quick_voice_capture_helper.dart';
 import 'package:memex/ui/main_screen/widgets/radial_menu.dart';
@@ -102,8 +105,10 @@ Future<void> _handleTodoAlarmResponse(NotificationResponse response) async {
   final payload = response.payload;
   // PC agent alerts (F17-08) share the plugin too.
   if (payload != null && payload.startsWith(kEsp32AgentPayloadPrefix)) {
-    await Esp32MqttAgentAlerts.instance
-        .handleNotificationAction(response.actionId, payload);
+    await Esp32MqttAgentAlerts.instance.handleNotificationAction(
+      response.actionId,
+      payload,
+    );
     return;
   }
   // Persona messages share the plugin, so their taps arrive here too.
@@ -250,10 +255,12 @@ class RootShell extends StatefulWidget {
   final Future<bool> Function(
     String path, {
     BackupProgressCallback? onProgress,
-  })? restoreBackup;
+  })?
+  restoreBackup;
   final BackupIntentHandler Function(
     Future<void> Function(String backupFilePath) onBackupFileShared,
-  )? backupIntentHandlerBuilder;
+  )?
+  backupIntentHandlerBuilder;
   final WidgetBuilder? mainScreenBuilder;
 
   @override
@@ -277,11 +284,11 @@ class RootShellState extends State<RootShell> {
     super.initState();
     _backupIntentHandler =
         widget.backupIntentHandlerBuilder?.call(_handleExternalBackupFile) ??
-            BackupIntentHandler(
-              logger: _logger,
-              scaffoldMessengerKey: rootScaffoldMessengerKey,
-              onBackupFileShared: _handleExternalBackupFile,
-            );
+        BackupIntentHandler(
+          logger: _logger,
+          scaffoldMessengerKey: rootScaffoldMessengerKey,
+          onBackupFileShared: _handleExternalBackupFile,
+        );
     _backupIntentHandler.init();
     _checkUser();
   }
@@ -315,9 +322,9 @@ class RootShellState extends State<RootShell> {
       );
       unawaited(
         PersonaDailyMessageService.instance.reconcileOnAppOpen().then<void>(
-              (_) {},
-              onError: (_) {},
-            ),
+          (_) {},
+          onError: (_) {},
+        ),
       );
       unawaited(
         Esp32MqttBootstrap.instance.start().then<void>(
@@ -413,10 +420,7 @@ class RootShellState extends State<RootShell> {
       dialogContext: dialogContext,
       isMounted: () => mounted,
       restoreBackup: (onProgress) async {
-        final ok = await restore(
-          backupFilePath,
-          onProgress: onProgress,
-        );
+        final ok = await restore(backupFilePath, onProgress: onProgress);
         if (ok) {
           await OnboardingService.markOnboardingComplete();
         }
@@ -550,21 +554,23 @@ class _MemexAppState extends State<MemexApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _floatingChatSubscription =
-        FloatingChatService.instance.openRequests.listen((launch) {
-      final location = AppRoutes.floatingLocationForLaunch(launch);
-      final matches = widget.router.routerDelegate.currentConfiguration;
-      final top = matches.matches.lastOrNull;
-      final current =
-          top is ImperativeRouteMatch ? top.matches.uri : matches.uri;
-      if (launch.mode == FloatingChatMode.bubble &&
-          current.toString() == location) {
-        return;
-      }
-      unawaited(widget.router.push(location));
-    });
-    _mainOpenedSubscription =
-        FloatingChatService.instance.mainOpened.listen((_) {
+    _floatingChatSubscription = FloatingChatService.instance.openRequests
+        .listen((launch) {
+          final location = AppRoutes.floatingLocationForLaunch(launch);
+          final matches = widget.router.routerDelegate.currentConfiguration;
+          final top = matches.matches.lastOrNull;
+          final current = top is ImperativeRouteMatch
+              ? top.matches.uri
+              : matches.uri;
+          if (launch.mode == FloatingChatMode.bubble &&
+              current.toString() == location) {
+            return;
+          }
+          unawaited(widget.router.push(location));
+        });
+    _mainOpenedSubscription = FloatingChatService.instance.mainOpened.listen((
+      _,
+    ) {
       final matches = widget.router.routerDelegate.currentConfiguration;
       final top = matches.matches.lastOrNull;
       final uri = top is ImperativeRouteMatch ? top.matches.uri : matches.uri;
@@ -852,7 +858,8 @@ class _TodoNotificationGateState extends State<TodoNotificationGate>
         }
         final result = await CompleteTodoTask(
           router: widget.router,
-          cancelNotice: widget.cancelNotice ??
+          cancelNotice:
+              widget.cancelNotice ??
               ActiveAssistantNotifier.instance.cancelTaskNotice,
         ).completeById(intent.taskId ?? '');
         if (!mounted) return;
@@ -1691,9 +1698,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       context,
       onOpenSettings: () {
         if (!mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const SettingsPage()),
-        );
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const SettingsPage()));
       },
     );
   }
@@ -1822,8 +1828,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       return;
     }
     if (action.startsWith(AppActionService.openPersonaChatPrefix)) {
-      final target =
-          action.substring(AppActionService.openPersonaChatPrefix.length);
+      final target = action.substring(
+        AppActionService.openPersonaChatPrefix.length,
+      );
       final parts = target.split(':');
       final characterId = parts.first;
       final messageId = parts.length > 1 ? int.tryParse(parts[1]) : null;
@@ -2124,8 +2131,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         initialImages: [image],
         initialImageOriginalFilenames:
             originalFileName == null || originalFileName.trim().isEmpty
-                ? const {}
-                : {image.path: originalFileName},
+            ? const {}
+            : {image.path: originalFileName},
       );
       return;
     }
@@ -2225,8 +2232,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                             key: _timelineKey,
                             viewModel: context.read<TimelineViewModel>(),
                             insightViewModel: context.read<InsightViewModel>(),
-                            personaAvatarViewModel:
-                                context.read<PersonaAvatarViewModel>(),
+                            personaAvatarViewModel: context
+                                .read<PersonaAvatarViewModel>(),
                             onMenuTap: _handleMenuTap,
                             menuButtonKey: DemoService.instance.knowledgeTabKey,
                           ),
@@ -2405,7 +2412,7 @@ Future<void> runExternalBackupRestoreFlow({
   required BuildContext dialogContext,
   required bool Function() isMounted,
   required Future<bool> Function(BackupProgressCallback onProgress)
-      restoreBackup,
+  restoreBackup,
   required VoidCallback resetRootShell,
 }) async {
   final rootNavigator = Navigator.of(dialogContext, rootNavigator: true);

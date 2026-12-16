@@ -152,10 +152,7 @@ void main() {
 
     final dialogMaterial = tester.widget<Material>(
       find
-          .descendant(
-            of: find.byType(Dialog),
-            matching: find.byType(Material),
-          )
+          .descendant(of: find.byType(Dialog), matching: find.byType(Material))
           .first,
     );
     final surfaceColor = dialogMaterial.color!;

@@ -66,8 +66,9 @@ class BackupRestoreConfirmDialog extends StatelessWidget {
         TextButton(
           onPressed: () => Navigator.pop(context, true),
           style: TextButton.styleFrom(
-            foregroundColor:
-                isFreshInstall ? AppColors.primary : AppColors.danger,
+            foregroundColor: isFreshInstall
+                ? AppColors.primary
+                : AppColors.danger,
           ),
           child: Text(UserStorage.l10n.confirm),
         ),

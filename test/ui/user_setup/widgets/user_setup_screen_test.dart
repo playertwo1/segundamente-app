@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -154,10 +155,7 @@ void main() {
       expect(rootResetCount, 0);
       expect(await OnboardingService.isOnboardingComplete(), isFalse);
       expect(find.text(UserStorage.l10n.restoreBackup), findsOneWidget);
-      expect(
-        find.textContaining('Corrupt archive'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Corrupt archive'), findsOneWidget);
     },
   );
 }
@@ -171,10 +169,8 @@ Future<void> _pumpUserSetup(
   WidgetTester tester, {
   Future<String?> Function()? pickBackupFile,
   Future<BackupFileInfo> Function(String path)? inspectBackup,
-  Future<bool> Function(
-    String path, {
-    BackupProgressCallback? onProgress,
-  })? restoreBackup,
+  Future<bool> Function(String path, {BackupProgressCallback? onProgress})?
+  restoreBackup,
   VoidCallback? onResetRootShell,
 }) async {
   tester.view.physicalSize = const Size(412, 915);
