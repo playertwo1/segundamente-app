@@ -591,26 +591,95 @@ class MemexRouter {
     });
   }
 
-  Future<void> _changeAccount(
+  /// Restores a local `.memex` backup file through the shared workspace
+  /// teardown and reset lifecycle so database singletons, table watchers,
+  /// caches, and search bindings re-initialize cleanly.
+  Future<bool> restoreBackup(
+    String backupFilePath, {
+    BackupProgressCallback? onProgress,
+    bool createSafetySnapshot = true,
+    Duration taskTimeout = const Duration(seconds: 30),
+  }) =>
+      _runWorkspaceRestore(
+        taskTimeout: taskTimeout,
+        restore: () => BackupService.restoreBackup(
+          backupFilePath,
+          onProgress: onProgress,
+          createSafetySnapshot: createSafetySnapshot,
+        ),
+      );
+
+  /// Restores a stored backup snapshot through the shared workspace teardown
+  /// and reset lifecycle.
+  Future<bool> restoreStoredBackup(
+    BackupSnapshot snapshot, {
+    BackupProgressCallback? onProgress,
+    bool createSafetySnapshot = true,
+    Duration taskTimeout = const Duration(seconds: 30),
+  }) =>
+      _runWorkspaceRestore(
+        taskTimeout: taskTimeout,
+        restore: () => BackupService.restoreStoredBackup(
+          snapshot,
+          onProgress: onProgress,
+          createSafetySnapshot: createSafetySnapshot,
+        ),
+      );
+
+  Future<bool> _runWorkspaceRestore({
+    required Duration taskTimeout,
+    required Future<bool> Function() restore,
+  }) async {
+    try {
+      return await _changeAccount<bool>(
+        taskTimeout,
+        restore,
+        stopMonitoringReason: 'backup restore',
+      );
+    } catch (_) {
+      if (!await BackupService.hasPendingRestore()) {
+        try {
+          await ensureInitialized();
+        } catch (reinitError, reinitStack) {
+          _logger.warning(
+            'Failed to re-initialize workspace after restore failure',
+            reinitError,
+            reinitStack,
+          );
+        }
+      }
+      rethrow;
+    }
+  }
+
+  Future<T> _changeAccount<T>(
     Duration taskTimeout,
-    Future<void> Function() apply,
-  ) {
+    Future<T> Function() apply, {
+    String stopMonitoringReason = 'account change',
+  }) {
     final previous = _accountChange ?? Future<void>.value();
-    late final Future<void> change;
-    change = previous
-        .catchError((Object _) {})
-        .then((_) => _closeWorkspaceAndApply(taskTimeout, apply))
-        .whenComplete(() {
-      if (identical(change, _accountChange)) _accountChange = null;
+    late final Future<T> change;
+    late final Future<void> trackedChange;
+    change = previous.catchError((Object _) {}).then(
+          (_) => _closeWorkspaceAndApply<T>(
+            taskTimeout,
+            apply,
+            stopMonitoringReason: stopMonitoringReason,
+          ),
+        );
+    trackedChange =
+        change.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+      if (identical(trackedChange, _accountChange)) _accountChange = null;
     });
-    _accountChange = change;
+    _accountChange = trackedChange;
     return change;
   }
 
-  Future<void> _closeWorkspaceAndApply(
+  Future<T> _closeWorkspaceAndApply<T>(
     Duration taskTimeout,
-    Future<void> Function() apply,
-  ) async {
+    Future<T> Function() apply, {
+    String stopMonitoringReason = 'account change',
+  }) async {
     _logger.info('Closing the current account workspace');
     try {
       await _fullInitFuture;
@@ -624,10 +693,10 @@ class MemexRouter {
     try {
       await AgentBackgroundCoordinator.instance.stop();
       await AgentBackgroundTaskService.instance
-          .stopMonitoring(reason: 'account change');
+          .stopMonitoring(reason: stopMonitoringReason);
       TableChangeNotifier.instance.dispose();
       await AppDatabase.closeCurrent();
-      await apply();
+      return await apply();
     } finally {
       HydratedCardCache.instance.clearAll();
       SearchService.instance.reset();

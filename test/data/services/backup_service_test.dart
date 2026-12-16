@@ -12,6 +12,7 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/image_preview_cache_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/data/services/restore_journal.dart';
+import 'package:memex/data/services/user_notification_service.dart';
 import 'package:memex/db/app_database.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:path/path.dart' as p;
@@ -684,6 +685,41 @@ void main() {
       expect(AppDatabase.isInitialized, isFalse);
       expect(await BackupService.hasPendingRestore(), isTrue);
     });
+
+    test(
+      'clears AppDatabase singleton and keeps guarded callers safe when undo fails',
+      () async {
+        final executor = LocalTaskExecutor.instance;
+        await executor.start(userId: user);
+        addTearDown(executor.stop);
+
+        await expectLater(
+          BackupService.restoreBackup(
+            backup,
+            onProgress: (stage) {
+              if (stage == BackupProgressStage.rebuildingCache) {
+                File(p.join(tempDir.path, '.restore_journal', 'plan.json'))
+                    .writeAsStringSync('{corrupted-plan');
+                throw StateError('interrupted');
+              }
+            },
+          ),
+          throwsStateError,
+        );
+
+        expect(AppDatabase.isInitialized, isFalse);
+        expect(await BackupService.hasPendingRestore(), isTrue);
+        expect(executor.isRunning, isFalse);
+
+        final notificationId = await UserNotificationService.instance.upsert(
+          userId: user,
+          notificationType: 'card_detail_update',
+          subjectKey: '2026/05/15.md#ts_1',
+          payload: const {'summary': 'should skip closed db'},
+        );
+        expect(notificationId, isEmpty);
+      },
+    );
 
     test('an automatic backup waits until the restore is over', () async {
       final events = <String>[];

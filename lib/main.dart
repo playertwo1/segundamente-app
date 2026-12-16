@@ -280,9 +280,9 @@ class RootShellState extends State<RootShell> {
       );
       unawaited(
         PersonaDailyMessageService.instance.reconcileOnAppOpen().then<void>(
-          (_) {},
-          onError: (_) {},
-        ),
+              (_) {},
+              onError: (_) {},
+            ),
       );
       unawaited(
         Esp32MqttBootstrap.instance.start().then<void>(
@@ -721,8 +721,8 @@ class _TodoNotificationGateState extends State<TodoNotificationGate>
         }
         final result = await CompleteTodoTask(
           router: widget.router,
-          cancelNotice:
-              widget.cancelNotice ?? ActiveAssistantNotifier.instance.cancelTaskNotice,
+          cancelNotice: widget.cancelNotice ??
+              ActiveAssistantNotifier.instance.cancelTaskNotice,
         ).completeById(intent.taskId ?? '');
         if (!mounted) return;
         final l10n = UserStorage.l10n;
@@ -1680,8 +1680,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final router = GoRouter.of(context);
     final matches = router.routerDelegate.currentConfiguration;
     final top = matches.matches.lastOrNull;
-    final current =
-        top is ImperativeRouteMatch ? top.matches.uri : matches.uri;
+    final current = top is ImperativeRouteMatch ? top.matches.uri : matches.uri;
     if (current.path != AppRoutes.todo) {
       unawaited(context.push(AppRoutes.todo));
     }
@@ -1956,7 +1955,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     await runExternalBackupRestoreFlow(
       dialogContext: dialogContext,
       isMounted: () => mounted,
-      restoreBackup: (onProgress) => BackupService.restoreBackup(
+      restoreBackup: (onProgress) => MemexRouter().restoreBackup(
         backupFilePath,
         onProgress: onProgress,
       ),
@@ -2084,106 +2083,106 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       scaffoldMessengerKey: rootScaffoldMessengerKey,
       onOpenTodoScreen: _openTodoRouteIfNeeded,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
-        systemNavigationBarIconBrightness: Brightness.light,
-        systemNavigationBarContrastEnforced: false,
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-      ),
-      child: Scaffold(
-        key: _scaffoldKey,
-        drawer: MainMenuDrawer(
-          currentTab: _currentTab,
-          onSelectTab: (tab) =>
-              tab == 0 ? _handleTimelineTabTap() : _handleLibraryTabTap(),
-          onOpenChat: _openSuperAgentDialog,
-          // Past sessions, where each one opens its report.
-          onOpenChatHistory: () => context.push(
-            AppRoutes.chatHistory,
-            extra: {'agentName': 'memex_agent'},
-          ),
-          onOpenTodo: () => context.push(AppRoutes.todo),
-          onOpenCalendar: () =>
-              context.push(AppRoutes.calendar, extra: DateTime.now()),
-          onOpenTags: _openTagTree,
-          onOpenTopics: () => context.push(AppRoutes.topics),
-          onOpenSavedViews: _openSavedViews,
-          onOpenGlossary: () => context.push(AppRoutes.glossary),
-          onOpenMemory: () => context.push(AppRoutes.memory),
-          onOpenMediaLibrary: () => context.push(AppRoutes.mediaLibrary),
-          onOpenActivity: () => context.push(AppRoutes.activity),
-          onOpenProfile: () => showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            builder: (context) => const PersonalCenterScreen(),
-          ),
+        value: const SystemUiOverlayStyle(
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarIconBrightness: Brightness.light,
+          systemNavigationBarContrastEnforced: false,
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
         ),
-        extendBody: true,
-        resizeToAvoidBottomInset: false,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: Stack(
-          key: _mainStackKey,
-          children: [
-            // Main content wrapped in SafeArea
-            SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  Expanded(
-                    child: IndexedStack(
-                      index: _currentTab,
-                      children: [
-                        TimelineScreen(
-                          key: _timelineKey,
-                          viewModel: context.read<TimelineViewModel>(),
-                          insightViewModel: context.read<InsightViewModel>(),
-                          personaAvatarViewModel:
-                              context.read<PersonaAvatarViewModel>(),
-                          onMenuTap: _handleMenuTap,
-                          menuButtonKey: DemoService.instance.knowledgeTabKey,
-                        ),
-                        KnowledgeBaseScreen(
-                          key: _knowledgeBaseKey,
-                          viewModel: context.read<KnowledgeBaseViewModel>(),
-                          onMenuTap: _handleMenuTap,
-                        ),
-                      ],
+        child: Scaffold(
+          key: _scaffoldKey,
+          drawer: MainMenuDrawer(
+            currentTab: _currentTab,
+            onSelectTab: (tab) =>
+                tab == 0 ? _handleTimelineTabTap() : _handleLibraryTabTap(),
+            onOpenChat: _openSuperAgentDialog,
+            // Past sessions, where each one opens its report.
+            onOpenChatHistory: () => context.push(
+              AppRoutes.chatHistory,
+              extra: {'agentName': 'memex_agent'},
+            ),
+            onOpenTodo: () => context.push(AppRoutes.todo),
+            onOpenCalendar: () =>
+                context.push(AppRoutes.calendar, extra: DateTime.now()),
+            onOpenTags: _openTagTree,
+            onOpenTopics: () => context.push(AppRoutes.topics),
+            onOpenSavedViews: _openSavedViews,
+            onOpenGlossary: () => context.push(AppRoutes.glossary),
+            onOpenMemory: () => context.push(AppRoutes.memory),
+            onOpenMediaLibrary: () => context.push(AppRoutes.mediaLibrary),
+            onOpenActivity: () => context.push(AppRoutes.activity),
+            onOpenProfile: () => showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              builder: (context) => const PersonalCenterScreen(),
+            ),
+          ),
+          extendBody: true,
+          resizeToAvoidBottomInset: false,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          body: Stack(
+            key: _mainStackKey,
+            children: [
+              // Main content wrapped in SafeArea
+              SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: IndexedStack(
+                        index: _currentTab,
+                        children: [
+                          TimelineScreen(
+                            key: _timelineKey,
+                            viewModel: context.read<TimelineViewModel>(),
+                            insightViewModel: context.read<InsightViewModel>(),
+                            personaAvatarViewModel:
+                                context.read<PersonaAvatarViewModel>(),
+                            onMenuTap: _handleMenuTap,
+                            menuButtonKey: DemoService.instance.knowledgeTabKey,
+                          ),
+                          KnowledgeBaseScreen(
+                            key: _knowledgeBaseKey,
+                            viewModel: context.read<KnowledgeBaseViewModel>(),
+                            onMenuTap: _handleMenuTap,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
 
-            if (_homeClipboardCandidate != null) _buildHomeClipboardPreview(),
+              if (_homeClipboardCandidate != null) _buildHomeClipboardPreview(),
 
-            _buildCaptureButton(),
+              _buildCaptureButton(),
 
-            const Positioned(
-              bottom: 112,
-              left: 0,
-              right: 0,
-              child: Center(child: AgentActivityWidget()),
-            ),
-
-            if (_isRadialMenuOpen)
-              RadialMenu(
-                key: _radialMenuKey,
-                items: _shortcuts,
-                center: _centerButtonCenter,
-                visible: _isRadialMenuOpen,
-                onItemSelected: _handleShortcutSelect,
-                onCancel: _handleRadialCancel,
-                transcriptText: _quickTranscribedText.isNotEmpty
-                    ? _quickTranscribedText
-                    : null,
-                isCalibrating: _isQuickCalibrating,
+              const Positioned(
+                bottom: 112,
+                left: 0,
+                right: 0,
+                child: Center(child: AgentActivityWidget()),
               ),
-          ],
+
+              if (_isRadialMenuOpen)
+                RadialMenu(
+                  key: _radialMenuKey,
+                  items: _shortcuts,
+                  center: _centerButtonCenter,
+                  visible: _isRadialMenuOpen,
+                  onItemSelected: _handleShortcutSelect,
+                  onCancel: _handleRadialCancel,
+                  transcriptText: _quickTranscribedText.isNotEmpty
+                      ? _quickTranscribedText
+                      : null,
+                  isCalibrating: _isQuickCalibrating,
+                ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
