@@ -12,6 +12,7 @@ import 'package:memex/ui/timeline/widgets/timeline/asset_header_gallery.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:photo_view/photo_view.dart';
+import 'package:photo_view/photo_view_gallery.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Aggregated library of local photos, PDFs, and audio files.
@@ -173,28 +174,91 @@ class _MediaLibraryScreenState extends State<MediaLibraryScreen> {
       );
     }
 
-    return ListView.separated(
+    final sections = vm.sections;
+    final isPhotoGrid = vm.filter == MediaLibraryFilter.photo;
+
+    return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      itemCount: items.length,
-      separatorBuilder: (_, __) =>
-          const Divider(color: AppColors.divider, height: 1),
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return _MediaRow(
-          item: item,
-          onTap: () => _openItem(context, item),
-        );
-      },
+      slivers: [
+        for (var sectionIdx = 0;
+            sectionIdx < sections.length;
+            sectionIdx++) ...[
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              sectionIdx == 0 ? 8 : 20,
+              16,
+              8,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: _MonthSectionHeader(
+                section: sections[sectionIdx],
+                isPhotosOnly: isPhotoGrid,
+              ),
+            ),
+          ),
+          if (isPhotoGrid)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 4,
+                  crossAxisSpacing: 4,
+                  childAspectRatio: 1.0,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final item = sections[sectionIdx].items[index];
+                    return _PhotoGridTile(
+                      item: item,
+                      onTap: () => _openItem(context, vm, item),
+                    );
+                  },
+                  childCount: sections[sectionIdx].items.length,
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverList.separated(
+                itemCount: sections[sectionIdx].items.length,
+                separatorBuilder: (_, __) =>
+                    const Divider(color: AppColors.divider, height: 1),
+                itemBuilder: (context, index) {
+                  final item = sections[sectionIdx].items[index];
+                  return _MediaRow(
+                    item: item,
+                    onTap: () => _openItem(context, vm, item),
+                  );
+                },
+              ),
+            ),
+        ],
+        const SliverPadding(padding: EdgeInsets.only(bottom: 32)),
+      ],
     );
   }
 
-  void _openItem(BuildContext context, MediaLibraryItem item) {
+  void _openItem(
+    BuildContext context,
+    MediaLibraryViewModel vm,
+    MediaLibraryItem item,
+  ) {
     switch (item.kind) {
       case MediaLibraryKind.photo:
+        final photos = vm.filteredPhotos;
+        final initialIndex =
+            photos.indexWhere((photo) => photo.filePath == item.filePath);
+        final galleryPhotos = initialIndex >= 0 ? photos : [item];
+        final startIndex = initialIndex >= 0 ? initialIndex : 0;
         Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => _MediaPhotoViewer(item: item),
+            builder: (_) => _MediaPhotoViewer(
+              photos: galleryPhotos,
+              initialIndex: startIndex,
+            ),
           ),
         );
       case MediaLibraryKind.pdf:
@@ -213,6 +277,117 @@ class _MediaLibraryScreenState extends State<MediaLibraryScreen> {
   }
 }
 
+class _MonthSectionHeader extends StatelessWidget {
+  const _MonthSectionHeader({
+    required this.section,
+    required this.isPhotosOnly,
+  });
+
+  final MediaLibrarySection section;
+  final bool isPhotosOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = UserStorage.l10n;
+    final monthLabel = _formatMonthYear(section.monthDate, l10n.localeName);
+    final count = section.items.length;
+    final countLabel = isPhotosOnly
+        ? l10n.mediaLibraryPhotoCount(count)
+        : l10n.mediaLibraryItemCount(count);
+
+    return Container(
+      padding: const EdgeInsets.only(bottom: 8),
+      decoration: const BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: AppColors.divider, width: 1),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: Text(
+              monthLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            countLabel,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhotoGridTile extends StatelessWidget {
+  const _PhotoGridTile({
+    required this.item,
+    required this.onTap,
+  });
+
+  final MediaLibraryItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = (item.cardTitle ?? '').trim().isNotEmpty
+        ? item.cardTitle!
+        : item.fileName;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+
+    return Semantics(
+      button: true,
+      label: title,
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(6),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final tileSize =
+                  constraints.maxWidth.isFinite && constraints.maxWidth > 0
+                      ? constraints.maxWidth
+                      : 120.0;
+              final cachePx = (tileSize * dpr).round().clamp(1, 2048);
+              return Image.file(
+                File(item.filePath),
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+                cacheWidth: cachePx,
+                cacheHeight: cachePx,
+                errorBuilder: (_, __, ___) => const Center(
+                  child: Icon(
+                    Icons.image_outlined,
+                    color: AppColors.primary,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _FilterBar extends StatelessWidget {
   const _FilterBar({required this.viewModel});
 
@@ -222,7 +397,11 @@ class _FilterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
     final filters = [
-      (MediaLibraryFilter.all, l10n.mediaLibraryFilterAll, viewModel.totalCount),
+      (
+        MediaLibraryFilter.all,
+        l10n.mediaLibraryFilterAll,
+        viewModel.totalCount
+      ),
       (
         MediaLibraryFilter.photo,
         l10n.mediaLibraryFilterPhotos,
@@ -245,15 +424,18 @@ class _FilterBar extends StatelessWidget {
             ChoiceChip(
               label: Text('$label ($count)'),
               selected: viewModel.filter == filter,
+              showCheckmark: false,
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              shape: const StadiumBorder(),
               onSelected: (_) => viewModel.setFilter(filter),
-              selectedColor: AppColors.primary.withValues(alpha: 0.2),
+              selectedColor: AppColors.primary.withValues(alpha: 0.15),
               labelStyle: TextStyle(
                 color: viewModel.filter == filter
                     ? AppColors.primary
                     : AppColors.textSecondary,
                 fontWeight: viewModel.filter == filter
                     ? FontWeight.w600
-                    : FontWeight.w400,
+                    : FontWeight.w500,
               ),
               backgroundColor: AppColors.surface,
               side: BorderSide(
@@ -290,7 +472,7 @@ class _MediaRow extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       onTap: onTap,
-      leading: _buildLeading(),
+      leading: _buildLeading(context),
       title: Text(
         title,
         maxLines: 1,
@@ -316,15 +498,19 @@ class _MediaRow extends StatelessWidget {
     );
   }
 
-  Widget _buildLeading() {
+  Widget _buildLeading(BuildContext context) {
     const size = 48.0;
     if (item.kind == MediaLibraryKind.photo) {
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final cachePx = (size * dpr).round().clamp(1, 1024);
       return ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: Image.file(
           File(item.filePath),
           width: size,
           height: size,
+          cacheWidth: cachePx,
+          cacheHeight: cachePx,
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => _iconBox(Icons.image_outlined),
         ),
@@ -351,20 +537,68 @@ class _MediaRow extends StatelessWidget {
   }
 }
 
-class _MediaPhotoViewer extends StatelessWidget {
-  const _MediaPhotoViewer({required this.item});
+class _MediaPhotoViewer extends StatefulWidget {
+  const _MediaPhotoViewer({
+    required this.photos,
+    required this.initialIndex,
+  });
 
-  final MediaLibraryItem item;
+  final List<MediaLibraryItem> photos;
+  final int initialIndex;
+
+  @override
+  State<_MediaPhotoViewer> createState() => _MediaPhotoViewerState();
+}
+
+class _MediaPhotoViewerState extends State<_MediaPhotoViewer> {
+  late final PageController _pageController;
+  late int _currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex.clamp(0, widget.photos.length - 1);
+    _pageController = PageController(initialPage: _currentIndex);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final currentItem = widget.photos[_currentIndex];
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: _viewerAppBar(context, item),
-      body: PhotoView(
-        imageProvider: FileImage(File(item.filePath)),
-        minScale: PhotoViewComputedScale.contained,
-        maxScale: PhotoViewComputedScale.covered * 3,
+      appBar: _viewerAppBar(context, currentItem),
+      body: PhotoViewGallery.builder(
+        scrollPhysics: const BouncingScrollPhysics(),
+        backgroundDecoration: const BoxDecoration(color: AppColors.background),
+        pageController: _pageController,
+        itemCount: widget.photos.length,
+        onPageChanged: (index) {
+          setState(() {
+            _currentIndex = index;
+          });
+        },
+        builder: (context, index) {
+          final photo = widget.photos[index];
+          return PhotoViewGalleryPageOptions(
+            imageProvider: FileImage(File(photo.filePath)),
+            initialScale: PhotoViewComputedScale.contained,
+            minScale: PhotoViewComputedScale.contained,
+            maxScale: PhotoViewComputedScale.covered * 3,
+            errorBuilder: (_, __, ___) => const Center(
+              child: Icon(
+                Icons.broken_image_outlined,
+                color: AppColors.textSecondary,
+                size: 48,
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -479,6 +713,17 @@ PreferredSizeWidget _viewerAppBar(
       ),
     ],
   );
+}
+
+String _formatMonthYear(DateTime monthDate, String localeName) {
+  String formatted;
+  try {
+    formatted = DateFormat.yMMMM(localeName).format(monthDate);
+  } catch (_) {
+    formatted = DateFormat.yMMMM().format(monthDate);
+  }
+  if (formatted.isEmpty) return formatted;
+  return formatted[0].toUpperCase() + formatted.substring(1);
 }
 
 String _formatBytes(int bytes) {

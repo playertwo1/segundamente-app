@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:yaml/yaml.dart';
 import 'package:synchronized/synchronized.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:memex/data/services/asset_reference_service.dart';
 import 'package:memex/data/services/asset_safety_service.dart';
 import 'package:memex/utils/logger.dart';
 import 'base_file_service.dart';
@@ -620,6 +621,14 @@ class FileSystemService {
       );
 
       await AppDatabase.instance.cardDao.upsertCard(entry);
+      await AppDatabase.instance.cardDao.replaceMediaAssetsForCard(
+        factId: factId,
+        cardTitle: cardData.title,
+        cardTimestamp: timestamp,
+        fileNames: cardData.deleted == true
+            ? const <String>[]
+            : _extractCardMediaFileNames(cardData),
+      );
 
       // NOTE: Publish responsibility now belongs to _safeWriteCardFileInternal.
       // updateCardCache is also called from rebuildCardCache where we do NOT
@@ -649,6 +658,7 @@ class FileSystemService {
             await (AppDatabase.instance.delete(AppDatabase.instance.cardCache)
                   ..where((tbl) => tbl.factId.equals(cardId)))
                 .go();
+            await AppDatabase.instance.cardDao.deleteMediaAssetsForCard(cardId);
           } catch (e) {
             _logger.warning('Failed to delete card from cache $cardId: $e');
           }
@@ -689,6 +699,7 @@ class FileSystemService {
     try {
       // 1. Clear existing cache
       await AppDatabase.instance.delete(AppDatabase.instance.cardCache).go();
+      await AppDatabase.instance.cardDao.clearMediaAssetIndex();
 
       // 2. List all card files
       final cardFiles = await listAllCardFiles(userId);
@@ -722,6 +733,18 @@ class FileSystemService {
     } finally {
       _isRebuilding = false;
     }
+  }
+
+  static Set<String> _extractCardMediaFileNames(CardData cardData) {
+    final fileNames = <String>{};
+    for (final asset in cardData.assets) {
+      fileNames.addAll(AssetReferenceService.extractFileNames(asset));
+    }
+    final fact = cardData.fact;
+    if (fact != null && fact.isNotEmpty) {
+      fileNames.addAll(AssetReferenceService.extractFileNames(fact));
+    }
+    return fileNames;
   }
 
   /// Parse a factId from an absolute card file path.
@@ -2710,8 +2733,8 @@ class FileSystemService {
       cancelToken: cancelToken,
     );
     if (result.errorMessage != null) {
-      _logger
-          .warning('Error listing PKM directory for grep: ${result.errorMessage}');
+      _logger.warning(
+          'Error listing PKM directory for grep: ${result.errorMessage}');
     }
     return result;
   }

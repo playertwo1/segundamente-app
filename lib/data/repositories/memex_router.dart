@@ -2707,9 +2707,7 @@ class MemexRouter {
   // Media library
   // ---------------------------------------------------------------------------
 
-  late final MediaLibraryService _mediaLibraryService = MediaLibraryService(
-    loadCards: () => getTimelineCards(page: 1, limit: 500),
-  );
+  late final MediaLibraryService _mediaLibraryService = MediaLibraryService();
 
   Future<Result<List<MediaLibraryItem>>> fetchMediaLibrary() =>
       runResult(() async {

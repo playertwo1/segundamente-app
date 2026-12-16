@@ -7,7 +7,7 @@ import 'package:memex/domain/models/card_props.dart';
 
 part 'card_dao.g.dart';
 
-@DriftAccessor(tables: [CardCache])
+@DriftAccessor(tables: [CardCache, MediaAssetIndex])
 class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
   CardDao(super.db);
 
@@ -34,6 +34,58 @@ class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
   /// Delete a card from cache by factId
   Future<void> deleteCard(String factId) async {
     await (delete(cardCache)..where((tbl) => tbl.factId.equals(factId))).go();
+  }
+
+  /// Replace all indexed media asset rows for [factId].
+  Future<void> replaceMediaAssetsForCard({
+    required String factId,
+    required String? cardTitle,
+    required int cardTimestamp,
+    required Iterable<String> fileNames,
+  }) async {
+    final normalizedTitle =
+        (cardTitle ?? '').trim().isEmpty ? null : cardTitle!.trim();
+    final uniqueNames = <String>{
+      for (final name in fileNames)
+        if (name.trim().isNotEmpty) name.trim(),
+    };
+
+    await transaction(() async {
+      await (delete(mediaAssetIndex)..where((tbl) => tbl.factId.equals(factId)))
+          .go();
+      if (uniqueNames.isEmpty) return;
+      await batch((b) {
+        b.insertAll(
+          mediaAssetIndex,
+          [
+            for (final fileName in uniqueNames)
+              MediaAssetIndexCompanion.insert(
+                fileName: fileName,
+                factId: factId,
+                cardTitle: Value(normalizedTitle),
+                cardTimestamp: cardTimestamp,
+              ),
+          ],
+          mode: InsertMode.insertOrReplace,
+        );
+      });
+    });
+  }
+
+  /// Delete all indexed media asset rows owned by [factId].
+  Future<void> deleteMediaAssetsForCard(String factId) async {
+    await (delete(mediaAssetIndex)..where((tbl) => tbl.factId.equals(factId)))
+        .go();
+  }
+
+  /// Clear all rows from the media asset index.
+  Future<void> clearMediaAssetIndex() async {
+    await delete(mediaAssetIndex).go();
+  }
+
+  /// Fetch all indexed media asset links.
+  Future<List<MediaAssetIndexData>> getAllMediaAssets() {
+    return select(mediaAssetIndex).get();
   }
 
   /// Tag list of every cached card, one entry per card.
@@ -80,10 +132,10 @@ class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
         final prop = propOfTag(t);
         final one = prop != null
             ? cardCache.props.like('%|$prop|%')
-            : cardCache.tags.like('%"${_likeLiteral(t)}"%',
-                    escapeChar: _likeEscape) |
-                cardCache.tags.like('%"${_likeLiteral(t)}/%',
-                    escapeChar: _likeEscape);
+            : cardCache.tags
+                    .like('%"${_likeLiteral(t)}"%', escapeChar: _likeEscape) |
+                cardCache.tags
+                    .like('%"${_likeLiteral(t)}/%', escapeChar: _likeEscape);
         query.where((tbl) => one);
       }
     }

@@ -5332,6 +5332,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mediaLibraryShare => 'Share';
 
   @override
+  String mediaLibraryPhotoCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mediaLibraryItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get esp32BoardTitle => 'ESP32-S3 board';
 
   @override

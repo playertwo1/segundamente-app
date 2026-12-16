@@ -5379,6 +5379,28 @@ class AppLocalizationsPt extends AppLocalizations {
   String get mediaLibraryShare => 'Compartilhar';
 
   @override
+  String mediaLibraryPhotoCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fotos',
+      one: '1 foto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mediaLibraryItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count itens',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get esp32BoardTitle => 'Placa ESP32-S3';
 
   @override
