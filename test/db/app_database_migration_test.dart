@@ -104,7 +104,7 @@ CREATE TABLE card_cache (
         "INSERT INTO card_cache VALUES ('2026/11/05.md#ts_1', 'p', 1, '[]', '')",
       );
       raw.execute('PRAGMA user_version = 20');
-      raw.dispose();
+      raw.close();
 
       final db = AppDatabase.forTesting(NativeDatabase(dbFile));
       try {
