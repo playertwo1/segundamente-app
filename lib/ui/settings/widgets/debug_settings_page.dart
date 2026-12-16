@@ -38,7 +38,7 @@ class DebugSettingsPage extends StatelessWidget {
     required this.onReprocessCards,
     required this.onReprocessComments,
     required this.onRebuildSearchIndex,
-    required this.isClearingToken,
+    this.isClearingToken = false,
     required this.isClearingData,
     required this.isClearingFailedAgentContexts,
     required this.isCloningTestUser,

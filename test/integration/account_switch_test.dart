@@ -157,7 +157,19 @@ void main() {
         'bia',
         taskTimeout: const Duration(milliseconds: 100),
       ),
-      throwsA(isA<ActiveTasksTimeoutException>()),
+      throwsA(
+        isA<ActiveTasksTimeoutException>()
+            .having(
+              (e) => e.timeout,
+              'timeout',
+              const Duration(milliseconds: 100),
+            )
+            .having(
+              (e) => e.activeTaskCount,
+              'activeTaskCount',
+              greaterThanOrEqualTo(1),
+            ),
+      ),
     );
 
     expect(await UserStorage.getUserId(), 'ana');
@@ -232,7 +244,19 @@ void main() {
           'ana',
           taskTimeout: const Duration(milliseconds: 100),
         ),
-        throwsA(isA<ActiveTasksTimeoutException>()),
+        throwsA(
+          isA<ActiveTasksTimeoutException>()
+              .having(
+                (e) => e.timeout,
+                'timeout',
+                const Duration(milliseconds: 100),
+              )
+              .having(
+                (e) => e.activeTaskCount,
+                'activeTaskCount',
+                greaterThanOrEqualTo(1),
+              ),
+        ),
       );
 
       expect(await UserStorage.getUserId(), 'ana');

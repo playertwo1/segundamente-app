@@ -530,56 +530,41 @@ void main() {
   });
 
   testWidgets(
-      'delete account shows busy spinner, blocks back navigation, and pops on completion',
+      'delete account dialog stays open with progress, blocks pop and duplicate taps during slow teardown',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'language': 'en'});
+    SharedPreferences.setMockInitialValues({'language': 'pt'});
     await UserStorage.initL10n();
-    await UserStorage.saveUser('alice');
+    await UserStorage.saveUser('ana');
 
-    final deletionCompleter = Completer<void>();
+    final deleteCompleter = Completer<void>();
     var deleteCalls = 0;
-    var onDeletedCalls = 0;
+    var deletedCallbackCalls = 0;
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => SettingsPage(
-                      deleteLocalAccount: (userId) {
-                        expect(userId, 'alice');
-                        deleteCalls += 1;
-                        return deletionCompleter.future;
-                      },
-                      onAccountDeleted: () {
-                        onDeletedCalls += 1;
-                      },
-                    ),
-                  ),
-                );
-              },
-              child: const Text('Open Settings'),
-            ),
-          ),
+        home: SettingsPage(
+          deleteLocalAccount: (userId) {
+            expect(userId, 'ana');
+            deleteCalls += 1;
+            return deleteCompleter.future;
+          },
+          onAccountDeleted: () {
+            deletedCallbackCalls += 1;
+          },
         ),
       ),
     );
-
-    await tester.tap(find.text('Open Settings'));
     await tester.pumpAndSettle();
 
-    final deleteRow = find.byKey(const ValueKey('delete-account-row'));
+    final deleteRow = find.text(UserStorage.l10n.deleteAccount);
     await tester.scrollUntilVisible(deleteRow, 300);
     await tester.ensureVisible(deleteRow);
     await tester.pumpAndSettle();
-
     await tester.tap(deleteRow);
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'alice');
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'ana');
     await tester.pump();
 
     final confirmButton = find.descendant(
@@ -588,86 +573,84 @@ void main() {
     );
     await tester.tap(confirmButton);
     await tester.pump();
-    await tester.pump();
 
     expect(deleteCalls, 1);
+    expect(find.byType(AlertDialog), findsOneWidget);
     expect(
-        find.byKey(const ValueKey('delete-account-spinner')), findsOneWidget);
-    expect(
-        find.text(UserStorage.l10n.deleteAccountBusySubtitle), findsOneWidget);
-    expect(tester.widget<InkWell>(deleteRow).onTap, isNull);
-    expect(
-      tester.widget<PopScope>(find.byType(PopScope)).canPop,
-      isFalse,
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
     );
     expect(
-      tester
-          .widget<IconButton>(
-            find.byKey(const ValueKey('settings-back-button')),
-          )
-          .onPressed,
-      isNull,
+      find.text(UserStorage.l10n.deleteAccountInProgress),
+      findsOneWidget,
     );
 
-    // Back navigation is blocked while deletion is running.
-    await Navigator.of(
-      tester.element(find.byType(SettingsPage)),
-    ).maybePop();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(SettingsPage), findsOneWidget);
+    final popScope = tester.widget<PopScope>(find.byType(PopScope).last);
+    expect(popScope.canPop, isFalse);
 
-    // Repeated tap on the disabled row does not re-trigger deletion.
-    await tester.tap(deleteRow);
+    // Duplicate taps while deleting are ignored and buttons are disabled.
+    await tester.tap(confirmButton, warnIfMissed: false);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(UserStorage.l10n.cancel),
+      ),
+      warnIfMissed: false,
+    );
     await tester.pump();
     expect(deleteCalls, 1);
+    expect(find.byType(AlertDialog), findsOneWidget);
 
-    // Completing deletion unlocks navigation and pops back to root.
-    deletionCompleter.complete();
+    deleteCompleter.complete();
     await tester.pumpAndSettle();
 
-    expect(onDeletedCalls, 1);
-    expect(find.text('Open Settings'), findsOneWidget);
-    expect(find.byType(SettingsPage), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(deletedCallbackCalls, 1);
   });
 
   testWidgets(
-      'delete account timeout shows localized error and Retry works in en and pt',
+      'delete account dialog shows localized timeout recovery and retries without re-typing username',
       (tester) async {
-    for (final lang in ['en', 'pt']) {
+    for (final lang in ['pt', 'en']) {
       SharedPreferences.setMockInitialValues({'language': lang});
       await UserStorage.initL10n();
-      await UserStorage.saveUser('alice');
+      await UserStorage.saveUser('ana');
 
       var attempts = 0;
-      var onDeletedCalls = 0;
+      var deletedCallbackCalls = 0;
 
       await tester.pumpWidget(
         MaterialApp(
           home: SettingsPage(
-            deleteLocalAccount: (_) async {
+            deleteLocalAccount: (userId) async {
+              expect(userId, 'ana');
               attempts += 1;
               if (attempts == 1) {
-                throw const ActiveTasksTimeoutException();
+                throw const ActiveTasksTimeoutException(
+                  timeout: Duration(seconds: 30),
+                  activeTaskCount: 2,
+                );
               }
             },
             onAccountDeleted: () {
-              onDeletedCalls += 1;
+              deletedCallbackCalls += 1;
             },
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      final deleteRow = find.byKey(const ValueKey('delete-account-row'));
+      final deleteRow = find.text(UserStorage.l10n.deleteAccount);
       await tester.scrollUntilVisible(deleteRow, 300);
       await tester.ensureVisible(deleteRow);
       await tester.pumpAndSettle();
-
       await tester.tap(deleteRow);
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), 'alice');
+      await tester.enterText(find.byType(TextField), 'ana');
       await tester.pump();
 
       final confirmButton = find.descendant(
@@ -678,25 +661,32 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(attempts, 1, reason: lang);
-      expect(onDeletedCalls, 0, reason: lang);
+      expect(find.byType(AlertDialog), findsOneWidget, reason: lang);
       expect(
-        tester.widget<PopScope>(find.byType(PopScope)).canPop,
-        isTrue,
+        find.text(UserStorage.l10n.backgroundTasksStillRunningError),
+        findsOneWidget,
         reason: lang,
       );
       expect(
-        find.text(UserStorage.l10n.activeTasksTimeoutError),
+        find.text(UserStorage.l10n.deleteAccountNotRemovedHint),
         findsOneWidget,
         reason: lang,
       );
       expect(find.textContaining('ActiveTasksTimeoutException'), findsNothing);
-      expect(find.text(UserStorage.l10n.retry), findsOneWidget, reason: lang);
+      expect(find.byType(TextField), findsNothing, reason: lang);
 
-      await tester.tap(find.text(UserStorage.l10n.retry));
+      final retryButton = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(UserStorage.l10n.retry),
+      );
+      expect(retryButton, findsOneWidget, reason: lang);
+
+      await tester.tap(retryButton);
       await tester.pumpAndSettle();
 
       expect(attempts, 2, reason: lang);
-      expect(onDeletedCalls, 1, reason: lang);
+      expect(find.byType(AlertDialog), findsNothing, reason: lang);
+      expect(deletedCallbackCalls, 1, reason: lang);
 
       await tester.pumpWidget(const SizedBox.shrink());
     }
@@ -737,8 +727,17 @@ void main() {
     await tester.tap(confirmButton);
     await tester.pumpAndSettle();
 
-    expect(find.text(UserStorage.l10n.deleteAccountFailed), findsOneWidget);
+    expect(
+      find.text(UserStorage.l10n.workspaceTeardownGenericError),
+      findsOneWidget,
+    );
     expect(find.textContaining('raw_internal_sqlite_failure'), findsNothing);
-    expect(find.text(UserStorage.l10n.retry), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(UserStorage.l10n.retry),
+      ),
+      findsOneWidget,
+    );
   });
 }

@@ -308,101 +308,128 @@ void main() {
     expect(find.byType(DebugSettingsPage), findsOneWidget);
   });
 
-  testWidgets(
-      'DebugSettingsScreen shows busy state, retries on timeout, and redirects',
-      (tester) async {
-    final firstAttempt = Completer<void>();
-    var callCount = 0;
-    final dataController = _RecordingDebugSettingsDataController(
-      onChangeLocalUser: (_) async {
-        callCount += 1;
-        if (callCount == 1) {
-          await firstAttempt.future;
-          throw const ActiveTasksTimeoutException();
-        }
+  testWidgets('disables clearLocalToken tile and shows spinner while loading', (
+    tester,
+  ) async {
+    var clearTokenCount = 0;
+
+    await _pumpDebugPage(
+      tester,
+      isClearingToken: true,
+      onClearToken: () async {
+        clearTokenCount += 1;
       },
     );
 
-    final router = GoRouter(
-      initialLocation: '/home',
-      routes: [
-        GoRoute(
-          path: '/home',
-          builder: (context, _) => Scaffold(
-            body: TextButton(
-              onPressed: () => context.push('/debug'),
-              child: const Text('Go Debug'),
-            ),
-          ),
-        ),
-        GoRoute(
-          path: '/debug',
-          builder: (_, __) => DebugSettingsScreen(
-            dataController: dataController,
-          ),
-        ),
-        GoRoute(
-          path: AppRoutes.userSetup,
-          builder: (_, __) => const Scaffold(body: Text('User Setup Route')),
-        ),
-      ],
-    );
-    addTearDown(router.dispose);
-
-    await tester.pumpWidget(
-      MaterialApp.router(
-        theme: AppTheme.amoledTheme,
-        routerConfig: router,
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Go Debug'));
-    await tester.pumpAndSettle();
-
-    final clearTokenRow = find.text(UserStorage.l10n.clearLocalToken);
+    final clearTokenTile = find.text(UserStorage.l10n.clearLocalToken);
     await tester.scrollUntilVisible(
-      clearTokenRow,
+      clearTokenTile,
       250,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(clearTokenRow);
-    await tester.pumpAndSettle();
 
-    await tester.tap(find.text(UserStorage.l10n.confirm));
+    await tester.tap(clearTokenTile);
     await tester.pump();
 
-    expect(callCount, 1);
+    expect(clearTokenCount, 0);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(
-      tester.widget<PopScope>(find.byType(PopScope)).canPop,
-      isFalse,
-    );
-
-    // Repeated tap while clearing is ignored.
-    await tester.tap(clearTokenRow);
-    await tester.pump();
-    expect(callCount, 1);
-
-    // Timeout unlocks navigation and displays localized sentence + Retry action.
-    firstAttempt.complete();
-    await tester.pumpAndSettle();
-
-    expect(
-      tester.widget<PopScope>(find.byType(PopScope)).canPop,
-      isTrue,
-    );
-    expect(find.text(UserStorage.l10n.activeTasksTimeoutError), findsOneWidget);
-    expect(find.textContaining('ActiveTasksTimeoutException'), findsNothing);
-    expect(find.text(UserStorage.l10n.retry), findsOneWidget);
-
-    // Tapping Retry re-runs sign-out and redirects to user setup.
-    await tester.tap(find.text(UserStorage.l10n.retry));
-    await tester.pumpAndSettle();
-
-    expect(callCount, 2);
-    expect(find.text('User Setup Route'), findsOneWidget);
   });
+
+  testWidgets(
+    'DebugSettingsScreen clear token dialog shows progress, timeout error, and retries to setup',
+    (tester) async {
+      final firstAttemptGate = Completer<void>();
+      var attempts = 0;
+      final dataController = _RecordingDebugSettingsDataController(
+        onChangeLocalUser: (userId) async {
+          expect(userId, isNull);
+          attempts += 1;
+          if (attempts == 1) {
+            await firstAttemptGate.future;
+            throw const ActiveTasksTimeoutException(
+              timeout: Duration(seconds: 30),
+              activeTaskCount: 1,
+            );
+          }
+        },
+      );
+
+      final router = GoRouter(
+        initialLocation: '/debug',
+        routes: [
+          GoRoute(
+            path: '/debug',
+            builder: (_, __) => DebugSettingsScreen(
+              dataController: dataController,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.userSetup,
+            builder: (_, __) => const Scaffold(body: Text('user-setup-screen')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp.router(
+          theme: AppTheme.amoledTheme,
+          routerConfig: router,
+        ),
+      );
+      await tester.runAsync(() => GoogleFonts.pendingFonts());
+      await tester.pump();
+
+      final clearTokenTile = find.text(UserStorage.l10n.clearLocalToken);
+      await tester.scrollUntilVisible(
+        clearTokenTile,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(clearTokenTile);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(UserStorage.l10n.confirm),
+        ),
+      );
+      await tester.pump();
+
+      expect(attempts, 1);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.text(UserStorage.l10n.clearTokenInProgress),
+        findsOneWidget,
+      );
+
+      firstAttemptGate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.text(UserStorage.l10n.backgroundTasksStillRunningError),
+        findsOneWidget,
+      );
+      expect(
+        find.text(UserStorage.l10n.clearTokenNotClearedHint),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(UserStorage.l10n.retry),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(attempts, 2);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('user-setup-screen'), findsOneWidget);
+    },
+  );
 }
 
 class _QueuedDebugTask {

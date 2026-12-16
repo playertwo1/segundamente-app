@@ -37,6 +37,7 @@ import 'package:memex/data/services/local_task_executor.dart'
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/main.dart' show rootShellKey;
 import 'package:memex/utils/result.dart';
+import 'package:memex/utils/workspace_teardown_error.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -1382,133 +1383,44 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _showDeleteAccountDialog() async {
-    if (_isDeletingAccount) return;
-    final l10n = UserStorage.l10n;
+    if (!mounted || _isDeletingAccount) return;
     final userId = await UserStorage.getUserId() ?? '';
     if (!mounted || userId.trim().isEmpty) return;
-    final controller = TextEditingController();
-    Future<void>? routeCompleted;
-    final bool? confirmed;
-    try {
-      confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) {
-          routeCompleted ??= ModalRoute.of(context)?.completed;
-          return StatefulBuilder(
-            builder: (context, setDialogState) {
-              final isMatch = controller.text == userId;
-              final showError = controller.text.isNotEmpty && !isMatch;
-              return AlertDialog(
-                scrollable: true,
-                backgroundColor: AppColors.cardBackground,
-                title: Text(l10n.deleteAccountConfirmTitle),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l10n.deleteAccountConfirmMessage),
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.deleteAccountTypeName(userId),
-                      style: const TextStyle(
-                          fontSize: 13, color: AppColors.textSecondary),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: controller,
-                      decoration: InputDecoration(
-                        hintText: l10n.deleteAccountTypeHint,
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                        errorText: showError
-                            ? l10n.deleteAccountTypeName(userId)
-                            : null,
-                      ),
-                      onChanged: (_) => setDialogState(() {}),
-                    ),
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: Text(UserStorage.l10n.cancel),
-                  ),
-                  TextButton(
-                    onPressed:
-                        isMatch ? () => Navigator.pop(context, true) : null,
-                    child: Text(
-                      l10n.deleteAccount,
-                      style: TextStyle(
-                        color:
-                            isMatch ? AppColors.danger : AppColors.textTertiary,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      );
-    } finally {
-      if (routeCompleted != null) {
-        unawaited(routeCompleted!.whenComplete(controller.dispose));
-      } else {
-        controller.dispose();
-      }
+
+    final deleted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _DeleteAccountDialog(
+        userId: userId,
+        onDelete: () => _runDeleteLocalAccount(userId),
+      ),
+    );
+
+    if (deleted != true || !mounted) return;
+
+    if (widget.onAccountDeleted != null) {
+      widget.onAccountDeleted!();
+      return;
     }
 
-    if (confirmed != true || !mounted) return;
-
-    await _runDeleteLocalAccount(userId);
+    // Pop settings page first so we're back at the main screen
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    // Then tell RootShell to re-check — it will find no user and show setup
+    rootShellKey.currentState?.resetAndRecheck();
   }
 
   Future<void> _runDeleteLocalAccount(String userId) async {
-    if (_isDeletingAccount) return;
+    if (!mounted || _isDeletingAccount) return;
     setState(() => _isDeletingAccount = true);
 
     try {
-      final deleteFn = widget.deleteLocalAccount ??
-          (id) => MemexRouter().deleteLocalAccount(id);
-      await deleteFn(userId);
-
-      // Navigate back to home and let RootShell re-check user state
-      if (!mounted) return;
-      setState(() => _isDeletingAccount = false);
-      // Pop settings page first so we're back at the main screen
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      // Then tell RootShell to re-check — it will find no user and show setup
-      if (widget.onAccountDeleted != null) {
-        widget.onAccountDeleted!();
-      } else {
-        rootShellKey.currentState?.resetAndRecheck();
+      final deleteAction =
+          widget.deleteLocalAccount ?? MemexRouter().deleteLocalAccount;
+      await deleteAction(userId);
+    } finally {
+      if (mounted) {
+        setState(() => _isDeletingAccount = false);
       }
-    } on ActiveTasksTimeoutException catch (e, stack) {
-      _logger.warning('Delete account timed out: $e', e, stack);
-      if (!mounted) return;
-      setState(() => _isDeletingAccount = false);
-      ToastHelper.showError(
-        context,
-        UserStorage.l10n.activeTasksTimeoutError,
-        action: SnackBarAction(
-          label: UserStorage.l10n.retry,
-          textColor: AppColors.primary,
-          onPressed: () => _runDeleteLocalAccount(userId),
-        ),
-      );
-    } catch (e, stack) {
-      _logger.severe('Delete account failed: $e', e, stack);
-      if (!mounted) return;
-      setState(() => _isDeletingAccount = false);
-      ToastHelper.showError(
-        context,
-        UserStorage.l10n.deleteAccountFailed,
-        action: SnackBarAction(
-          label: UserStorage.l10n.retry,
-          textColor: AppColors.primary,
-          onPressed: () => _runDeleteLocalAccount(userId),
-        ),
-      );
     }
   }
 
@@ -1517,6 +1429,216 @@ class _SettingsPageState extends State<SettingsPage> {
       localeTag: _currentLocaleTag,
       onTap: _showLanguagePicker,
       trailingIcon: Icons.chevron_right,
+    );
+  }
+}
+
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog({
+    required this.userId,
+    required this.onDelete,
+  });
+
+  final String userId;
+  final Future<void> Function() onDelete;
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final TextEditingController _controller = TextEditingController();
+  bool _isDeleting = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _executeDelete() async {
+    if (_isDeleting) return;
+    setState(() {
+      _isDeleting = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await widget.onDelete();
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isDeleting = false;
+        _errorMessage = formatWorkspaceTeardownError(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = UserStorage.l10n;
+    final isMatch = _controller.text == widget.userId;
+    final showMismatchError = _controller.text.isNotEmpty && !isMatch;
+    final hasError = _errorMessage != null;
+
+    return PopScope(
+      canPop: !_isDeleting,
+      child: AlertDialog(
+        scrollable: true,
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.divider),
+        ),
+        title: Text(
+          l10n.deleteAccountConfirmTitle,
+          style: const TextStyle(color: AppColors.textPrimary),
+        ),
+        content: _buildContent(
+          l10n: l10n,
+          showMismatchError: showMismatchError,
+        ),
+        actions: [
+          TextButton(
+            onPressed: _isDeleting ? null : () => Navigator.pop(context, false),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              foregroundColor: AppColors.textSecondary,
+              disabledForegroundColor: AppColors.textTertiary,
+            ),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: _isDeleting
+                ? null
+                : (hasError || isMatch)
+                    ? _executeDelete
+                    : null,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              foregroundColor: hasError ? AppColors.primary : AppColors.danger,
+              disabledForegroundColor: AppColors.textTertiary,
+            ),
+            child: Text(hasError ? l10n.retry : l10n.deleteAccount),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContent({
+    required dynamic l10n,
+    required bool showMismatchError,
+  }) {
+    if (_isDeleting) {
+      return Semantics(
+        liveRegion: true,
+        label: l10n.deleteAccountInProgress,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                l10n.deleteAccountInProgress,
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_errorMessage != null) {
+      return Semantics(
+        liveRegion: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.warning_amber_rounded,
+                    color: AppColors.danger,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _errorMessage!,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.only(left: 32),
+              child: Text(
+                l10n.deleteAccountNotRemovedHint,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.deleteAccountConfirmMessage,
+          style: const TextStyle(color: AppColors.textPrimary),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          l10n.deleteAccountTypeName(widget.userId),
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _controller,
+          decoration: InputDecoration(
+            hintText: l10n.deleteAccountTypeHint,
+            border: const OutlineInputBorder(),
+            isDense: true,
+            errorText: showMismatchError
+                ? l10n.deleteAccountTypeName(widget.userId)
+                : null,
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+      ],
     );
   }
 }

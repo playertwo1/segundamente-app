@@ -18,6 +18,7 @@ import 'package:memex/ui/settings/widgets/backup_restore_confirm_dialog.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
+import 'package:memex/utils/workspace_teardown_error.dart';
 
 typedef AutoBackupCreator = Future<BackupSnapshot?> Function({
   String trigger,
@@ -742,7 +743,15 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         });
         ToastHelper.showError(
           context,
-          UserStorage.l10n.restoreFailed(e.toString()),
+          formatWorkspaceTeardownError(e),
+          action: SnackBarAction(
+            label: UserStorage.l10n.retry,
+            textColor: AppColors.primary,
+            onPressed: () {
+              if (!mounted || _isRestoring) return;
+              unawaited(_performRestore(restore));
+            },
+          ),
         );
       }
     }

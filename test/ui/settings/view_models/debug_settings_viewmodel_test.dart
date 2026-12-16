@@ -91,29 +91,34 @@ void main() {
     expect(dataController.accountChanges, [null]);
   });
 
-  test('clearToken tracks loading state and ignores duplicate calls', () async {
-    final completer = Completer<void>();
+  test('clearToken toggles isClearingToken and ignores concurrent calls',
+      () async {
+    final gate = Completer<void>();
     final dataController = _RecordingDebugSettingsDataController(
-      onChangeLocalUser: (_) => completer.future,
+      onChangeLocalUser: (_) => gate.future,
     );
     final viewModel = DebugSettingsViewModel(dataController: dataController);
 
     final firstCall = viewModel.clearToken();
     expect(viewModel.isClearingToken, isTrue);
 
-    final duplicateCall = await viewModel.clearToken();
-    expect(duplicateCall, isFalse);
+    final secondCall = await viewModel.clearToken();
+    expect(secondCall, isFalse);
     expect(dataController.accountChanges, [null]);
 
-    completer.complete();
+    gate.complete();
     expect(await firstCall, isTrue);
     expect(viewModel.isClearingToken, isFalse);
   });
 
-  test('clearToken resets loading state when timeout exception is thrown',
-      () async {
+  test('clearToken resets isClearingToken when teardown times out', () async {
     final dataController = _RecordingDebugSettingsDataController(
-      onChangeLocalUser: (_) async => throw const ActiveTasksTimeoutException(),
+      onChangeLocalUser: (_) => Future<void>.error(
+        const ActiveTasksTimeoutException(
+          timeout: Duration(seconds: 30),
+          activeTaskCount: 1,
+        ),
+      ),
     );
     final viewModel = DebugSettingsViewModel(dataController: dataController);
 
@@ -260,6 +265,7 @@ class _RecordingDebugSettingsDataController
   final superAgentReprocesses = <ReprocessCardsDebugOptions>[];
   final cloneRequests = <_CloneRequest>[];
   final int clearedFailedAgentContexts;
+  final Future<void> Function(String? userId)? onChangeLocalUser;
   final SandboxUserCloneResult cloneResult;
   int clearDataCount = 0;
   int clearFailedAgentContextsCount = 0;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
+import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/main.dart' show runExternalBackupRestoreFlow;
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -921,6 +922,75 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'restore timeout shows localized message with retry SnackBarAction',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      await UserStorage.saveUser('backup-test-user');
+
+      const autoName = 'memex_auto_2026-05-15T10-00-00.memex';
+      final autoSnapshot = BackupSnapshot(
+        id: 'auto',
+        name: autoName,
+        createdAt: DateTime(2026, 5, 15, 10),
+        sizeBytes: 3,
+        filePath: '/tmp/$autoName',
+      );
+      var restoreAttempts = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('pt'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: BackupRestorePage(
+            isAndroidOverride: false,
+            estimateBackupSize: () async => 0,
+            currentBackupLocationLabel: () async => '/tmp/Backups',
+            listStoredBackups: () async => [autoSnapshot],
+            restoreStoredBackup: (snapshot, {onProgress}) async {
+              restoreAttempts += 1;
+              if (restoreAttempts == 1) {
+                throw const ActiveTasksTimeoutException(
+                  timeout: Duration(seconds: 30),
+                  activeTaskCount: 1,
+                );
+              }
+              return true;
+            },
+            onResetRootShell: () {},
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+
+      await _scrollUntilVisible(tester, find.text(autoName));
+      await tester.tap(find.byTooltip(UserStorage.l10n.restoreThisBackup));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(UserStorage.l10n.confirm));
+      await tester.pumpAndSettle();
+
+      expect(restoreAttempts, 1);
+      expect(
+        find.text(UserStorage.l10n.backgroundTasksStillRunningError),
+        findsOneWidget,
+      );
+      expect(find.textContaining('ActiveTasksTimeoutException'), findsNothing);
+      expect(find.text(UserStorage.l10n.retry), findsOneWidget);
+
+      await tester.tap(find.text(UserStorage.l10n.retry));
+      await tester.pumpAndSettle();
+
+      expect(restoreAttempts, 2);
+      expect(find.text(UserStorage.l10n.restoreComplete), findsOneWidget);
+    },
+  );
 }
 
 Future<void> _pumpBackupPage(
