@@ -2061,6 +2061,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get backupAndRestore => 'Backup e restauração';
 
   @override
+  String get manualBackupAndRestore => 'Backup e restauração manuais';
+
+  @override
+  String get backupOperationInProgressNotice =>
+      'Aguarde a conclusão da operação de backup ou restauração em andamento.';
+
+  @override
   String get createBackup => 'Criar backup';
 
   @override

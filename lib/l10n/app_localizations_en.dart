@@ -2040,6 +2040,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupAndRestore => 'Backup & Restore';
 
   @override
+  String get manualBackupAndRestore => 'Manual Backup & Restore';
+
+  @override
+  String get backupOperationInProgressNotice =>
+      'Please wait until the current backup or restore operation finishes.';
+
+  @override
   String get createBackup => 'Create Backup';
 
   @override
