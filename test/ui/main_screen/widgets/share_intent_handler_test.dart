@@ -15,38 +15,40 @@ void main() {
     await UserStorage.resetLLMConfigs();
   });
 
-  test('shared document files are routed to import without model config',
-      () async {
-    final importedPaths = <List<String>>[];
-    final drafts = <SharedDraft>[];
-    final backupPaths = <String>[];
-    final handler = _handler(
-      onSharedDraft: drafts.add,
-      onBackupFileShared: (path) async => backupPaths.add(path),
-      onImportFilesShared: (paths) async => importedPaths.add(paths),
-    );
+  test(
+    'shared document files are routed to import without model config',
+    () async {
+      final importedPaths = <List<String>>[];
+      final drafts = <SharedDraft>[];
+      final backupPaths = <String>[];
+      final handler = _handler(
+        onSharedDraft: drafts.add,
+        onBackupFileShared: (path) async => backupPaths.add(path),
+        onImportFilesShared: (paths) async => importedPaths.add(paths),
+      );
 
-    await handler.handleSharedMediaForTesting(
-      SharedMedia(
-        attachments: [
-          SharedAttachment(
-            path: '/tmp/report.pdf',
-            type: SharedAttachmentType.file,
-          ),
-          SharedAttachment(
-            path: 'file:///tmp/archive.zip',
-            type: SharedAttachmentType.file,
-          ),
-        ],
-      ),
-    );
+      await handler.handleSharedMediaForTesting(
+        SharedMedia(
+          attachments: [
+            SharedAttachment(
+              path: '/tmp/report.pdf',
+              type: SharedAttachmentType.file,
+            ),
+            SharedAttachment(
+              path: 'file:///tmp/archive.zip',
+              type: SharedAttachmentType.file,
+            ),
+          ],
+        ),
+      );
 
-    expect(importedPaths, [
-      ['/tmp/report.pdf', Uri.parse('file:///tmp/archive.zip').toFilePath()],
-    ]);
-    expect(drafts, isEmpty);
-    expect(backupPaths, isEmpty);
-  });
+      expect(importedPaths, [
+        ['/tmp/report.pdf', Uri.parse('file:///tmp/archive.zip').toFilePath()],
+      ]);
+      expect(drafts, isEmpty);
+      expect(backupPaths, isEmpty);
+    },
+  );
 
   test('memex backup shares still route to restore', () async {
     final importedPaths = <List<String>>[];
@@ -175,24 +177,28 @@ void main() {
     expect(drafts, isEmpty);
   });
 
-  test('external opened image files open a draft without model config',
-      () async {
-    final importedPaths = <List<String>>[];
-    final drafts = <SharedDraft>[];
-    final handler = _handler(
-      onSharedDraft: drafts.add,
-      onImportFilesShared: (paths) async => importedPaths.add(paths),
-    );
+  test(
+    'external opened image files open a draft without model config',
+    () async {
+      final importedPaths = <List<String>>[];
+      final drafts = <SharedDraft>[];
+      final handler = _handler(
+        onSharedDraft: drafts.add,
+        onImportFilesShared: (paths) async => importedPaths.add(paths),
+      );
 
-    await handler.handleExternalFilesForTesting([
-      'file:///tmp/opened_photo.jpg',
-    ]);
+      await handler.handleExternalFilesForTesting([
+        'file:///tmp/opened_photo.jpg',
+      ]);
 
-    expect(importedPaths, isEmpty);
-    expect(drafts, hasLength(1));
-    expect(drafts.single.images.single.path,
-        Uri.parse('file:///tmp/opened_photo.jpg').toFilePath());
-  });
+      expect(importedPaths, isEmpty);
+      expect(drafts, hasLength(1));
+      expect(
+        drafts.single.images.single.path,
+        Uri.parse('file:///tmp/opened_photo.jpg').toFilePath(),
+      );
+    },
+  );
 
   test('external opened non-image files route to import', () async {
     final importedPaths = <List<String>>[];
@@ -202,9 +208,7 @@ void main() {
       onImportFilesShared: (paths) async => importedPaths.add(paths),
     );
 
-    await handler.handleExternalFilesForTesting([
-      '/tmp/opened_document.pdf',
-    ]);
+    await handler.handleExternalFilesForTesting(['/tmp/opened_document.pdf']);
 
     expect(importedPaths, [
       ['/tmp/opened_document.pdf'],
@@ -230,6 +234,34 @@ void main() {
     ]);
     expect(drafts, isEmpty);
   });
+
+  test(
+    'ignores memex backup shares when onBackupFileShared is omitted',
+    () async {
+      final importedPaths = <List<String>>[];
+      final drafts = <SharedDraft>[];
+      final handler = ShareIntentHandler(
+        logger: Logger('ShareIntentHandlerTest'),
+        scaffoldMessengerKey: GlobalKey<ScaffoldMessengerState>(),
+        onSharedDraft: drafts.add,
+        onImportFilesShared: (paths) async => importedPaths.add(paths),
+      );
+
+      await handler.handleSharedMediaForTesting(
+        SharedMedia(
+          attachments: [
+            SharedAttachment(
+              path: '/tmp/backup.memex',
+              type: SharedAttachmentType.file,
+            ),
+          ],
+        ),
+      );
+
+      expect(importedPaths, isEmpty);
+      expect(drafts, isEmpty);
+    },
+  );
 }
 
 ShareIntentHandler _handler({

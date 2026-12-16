@@ -44,12 +44,10 @@ void main() {
       FileSystemService.instance.getWorkspacePath('backup-service-user'),
     );
     await workspace.create(recursive: true);
-    await File(
-      p.join(workspace.path, 'Cards', 'card.md'),
-    ).create(recursive: true);
-    await File(
-      p.join(workspace.path, 'Cards', 'card.md'),
-    ).writeAsString('hello backup');
+    await File(p.join(workspace.path, 'Cards', 'card.md'))
+        .create(recursive: true);
+    await File(p.join(workspace.path, 'Cards', 'card.md'))
+        .writeAsString('hello backup');
   });
 
   tearDown(() async {
@@ -57,7 +55,7 @@ void main() {
     _clearBackupStorageChannelMock();
     PathProviderPlatform.instance = originalPathProvider;
     // On Windows SQLite can hold the database file for a moment after close.
-    for (var attempt = 0;; attempt++) {
+    for (var attempt = 0; ; attempt++) {
       try {
         await tempDir.delete(recursive: true);
         break;
@@ -99,33 +97,35 @@ void main() {
     expect(manifestJson['entries'], isNotEmpty);
   });
 
-  test('createBackup excludes device-local notification prompt state',
-      () async {
-    await UserStorage.setMemexAgentNotificationPermissionPrompted();
-    final outputDir = Directory(p.join(tempDir.path, 'Backups'));
-    final backupPath = await BackupService.createBackup(
-      outputDirectory: outputDir.path,
-    );
+  test(
+    'createBackup excludes device-local notification prompt state',
+    () async {
+      await UserStorage.setMemexAgentNotificationPermissionPrompted();
+      final outputDir = Directory(p.join(tempDir.path, 'Backups'));
+      final backupPath = await BackupService.createBackup(
+        outputDirectory: outputDir.path,
+      );
 
-    final archive = ZipDecoder().decodeBytes(
-      await File(backupPath).readAsBytes(),
-    );
-    final settingsFile = archive.files.firstWhere(
-      (file) => file.name == 'settings.json',
-    );
-    final settings = (jsonDecode(utf8.decode(settingsFile.content)) as Map)
-        .cast<String, dynamic>();
+      final archive = ZipDecoder().decodeBytes(
+        await File(backupPath).readAsBytes(),
+      );
+      final settingsFile = archive.files.firstWhere(
+        (file) => file.name == 'settings.json',
+      );
+      final settings = (jsonDecode(utf8.decode(settingsFile.content)) as Map)
+          .cast<String, dynamic>();
 
-    expect(settings['language'], 'en');
-    expect(
-      settings,
-      isNot(
-        contains(
-          'memex_agent_notification_permission_prompted_backup-service-user',
+      expect(settings['language'], 'en');
+      expect(
+        settings,
+        isNot(
+          contains(
+            'memex_agent_notification_permission_prompted_backup-service-user',
+          ),
         ),
-      ),
-    );
-  });
+      );
+    },
+  );
 
   test('createBackup still compresses small text files', () async {
     final outputDir = Directory(p.join(tempDir.path, 'Backups'));
@@ -195,9 +195,9 @@ void main() {
       (file) => file.name == 'manifest.json',
     );
     final manifestJson = jsonDecode(utf8.decode(manifest.content));
-    final entries = (manifestJson['entries'] as List)
-        .whereType<Map>()
-        .map((entry) => entry.cast<String, dynamic>());
+    final entries = (manifestJson['entries'] as List).whereType<Map>().map(
+      (entry) => entry.cast<String, dynamic>(),
+    );
     final largeEntry = entries.firstWhere(
       (entry) => entry['path'] == 'workspace/Cards/large.bin',
     );
@@ -291,7 +291,9 @@ void main() {
 
     await UserStorage.setAutoBackupMaxBytes('backup-service-user', 1024);
     expect(
-        await UserStorage.getAutoBackupMaxBytes('backup-service-user'), 1024);
+      await UserStorage.getAutoBackupMaxBytes('backup-service-user'),
+      1024,
+    );
 
     expect(
       () => UserStorage.setAutoBackupMaxBytes('backup-service-user', 0),
@@ -360,32 +362,34 @@ void main() {
     expect(await oldest.exists(), isFalse);
   });
 
-  test('automatic backup retention still caps forever history by total size',
-      () async {
-    final backupDir = await BackupService.resolveDefaultBackupDirectory();
-    final now = DateTime(2026, 5, 15, 12);
-    await UserStorage.setAutoBackupRetentionDays('backup-service-user', null);
-    await UserStorage.setAutoBackupMaxBytes('backup-service-user', 3);
+  test(
+    'automatic backup retention still caps forever history by total size',
+    () async {
+      final backupDir = await BackupService.resolveDefaultBackupDirectory();
+      final now = DateTime(2026, 5, 15, 12);
+      await UserStorage.setAutoBackupRetentionDays('backup-service-user', null);
+      await UserStorage.setAutoBackupMaxBytes('backup-service-user', 3);
 
-    for (var i = 0; i < 5; i += 1) {
-      await _writeStoredBackupFile(
-        backupDir,
-        'memex_auto_${i.toString().padLeft(2, '0')}.memex',
-        modified: now.subtract(Duration(minutes: i)),
-        sizeBytes: 1,
-      );
-    }
+      for (var i = 0; i < 5; i += 1) {
+        await _writeStoredBackupFile(
+          backupDir,
+          'memex_auto_${i.toString().padLeft(2, '0')}.memex',
+          modified: now.subtract(Duration(minutes: i)),
+          sizeBytes: 1,
+        );
+      }
 
-    final deleted = await BackupService.pruneAutoBackups(now: now);
-    final remainingNames = await _storedBackupNames(backupDir);
+      final deleted = await BackupService.pruneAutoBackups(now: now);
+      final remainingNames = await _storedBackupNames(backupDir);
 
-    expect(deleted, 2);
-    expect(remainingNames.length, 3);
-    expect(remainingNames, contains('memex_auto_00.memex'));
-    expect(remainingNames, contains('memex_auto_02.memex'));
-    expect(remainingNames, isNot(contains('memex_auto_03.memex')));
-    expect(remainingNames, isNot(contains('memex_auto_04.memex')));
-  });
+      expect(deleted, 2);
+      expect(remainingNames.length, 3);
+      expect(remainingNames, contains('memex_auto_00.memex'));
+      expect(remainingNames, contains('memex_auto_02.memex'));
+      expect(remainingNames, isNot(contains('memex_auto_03.memex')));
+      expect(remainingNames, isNot(contains('memex_auto_04.memex')));
+    },
+  );
 
   test('automatic backup skip still prunes expired snapshots', () async {
     await UserStorage.setAutoBackupEnabled('backup-service-user', true);
@@ -523,10 +527,10 @@ void main() {
     );
     final cardFile = File(p.join(workspace.path, 'Cards', 'card.md'));
     await cardFile.writeAsString('local changes after backup');
-    final stalePreview =
-        await ImagePreviewCacheService.instance.cacheFileForSource(
-      p.join(workspace.path, 'Facts', 'assets', 'reused.png'),
-    );
+    final stalePreview = await ImagePreviewCacheService.instance
+        .cacheFileForSource(
+          p.join(workspace.path, 'Facts', 'assets', 'reused.png'),
+        );
     await stalePreview.writeAsBytes([0xff, 0xd8, 0xff, 0xd9]);
 
     try {
@@ -541,36 +545,39 @@ void main() {
     expect(await stalePreview.exists(), isFalse);
   });
 
-  test('restore ignores device-local state contained in an old backup',
-      () async {
-    final settings = {
-      'user_id': 'backup-service-user',
-      'language': 'zh',
-      'memex_agent_notification_permission_prompted_backup-service-user': true,
-    };
-    final settingsBytes = utf8.encode(jsonEncode(settings));
-    final archive = Archive()
-      ..addFile(
-        ArchiveFile('settings.json', settingsBytes.length, settingsBytes),
-      );
-    final backupPath = p.join(tempDir.path, 'legacy-settings.memex');
-    await File(backupPath).writeAsBytes(ZipEncoder().encode(archive));
+  test(
+    'restore ignores device-local state contained in an old backup',
+    () async {
+      final settings = {
+        'user_id': 'backup-service-user',
+        'language': 'zh',
+        'memex_agent_notification_permission_prompted_backup-service-user':
+            true,
+      };
+      final settingsBytes = utf8.encode(jsonEncode(settings));
+      final archive = Archive()
+        ..addFile(
+          ArchiveFile('settings.json', settingsBytes.length, settingsBytes),
+        );
+      final backupPath = p.join(tempDir.path, 'legacy-settings.memex');
+      await File(backupPath).writeAsBytes(ZipEncoder().encode(archive));
 
-    try {
-      await BackupService.restoreBackup(backupPath);
-    } finally {
-      if (AppDatabase.isInitialized) {
-        await AppDatabase.instance.close();
+      try {
+        await BackupService.restoreBackup(backupPath);
+      } finally {
+        if (AppDatabase.isInitialized) {
+          await AppDatabase.instance.close();
+        }
       }
-    }
 
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('language'), 'zh');
-    expect(
-      await UserStorage.hasPromptedMemexAgentNotificationPermission(),
-      isFalse,
-    );
-  });
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('language'), 'zh');
+      expect(
+        await UserStorage.hasPromptedMemexAgentNotificationPermission(),
+        isFalse,
+      );
+    },
+  );
 
   test('restore resumes a task executor that was running beforehand', () async {
     final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
@@ -601,27 +608,30 @@ void main() {
     late String backup;
 
     Future<List<Object?>> databaseRows() async => [
-          for (final row in await AppDatabase.instance
+      for (final row
+          in await AppDatabase.instance
               .customSelect('SELECT value FROM prior_state')
               .get())
-            row.data['value'],
-        ];
+        row.data['value'],
+    ];
 
     setUp(() async {
       workspace = FileSystemService.instance.getWorkspacePath(user);
       card = File(p.join(workspace, 'Cards', 'card.md'));
       later = File(p.join(workspace, 'Later', 'note.md'));
       await AppDatabase.init(user);
-      await AppDatabase.instance
-          .customStatement('CREATE TABLE prior_state (value TEXT)');
+      await AppDatabase.instance.customStatement(
+        'CREATE TABLE prior_state (value TEXT)',
+      );
       await File(p.join(workspace, 'Cards', 'only-in-backup.md'))
           .writeAsString('old');
       backup = await BackupService.createBackup(
         outputDirectory: p.join(tempDir.path, 'Out'),
       );
       await File(p.join(workspace, 'Cards', 'only-in-backup.md')).delete();
-      await AppDatabase.instance
-          .customStatement("INSERT INTO prior_state VALUES ('current')");
+      await AppDatabase.instance.customStatement(
+        "INSERT INTO prior_state VALUES ('current')",
+      );
       await card.writeAsString('current');
       await later.create(recursive: true);
       await later.writeAsString('written after the backup');
@@ -643,23 +653,25 @@ void main() {
       expect(await BackupService.hasPendingRestore(), isFalse);
     }
 
-    test('puts the diary and the database back when a late step fails',
-        () async {
-      await expectLater(
-        BackupService.restoreBackup(
-          backup,
-          onProgress: (stage) {
-            if (stage == BackupProgressStage.rebuildingCache) {
-              throw StateError('interrupted');
-            }
-          },
-        ),
-        throwsStateError,
-      );
+    test(
+      'puts the diary and the database back when a late step fails',
+      () async {
+        await expectLater(
+          BackupService.restoreBackup(
+            backup,
+            onProgress: (stage) {
+              if (stage == BackupProgressStage.rebuildingCache) {
+                throw StateError('interrupted');
+              }
+            },
+          ),
+          throwsStateError,
+        );
 
-      await expectCurrentData();
-      expect(await UserStorage.getUserId(), user);
-    });
+        await expectCurrentData();
+        expect(await UserStorage.getUserId(), user);
+      },
+    );
 
     test('clears AppDatabase singleton while restoring and when undo fails',
         () async {
@@ -740,7 +752,9 @@ void main() {
 
       expect(events, contains('backup'));
       expect(
-          events.indexOf('backup'), greaterThan(events.lastIndexOf('restore')));
+        events.indexOf('backup'),
+        greaterThan(events.lastIndexOf('restore')),
+      );
     });
 
     test('restores normally after a failed attempt', () async {
@@ -810,20 +824,22 @@ void main() {
       );
     });
 
-    test('undo leaves files alone when the restore died before moving them',
-        () async {
-      final journal = RestoreJournal(
-        Directory(p.join(tempDir.path, '.restore_journal')),
-      );
-      await journal.open({'user_id': user});
-      await journal.setAside(moved: [card.path], copied: const []);
-      // As if the process had died right after the plan was written.
-      await File(p.join(journal.directory.path, '0')).rename(card.path);
+    test(
+      'undo leaves files alone when the restore died before moving them',
+      () async {
+        final journal = RestoreJournal(
+          Directory(p.join(tempDir.path, '.restore_journal')),
+        );
+        await journal.open({'user_id': user});
+        await journal.setAside(moved: [card.path], copied: const []);
+        // As if the process had died right after the plan was written.
+        await File(p.join(journal.directory.path, '0')).rename(card.path);
 
-      await BackupService.recoverInterruptedRestore();
+        await BackupService.recoverInterruptedRestore();
 
-      await expectCurrentData();
-    });
+        await expectCurrentData();
+      },
+    );
 
     test('a committed restore is never undone', () async {
       final journal = RestoreJournal(
@@ -877,160 +893,151 @@ void main() {
     );
   });
 
-  test('restore removes stale workspace links without touching their target',
-      () async {
+  test(
+    'restore removes stale workspace links without touching their target',
+    () async {
+      final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
+      final backupPath = await BackupService.createBackup(
+        outputDirectory: exportedDir.path,
+      );
+      final workspace = Directory(
+        FileSystemService.instance.getWorkspacePath('backup-service-user'),
+      );
+      final externalFile = File(p.join(tempDir.path, 'outside.txt'));
+      await externalFile.writeAsString('outside');
+      final staleLink = Link(p.join(workspace.path, 'Cards', 'outside-link'));
+      await staleLink.create(externalFile.path);
+
+      try {
+        await BackupService.restoreBackup(backupPath);
+      } finally {
+        if (AppDatabase.isInitialized) {
+          await AppDatabase.instance.close();
+        }
+      }
+
+      expect(await staleLink.exists(), isFalse);
+      expect(await externalFile.readAsString(), 'outside');
+    },
+  );
+
+  test('restore keeps the main isolate responsive while extracting a larger backup', () async {
+    final workspace = Directory(
+      FileSystemService.instance.getWorkspacePath('backup-service-user'),
+    );
+    final largeFilesDir = Directory(p.join(workspace.path, 'Cards', 'Large'));
+    const largeFileCount = 32;
+    const largeFileSize = 768 * 1024;
+
+    for (var i = 0; i < largeFileCount; i += 1) {
+      await _writeDeterministicBinaryFile(
+        File(p.join(largeFilesDir.path, 'payload_$i.bin')),
+        sizeBytes: largeFileSize,
+        seed: i + 1,
+      );
+    }
+
     final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
     final backupPath = await BackupService.createBackup(
       outputDirectory: exportedDir.path,
     );
-    final workspace = Directory(
-      FileSystemService.instance.getWorkspacePath('backup-service-user'),
-    );
-    final externalFile = File(p.join(tempDir.path, 'outside.txt'));
-    await externalFile.writeAsString('outside');
-    final staleLink = Link(p.join(workspace.path, 'Cards', 'outside-link'));
-    await staleLink.create(externalFile.path);
 
+    final mutatedFile = File(p.join(largeFilesDir.path, 'payload_0.bin'));
+    await mutatedFile.writeAsString('local mutation after backup');
+
+    var mainIsolateTicks = 0;
+    final timer = Timer.periodic(const Duration(milliseconds: 10), (_) {
+      mainIsolateTicks += 1;
+    });
+    final stopwatch = Stopwatch()..start();
     try {
-      await BackupService.restoreBackup(backupPath);
+      await BackupService.restoreBackup(backupPath)
+          .timeout(const Duration(seconds: 30));
     } finally {
+      timer.cancel();
+      stopwatch.stop();
       if (AppDatabase.isInitialized) {
         await AppDatabase.instance.close();
       }
     }
 
-    expect(await staleLink.exists(), isFalse);
-    expect(await externalFile.readAsString(), 'outside');
+    expect(stopwatch.elapsed, lessThan(const Duration(seconds: 20)));
+    expect(
+      mainIsolateTicks,
+      greaterThan(5),
+      reason: 'Restore should yield to the main isolate during extraction.',
+    );
+    expect(await mutatedFile.length(), largeFileSize);
+    expect(
+      await mutatedFile.openRead(0, 64).expand((bytes) => bytes).toList(),
+      _deterministicBytes(length: 64, seed: 1),
+    );
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('createBackup includes rows that were only in the WAL, and restore drops sidecars', () async {
+    await AppDatabase.init('backup-service-user');
+    final database = AppDatabase.instance;
+    await database.customStatement('PRAGMA wal_autocheckpoint=0;');
+    await database.customStatement('PRAGMA wal_checkpoint(TRUNCATE);');
+    await database.customStatement(
+      "INSERT INTO kv_store (key, value, bucket, updated_at) VALUES ('wal_probe', 'kept', NULL, 1)",
+    );
+
+    File? liveDb;
+    await for (final entity in tempDir.list(recursive: true)) {
+      if (entity is File &&
+          p.basename(entity.path) == 'memex_local_backup-service-user.sqlite') {
+        liveDb = entity;
+      }
+    }
+    expect(liveDb, isNotNull);
+
+    final outputDir = Directory(p.join(tempDir.path, 'WalBackups'));
+    final backupPath = await BackupService.createBackup(
+      outputDirectory: outputDir.path,
+    );
+
+    final archive = ZipDecoder().decodeBytes(
+      await File(backupPath).readAsBytes(),
+    );
+    final archivedDb = archive.files.firstWhere(
+      (file) => file.name == 'db/memex_local_backup-service-user.sqlite',
+    );
+    final extracted = File(p.join(tempDir.path, 'extracted-no-wal.sqlite'));
+    await extracted.writeAsBytes(archivedDb.content);
+    final opened = sqlite3.open(extracted.path);
+    try {
+      final rows = opened.select(
+        "SELECT value FROM kv_store WHERE key = 'wal_probe'",
+      );
+      expect(rows, hasLength(1));
+      expect(rows.single['value'], 'kept');
+    } finally {
+      opened.dispose();
+    }
+
+    await database.close();
+    final walFile = File('${liveDb!.path}-wal');
+    final shmFile = File('${liveDb.path}-shm');
+    await walFile.writeAsBytes([1, 2, 3, 4]);
+    await shmFile.writeAsBytes([5]);
+
+    try {
+      await BackupService.restoreBackup(backupPath);
+      // Opening the restored database creates a fresh WAL. The stale bytes
+      // written before restore must not still be there.
+      expect(await _fileBytes(walFile), isNot(<int>[1, 2, 3, 4]));
+      expect(await _fileBytes(shmFile), isNot(<int>[5]));
+      final rows = await AppDatabase.instance
+          .customSelect("SELECT value FROM kv_store WHERE key = 'wal_probe'")
+          .get();
+      expect(rows.single.data['value'], 'kept');
+    } finally {
+      if (AppDatabase.isInitialized) {
+        await AppDatabase.instance.close();
+      }
+    }
   });
-
-  test(
-    'restore keeps the main isolate responsive while extracting a larger backup',
-    () async {
-      final workspace = Directory(
-        FileSystemService.instance.getWorkspacePath('backup-service-user'),
-      );
-      final largeFilesDir = Directory(p.join(workspace.path, 'Cards', 'Large'));
-      const largeFileCount = 32;
-      const largeFileSize = 768 * 1024;
-
-      for (var i = 0; i < largeFileCount; i += 1) {
-        await _writeDeterministicBinaryFile(
-          File(p.join(largeFilesDir.path, 'payload_$i.bin')),
-          sizeBytes: largeFileSize,
-          seed: i + 1,
-        );
-      }
-
-      final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
-      final backupPath = await BackupService.createBackup(
-        outputDirectory: exportedDir.path,
-      );
-
-      final mutatedFile = File(p.join(largeFilesDir.path, 'payload_0.bin'));
-      await mutatedFile.writeAsString('local mutation after backup');
-
-      var mainIsolateTicks = 0;
-      final timer = Timer.periodic(const Duration(milliseconds: 10), (_) {
-        mainIsolateTicks += 1;
-      });
-      final stopwatch = Stopwatch()..start();
-      try {
-        await BackupService.restoreBackup(backupPath).timeout(
-          const Duration(seconds: 30),
-        );
-      } finally {
-        timer.cancel();
-        stopwatch.stop();
-        if (AppDatabase.isInitialized) {
-          await AppDatabase.instance.close();
-        }
-      }
-
-      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 20)));
-      expect(
-        mainIsolateTicks,
-        greaterThan(5),
-        reason: 'Restore should yield to the main isolate during extraction.',
-      );
-      expect(await mutatedFile.length(), largeFileSize);
-      expect(
-        await mutatedFile.openRead(0, 64).expand((bytes) => bytes).toList(),
-        _deterministicBytes(length: 64, seed: 1),
-      );
-    },
-    timeout: const Timeout(Duration(seconds: 60)),
-  );
-
-  test(
-    'createBackup includes rows that were only in the WAL, and restore drops sidecars',
-    () async {
-      await AppDatabase.init('backup-service-user');
-      final database = AppDatabase.instance;
-      await database.customStatement('PRAGMA wal_autocheckpoint=0;');
-      await database.customStatement('PRAGMA wal_checkpoint(TRUNCATE);');
-      await database.customStatement(
-        "INSERT INTO kv_store (key, value, bucket, updated_at) VALUES ('wal_probe', 'kept', NULL, 1)",
-      );
-
-      File? liveDb;
-      await for (final entity in tempDir.list(recursive: true)) {
-        if (entity is File &&
-            p.basename(entity.path) ==
-                'memex_local_backup-service-user.sqlite') {
-          liveDb = entity;
-        }
-      }
-      expect(liveDb, isNotNull);
-
-      final outputDir = Directory(p.join(tempDir.path, 'WalBackups'));
-      final backupPath = await BackupService.createBackup(
-        outputDirectory: outputDir.path,
-      );
-
-      final archive = ZipDecoder().decodeBytes(
-        await File(backupPath).readAsBytes(),
-      );
-      final archivedDb = archive.files.firstWhere(
-        (file) => file.name == 'db/memex_local_backup-service-user.sqlite',
-      );
-      final extracted = File(p.join(tempDir.path, 'extracted-no-wal.sqlite'));
-      await extracted.writeAsBytes(archivedDb.content);
-      final opened = sqlite3.open(extracted.path);
-      try {
-        final rows = opened.select(
-          "SELECT value FROM kv_store WHERE key = 'wal_probe'",
-        );
-        expect(rows, hasLength(1));
-        expect(rows.single['value'], 'kept');
-      } finally {
-        opened.dispose();
-      }
-
-      await database.close();
-      final walFile = File('${liveDb!.path}-wal');
-      final shmFile = File('${liveDb.path}-shm');
-      await walFile.writeAsBytes([1, 2, 3, 4]);
-      await shmFile.writeAsBytes([5]);
-
-      try {
-        await BackupService.restoreBackup(backupPath);
-        // Opening the restored database creates a fresh WAL. The stale bytes
-        // written before restore must not still be there.
-        expect(await _fileBytes(walFile), isNot(<int>[1, 2, 3, 4]));
-        expect(await _fileBytes(shmFile), isNot(<int>[5]));
-        final rows = await AppDatabase.instance
-            .customSelect(
-              "SELECT value FROM kv_store WHERE key = 'wal_probe'",
-            )
-            .get();
-        expect(rows.single.data['value'], 'kept');
-      } finally {
-        if (AppDatabase.isInitialized) {
-          await AppDatabase.instance.close();
-        }
-      }
-    },
-  );
 
   test(
     'createBackup emits typed BackupProgressStage values in order',
@@ -1051,63 +1058,57 @@ void main() {
     },
   );
 
-  test(
-    'restoreBackup creates a before_restore safety snapshot by default before overwriting local state',
-    () async {
-      final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
-      final backupPath = await BackupService.createBackup(
-        outputDirectory: exportedDir.path,
-      );
+  test('restoreBackup creates a before_restore safety snapshot by default before overwriting local state', () async {
+    final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
+    final backupPath = await BackupService.createBackup(
+      outputDirectory: exportedDir.path,
+    );
 
-      final workspace = Directory(
-        FileSystemService.instance.getWorkspacePath('backup-service-user'),
-      );
-      final cardFile = File(p.join(workspace.path, 'Cards', 'card.md'));
-      await cardFile.writeAsString('pre-restore local content');
+    final workspace = Directory(
+      FileSystemService.instance.getWorkspacePath('backup-service-user'),
+    );
+    final cardFile = File(p.join(workspace.path, 'Cards', 'card.md'));
+    await cardFile.writeAsString('pre-restore local content');
 
-      final stages = <BackupProgressStage>[];
-      try {
-        await BackupService.restoreBackup(
-          backupPath,
-          onProgress: stages.add,
-        );
-      } finally {
-        if (AppDatabase.isInitialized) {
-          await AppDatabase.instance.close();
-        }
+    final stages = <BackupProgressStage>[];
+    try {
+      await BackupService.restoreBackup(backupPath, onProgress: stages.add);
+    } finally {
+      if (AppDatabase.isInitialized) {
+        await AppDatabase.instance.close();
       }
+    }
 
-      expect(stages, [
-        BackupProgressStage.inspectingBackup,
-        BackupProgressStage.preparingRestore,
-        BackupProgressStage.creatingSafetySnapshot,
-        BackupProgressStage.stoppingBackgroundWork,
-        BackupProgressStage.restoringSettings,
-        BackupProgressStage.restoringDatabase,
-        BackupProgressStage.restoringWorkspace,
-        BackupProgressStage.rebuildingCache,
-      ]);
+    expect(stages, [
+      BackupProgressStage.inspectingBackup,
+      BackupProgressStage.preparingRestore,
+      BackupProgressStage.creatingSafetySnapshot,
+      BackupProgressStage.stoppingBackgroundWork,
+      BackupProgressStage.restoringSettings,
+      BackupProgressStage.restoringDatabase,
+      BackupProgressStage.restoringWorkspace,
+      BackupProgressStage.rebuildingCache,
+    ]);
 
-      // Workspace was restored to the backup content.
-      expect(await cardFile.readAsString(), 'hello backup');
+    // Workspace was restored to the backup content.
+    expect(await cardFile.readAsString(), 'hello backup');
 
-      // A before_restore safety snapshot was created containing the pre-restore
-      // local workspace content.
-      final snapshots = await BackupService.listStoredBackups();
-      final safetySnapshots = snapshots
-          .where((s) => s.name.startsWith('memex_safety_before_restore_'))
-          .toList();
-      expect(safetySnapshots, hasLength(1));
+    // A before_restore safety snapshot was created containing the pre-restore
+    // local workspace content.
+    final snapshots = await BackupService.listStoredBackups();
+    final safetySnapshots = snapshots
+        .where((s) => s.name.startsWith('memex_safety_before_restore_'))
+        .toList();
+    expect(safetySnapshots, hasLength(1));
 
-      final safetyArchive = ZipDecoder().decodeBytes(
-        await File(safetySnapshots.single.filePath!).readAsBytes(),
-      );
-      final savedCard = safetyArchive.files.firstWhere(
-        (file) => file.name == 'workspace/Cards/card.md',
-      );
-      expect(utf8.decode(savedCard.content), 'pre-restore local content');
-    },
-  );
+    final safetyArchive = ZipDecoder().decodeBytes(
+      await File(safetySnapshots.single.filePath!).readAsBytes(),
+    );
+    final savedCard = safetyArchive.files.firstWhere(
+      (file) => file.name == 'workspace/Cards/card.md',
+    );
+    expect(utf8.decode(savedCard.content), 'pre-restore local content');
+  });
 
   test(
     'restoreBackup can skip safety snapshot when createSafetySnapshot is false',
@@ -1131,73 +1132,67 @@ void main() {
       }
 
       expect(
-          stages, isNot(contains(BackupProgressStage.creatingSafetySnapshot)));
+        stages,
+        isNot(contains(BackupProgressStage.creatingSafetySnapshot)),
+      );
       final snapshots = await BackupService.listStoredBackups();
       expect(
-        snapshots
-            .where((s) => s.name.startsWith('memex_safety_before_restore_')),
+        snapshots.where(
+          (s) => s.name.startsWith('memex_safety_before_restore_'),
+        ),
         isEmpty,
       );
     },
   );
 
-  test(
-    'restoreBackup aborts without modifying local state if safety snapshot creation fails',
-    () async {
-      final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
-      final backupPath = await BackupService.createBackup(
-        outputDirectory: exportedDir.path,
+  test('restoreBackup aborts without modifying local state if safety snapshot creation fails', () async {
+    final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
+    final backupPath = await BackupService.createBackup(
+      outputDirectory: exportedDir.path,
+    );
+
+    final workspace = Directory(
+      FileSystemService.instance.getWorkspacePath('backup-service-user'),
+    );
+    final cardFile = File(p.join(workspace.path, 'Cards', 'card.md'));
+    await cardFile.writeAsString('must stay intact');
+
+    // Block the default Backups directory path with a regular file so safety
+    // snapshot directory creation throws a FileSystemException.
+    final blocker = File(p.join(tempDir.path, 'Backups'));
+    await blocker.writeAsString('not a directory');
+
+    await expectLater(
+      BackupService.restoreBackup(backupPath),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect(await cardFile.readAsString(), 'must stay intact');
+  });
+
+  test('restoreBackup refreshes UserStorage.localeNotifier when backup has a different language', () async {
+    expect(UserStorage.localeNotifier.value, const Locale('en'));
+
+    final settings = {'user_id': 'backup-service-user', 'language': 'pt'};
+    final settingsBytes = utf8.encode(jsonEncode(settings));
+    final archive = Archive()
+      ..addFile(
+        ArchiveFile('settings.json', settingsBytes.length, settingsBytes),
       );
+    final backupPath = p.join(tempDir.path, 'pt-locale-backup.memex');
+    await File(backupPath).writeAsBytes(ZipEncoder().encode(archive));
 
-      final workspace = Directory(
-        FileSystemService.instance.getWorkspacePath('backup-service-user'),
-      );
-      final cardFile = File(p.join(workspace.path, 'Cards', 'card.md'));
-      await cardFile.writeAsString('must stay intact');
-
-      // Block the default Backups directory path with a regular file so safety
-      // snapshot directory creation throws a FileSystemException.
-      final blocker = File(p.join(tempDir.path, 'Backups'));
-      await blocker.writeAsString('not a directory');
-
-      await expectLater(
-        BackupService.restoreBackup(backupPath),
-        throwsA(isA<FileSystemException>()),
-      );
-
-      expect(await cardFile.readAsString(), 'must stay intact');
-    },
-  );
-
-  test(
-    'restoreBackup refreshes UserStorage.localeNotifier when backup has a different language',
-    () async {
-      expect(UserStorage.localeNotifier.value, const Locale('en'));
-
-      final settings = {
-        'user_id': 'backup-service-user',
-        'language': 'pt',
-      };
-      final settingsBytes = utf8.encode(jsonEncode(settings));
-      final archive = Archive()
-        ..addFile(
-          ArchiveFile('settings.json', settingsBytes.length, settingsBytes),
-        );
-      final backupPath = p.join(tempDir.path, 'pt-locale-backup.memex');
-      await File(backupPath).writeAsBytes(ZipEncoder().encode(archive));
-
-      try {
-        await BackupService.restoreBackup(backupPath);
-      } finally {
-        if (AppDatabase.isInitialized) {
-          await AppDatabase.instance.close();
-        }
+    try {
+      await BackupService.restoreBackup(backupPath);
+    } finally {
+      if (AppDatabase.isInitialized) {
+        await AppDatabase.instance.close();
       }
+    }
 
-      expect(UserStorage.localeNotifier.value, const Locale('pt'));
-      expect(UserStorage.l10n.localeName, 'pt');
-    },
-  );
+    expect(UserStorage.localeNotifier.value, const Locale('pt'));
+    expect(UserStorage.l10n.localeName, 'pt');
+  });
 
   group('inspectBackup', () {
     test('reads backup manifest metadata', () async {
@@ -1270,6 +1265,124 @@ void main() {
       );
     });
   });
+
+  group('fresh-install null-user restore', () {
+    test('succeeds when no local user exists and creates zero before_restore snapshots', () async {
+      final outputDir = Directory(p.join(tempDir.path, 'Backups'));
+      final backupPath = await BackupService.createBackup(
+        outputDirectory: outputDir.path,
+      );
+
+      // Simulate a fresh install with no local user and no existing workspace.
+      if (AppDatabase.isInitialized) {
+        await AppDatabase.instance.close();
+      }
+      final originalWorkspace = Directory(
+        FileSystemService.instance.getWorkspacePath('backup-service-user'),
+      );
+      if (await originalWorkspace.exists()) {
+        await originalWorkspace.delete(recursive: true);
+      }
+      SharedPreferences.setMockInitialValues({'language': 'en'});
+      await UserStorage.initL10n();
+      expect(await UserStorage.getUserId(), isNull);
+
+      final stages = <BackupProgressStage>[];
+      final restored = await BackupService.restoreBackup(
+        backupPath,
+        onProgress: stages.add,
+      );
+
+      expect(restored, isTrue);
+      expect(await UserStorage.getUserId(), 'backup-service-user');
+      expect(
+        stages,
+        isNot(contains(BackupProgressStage.creatingSafetySnapshot)),
+      );
+
+      final restoredCard = File(
+        p.join(
+          FileSystemService.instance.getWorkspacePath('backup-service-user'),
+          'Cards',
+          'card.md',
+        ),
+      );
+      expect(await restoredCard.exists(), isTrue);
+      expect(await restoredCard.readAsString(), 'hello backup');
+
+      // Verify no before_restore safety snapshot was created.
+      final snapshots = await BackupService.listStoredBackups();
+      expect(
+        snapshots.where((s) => s.name.contains('before_restore')),
+        isEmpty,
+      );
+
+      if (AppDatabase.isInitialized) {
+        await AppDatabase.instance.close();
+      }
+    });
+
+    test(
+      'throws a clear error and rolls back settings when backup has no user ID',
+      () async {
+        if (AppDatabase.isInitialized) {
+          await AppDatabase.instance.close();
+        }
+        SharedPreferences.setMockInitialValues({'language': 'en'});
+        await UserStorage.initL10n();
+        expect(await UserStorage.getUserId(), isNull);
+
+        final archive = Archive();
+        final settingsBytes = utf8.encode(
+          jsonEncode({'language': 'pt', 'custom_flag': true}),
+        );
+        archive.addFile(
+          ArchiveFile('settings.json', settingsBytes.length, settingsBytes),
+        );
+        final backupFile = File(p.join(tempDir.path, 'no_user.memex'));
+        await backupFile.writeAsBytes(ZipEncoder().encode(archive));
+
+        await expectLater(
+          () => BackupService.restoreBackup(backupFile.path),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              contains('user ID'),
+            ),
+          ),
+        );
+
+        final prefs = await SharedPreferences.getInstance();
+        expect(await UserStorage.getUserId(), isNull);
+        expect(prefs.getString('language'), 'en');
+        expect(prefs.getBool('custom_flag'), isNull);
+      },
+    );
+
+    test(
+      'rolls back cleanly on corrupt archive when no prior user existed',
+      () async {
+        if (AppDatabase.isInitialized) {
+          await AppDatabase.instance.close();
+        }
+        SharedPreferences.setMockInitialValues({'language': 'en'});
+        await UserStorage.initL10n();
+        expect(await UserStorage.getUserId(), isNull);
+
+        final corruptFile = File(p.join(tempDir.path, 'corrupt.memex'));
+        await corruptFile.writeAsBytes(utf8.encode('not-a-valid-zip'));
+
+        await expectLater(
+          () => BackupService.restoreBackup(corruptFile.path),
+          throwsA(anything),
+        );
+
+        expect(await UserStorage.getUserId(), isNull);
+        expect(await BackupService.hasPendingRestore(), isFalse);
+      },
+    );
+  });
 }
 
 Future<List<int>> _fileBytes(File file) async {
@@ -1280,28 +1393,28 @@ Future<List<int>> _fileBytes(File file) async {
 void _mockPathProviderChannel(String rootPath) {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-    const MethodChannel('plugins.flutter.io/path_provider'),
-    (call) async {
-      switch (call.method) {
-        case 'getTemporaryDirectory':
-        case 'getApplicationDocumentsDirectory':
-        case 'getApplicationSupportDirectory':
-        case 'getExternalStorageDirectory':
-          return rootPath;
-        case 'getExternalStorageDirectories':
-          return <String>[rootPath];
-      }
-      return null;
-    },
-  );
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        (call) async {
+          switch (call.method) {
+            case 'getTemporaryDirectory':
+            case 'getApplicationDocumentsDirectory':
+            case 'getApplicationSupportDirectory':
+            case 'getExternalStorageDirectory':
+              return rootPath;
+            case 'getExternalStorageDirectories':
+              return <String>[rootPath];
+          }
+          return null;
+        },
+      );
 }
 
 void _clearPathProviderChannelMock() {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-    const MethodChannel('plugins.flutter.io/path_provider'),
-    null,
-  );
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        null,
+      );
 }
 
 void _mockBackupStorageChannel(
@@ -1309,17 +1422,17 @@ void _mockBackupStorageChannel(
 ) {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-    const MethodChannel('com.memexlab.memex/backup_storage'),
-    handler,
-  );
+        const MethodChannel('com.memexlab.memex/backup_storage'),
+        handler,
+      );
 }
 
 void _clearBackupStorageChannelMock() {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-    const MethodChannel('com.memexlab.memex/backup_storage'),
-    null,
-  );
+        const MethodChannel('com.memexlab.memex/backup_storage'),
+        null,
+      );
 }
 
 class FakePathProviderPlatform extends PathProviderPlatform

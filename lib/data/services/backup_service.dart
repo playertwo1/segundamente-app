@@ -165,12 +165,14 @@ class BackupManifest {
         ? appVersion.split('+')
         : const <String>[];
     return BackupManifest(
-      format: json['format'] as String? ??
+      format:
+          json['format'] as String? ??
           (formatVersion == null ? '' : _backupFormat),
       formatVersion: formatVersion ?? 1,
       backupSchemaVersion:
           (json['backupSchemaVersion'] as num?)?.toInt() ?? formatVersion ?? 0,
-      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       userId: json['userId'] as String?,
       appVersion: splitVersion.isEmpty ? appVersion : splitVersion.first,
@@ -180,25 +182,25 @@ class BackupManifest {
       platform: json['platform'] as String? ?? '',
       entries: rawEntries is List
           ? rawEntries
-              .whereType<Map>()
-              .map((entry) => entry.cast<String, dynamic>())
-              .toList()
+                .whereType<Map>()
+                .map((entry) => entry.cast<String, dynamic>())
+                .toList()
           : const [],
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'format': format,
-        'formatVersion': formatVersion,
-        'backupSchemaVersion': backupSchemaVersion,
-        'createdAt': createdAt.toUtc().toIso8601String(),
-        if (userId != null) 'userId': userId,
-        'appVersion': appVersion,
-        'buildNumber': buildNumber,
-        'flavor': flavor,
-        'platform': platform,
-        'entries': entries,
-      };
+    'format': format,
+    'formatVersion': formatVersion,
+    'backupSchemaVersion': backupSchemaVersion,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+    if (userId != null) 'userId': userId,
+    'appVersion': appVersion,
+    'buildNumber': buildNumber,
+    'flavor': flavor,
+    'platform': platform,
+    'entries': entries,
+  };
 }
 
 class BackupFileInfo {
@@ -280,7 +282,8 @@ class BackupService {
     final workspacePath = fs.getWorkspacePath(userId);
     final appDir = await getApplicationDocumentsDirectory();
     final createdAt = DateTime.now();
-    final fileName = '${filePrefix}_${_timestampForFile(createdAt)}'
+    final fileName =
+        '${filePrefix}_${_timestampForFile(createdAt)}'
         '$_backupExtension';
 
     final targetDir = outputDirectory == null
@@ -373,13 +376,13 @@ class BackupService {
   }
 
   static Future<RestoreJournal> _restoreJournal() async => RestoreJournal(
-        Directory(
-          path.join(
-            (await getApplicationSupportDirectory()).path,
-            '.restore_journal',
-          ),
-        ),
-      );
+    Directory(
+      path.join(
+        (await getApplicationSupportDirectory()).path,
+        '.restore_journal',
+      ),
+    ),
+  );
 
   /// Whether a restore is running, or died before it finished. Background
   /// isolates must not touch user data meanwhile.
@@ -389,8 +392,8 @@ class BackupService {
   /// Puts back the data of a restore that died before it finished. Must run in
   /// the main isolate, before anything opens the workspace or the database.
   static Future<void> recoverInterruptedRestore() => _restoreLock.synchronized(
-        () async => _undoRestore(await _restoreJournal()),
-      );
+    () async => _undoRestore(await _restoreJournal()),
+  );
 
   static Future<void> _undoRestore(RestoreJournal journal) async {
     if (await journal.isPending) {
@@ -436,15 +439,15 @@ class BackupService {
     required bool createSafetySnapshot,
   }) async {
     final currentUserId = await UserStorage.getUserId();
-    if (currentUserId == null) throw Exception('No user logged in');
     final taskExecutor = LocalTaskExecutor.instance;
     final backgroundCoordinator = AgentBackgroundCoordinator.instance;
     final shouldResumeTaskExecutor = taskExecutor.isRunning;
     final shouldResumeBackgroundCoordinator = backgroundCoordinator.isStarted;
     var databaseClosedForRestore = false;
-    String? backgroundDatabaseUserId =
-        AppDatabase.isInitialized ? currentUserId : null;
-    var resumeUserId = currentUserId;
+    String? backgroundDatabaseUserId = AppDatabase.isInitialized
+        ? currentUserId
+        : null;
+    String? resumeUserId = currentUserId;
     Directory? stagingRoot;
 
     try {
@@ -469,7 +472,7 @@ class BackupService {
         '${stagedRestore.dbFileCount} DB files)',
       );
 
-      if (createSafetySnapshot) {
+      if (createSafetySnapshot && currentUserId != null) {
         onProgress?.call(BackupProgressStage.creatingSafetySnapshot);
         await BackupService.createSafetySnapshot(reason: 'before_restore');
       }
@@ -498,6 +501,9 @@ class BackupService {
 
       // Use the restored userId (from backup settings) for workspace and DB paths
       final restoredUserId = await UserStorage.getUserId() ?? currentUserId;
+      if (restoredUserId == null || restoredUserId.isEmpty) {
+        throw const FormatException('Backup does not contain a user ID');
+      }
       resumeUserId = restoredUserId;
       final dataRoot = await UserStorage.resolveDataRoot(restoredUserId);
       await FileSystemService.init(dataRoot);
@@ -532,8 +538,9 @@ class BackupService {
       } catch (e) {
         // Preview files are derived data. A cleanup failure must not turn an
         // already-applied workspace restore into a reported restore failure.
-        _logger
-            .warning('Failed to clear image preview cache after restore: $e');
+        _logger.warning(
+          'Failed to clear image preview cache after restore: $e',
+        );
       }
 
       // Re-init DB
@@ -582,9 +589,11 @@ class BackupService {
           await _undoRestore(journal);
           resumeUserId = currentUserId;
           await UserStorage.initL10n();
-          await FileSystemService.init(
-            await UserStorage.resolveDataRoot(currentUserId),
-          );
+          if (currentUserId != null) {
+            await FileSystemService.init(
+              await UserStorage.resolveDataRoot(currentUserId),
+            );
+          }
         } catch (undoError, undoStack) {
           // Keep the database closed and the journal in place: the next launch
           // finishes the undo before anything else runs.
@@ -612,15 +621,17 @@ class BackupService {
         } catch (_) {}
       }
       try {
+        final userIdToResume = resumeUserId;
         if (!databaseClosedForRestore &&
-            backgroundDatabaseUserId == resumeUserId) {
+            userIdToResume != null &&
+            backgroundDatabaseUserId == userIdToResume) {
           await _resumeBackgroundWork(
             taskExecutor: taskExecutor,
             backgroundCoordinator: backgroundCoordinator,
             shouldResumeTaskExecutor: shouldResumeTaskExecutor,
             shouldResumeBackgroundCoordinator:
                 shouldResumeBackgroundCoordinator,
-            userId: resumeUserId,
+            userId: userIdToResume,
           );
         }
       } catch (resumeError, resumeStack) {
@@ -697,7 +708,8 @@ class BackupService {
         userId,
       );
 
-      final shouldSkip = !force &&
+      final shouldSkip =
+          !force &&
           ((lastBackupAt != null &&
                   now.difference(lastBackupAt) < _autoBackupInterval) ||
               lastFingerprint == fingerprint);
@@ -726,8 +738,9 @@ class BackupService {
     required String reason,
     BackupProgressCallback? onProgress,
   }) {
-    final sanitizedReason =
-        reason.replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_').toLowerCase();
+    final sanitizedReason = reason
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_')
+        .toLowerCase();
     return createStoredBackup(
       filePrefix: '${_safetyBackupPrefix}_$sanitizedReason',
       onProgress: onProgress,
@@ -1028,10 +1041,12 @@ class BackupService {
     String rootPath;
 
     if (Platform.isIOS) {
-      rootPath = await UserStorage.resolveICloudDocumentsPath() ??
+      rootPath =
+          await UserStorage.resolveICloudDocumentsPath() ??
           (await getApplicationDocumentsDirectory()).path;
     } else if (Platform.isAndroid) {
-      rootPath = (await getExternalStorageDirectory())?.path ??
+      rootPath =
+          (await getExternalStorageDirectory())?.path ??
           (await getApplicationDocumentsDirectory()).path;
     } else {
       rootPath = (await getApplicationDocumentsDirectory()).path;
@@ -1145,8 +1160,8 @@ class BackupService {
             fileCount += 1;
             latestModifiedMs =
                 latestModifiedMs > stat.modified.millisecondsSinceEpoch
-                    ? latestModifiedMs
-                    : stat.modified.millisecondsSinceEpoch;
+                ? latestModifiedMs
+                : stat.modified.millisecondsSinceEpoch;
           } catch (_) {}
         }
       }
@@ -1166,8 +1181,8 @@ class BackupService {
         fileCount += 1;
         latestModifiedMs =
             latestModifiedMs > stat.modified.millisecondsSinceEpoch
-                ? latestModifiedMs
-                : stat.modified.millisecondsSinceEpoch;
+            ? latestModifiedMs
+            : stat.modified.millisecondsSinceEpoch;
         break;
       }
     }
@@ -1281,10 +1296,11 @@ class BackupService {
     required int? retentionDays,
     required int maxBytes,
   }) async {
-    final snapshots = (await _listFileBackups(dir))
-        .where((snapshot) => snapshot.name.startsWith(_autoBackupPrefix))
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final snapshots =
+        (await _listFileBackups(dir))
+            .where((snapshot) => snapshot.name.startsWith(_autoBackupPrefix))
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     var kept = 0;
     var keptBytes = 0;
@@ -1325,10 +1341,11 @@ class BackupService {
     required int? retentionDays,
     required int maxBytes,
   }) async {
-    final snapshots = (await _listAndroidTreeBackups(treeUri))
-        .where((snapshot) => snapshot.name.startsWith(_autoBackupPrefix))
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final snapshots =
+        (await _listAndroidTreeBackups(treeUri))
+            .where((snapshot) => snapshot.name.startsWith(_autoBackupPrefix))
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     var kept = 0;
     var keptBytes = 0;
@@ -1512,8 +1529,9 @@ Future<_StagedRestoreResult> _stageBackupRestoreArchive({
       archive,
       _backupManifestFileName,
     );
-    final manifest =
-        manifestFile == null ? null : BackupService._readManifest(manifestFile);
+    final manifest = manifestFile == null
+        ? null
+        : BackupService._readManifest(manifestFile);
     if (manifest != null) {
       _validateBackupManifestHeader(manifest);
     }
@@ -1722,8 +1740,10 @@ Future<List<FileSystemEntity>> _staleWorkspaceEntities({
   if (!await destDir.exists()) return const [];
 
   final stale = <FileSystemEntity>[];
-  await for (final entity
-      in destDir.list(recursive: true, followLinks: false)) {
+  await for (final entity in destDir.list(
+    recursive: true,
+    followLinks: false,
+  )) {
     final relativePath = path.relative(entity.path, from: workspacePath);
     if (path.split(relativePath).first == 'Backups') continue;
     if (!sourceRelPaths.contains(relativePath)) stale.add(entity);

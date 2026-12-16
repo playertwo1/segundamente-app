@@ -2103,6 +2103,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'A restauração substituirá todos os dados atuais, incluindo cartões, base de conhecimento, insights e configurações. Isso não pode ser desfeito. Continuar?';
 
   @override
+  String get confirmRestoreFreshInstallMessage =>
+      'Isso restaurará seu diário, configurações e histórico a partir deste backup e concluirá a configuração inicial.';
+
+  @override
+  String get orDivider => 'ou';
+
+  @override
+  String get restoreBackupOnboardingHint =>
+      'Recupere seu diário a partir de um arquivo .memex';
+
+  @override
   String get restoreComplete => 'Restauração concluída';
 
   @override

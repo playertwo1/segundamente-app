@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter/material.dart';
@@ -24,7 +25,9 @@ import 'package:memex/ui/app_lock/widgets/lock_screen_page.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/themes/app_theme.dart';
 import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
+
 import 'dart:io';
+
 import 'package:memex/ui/main_screen/quick_recording_transcript.dart';
 import 'package:memex/ui/main_screen/quick_voice_capture_helper.dart';
 import 'package:memex/ui/main_screen/widgets/radial_menu.dart';
@@ -64,6 +67,7 @@ import 'package:memex/routing/router.dart';
 import 'package:memex/data/services/onboarding_service.dart';
 import 'package:memex/data/services/demo_service.dart';
 import 'package:memex/ui/core/widgets/demo_overlay.dart';
+import 'package:memex/ui/main_screen/widgets/backup_intent_handler.dart';
 import 'package:memex/ui/main_screen/widgets/share_intent_handler.dart';
 import 'package:memex/ui/settings/widgets/backup_progress_l10n.dart';
 import 'package:memex/ui/settings/widgets/backup_restore_confirm_dialog.dart';
@@ -87,6 +91,7 @@ import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_bootstrap.dart';
 import 'package:memex/data/services/speech_transcription_service.dart';
 import 'package:memex/data/services/task_handlers/llm_error_utils.dart';
 import 'package:memex/utils/wakelock_manager.dart';
+import 'package:memex/utils/workspace_teardown_error.dart';
 import 'package:memex/data/services/clipboard_preview_service.dart';
 import 'package:memex/ui/main_screen/widgets/clipboard_preview_card.dart';
 import 'package:memex/utils/result.dart';
@@ -101,8 +106,10 @@ Future<void> _handleTodoAlarmResponse(NotificationResponse response) async {
   final payload = response.payload;
   // PC agent alerts (F17-08) share the plugin too.
   if (payload != null && payload.startsWith(kEsp32AgentPayloadPrefix)) {
-    await Esp32MqttAgentAlerts.instance
-        .handleNotificationAction(response.actionId, payload);
+    await Esp32MqttAgentAlerts.instance.handleNotificationAction(
+      response.actionId,
+      payload,
+    );
     return;
   }
   // Persona messages share the plugin, so their taps arrive here too.
@@ -237,24 +244,60 @@ void main() async {
 
 /// Root route content: user check then loading / UserSetupScreen / MainScreen (Compass-style).
 class RootShell extends StatefulWidget {
-  const RootShell({super.key});
+  const RootShell({
+    super.key,
+    this.inspectBackup,
+    this.restoreBackup,
+    this.backupIntentHandlerBuilder,
+    this.mainScreenBuilder,
+  });
+
+  final Future<BackupFileInfo> Function(String path)? inspectBackup;
+  final Future<bool> Function(
+    String path, {
+    BackupProgressCallback? onProgress,
+  })?
+  restoreBackup;
+  final BackupIntentHandler Function(
+    Future<void> Function(String backupFilePath) onBackupFileShared,
+  )?
+  backupIntentHandlerBuilder;
+  final WidgetBuilder? mainScreenBuilder;
 
   @override
   State<RootShell> createState() => RootShellState();
 }
 
 class RootShellState extends State<RootShell> {
+  final Logger _logger = getLogger('RootShell');
+  late final BackupIntentHandler _backupIntentHandler;
   bool _hasUser = false;
   bool _onboardingComplete = false;
   bool _isChecking = true;
   bool _isLoadingFromICloud = false;
+  bool _isRestoringExternalBackup = false;
+  String? _pendingExternalBackupPath;
   int _mainScreenEpoch =
       0; // incremented to force full rebuild on storage switch
 
   @override
   void initState() {
     super.initState();
+    _backupIntentHandler =
+        widget.backupIntentHandlerBuilder?.call(_handleExternalBackupFile) ??
+        BackupIntentHandler(
+          logger: _logger,
+          scaffoldMessengerKey: rootScaffoldMessengerKey,
+          onBackupFileShared: _handleExternalBackupFile,
+        );
+    _backupIntentHandler.init();
     _checkUser();
+  }
+
+  @override
+  void dispose() {
+    _backupIntentHandler.dispose();
+    super.dispose();
   }
 
   Future<void> _checkUser() async {
@@ -301,7 +344,94 @@ class RootShellState extends State<RootShell> {
         _onboardingComplete = onboardingDone;
         _isChecking = false;
       });
+      _schedulePendingExternalBackupConsumption();
     }
+  }
+
+  void _schedulePendingExternalBackupConsumption() {
+    if (_pendingExternalBackupPath == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _isChecking) return;
+      final pendingPath = _pendingExternalBackupPath;
+      if (pendingPath == null) return;
+      _pendingExternalBackupPath = null;
+      unawaited(_handleExternalBackupFile(pendingPath));
+    });
+  }
+
+  Future<void> _handleExternalBackupFile(String backupFilePath) async {
+    if (_isChecking) {
+      _pendingExternalBackupPath = backupFilePath;
+      return;
+    }
+    if (_isRestoringExternalBackup) return;
+    _isRestoringExternalBackup = true;
+
+    try {
+      final inspect = widget.inspectBackup ?? BackupService.inspectBackup;
+      final backupInfo = await inspect(backupFilePath);
+      if (!mounted) return;
+
+      final isFreshInstall = !(await UserStorage.hasUser());
+      if (!mounted) return;
+
+      final confirmed = await _confirmExternalBackupRestore(
+        backupInfo,
+        isFreshInstall: isFreshInstall,
+      );
+      if (confirmed != true || !mounted) return;
+
+      await _restoreExternalBackup(backupInfo.path);
+    } catch (e) {
+      if (mounted) {
+        final errorMessage = e is ActiveTasksTimeoutException
+            ? formatWorkspaceTeardownError(e)
+            : UserStorage.l10n.restoreFailed(e);
+        final messenger = rootScaffoldMessengerKey.currentState;
+        if (messenger != null) {
+          ToastHelper.showErrorWithKey(
+            rootScaffoldMessengerKey,
+            errorMessage,
+          );
+        } else {
+          ToastHelper.showError(context, errorMessage);
+        }
+      }
+    } finally {
+      _isRestoringExternalBackup = false;
+    }
+  }
+
+  Future<bool?> _confirmExternalBackupRestore(
+    BackupFileInfo backupInfo, {
+    required bool isFreshInstall,
+  }) {
+    final dialogContext = rootNavigatorKey.currentContext ?? context;
+
+    return showDialog<bool>(
+      context: dialogContext,
+      builder: (_) => BackupRestoreConfirmDialog(
+        backupInfo: backupInfo,
+        isFreshInstall: isFreshInstall,
+      ),
+    );
+  }
+
+  Future<void> _restoreExternalBackup(String backupFilePath) async {
+    final dialogContext = rootNavigatorKey.currentContext ?? context;
+    final restore = widget.restoreBackup ?? MemexRouter().restoreBackup;
+    await runExternalBackupRestoreFlow(
+      dialogContext: dialogContext,
+      isMounted: () => mounted,
+      restoreBackup: (onProgress) async {
+        final ok = await restore(backupFilePath, onProgress: onProgress);
+        if (ok) {
+          await OnboardingService.markOnboardingComplete();
+        }
+        return ok;
+      },
+      resetRootShell: resetAndRecheck,
+    );
   }
 
   void _onUserCreated() async {
@@ -374,7 +504,16 @@ class RootShellState extends State<RootShell> {
       );
     }
     if (!_hasUser || !_onboardingComplete) {
-      return UserSetupScreen(onUserCreated: _onUserCreated);
+      return UserSetupScreen(
+        onUserCreated: _onUserCreated,
+        onRestoreBackupFile: _handleExternalBackupFile,
+      );
+    }
+    if (widget.mainScreenBuilder != null) {
+      return KeyedSubtree(
+        key: ValueKey(_mainScreenEpoch),
+        child: widget.mainScreenBuilder!(context),
+      );
     }
     return MultiProvider(
       key: ValueKey(_mainScreenEpoch),
@@ -419,21 +558,23 @@ class _MemexAppState extends State<MemexApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _floatingChatSubscription =
-        FloatingChatService.instance.openRequests.listen((launch) {
-      final location = AppRoutes.floatingLocationForLaunch(launch);
-      final matches = widget.router.routerDelegate.currentConfiguration;
-      final top = matches.matches.lastOrNull;
-      final current =
-          top is ImperativeRouteMatch ? top.matches.uri : matches.uri;
-      if (launch.mode == FloatingChatMode.bubble &&
-          current.toString() == location) {
-        return;
-      }
-      unawaited(widget.router.push(location));
-    });
-    _mainOpenedSubscription =
-        FloatingChatService.instance.mainOpened.listen((_) {
+    _floatingChatSubscription = FloatingChatService.instance.openRequests
+        .listen((launch) {
+          final location = AppRoutes.floatingLocationForLaunch(launch);
+          final matches = widget.router.routerDelegate.currentConfiguration;
+          final top = matches.matches.lastOrNull;
+          final current = top is ImperativeRouteMatch
+              ? top.matches.uri
+              : matches.uri;
+          if (launch.mode == FloatingChatMode.bubble &&
+              current.toString() == location) {
+            return;
+          }
+          unawaited(widget.router.push(location));
+        });
+    _mainOpenedSubscription = FloatingChatService.instance.mainOpened.listen((
+      _,
+    ) {
       final matches = widget.router.routerDelegate.currentConfiguration;
       final top = matches.matches.lastOrNull;
       final uri = top is ImperativeRouteMatch ? top.matches.uri : matches.uri;
@@ -817,7 +958,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       ClipboardPreviewService.instance;
   Timer? _memoryButtonTapTimer;
   int _memoryButtonTapCount = 0;
-  bool _isRestoringExternalBackup = false;
   bool _isImportingSharedFiles = false;
   Timer? _knowledgeBaseButtonTapTimer;
   int _knowledgeBaseButtonTapCount = 0;
@@ -915,7 +1055,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           );
         });
       },
-      onBackupFileShared: _handleExternalBackupFile,
       onImportFilesShared: _handleSharedImportFiles,
     )..init();
 
@@ -1562,9 +1701,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       context,
       onOpenSettings: () {
         if (!mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const SettingsPage()),
-        );
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const SettingsPage()));
       },
     );
   }
@@ -1693,8 +1831,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       return;
     }
     if (action.startsWith(AppActionService.openPersonaChatPrefix)) {
-      final target =
-          action.substring(AppActionService.openPersonaChatPrefix.length);
+      final target = action.substring(
+        AppActionService.openPersonaChatPrefix.length,
+      );
       final parts = target.split(':');
       final characterId = parts.first;
       final messageId = parts.length > 1 ? int.tryParse(parts[1]) : null;
@@ -1717,27 +1856,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _logger.info('Quick note app action: opening Super Agent');
     setState(() => _homeClipboardCandidate = null);
     _openSuperAgentDialog();
-  }
-
-  Future<void> _handleExternalBackupFile(String backupFilePath) async {
-    if (_isRestoringExternalBackup) return;
-    _isRestoringExternalBackup = true;
-
-    try {
-      final backupInfo = await BackupService.inspectBackup(backupFilePath);
-      if (!mounted) return;
-
-      final confirmed = await _confirmExternalBackupRestore(backupInfo);
-      if (confirmed != true || !mounted) return;
-
-      await _restoreExternalBackup(backupInfo.path);
-    } catch (e) {
-      if (mounted) {
-        ToastHelper.showError(context, UserStorage.l10n.restoreFailed(e));
-      }
-    } finally {
-      _isRestoringExternalBackup = false;
-    }
   }
 
   Future<void> _handleSharedImportFiles(List<String> filePaths) async {
@@ -1941,28 +2059,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<bool?> _confirmExternalBackupRestore(BackupFileInfo backupInfo) {
-    final dialogContext = rootNavigatorKey.currentContext ?? context;
-
-    return showDialog<bool>(
-      context: dialogContext,
-      builder: (_) => BackupRestoreConfirmDialog(backupInfo: backupInfo),
-    );
-  }
-
-  Future<void> _restoreExternalBackup(String backupFilePath) async {
-    final dialogContext = rootNavigatorKey.currentContext ?? context;
-    await runExternalBackupRestoreFlow(
-      dialogContext: dialogContext,
-      isMounted: () => mounted,
-      restoreBackup: (onProgress) => MemexRouter().restoreBackup(
-        backupFilePath,
-        onProgress: onProgress,
-      ),
-      resetRootShell: () => rootShellKey.currentState?.resetAndRecheck(),
-    );
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
@@ -2038,8 +2134,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         initialImages: [image],
         initialImageOriginalFilenames:
             originalFileName == null || originalFileName.trim().isEmpty
-                ? const {}
-                : {image.path: originalFileName},
+            ? const {}
+            : {image.path: originalFileName},
       );
       return;
     }
@@ -2315,12 +2411,11 @@ bool shouldSuppressInvalidModelDialog(InvalidModelConfigMessage message) {
 /// Runs the external `.memex` restore dialog workflow: shows localized progress
 /// updates, presents the completion confirmation dialog, pops open routes, and
 /// resets [RootShell] so all main-screen ViewModels rebuild with restored data.
-@visibleForTesting
 Future<void> runExternalBackupRestoreFlow({
   required BuildContext dialogContext,
   required bool Function() isMounted,
   required Future<bool> Function(BackupProgressCallback onProgress)
-      restoreBackup,
+  restoreBackup,
   required VoidCallback resetRootShell,
 }) async {
   final rootNavigator = Navigator.of(dialogContext, rootNavigator: true);

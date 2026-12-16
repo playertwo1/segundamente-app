@@ -2082,6 +2082,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Restoring will overwrite all current data including cards, knowledge base, insights, and settings. This cannot be undone. Continue?';
 
   @override
+  String get confirmRestoreFreshInstallMessage =>
+      'This will restore your journal, settings, and history from this backup and finish setup.';
+
+  @override
+  String get orDivider => 'or';
+
+  @override
+  String get restoreBackupOnboardingHint =>
+      'Recover your journal from a .memex file';
+
+  @override
   String get restoreComplete => 'Restore complete';
 
   @override

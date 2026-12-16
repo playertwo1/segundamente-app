@@ -4,9 +4,14 @@ import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 
 class BackupRestoreConfirmDialog extends StatelessWidget {
-  const BackupRestoreConfirmDialog({super.key, required this.backupInfo});
+  const BackupRestoreConfirmDialog({
+    super.key,
+    required this.backupInfo,
+    this.isFreshInstall = false,
+  });
 
   final BackupFileInfo backupInfo;
+  final bool isFreshInstall;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +25,11 @@ class BackupRestoreConfirmDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(UserStorage.l10n.confirmRestoreMessage),
+            Text(
+              isFreshInstall
+                  ? UserStorage.l10n.confirmRestoreFreshInstallMessage
+                  : UserStorage.l10n.confirmRestoreMessage,
+            ),
             const SizedBox(height: 16),
             if (manifest == null)
               _BackupInfoRow(
@@ -56,7 +65,11 @@ class BackupRestoreConfirmDialog extends StatelessWidget {
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
-          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+          style: TextButton.styleFrom(
+            foregroundColor: isFreshInstall
+                ? AppColors.primary
+                : AppColors.danger,
+          ),
           child: Text(UserStorage.l10n.confirm),
         ),
       ],

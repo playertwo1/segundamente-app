@@ -947,6 +947,9 @@
   "backupFailed": "Backup failed: {error}",
   "confirmRestore": "Confirm Restore",
   "confirmRestoreMessage": "Restoring will overwrite all current data including cards, knowledge base, insights, and settings. This cannot be undone. Continue?",
+  "confirmRestoreFreshInstallMessage": "This will restore your journal, settings, and history from this backup and finish setup.",
+  "orDivider": "or",
+  "restoreBackupOnboardingHint": "Recover your journal from a .memex file",
   "restoreComplete": "Restore complete",
   "restoreRestartHint": "Data has been restored. The app will reload to apply all changes.",
   "@restoreFailed": {
