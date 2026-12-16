@@ -3747,6 +3747,24 @@ abstract class AppLocalizations {
   /// **'Restoring will overwrite all current data including cards, knowledge base, insights, and settings. This cannot be undone. Continue?'**
   String get confirmRestoreMessage;
 
+  /// No description provided for @confirmRestoreFreshInstallMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This will restore your journal, settings, and history from this backup and finish setup.'**
+  String get confirmRestoreFreshInstallMessage;
+
+  /// No description provided for @orDivider.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get orDivider;
+
+  /// No description provided for @restoreBackupOnboardingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Recover your journal from a .memex file'**
+  String get restoreBackupOnboardingHint;
+
   /// No description provided for @restoreComplete.
   ///
   /// In en, this message translates to:

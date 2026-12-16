@@ -230,6 +230,32 @@ void main() {
     ]);
     expect(drafts, isEmpty);
   });
+
+  test('ignores memex backup shares when onBackupFileShared is omitted',
+      () async {
+    final importedPaths = <List<String>>[];
+    final drafts = <SharedDraft>[];
+    final handler = ShareIntentHandler(
+      logger: Logger('ShareIntentHandlerTest'),
+      scaffoldMessengerKey: GlobalKey<ScaffoldMessengerState>(),
+      onSharedDraft: drafts.add,
+      onImportFilesShared: (paths) async => importedPaths.add(paths),
+    );
+
+    await handler.handleSharedMediaForTesting(
+      SharedMedia(
+        attachments: [
+          SharedAttachment(
+            path: '/tmp/backup.memex',
+            type: SharedAttachmentType.file,
+          ),
+        ],
+      ),
+    );
+
+    expect(importedPaths, isEmpty);
+    expect(drafts, isEmpty);
+  });
 }
 
 ShareIntentHandler _handler({

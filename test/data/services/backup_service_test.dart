@@ -1209,6 +1209,127 @@ void main() {
       );
     });
   });
+
+  group('fresh-install null-user restore', () {
+    test(
+      'succeeds when no local user exists and creates zero before_restore snapshots',
+      () async {
+        final outputDir = Directory(p.join(tempDir.path, 'Backups'));
+        final backupPath = await BackupService.createBackup(
+          outputDirectory: outputDir.path,
+        );
+
+        // Simulate a fresh install with no local user and no existing workspace.
+        if (AppDatabase.isInitialized) {
+          await AppDatabase.instance.close();
+        }
+        final originalWorkspace = Directory(
+          FileSystemService.instance.getWorkspacePath('backup-service-user'),
+        );
+        if (await originalWorkspace.exists()) {
+          await originalWorkspace.delete(recursive: true);
+        }
+        SharedPreferences.setMockInitialValues({'language': 'en'});
+        await UserStorage.initL10n();
+        expect(await UserStorage.getUserId(), isNull);
+
+        final stages = <BackupProgressStage>[];
+        final restored = await BackupService.restoreBackup(
+          backupPath,
+          onProgress: stages.add,
+        );
+
+        expect(restored, isTrue);
+        expect(await UserStorage.getUserId(), 'backup-service-user');
+        expect(
+          stages,
+          isNot(contains(BackupProgressStage.creatingSafetySnapshot)),
+        );
+
+        final restoredCard = File(
+          p.join(
+            FileSystemService.instance.getWorkspacePath('backup-service-user'),
+            'Cards',
+            'card.md',
+          ),
+        );
+        expect(await restoredCard.exists(), isTrue);
+        expect(await restoredCard.readAsString(), 'hello backup');
+
+        // Verify no before_restore safety snapshot was created.
+        final snapshots = await BackupService.listStoredBackups();
+        expect(
+          snapshots.where((s) => s.name.contains('before_restore')),
+          isEmpty,
+        );
+
+        if (AppDatabase.isInitialized) {
+          await AppDatabase.instance.close();
+        }
+      },
+    );
+
+    test(
+      'throws a clear error and rolls back settings when backup has no user ID',
+      () async {
+        if (AppDatabase.isInitialized) {
+          await AppDatabase.instance.close();
+        }
+        SharedPreferences.setMockInitialValues({'language': 'en'});
+        await UserStorage.initL10n();
+        expect(await UserStorage.getUserId(), isNull);
+
+        final archive = Archive();
+        final settingsBytes = utf8.encode(
+          jsonEncode({'language': 'pt', 'custom_flag': true}),
+        );
+        archive.addFile(
+          ArchiveFile('settings.json', settingsBytes.length, settingsBytes),
+        );
+        final backupFile = File(p.join(tempDir.path, 'no_user.memex'));
+        await backupFile.writeAsBytes(ZipEncoder().encode(archive));
+
+        await expectLater(
+          () => BackupService.restoreBackup(backupFile.path),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              contains('user ID'),
+            ),
+          ),
+        );
+
+        final prefs = await SharedPreferences.getInstance();
+        expect(await UserStorage.getUserId(), isNull);
+        expect(prefs.getString('language'), 'en');
+        expect(prefs.getBool('custom_flag'), isNull);
+      },
+    );
+
+    test(
+      'rolls back cleanly on corrupt archive when no prior user existed',
+      () async {
+        if (AppDatabase.isInitialized) {
+          await AppDatabase.instance.close();
+        }
+        SharedPreferences.setMockInitialValues({'language': 'en'});
+        await UserStorage.initL10n();
+        expect(await UserStorage.getUserId(), isNull);
+
+        final corruptFile = File(p.join(tempDir.path, 'corrupt.memex'));
+        await corruptFile.writeAsBytes(utf8.encode('not-a-valid-zip'));
+
+        await expectLater(
+          () => BackupService.restoreBackup(corruptFile.path),
+          throwsA(anything),
+        );
+
+        expect(await UserStorage.getUserId(), isNull);
+        expect(await BackupService.hasPendingRestore(), isFalse);
+      },
+    );
+  });
 }
 
 Future<List<int>> _fileBytes(File file) async {
