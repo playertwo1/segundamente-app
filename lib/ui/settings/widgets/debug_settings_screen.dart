@@ -9,6 +9,7 @@ import 'package:memex/ui/settings/widgets/reprocess_cards_dialog.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
+import 'package:memex/utils/workspace_teardown_error.dart';
 import 'package:provider/provider.dart';
 
 class DebugSettingsActionScope extends InheritedWidget {
@@ -103,43 +104,30 @@ class _DebugSettingsScreenState extends State<DebugSettingsScreen> {
   }
 
   Future<void> _clearToken() async {
-    final confirmed = await showDialog<bool>(
+    if (_viewModel.isClearingToken) return;
+
+    final cleared = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(UserStorage.l10n.confirmClear),
-        content: Text(UserStorage.l10n.confirmClearTokenMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(UserStorage.l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: Text(UserStorage.l10n.confirm),
-          ),
-        ],
+      barrierDismissible: false,
+      builder: (_) => _ClearTokenDialog(
+        onClear: () async {
+          try {
+            return await _viewModel.clearToken();
+          } catch (e, stack) {
+            _logger.severe('Clear token failed: $e', e, stack);
+            rethrow;
+          }
+        },
       ),
     );
 
-    if (confirmed != true) return;
+    if (cleared != true || !mounted) return;
 
-    try {
-      await _viewModel.clearToken();
-      if (!mounted) return;
-      ToastHelper.showSuccessWithKey(
-        _scaffoldMessengerKey,
-        UserStorage.l10n.tokenCleared,
-      );
-      context.go(AppRoutes.userSetup);
-    } catch (e, stack) {
-      _logger.severe('Clear token failed: $e', e, stack);
-      if (!mounted) return;
-      ToastHelper.showErrorWithKey(
-        _scaffoldMessengerKey,
-        UserStorage.l10n.clearTokenFailed(e.toString()),
-      );
-    }
+    ToastHelper.showSuccessWithKey(
+      _scaffoldMessengerKey,
+      UserStorage.l10n.tokenCleared,
+    );
+    context.go(AppRoutes.userSetup);
   }
 
   Future<void> _clearData() async {
@@ -532,6 +520,7 @@ class _DebugSettingsScreenState extends State<DebugSettingsScreen> {
             onReprocessCards: _reprocessCards,
             onReprocessComments: _reprocessComments,
             onRebuildSearchIndex: _rebuildSearchIndex,
+            isClearingToken: _viewModel.isClearingToken,
             isClearingData: _viewModel.isClearingData,
             isClearingFailedAgentContexts:
                 _viewModel.isClearingFailedAgentContexts,
@@ -542,6 +531,170 @@ class _DebugSettingsScreenState extends State<DebugSettingsScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _ClearTokenDialog extends StatefulWidget {
+  const _ClearTokenDialog({required this.onClear});
+
+  final Future<bool> Function() onClear;
+
+  @override
+  State<_ClearTokenDialog> createState() => _ClearTokenDialogState();
+}
+
+class _ClearTokenDialogState extends State<_ClearTokenDialog> {
+  bool _isClearing = false;
+  String? _errorMessage;
+
+  Future<void> _executeClear() async {
+    if (_isClearing) return;
+    setState(() {
+      _isClearing = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final cleared = await widget.onClear();
+      if (!mounted) return;
+      if (cleared) {
+        Navigator.of(context).pop(true);
+      } else {
+        setState(() => _isClearing = false);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isClearing = false;
+        _errorMessage = formatWorkspaceTeardownError(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = UserStorage.l10n;
+    final hasError = _errorMessage != null;
+
+    return PopScope(
+      canPop: !_isClearing,
+      child: AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.divider),
+        ),
+        title: Text(
+          l10n.confirmClear,
+          style: const TextStyle(color: AppColors.textPrimary),
+        ),
+        content: _buildContent(l10n),
+        actions: [
+          TextButton(
+            onPressed:
+                _isClearing ? null : () => Navigator.of(context).pop(false),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              foregroundColor: AppColors.textSecondary,
+              disabledForegroundColor: AppColors.textTertiary,
+            ),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: _isClearing ? null : _executeClear,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              foregroundColor: hasError ? AppColors.primary : AppColors.danger,
+              disabledForegroundColor: AppColors.textTertiary,
+            ),
+            child: Text(hasError ? l10n.retry : l10n.confirm),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContent(dynamic l10n) {
+    if (_isClearing) {
+      return Semantics(
+        liveRegion: true,
+        label: l10n.clearTokenInProgress,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                l10n.clearTokenInProgress,
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_errorMessage != null) {
+      return Semantics(
+        liveRegion: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.warning_amber_rounded,
+                    color: AppColors.danger,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _errorMessage!,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.only(left: 32),
+              child: Text(
+                l10n.clearTokenNotClearedHint,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Text(
+      l10n.confirmClearTokenMessage,
+      style: const TextStyle(color: AppColors.textPrimary),
     );
   }
 }

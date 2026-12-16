@@ -181,7 +181,8 @@ class _RevisionTile extends StatelessWidget {
               ),
             ],
           ),
-          if (revision.reason.isNotEmpty && revision.reason != 'não informado') ...[
+          if (revision.reason.isNotEmpty &&
+              revision.reason != 'não informado') ...[
             const SizedBox(height: 6),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,

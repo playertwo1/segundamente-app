@@ -436,7 +436,6 @@ class BackupService {
     required bool createSafetySnapshot,
   }) async {
     final currentUserId = await UserStorage.getUserId();
-    if (currentUserId == null) throw Exception('No user logged in');
     final taskExecutor = LocalTaskExecutor.instance;
     final backgroundCoordinator = AgentBackgroundCoordinator.instance;
     final shouldResumeTaskExecutor = taskExecutor.isRunning;
@@ -444,7 +443,7 @@ class BackupService {
     var databaseClosedForRestore = false;
     String? backgroundDatabaseUserId =
         AppDatabase.isInitialized ? currentUserId : null;
-    var resumeUserId = currentUserId;
+    String? resumeUserId = currentUserId;
     Directory? stagingRoot;
 
     try {
@@ -469,7 +468,7 @@ class BackupService {
         '${stagedRestore.dbFileCount} DB files)',
       );
 
-      if (createSafetySnapshot) {
+      if (createSafetySnapshot && currentUserId != null) {
         onProgress?.call(BackupProgressStage.creatingSafetySnapshot);
         await BackupService.createSafetySnapshot(reason: 'before_restore');
       }
@@ -498,6 +497,9 @@ class BackupService {
 
       // Use the restored userId (from backup settings) for workspace and DB paths
       final restoredUserId = await UserStorage.getUserId() ?? currentUserId;
+      if (restoredUserId == null || restoredUserId.isEmpty) {
+        throw const FormatException('Backup does not contain a user ID');
+      }
       resumeUserId = restoredUserId;
       final dataRoot = await UserStorage.resolveDataRoot(restoredUserId);
       await FileSystemService.init(dataRoot);
@@ -511,7 +513,7 @@ class BackupService {
       if (AppDatabase.isInitialized) {
         databaseClosedForRestore = true;
         backgroundDatabaseUserId = null;
-        await AppDatabase.instance.close();
+        await AppDatabase.closeCurrent();
       }
 
       // 3. Apply staged workspace and DB files in a background isolate.
@@ -532,8 +534,9 @@ class BackupService {
       } catch (e) {
         // Preview files are derived data. A cleanup failure must not turn an
         // already-applied workspace restore into a reported restore failure.
-        _logger
-            .warning('Failed to clear image preview cache after restore: $e');
+        _logger.warning(
+          'Failed to clear image preview cache after restore: $e',
+        );
       }
 
       // Re-init DB
@@ -577,14 +580,16 @@ class BackupService {
           if (AppDatabase.isInitialized) {
             databaseClosedForRestore = true;
             backgroundDatabaseUserId = null;
-            await AppDatabase.instance.close();
+            await AppDatabase.closeCurrent();
           }
           await _undoRestore(journal);
           resumeUserId = currentUserId;
           await UserStorage.initL10n();
-          await FileSystemService.init(
-            await UserStorage.resolveDataRoot(currentUserId),
-          );
+          if (currentUserId != null) {
+            await FileSystemService.init(
+              await UserStorage.resolveDataRoot(currentUserId),
+            );
+          }
         } catch (undoError, undoStack) {
           // Keep the database closed and the journal in place: the next launch
           // finishes the undo before anything else runs.
@@ -612,15 +617,17 @@ class BackupService {
         } catch (_) {}
       }
       try {
+        final userIdToResume = resumeUserId;
         if (!databaseClosedForRestore &&
-            backgroundDatabaseUserId == resumeUserId) {
+            userIdToResume != null &&
+            backgroundDatabaseUserId == userIdToResume) {
           await _resumeBackgroundWork(
             taskExecutor: taskExecutor,
             backgroundCoordinator: backgroundCoordinator,
             shouldResumeTaskExecutor: shouldResumeTaskExecutor,
             shouldResumeBackgroundCoordinator:
                 shouldResumeBackgroundCoordinator,
-            userId: resumeUserId,
+            userId: userIdToResume,
           );
         }
       } catch (resumeError, resumeStack) {
@@ -1722,8 +1729,10 @@ Future<List<FileSystemEntity>> _staleWorkspaceEntities({
   if (!await destDir.exists()) return const [];
 
   final stale = <FileSystemEntity>[];
-  await for (final entity
-      in destDir.list(recursive: true, followLinks: false)) {
+  await for (final entity in destDir.list(
+    recursive: true,
+    followLinks: false,
+  )) {
     final relativePath = path.relative(entity.path, from: workspacePath);
     if (path.split(relativePath).first == 'Backups') continue;
     if (!sourceRelPaths.contains(relativePath)) stale.add(entity);

@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/data/services/local_task_executor.dart'
+    show ActiveTasksTimeoutException;
 import 'package:memex/data/services/sandbox_user_clone_service.dart';
 import 'package:memex/domain/models/reprocess_cards_options.dart';
 import 'package:memex/ui/settings/view_models/debug_settings_viewmodel.dart';
@@ -80,9 +84,49 @@ void main() {
     final dataController = _RecordingDebugSettingsDataController();
     final viewModel = DebugSettingsViewModel(dataController: dataController);
 
-    await viewModel.clearToken();
+    final cleared = await viewModel.clearToken();
 
+    expect(cleared, isTrue);
+    expect(viewModel.isClearingToken, isFalse);
     expect(dataController.accountChanges, [null]);
+  });
+
+  test('clearToken toggles isClearingToken and ignores concurrent calls',
+      () async {
+    final gate = Completer<void>();
+    final dataController = _RecordingDebugSettingsDataController(
+      onChangeLocalUser: (_) => gate.future,
+    );
+    final viewModel = DebugSettingsViewModel(dataController: dataController);
+
+    final firstCall = viewModel.clearToken();
+    expect(viewModel.isClearingToken, isTrue);
+
+    final secondCall = await viewModel.clearToken();
+    expect(secondCall, isFalse);
+    expect(dataController.accountChanges, [null]);
+
+    gate.complete();
+    expect(await firstCall, isTrue);
+    expect(viewModel.isClearingToken, isFalse);
+  });
+
+  test('clearToken resets isClearingToken when teardown times out', () async {
+    final dataController = _RecordingDebugSettingsDataController(
+      onChangeLocalUser: (_) => Future<void>.error(
+        const ActiveTasksTimeoutException(
+          timeout: Duration(seconds: 30),
+          activeTaskCount: 1,
+        ),
+      ),
+    );
+    final viewModel = DebugSettingsViewModel(dataController: dataController);
+
+    await expectLater(
+      viewModel.clearToken(),
+      throwsA(isA<ActiveTasksTimeoutException>()),
+    );
+    expect(viewModel.isClearingToken, isFalse);
   });
 
   test('clearData requires user and clears local data', () async {
@@ -203,6 +247,7 @@ class _RecordingDebugSettingsDataController
     implements DebugSettingsDataController {
   _RecordingDebugSettingsDataController({
     this.clearedFailedAgentContexts = 0,
+    this.onChangeLocalUser,
     this.cloneResult = const SandboxUserCloneResult(
       sourceUserId: 'debug-viewmodel-user',
       targetUserId: 'test',
@@ -213,6 +258,8 @@ class _RecordingDebugSettingsDataController
       skippedPaths: [],
     ),
   });
+
+  final Future<void> Function(String? userId)? onChangeLocalUser;
 
   final enqueuedTasks = <_QueuedDebugTask>[];
   final superAgentReprocesses = <ReprocessCardsDebugOptions>[];
@@ -279,5 +326,8 @@ class _RecordingDebugSettingsDataController
   @override
   Future<void> changeLocalUser(String? userId) async {
     accountChanges.add(userId);
+    if (onChangeLocalUser != null) {
+      await onChangeLocalUser!(userId);
+    }
   }
 }

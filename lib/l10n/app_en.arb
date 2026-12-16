@@ -290,6 +290,8 @@
   "calendarShortThu": "Thu",
   "calendarShortFri": "Fri",
   "calendarShortSat": "Sat",
+  "calendarPreviousMonth": "Previous month",
+  "calendarNextMonth": "Next month",
   "@noRecordsOnDate": {
     "placeholders": {
       "date": {}
@@ -928,6 +930,8 @@
   "noSearchResults": "No results found for \"{query}\"",
   "onlyMarkdownPreview": "Only Markdown preview supported",
   "backupAndRestore": "Backup & Restore",
+  "manualBackupAndRestore": "Manual Backup & Restore",
+  "backupOperationInProgressNotice": "Please wait until the current backup or restore operation finishes.",
   "createBackup": "Create Backup",
   "restoreBackup": "Restore Backup",
   "backupDescription": "Pack all your data (cards, knowledge base, insights, settings) into a .memex file. Save it to iCloud Drive, Google Drive, or any location via the share sheet.",
@@ -943,6 +947,9 @@
   "backupFailed": "Backup failed: {error}",
   "confirmRestore": "Confirm Restore",
   "confirmRestoreMessage": "Restoring will overwrite all current data including cards, knowledge base, insights, and settings. This cannot be undone. Continue?",
+  "confirmRestoreFreshInstallMessage": "This will restore your journal, settings, and history from this backup and finish setup.",
+  "orDivider": "or",
+  "restoreBackupOnboardingHint": "Recover your journal from a .memex file",
   "restoreComplete": "Restore complete",
   "restoreRestartHint": "Data has been restored. The app will reload to apply all changes.",
   "@restoreFailed": {
@@ -1088,6 +1095,10 @@
   "sourceTraceWithCount": "SOURCE TRACE ({count})",
   "deleteAccount": "Delete Account",
   "deleteAccountDesc": "Permanently delete all local data and reset the app.",
+  "deleteAccountBusySubtitle": "Waiting for background tasks to finish...",
+  "deleteAccountFailed": "Could not delete the account right now.",
+  "activeTasksTimeoutError": "Background tasks are still running; try again after they finish.",
+  "clearTokenUnexpectedError": "Could not clear the local user right now.",
   "deleteAccountConfirmTitle": "Delete Account?",
   "deleteAccountConfirmMessage": "This will permanently delete all your data including timeline cards, knowledge base, recordings, and settings. This action cannot be undone.",
   "deleteAccountTypeName": "Type \"{name}\" to confirm",
@@ -1097,6 +1108,12 @@
     }
   },
   "deleteAccountTypeHint": "Enter your username to confirm",
+  "deleteAccountInProgress": "Waiting for background tasks before deleting your account...",
+  "deleteAccountNotRemovedHint": "Your data has not been removed yet.",
+  "clearTokenInProgress": "Waiting for background tasks before clearing the user...",
+  "clearTokenNotClearedHint": "Your current session has not been signed out yet.",
+  "backgroundTasksStillRunningError": "Some background tasks are still finishing. Try again in a moment.",
+  "workspaceTeardownGenericError": "Could not complete the operation right now. Try again in a moment.",
   "llmConsentTitle": "Data Sharing Consent",
   "llmConsentMessage": "To enable AI features, Segunda Mente needs to send your data to {provider} for processing. This includes:\n\n• Text you enter (notes, voice transcriptions)\n• Photo metadata and extracted text (OCR)\n• Health and fitness summaries\n• Timeline card content\n\nYour data is sent directly from your device to {provider}. Segunda Mente does not store or relay your data through any other server.\n\nPlease review {provider}'s privacy policy for how they handle your data.\n\nDo you agree to send your data to {provider} for AI processing?",
   "@llmConsentMessage": {
@@ -1250,6 +1267,7 @@
       "error": {}
     }
   },
+  "speechModelDeleteError": "Could not delete the speech model. Please try again.",
   "speechTranscribing": "Recognizing...",
   "speechNoResult": "No speech detected",
   "useLocalSpeechToTextTitle": "On-device transcription",
@@ -2209,6 +2227,22 @@
   "mediaLibraryNoMatches": "No items match the current filter.",
   "mediaLibraryOpenRecord": "Open record",
   "mediaLibraryShare": "Share",
+  "@mediaLibraryPhotoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaLibraryPhotoCount": "{count, plural, =1{1 photo} other{{count} photos}}",
+  "@mediaLibraryItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaLibraryItemCount": "{count, plural, =1{1 item} other{{count} items}}",
   "esp32BoardTitle": "ESP32-S3 board",
   "esp32SectionStatus": "Status",
   "esp32LinkNotPaired": "Not paired",

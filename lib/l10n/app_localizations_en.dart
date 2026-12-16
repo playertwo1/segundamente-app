@@ -582,6 +582,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get calendarShortSat => 'Sat';
 
   @override
+  String get calendarPreviousMonth => 'Previous month';
+
+  @override
+  String get calendarNextMonth => 'Next month';
+
+  @override
   String noRecordsOnDate(Object date) {
     return 'No records on $date';
   }
@@ -2034,6 +2040,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupAndRestore => 'Backup & Restore';
 
   @override
+  String get manualBackupAndRestore => 'Manual Backup & Restore';
+
+  @override
+  String get backupOperationInProgressNotice =>
+      'Please wait until the current backup or restore operation finishes.';
+
+  @override
   String get createBackup => 'Create Backup';
 
   @override
@@ -2067,6 +2080,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get confirmRestoreMessage =>
       'Restoring will overwrite all current data including cards, knowledge base, insights, and settings. This cannot be undone. Continue?';
+
+  @override
+  String get confirmRestoreFreshInstallMessage =>
+      'This will restore your journal, settings, and history from this backup and finish setup.';
+
+  @override
+  String get orDivider => 'or';
+
+  @override
+  String get restoreBackupOnboardingHint =>
+      'Recover your journal from a .memex file';
 
   @override
   String get restoreComplete => 'Restore complete';
@@ -2365,6 +2389,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Permanently delete all local data and reset the app.';
 
   @override
+  String get deleteAccountBusySubtitle =>
+      'Waiting for background tasks to finish...';
+
+  @override
+  String get deleteAccountFailed => 'Could not delete the account right now.';
+
+  @override
+  String get activeTasksTimeoutError =>
+      'Background tasks are still running; try again after they finish.';
+
+  @override
+  String get clearTokenUnexpectedError =>
+      'Could not clear the local user right now.';
+
+  @override
   String get deleteAccountConfirmTitle => 'Delete Account?';
 
   @override
@@ -2378,6 +2417,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAccountTypeHint => 'Enter your username to confirm';
+
+  @override
+  String get deleteAccountInProgress =>
+      'Waiting for background tasks before deleting your account...';
+
+  @override
+  String get deleteAccountNotRemovedHint =>
+      'Your data has not been removed yet.';
+
+  @override
+  String get clearTokenInProgress =>
+      'Waiting for background tasks before clearing the user...';
+
+  @override
+  String get clearTokenNotClearedHint =>
+      'Your current session has not been signed out yet.';
+
+  @override
+  String get backgroundTasksStillRunningError =>
+      'Some background tasks are still finishing. Try again in a moment.';
+
+  @override
+  String get workspaceTeardownGenericError =>
+      'Could not complete the operation right now. Try again in a moment.';
 
   @override
   String get llmConsentTitle => 'Data Sharing Consent';
@@ -2682,6 +2745,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String speechModelDeleteFailed(Object error) {
     return 'Failed to delete speech model files: $error';
   }
+
+  @override
+  String get speechModelDeleteError =>
+      'Could not delete the speech model. Please try again.';
 
   @override
   String get speechTranscribing => 'Recognizing...';
@@ -5330,6 +5397,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mediaLibraryShare => 'Share';
+
+  @override
+  String mediaLibraryPhotoCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mediaLibraryItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get esp32BoardTitle => 'ESP32-S3 board';

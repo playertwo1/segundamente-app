@@ -12,10 +12,7 @@ import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 
 class SharedDraft {
-  const SharedDraft({
-    this.text,
-    this.images = const [],
-  });
+  const SharedDraft({this.text, this.images = const []});
 
   final String? text;
   final List<XFile> images;
@@ -29,7 +26,7 @@ class ShareIntentHandler {
   final Logger logger;
   final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey;
   final void Function(SharedDraft) onSharedDraft;
-  final Future<void> Function(String backupFilePath) onBackupFileShared;
+  final Future<void> Function(String backupFilePath)? onBackupFileShared;
   final Future<void> Function(List<String> filePaths) onImportFilesShared;
 
   StreamSubscription<SharedMedia>? _mediaSubscription;
@@ -43,7 +40,7 @@ class ShareIntentHandler {
     required this.logger,
     required this.scaffoldMessengerKey,
     required this.onSharedDraft,
-    required this.onBackupFileShared,
+    this.onBackupFileShared,
     required this.onImportFilesShared,
   });
 
@@ -58,28 +55,33 @@ class ShareIntentHandler {
     });
 
     // Listen for media shared while app is in memory
-    _mediaSubscription = handler.sharedMediaStream.listen((media) {
-      _handleSharedMedia(media);
-    }, onError: (err) {
-      logger.warning('Error in sharedMediaStream: $err');
-    });
-
-    final backupIntentService = BackupImportIntentService.instance;
-    backupIntentService.consumeInitialBackupPath().then((path) {
-      if (path != null) {
-        _handleBackupFile(path);
-      }
-    }).catchError((err, stack) {
-      logger.warning('Error reading initial backup import intent: $err');
-    });
-    _backupPathSubscription = backupIntentService.backupPathStream.listen(
-      (path) {
-        _handleBackupFile(path);
+    _mediaSubscription = handler.sharedMediaStream.listen(
+      (media) {
+        _handleSharedMedia(media);
       },
       onError: (err) {
-        logger.warning('Error in backupPathStream: $err');
+        logger.warning('Error in sharedMediaStream: $err');
       },
     );
+
+    if (onBackupFileShared != null) {
+      final backupIntentService = BackupImportIntentService.instance;
+      backupIntentService.consumeInitialBackupPath().then((path) {
+        if (path != null) {
+          _handleBackupFile(path);
+        }
+      }).catchError((err, stack) {
+        logger.warning('Error reading initial backup import intent: $err');
+      });
+      _backupPathSubscription = backupIntentService.backupPathStream.listen(
+        (path) {
+          _handleBackupFile(path);
+        },
+        onError: (err) {
+          logger.warning('Error in backupPathStream: $err');
+        },
+      );
+    }
 
     final externalFileService = ExternalFileImportIntentService.instance;
     externalFileService.consumeInitialFilePaths().then((paths) {
@@ -87,7 +89,9 @@ class ShareIntentHandler {
         _handleExternalFiles(paths);
       }
     }).catchError((err, stack) {
-      logger.warning('Error reading initial external file import intent: $err');
+      logger.warning(
+        'Error reading initial external file import intent: $err',
+      );
     });
     _externalFileSubscription = externalFileService.filePathStream.listen(
       _handleExternalFiles,
@@ -106,7 +110,9 @@ class ShareIntentHandler {
       final attachments = media.attachments ?? const [];
       final backupFilePath = _firstBackupFilePath(attachments);
       if (backupFilePath != null) {
-        await _handleBackupFile(backupFilePath);
+        if (onBackupFileShared != null) {
+          await _handleBackupFile(backupFilePath);
+        }
         return;
       }
 
@@ -135,10 +141,7 @@ class ShareIntentHandler {
         }
       }
 
-      final inputData = SharedDraft(
-        text: trimmedText,
-        images: imageFiles,
-      );
+      final inputData = SharedDraft(text: trimmedText, images: imageFiles);
 
       if (inputData.isEmpty) return;
 
@@ -178,7 +181,7 @@ class ShareIntentHandler {
 
     _isHandlingBackupFile = true;
     try {
-      await onBackupFileShared(backupFilePath);
+      await onBackupFileShared?.call(backupFilePath);
     } catch (e, stackTrace) {
       logger.severe('Error handling backup file: $e', e, stackTrace);
       ToastHelper.showErrorWithKey(scaffoldMessengerKey, e);

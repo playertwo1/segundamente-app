@@ -290,6 +290,8 @@
   "calendarShortThu": "Qui",
   "calendarShortFri": "Sex",
   "calendarShortSat": "Sáb",
+  "calendarPreviousMonth": "Mês anterior",
+  "calendarNextMonth": "Próximo mês",
   "noRecordsOnDate": "Sem registros em {date}",
   "@noRecordsOnDate": {
     "placeholders": {
@@ -921,6 +923,8 @@
   },
   "onlyMarkdownPreview": "Somente prévia Markdown é suportada",
   "backupAndRestore": "Backup e restauração",
+  "manualBackupAndRestore": "Backup e restauração manuais",
+  "backupOperationInProgressNotice": "Aguarde a conclusão da operação de backup ou restauração em andamento.",
   "createBackup": "Criar backup",
   "restoreBackup": "Restaurar backup",
   "backupDescription": "Empacote todos os seus dados (cartões, base de conhecimento, insights, configurações) em um arquivo .memex. Salve no iCloud Drive, Google Drive ou qualquer local pelo share sheet.",
@@ -936,6 +940,9 @@
   },
   "confirmRestore": "Confirmar restauração",
   "confirmRestoreMessage": "A restauração substituirá todos os dados atuais, incluindo cartões, base de conhecimento, insights e configurações. Isso não pode ser desfeito. Continuar?",
+  "confirmRestoreFreshInstallMessage": "Isso restaurará seu diário, configurações e histórico a partir deste backup e concluirá a configuração inicial.",
+  "orDivider": "ou",
+  "restoreBackupOnboardingHint": "Recupere seu diário a partir de um arquivo .memex",
   "restoreComplete": "Restauração concluída",
   "restoreRestartHint": "Os dados foram restaurados. O app será recarregado para aplicar todas as mudanças.",
   "restoreFailed": "Restauração falhou: {error}",
@@ -1081,6 +1088,10 @@
   },
   "deleteAccount": "Excluir conta",
   "deleteAccountDesc": "Excluir permanentemente todos os dados locais e redefinir o app.",
+  "deleteAccountBusySubtitle": "Aguardando tarefas em segundo plano terminarem...",
+  "deleteAccountFailed": "Não foi possível excluir a conta agora.",
+  "activeTasksTimeoutError": "Há tarefas em segundo plano em andamento; tente novamente quando terminarem.",
+  "clearTokenUnexpectedError": "Não foi possível limpar o usuário local agora.",
   "deleteAccountConfirmTitle": "Excluir conta?",
   "deleteAccountConfirmMessage": "Isso excluirá permanentemente todos os seus dados, incluindo cartões de timeline, base de conhecimento, gravações e configurações. Esta ação não pode ser desfeita.",
   "deleteAccountTypeName": "Digite \"{name}\" para confirmar",
@@ -1090,6 +1101,12 @@
     }
   },
   "deleteAccountTypeHint": "Digite seu nome de usuário para confirmar",
+  "deleteAccountInProgress": "Aguardando tarefas em segundo plano para excluir sua conta...",
+  "deleteAccountNotRemovedHint": "Seus dados ainda não foram removidos.",
+  "clearTokenInProgress": "Aguardando tarefas em segundo plano para limpar o usuário...",
+  "clearTokenNotClearedHint": "Sua sessão atual ainda não foi encerrada.",
+  "backgroundTasksStillRunningError": "Algumas tarefas em segundo plano ainda estão em andamento. Tente novamente em instantes.",
+  "workspaceTeardownGenericError": "Não foi possível concluir a operação agora. Tente novamente em instantes.",
   "llmConsentTitle": "Consentimento de compartilhamento de dados",
   "llmConsentMessage": "Para ativar recursos AI, Segunda Mente precisa enviar seus dados para {provider} para processamento. Isso inclui:\n\n• Texto que você digita (notas, transcrições de voz)\n• Metadados de fotos e texto extraído (OCR)\n• Resumos de saúde e fitness\n• Conteúdo de cartões de timeline\n\nSeus dados são enviados diretamente do seu dispositivo para {provider}. Segunda Mente não armazena nem retransmite seus dados por qualquer outro servidor.\n\nRevise a política de privacidade de {provider} para saber como eles lidam com seus dados.\n\nVocê concorda em enviar seus dados para {provider} para processamento AI?",
   "@llmConsentMessage": {
@@ -1243,6 +1260,7 @@
       "error": {}
     }
   },
+  "speechModelDeleteError": "Não foi possível excluir o modelo de fala. Tente novamente.",
   "speechTranscribing": "Reconhecendo...",
   "speechNoResult": "Nenhuma fala detectada",
   "useLocalSpeechToTextTitle": "Transcrição no aparelho",
@@ -2200,6 +2218,22 @@
   "mediaLibraryNoMatches": "Nenhum item encontrado para esse filtro.",
   "mediaLibraryOpenRecord": "Abrir registro",
   "mediaLibraryShare": "Compartilhar",
+  "@mediaLibraryPhotoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaLibraryPhotoCount": "{count, plural, =1{1 foto} other{{count} fotos}}",
+  "@mediaLibraryItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaLibraryItemCount": "{count, plural, =1{1 item} other{{count} itens}}",
   "esp32BoardTitle": "Placa ESP32-S3",
   "esp32SectionStatus": "Estado",
   "esp32LinkNotPaired": "Não pareado",

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 import 'dart:async';
+import 'dart:isolate';
 import 'package:path/path.dart' as path;
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -8,6 +9,7 @@ import 'package:logging/logging.dart';
 import 'package:yaml/yaml.dart';
 import 'package:synchronized/synchronized.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:memex/data/services/asset_reference_service.dart';
 import 'package:memex/data/services/asset_safety_service.dart';
 import 'package:memex/utils/logger.dart';
 import 'base_file_service.dart';
@@ -591,35 +593,21 @@ class FileSystemService {
         await rebuildCardCache(userId);
       }
 
-      final timestamp = cardData.createdAt ?? cardData.timestamp;
-
-      final tagsJson = jsonEncode(cardData.tags);
-
-      // We need the relative path for the card.
-      // Since we know the structure, we can reconstruct it from the factId.
-      // factId: YYYY/MM/DD.md#ts_N
-      final match =
-          RegExp(r'(\d{4})/(\d{2})/(\d{2})\.md#ts_(\d+)$').firstMatch(factId);
-      if (match == null) {
+      final entry = _buildCardCacheEntry(factId, cardData);
+      if (entry == null) {
         _logger.warning('Invalid fact_id format for cache update: $factId');
         return;
       }
-      final year = match.group(1)!;
-      final month = match.group(2)!;
-      final day = match.group(3)!;
-      final tsPart = 'ts_${match.group(4)!}';
-      final relativePath =
-          path.join('Cards', year, month, '${day}_$tsPart.yaml');
-
-      final entry = CardCacheCompanion(
-        factId: drift.Value(factId),
-        cardPath: drift.Value(relativePath),
-        timestamp: drift.Value(timestamp),
-        tags: drift.Value(tagsJson),
-        props: drift.Value(encodeCardProps(deriveCardProps(cardData))),
-      );
 
       await AppDatabase.instance.cardDao.upsertCard(entry);
+      await AppDatabase.instance.cardDao.replaceMediaAssetsForCard(
+        factId: factId,
+        cardTitle: cardData.title,
+        cardTimestamp: entry.timestamp.value,
+        fileNames: cardData.deleted == true
+            ? const <String>[]
+            : _extractCardMediaFileNames(cardData),
+      );
 
       // NOTE: Publish responsibility now belongs to _safeWriteCardFileInternal.
       // updateCardCache is also called from rebuildCardCache where we do NOT
@@ -649,6 +637,7 @@ class FileSystemService {
             await (AppDatabase.instance.delete(AppDatabase.instance.cardCache)
                   ..where((tbl) => tbl.factId.equals(cardId)))
                 .go();
+            await AppDatabase.instance.cardDao.deleteMediaAssetsForCard(cardId);
           } catch (e) {
             _logger.warning('Failed to delete card from cache $cardId: $e');
           }
@@ -687,41 +676,71 @@ class FileSystemService {
     _isRebuilding = true;
     _logger.info('Starting card cache rebuild for user $userId');
     try {
-      // 1. Clear existing cache
-      await AppDatabase.instance.delete(AppDatabase.instance.cardCache).go();
-
-      // 2. List all card files
-      final cardFiles = await listAllCardFiles(userId);
+      // 1. List all card files first so a listing failure leaves existing
+      // cache rows intact.
+      final cardFiles = await _listAllCardFilesOrThrow(userId);
       _logger.info('Found ${cardFiles.length} card files to index');
 
-      // 3. Process in batches to avoid locking UI too long
-      // Note: reading all files might take time.
-      int count = 0;
+      if (cardFiles.isEmpty) {
+        await AppDatabase.instance.cardDao.replaceAllCards(
+          const [],
+          mediaAssets: const [],
+        );
+        _logger.info('Card cache rebuild complete. Indexed 0 cards.');
+        return;
+      }
+
+      // 2. Pair each valid card path with its factId.
+      final items = <({String cardPath, String factId})>[];
       for (final cardFile in cardFiles) {
-        try {
-          // Parse factId from path
-          // Path: .../Cards/YYYY/MM/DD_ts_X.yaml
-          final factId = factIdFromCardPath(cardFile);
-          if (factId == null) continue;
-
-          // Read card data
-          final cardData = await readCardFile(userId, factId);
-          if (cardData == null) continue;
-
-          if (cardData.deleted == true) continue;
-
-          await updateCardCache(userId, factId, cardData);
-          count++;
-        } catch (e) {
-          _logger.warning('Error indexing card file $cardFile: $e');
+        final factId = factIdFromCardPath(cardFile);
+        if (factId != null) {
+          items.add((cardPath: cardFile, factId: factId));
         }
       }
-      _logger.info('Card cache rebuild complete. Indexed $count cards.');
+
+      // 3. Read and parse card files in bounded parallel batches, offloading
+      // larger rebuilds to a background isolate to avoid UI stalls.
+      final result = items.length >= _cardCacheIsolateThreshold
+          ? await Isolate.run(
+              () => _readAndBuildCardCacheEntries(
+                items,
+                concurrency: _cardCacheReadConcurrency,
+              ),
+            )
+          : await _readAndBuildCardCacheEntries(
+              items,
+              concurrency: _cardCacheReadConcurrency,
+            );
+
+      for (final warning in result.warnings) {
+        _logger.warning(warning);
+      }
+
+      // 4. Atomically replace all cache and media index rows in one SQLite transaction.
+      await AppDatabase.instance.cardDao.replaceAllCards(
+        result.entries,
+        mediaAssets: result.mediaAssets,
+      );
+      _logger.info(
+          'Card cache rebuild complete. Indexed ${result.entries.length} cards.');
     } catch (e) {
       _logger.severe('Failed to rebuild card cache: $e');
     } finally {
       _isRebuilding = false;
     }
+  }
+
+  static Set<String> _extractCardMediaFileNames(CardData cardData) {
+    final fileNames = <String>{};
+    for (final asset in cardData.assets) {
+      fileNames.addAll(AssetReferenceService.extractFileNames(asset));
+    }
+    final fact = cardData.fact;
+    if (fact != null && fact.isNotEmpty) {
+      fileNames.addAll(AssetReferenceService.extractFileNames(fact));
+    }
+    return fileNames;
   }
 
   /// Parse a factId from an absolute card file path.
@@ -1825,42 +1844,10 @@ class FileSystemService {
   /// parseYAMLstringasMap
   Map<String, dynamic> _parseYaml(String yamlStr) {
     try {
-      final yamlDoc = loadYaml(yamlStr);
-      return _yamlToMap(yamlDoc);
+      return _parseYamlMap(yamlStr);
     } catch (e) {
       _logger.severe('YAML parse failed: $e');
       rethrow;
-    }
-  }
-
-  /// Convert YAML object to Map<String, dynamic>
-  Map<String, dynamic> _yamlToMap(dynamic yaml) {
-    if (yaml == null) {
-      return {};
-    }
-
-    if (yaml is YamlMap) {
-      final result = <String, dynamic>{};
-      yaml.forEach((key, value) {
-        final keyStr = key.toString();
-        result[keyStr] = _yamlToValue(value);
-      });
-      return result;
-    }
-
-    return yaml as Map<String, dynamic>? ?? {};
-  }
-
-  /// Convert YAML value to Dart value
-  dynamic _yamlToValue(dynamic value) {
-    if (value == null) {
-      return null;
-    } else if (value is YamlMap) {
-      return _yamlToMap(value);
-    } else if (value is YamlList) {
-      return value.map((item) => _yamlToValue(item)).toList();
-    } else {
-      return value;
     }
   }
 
@@ -2510,87 +2497,92 @@ class FileSystemService {
 
   /// List all card file paths, newest first (by date and ts)
   Future<List<String>> listAllCardFiles(String userId) async {
-    final cardsPath = getCardsPath(userId);
+    try {
+      return await _listAllCardFilesOrThrow(userId);
+    } catch (e) {
+      _logger.warning('Failed to list card files: $e');
+      return [];
+    }
+  }
 
-    if (!await _baseService.exists(cardsPath)) {
+  Future<List<String>> _listAllCardFilesOrThrow(String userId) async {
+    final cardsPath = getCardsPath(userId);
+    final cardsType = await FileSystemEntity.type(cardsPath);
+    if (cardsType == FileSystemEntityType.notFound) {
       return [];
     }
 
     final cardFilesWithSortKey = <_CardFileSortKey>[];
+    final cardsDir = Directory(cardsPath);
 
-    // Iterate year directories
-    try {
-      final yearItems = await _baseService.listDirectory(cardsPath);
-      for (final yearItem in yearItems) {
-        final yearPath = path.join(cardsPath, yearItem);
-        if (!await _baseService.isDirectory(yearPath)) {
+    // Iterate year directories directly without redundant stat/isDirectory calls
+    await for (final yearEntity in cardsDir.list(recursive: false)) {
+      if (yearEntity is! Directory) {
+        continue;
+      }
+
+      final yearStr = path.basename(yearEntity.path);
+      if (yearStr.startsWith('.') || !_digitsOnlyRegex.hasMatch(yearStr)) {
+        continue;
+      }
+      final year = int.parse(yearStr);
+
+      // Iterate month directories
+      await for (final monthEntity in yearEntity.list(recursive: false)) {
+        if (monthEntity is! Directory) {
           continue;
         }
 
-        final yearStr = path.basename(yearItem);
-        if (!RegExp(r'^\d+$').hasMatch(yearStr)) {
+        final monthStr = path.basename(monthEntity.path);
+        if (monthStr.startsWith('.') || !_digitsOnlyRegex.hasMatch(monthStr)) {
           continue;
         }
-        final year = int.parse(yearStr);
+        final month = int.parse(monthStr);
 
-        // Iterate month directories
-        final monthItems = await _baseService.listDirectory(yearPath);
-        for (final monthItem in monthItems) {
-          final monthPath = path.join(yearPath, monthItem);
-          if (!await _baseService.isDirectory(monthPath)) {
+        // Iterate all card files in this month
+        await for (final cardEntity in monthEntity.list(recursive: false)) {
+          if (cardEntity is! File) {
             continue;
           }
 
-          final monthStr = path.basename(monthItem);
-          if (!RegExp(r'^\d+$').hasMatch(monthStr)) {
+          final cardPath = cardEntity.path;
+          final cardName = path.basename(cardPath);
+          if (cardName.startsWith('.')) {
             continue;
           }
-          final month = int.parse(monthStr);
 
-          // Iterate all card files in this month
-          final cardItems = await _baseService.listDirectory(monthPath);
-          for (final cardItem in cardItems) {
-            final cardPath = path.join(monthPath, cardItem);
-            if (!await _baseService.isFile(cardPath)) {
+          // Extract date and ts from filename (format: DD_ts_X.yaml)
+          final filename = path.basenameWithoutExtension(cardName);
+          try {
+            final dayTs = filename.split('_');
+            if (dayTs.length < 2) {
               continue;
             }
 
-            // Extract date and ts from filename (format: DD_ts_X.yaml)
-            final filename = path.basenameWithoutExtension(cardItem);
-            try {
-              final dayTs = filename.split('_');
-              if (dayTs.length < 2) {
-                continue;
-              }
+            final day = int.parse(dayTs[0]);
+            final tsPart = dayTs.sublist(1).join('_'); // ts_X
 
-              final day = int.parse(dayTs[0]);
-              final tsPart = dayTs.sublist(1).join('_'); // ts_X
-
-              // Extract ts number
-              final tsMatch = RegExp(r'ts_(\d+)$').firstMatch(tsPart);
-              if (tsMatch == null) {
-                continue;
-              }
-
-              final tsNumber = int.parse(tsMatch.group(1)!);
-
-              // Build sort key (date, ts number)
-              final cardDate = DateTime(year, month, day);
-              cardFilesWithSortKey.add(_CardFileSortKey(
-                date: cardDate,
-                tsNumber: tsNumber,
-                path: cardPath,
-              ));
-            } catch (e) {
-              _logger.warning('Failed to parse card filename $cardPath: $e');
+            // Extract ts number
+            final tsMatch = _cardTsRegex.firstMatch(tsPart);
+            if (tsMatch == null) {
               continue;
             }
+
+            final tsNumber = int.parse(tsMatch.group(1)!);
+
+            // Build sort key (date, ts number)
+            final cardDate = DateTime(year, month, day);
+            cardFilesWithSortKey.add(_CardFileSortKey(
+              date: cardDate,
+              tsNumber: tsNumber,
+              path: cardPath,
+            ));
+          } catch (e) {
+            _logger.warning('Failed to parse card filename $cardPath: $e');
+            continue;
           }
         }
       }
-    } catch (e) {
-      _logger.warning('Failed to list card files: $e');
-      return [];
     }
 
     // Sort by key descending (newest first)
@@ -2710,8 +2702,8 @@ class FileSystemService {
       cancelToken: cancelToken,
     );
     if (result.errorMessage != null) {
-      _logger
-          .warning('Error listing PKM directory for grep: ${result.errorMessage}');
+      _logger.warning(
+          'Error listing PKM directory for grep: ${result.errorMessage}');
     }
     return result;
   }
@@ -2865,4 +2857,161 @@ class _CardFileSortKey {
     required this.tsNumber,
     required this.path,
   });
+}
+
+const int _cardCacheReadConcurrency = 16;
+const int _cardCacheIsolateThreshold = 32;
+
+final RegExp _digitsOnlyRegex = RegExp(r'^\d+$');
+final RegExp _cardTsRegex = RegExp(r'ts_(\d+)$');
+final RegExp _factIdRegex = RegExp(r'(\d{4})/(\d{2})/(\d{2})\.md#ts_(\d+)$');
+
+Map<String, dynamic> _parseYamlMap(String yamlStr) {
+  final yamlDoc = loadYaml(yamlStr);
+  return _yamlToMap(yamlDoc);
+}
+
+Map<String, dynamic> _yamlToMap(dynamic yaml) {
+  if (yaml == null) {
+    return {};
+  }
+
+  if (yaml is YamlMap) {
+    final result = <String, dynamic>{};
+    yaml.forEach((key, value) {
+      final keyStr = key.toString();
+      result[keyStr] = _yamlToValue(value);
+    });
+    return result;
+  }
+
+  return yaml as Map<String, dynamic>? ?? {};
+}
+
+dynamic _yamlToValue(dynamic value) {
+  if (value == null) {
+    return null;
+  } else if (value is YamlMap) {
+    return _yamlToMap(value);
+  } else if (value is YamlList) {
+    return value.map((item) => _yamlToValue(item)).toList();
+  } else {
+    return value;
+  }
+}
+
+/// Build a [CardCacheCompanion] from [factId] and [cardData].
+/// Shared by single-card cache updates and full cache rebuilds so both
+/// paths derive identical rows.
+CardCacheCompanion? _buildCardCacheEntry(String factId, CardData cardData) {
+  final match = _factIdRegex.firstMatch(factId);
+  if (match == null) {
+    return null;
+  }
+
+  final year = match.group(1)!;
+  final month = match.group(2)!;
+  final day = match.group(3)!;
+  final tsPart = 'ts_${match.group(4)!}';
+  final relativePath = path.join('Cards', year, month, '${day}_$tsPart.yaml');
+
+  final timestamp = cardData.createdAt ?? cardData.timestamp;
+  final tagsJson = jsonEncode(cardData.tags);
+  final assetFileNames = <String>[];
+  final seenAssets = <String>{};
+  for (final ref in cardData.assets) {
+    final fileName = AssetReferenceService.extractFileNameFromReference(ref);
+    if (fileName != null && fileName.isNotEmpty && seenAssets.add(fileName)) {
+      assetFileNames.add(fileName);
+    }
+  }
+  final assetsJson = jsonEncode(assetFileNames);
+
+  return CardCacheCompanion(
+    factId: drift.Value(factId),
+    cardPath: drift.Value(relativePath),
+    timestamp: drift.Value(timestamp),
+    tags: drift.Value(tagsJson),
+    props: drift.Value(encodeCardProps(deriveCardProps(cardData))),
+    title: drift.Value(cardData.title),
+    assets: drift.Value(assetsJson),
+  );
+}
+
+Future<
+    ({
+      List<CardCacheCompanion> entries,
+      List<MediaAssetIndexCompanion> mediaAssets,
+      List<String> warnings,
+    })> _readAndBuildCardCacheEntries(
+  List<({String cardPath, String factId})> items, {
+  required int concurrency,
+}) async {
+  final entries = <CardCacheCompanion>[];
+  final mediaByFileName = <String, MediaAssetIndexCompanion>{};
+  final warnings = <String>[];
+
+  for (var i = 0; i < items.length; i += concurrency) {
+    final end = math.min(i + concurrency, items.length);
+    final batch = items.sublist(i, end);
+    final results = await Future.wait(
+      batch.map((item) async {
+        try {
+          final content = await File(item.cardPath).readAsString();
+          final raw = _parseYamlMap(content);
+          if (raw.isEmpty) return null;
+          final cardData = CardData.fromJson(raw);
+          if (cardData.deleted == true) return null;
+          final entry = _buildCardCacheEntry(item.factId, cardData);
+          if (entry == null) {
+            warnings.add(
+              'Invalid fact_id format for cache update: ${item.factId}',
+            );
+            return null;
+          }
+          final fileNames = FileSystemService._extractCardMediaFileNames(
+            cardData,
+          );
+          final normalizedTitle = (cardData.title ?? '').trim().isEmpty
+              ? null
+              : cardData.title!.trim();
+          final cardMedia = <MediaAssetIndexCompanion>[
+            for (final fileName in fileNames)
+              if (fileName.trim().isNotEmpty)
+                MediaAssetIndexCompanion.insert(
+                  fileName: fileName.trim(),
+                  factId: item.factId,
+                  cardTitle: drift.Value(normalizedTitle),
+                  cardTimestamp: entry.timestamp.value,
+                ),
+          ];
+          return (entry: entry, media: cardMedia);
+        } catch (e) {
+          warnings.add('Error indexing card file ${item.cardPath}: $e');
+          return null;
+        }
+      }),
+    );
+
+    for (final result in results) {
+      if (result == null) continue;
+      entries.add(result.entry);
+      for (final asset in result.media) {
+        final fileName = asset.fileName.value;
+        final existing = mediaByFileName[fileName];
+        if (existing == null ||
+            asset.cardTimestamp.value > existing.cardTimestamp.value ||
+            (asset.cardTimestamp.value == existing.cardTimestamp.value &&
+                asset.factId.value.compareTo(existing.factId.value) > 0)) {
+          mediaByFileName[fileName] = asset;
+        }
+      }
+    }
+  }
+
+  return (
+    entries: entries,
+    mediaAssets: mediaByFileName.values.toList(),
+    warnings: warnings,
+  );
 }

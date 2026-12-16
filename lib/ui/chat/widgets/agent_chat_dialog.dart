@@ -1336,9 +1336,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     final snapshotFiles = [
       for (final file in files) Map<String, String>.from(file),
     ];
-    final snapshotRefs = refs
-        ?.map((ref) => Map<String, String>.from(ref))
-        .toList();
+    final snapshotRefs =
+        refs?.map((ref) => Map<String, String>.from(ref)).toList();
 
     _pendingTurnsById[turnId] = PendingChatTurnPayload(
       turnId: turnId,
@@ -1957,9 +1956,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     final resolvedTurnId = event.turnId.isNotEmpty
         ? event.turnId
         : (fallbackTurnId ?? _activeStreamTurnId);
-    final failedTurn = resolvedTurnId != null
-        ? _pendingTurnsById[resolvedTurnId]
-        : null;
+    final failedTurn =
+        resolvedTurnId != null ? _pendingTurnsById[resolvedTurnId] : null;
     _restoreDraftInServiceAfterFailure(failedTurn);
     _items.add(
       ErrorItem(
@@ -3858,8 +3856,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                                 onPressed: _openSettingsFromError,
                                 style: TextButton.styleFrom(
                                   minimumSize: const Size(48, 48),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.padded,
+                                  tapTargetSize: MaterialTapTargetSize.padded,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
                                     vertical: 12,
@@ -3886,8 +3883,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                                 onPressed: () => _retryFailedTurn(item),
                                 style: TextButton.styleFrom(
                                   minimumSize: const Size(48, 48),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.padded,
+                                  tapTargetSize: MaterialTapTargetSize.padded,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
                                     vertical: 12,
@@ -3915,8 +3911,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                                     _restoreDraftFromFailedTurn(item),
                                 style: TextButton.styleFrom(
                                   minimumSize: const Size(48, 48),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.padded,
+                                  tapTargetSize: MaterialTapTargetSize.padded,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
                                     vertical: 12,

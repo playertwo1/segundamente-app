@@ -193,7 +193,7 @@ String getProcessingCardHtml(
                 line-height: 1.2;
                 color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
                 background: var(--sm-surface, ${AmoledCssTokens.surfaceHex});
-                border: 1px solid var(--sm-divider, ${AmoledCssTokens.dividerHex});
+                border: 1px solid var(--sm-control-border, ${AmoledCssTokens.controlBorderHex});
                 border-radius: 9999px;
                 cursor: pointer;
                 flex-shrink: 0;

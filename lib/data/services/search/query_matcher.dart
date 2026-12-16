@@ -1,4 +1,5 @@
 import 'package:memex/utils/jieba.dart';
+import 'package:memex/utils/text_folding.dart';
 
 class QueryMatch {
   final int score;
@@ -24,12 +25,12 @@ class QueryMatcher {
   }
 
   static Future<String> tokenizeForFtsQuery(String query) async {
-    final trimmed = query.trim();
-    if (trimmed.isEmpty) return trimmed;
+    final folded = foldText(query.trim());
+    if (folded.isEmpty) return folded;
 
-    if (_containsCjk(trimmed) && await JiebaSegmenter.instance.ensureLoaded()) {
+    if (_containsCjk(folded) && await JiebaSegmenter.instance.ensureLoaded()) {
       final tokens = <String>[];
-      for (final word in JiebaSegmenter.instance.cut(trimmed)) {
+      for (final word in JiebaSegmenter.instance.cut(folded)) {
         final token = word.trim();
         if (token.isEmpty) continue;
         if (_containsCjk(token)) {
@@ -40,7 +41,8 @@ class QueryMatcher {
           // ASCII token: keep only alphanumeric/underscore/hyphen characters.
           // Punctuation-only tokens (e.g. ".", "!", "[") cause FTS5 syntax
           // errors when used with the prefix wildcard operator.
-          final clean = token.replaceAll(RegExp(r'[^\w\-]'), '').trim();
+          final clean =
+              foldText(token).replaceAll(RegExp(r'[^\w\-]'), '').trim();
           if (clean.length >= 2) {
             tokens.add('"$clean"*');
           }
@@ -50,22 +52,22 @@ class QueryMatcher {
       return tokens.join(' OR ');
     }
 
-    return _tokenizeQueryFallback(trimmed);
+    return _tokenizeQueryFallback(folded);
   }
 
   static Future<List<String>> terms(String query, {int maxTerms = 12}) async {
-    final trimmed = query.trim().toLowerCase();
-    if (trimmed.isEmpty) return const [];
+    final folded = foldText(query.trim());
+    if (folded.isEmpty) return const [];
 
     final tokens = <String>[];
-    if (_containsCjk(trimmed) && await JiebaSegmenter.instance.ensureLoaded()) {
-      for (final token in JiebaSegmenter.instance.cut(trimmed)) {
+    if (_containsCjk(folded) && await JiebaSegmenter.instance.ensureLoaded()) {
+      for (final token in JiebaSegmenter.instance.cut(folded)) {
         _addToken(tokens, token);
       }
     } else {
       final buffer = StringBuffer();
-      for (var i = 0; i < trimmed.length; i++) {
-        final code = trimmed.codeUnitAt(i);
+      for (var i = 0; i < folded.length; i++) {
+        final code = folded.codeUnitAt(i);
         if (_isCjk(code)) {
           _flushAscii(tokens, buffer);
           tokens.add(String.fromCharCode(code));
@@ -93,13 +95,11 @@ class QueryMatcher {
     Iterable<String> extraTerms = const [],
     int phraseBoost = 5,
   }) async {
-    final lowerText = text.toLowerCase();
-    final normalizedQuery = query.trim().toLowerCase();
+    final foldedText = foldTextWithMap(text);
+    final normalizedQuery = foldText(query.trim());
     final allTerms = <String>{
       ...await terms(query),
-      ...extraTerms
-          .map((e) => e.trim().toLowerCase())
-          .where((e) => e.isNotEmpty),
+      ...extraTerms.map((e) => foldText(e.trim())).where((e) => e.isNotEmpty),
     }.toList();
     if (normalizedQuery.isEmpty && allTerms.isEmpty) {
       return const QueryMatch(score: 0, indexes: []);
@@ -108,17 +108,17 @@ class QueryMatcher {
     var score = 0;
     final indexes = <int>[];
     if (normalizedQuery.isNotEmpty) {
-      final phraseIdx = lowerText.indexOf(normalizedQuery);
+      final phraseIdx = foldedText.folded.indexOf(normalizedQuery);
       if (phraseIdx >= 0) {
         score += phraseBoost + allTerms.length;
-        indexes.add(phraseIdx);
+        indexes.add(foldedText.originalIndexAt(phraseIdx));
       }
     }
     for (final term in allTerms) {
-      final idx = lowerText.indexOf(term);
+      final idx = foldedText.folded.indexOf(term);
       if (idx >= 0) {
         score += term.length > 1 ? 2 : 1;
-        indexes.add(idx);
+        indexes.add(foldedText.originalIndexAt(idx));
       }
     }
     indexes.sort();
@@ -207,10 +207,11 @@ class QueryMatcher {
   }
 
   static String _tokenizeQueryFallback(String query) {
+    final folded = foldText(query);
     final tokens = <String>[];
     final buffer = StringBuffer();
-    for (var i = 0; i < query.length; i++) {
-      final code = query.codeUnitAt(i);
+    for (var i = 0; i < folded.length; i++) {
+      final code = folded.codeUnitAt(i);
       if (_isCjk(code)) {
         _flushFtsAscii(tokens, buffer);
         tokens.add(String.fromCharCode(code));
@@ -237,7 +238,7 @@ class QueryMatcher {
   }
 
   static void _addToken(List<String> tokens, String token) {
-    final trimmed = token.trim().toLowerCase();
+    final trimmed = foldText(token.trim());
     if (trimmed.isEmpty) return;
     if (!_containsCjk(trimmed) && trimmed.length < 2) return;
     tokens.add(trimmed);

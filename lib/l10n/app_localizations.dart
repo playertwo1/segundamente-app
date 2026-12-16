@@ -1118,6 +1118,18 @@ abstract class AppLocalizations {
   /// **'Sat'**
   String get calendarShortSat;
 
+  /// No description provided for @calendarPreviousMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get calendarPreviousMonth;
+
+  /// No description provided for @calendarNextMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get calendarNextMonth;
+
   /// No description provided for @noRecordsOnDate.
   ///
   /// In en, this message translates to:
@@ -3687,6 +3699,18 @@ abstract class AppLocalizations {
   /// **'Backup & Restore'**
   String get backupAndRestore;
 
+  /// No description provided for @manualBackupAndRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual Backup & Restore'**
+  String get manualBackupAndRestore;
+
+  /// No description provided for @backupOperationInProgressNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait until the current backup or restore operation finishes.'**
+  String get backupOperationInProgressNotice;
+
   /// No description provided for @createBackup.
   ///
   /// In en, this message translates to:
@@ -3746,6 +3770,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restoring will overwrite all current data including cards, knowledge base, insights, and settings. This cannot be undone. Continue?'**
   String get confirmRestoreMessage;
+
+  /// No description provided for @confirmRestoreFreshInstallMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This will restore your journal, settings, and history from this backup and finish setup.'**
+  String get confirmRestoreFreshInstallMessage;
+
+  /// No description provided for @orDivider.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get orDivider;
+
+  /// No description provided for @restoreBackupOnboardingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Recover your journal from a .memex file'**
+  String get restoreBackupOnboardingHint;
 
   /// No description provided for @restoreComplete.
   ///
@@ -4257,6 +4299,30 @@ abstract class AppLocalizations {
   /// **'Permanently delete all local data and reset the app.'**
   String get deleteAccountDesc;
 
+  /// No description provided for @deleteAccountBusySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for background tasks to finish...'**
+  String get deleteAccountBusySubtitle;
+
+  /// No description provided for @deleteAccountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the account right now.'**
+  String get deleteAccountFailed;
+
+  /// No description provided for @activeTasksTimeoutError.
+  ///
+  /// In en, this message translates to:
+  /// **'Background tasks are still running; try again after they finish.'**
+  String get activeTasksTimeoutError;
+
+  /// No description provided for @clearTokenUnexpectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clear the local user right now.'**
+  String get clearTokenUnexpectedError;
+
   /// No description provided for @deleteAccountConfirmTitle.
   ///
   /// In en, this message translates to:
@@ -4280,6 +4346,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter your username to confirm'**
   String get deleteAccountTypeHint;
+
+  /// No description provided for @deleteAccountInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for background tasks before deleting your account...'**
+  String get deleteAccountInProgress;
+
+  /// No description provided for @deleteAccountNotRemovedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data has not been removed yet.'**
+  String get deleteAccountNotRemovedHint;
+
+  /// No description provided for @clearTokenInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for background tasks before clearing the user...'**
+  String get clearTokenInProgress;
+
+  /// No description provided for @clearTokenNotClearedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your current session has not been signed out yet.'**
+  String get clearTokenNotClearedHint;
+
+  /// No description provided for @backgroundTasksStillRunningError.
+  ///
+  /// In en, this message translates to:
+  /// **'Some background tasks are still finishing. Try again in a moment.'**
+  String get backgroundTasksStillRunningError;
+
+  /// No description provided for @workspaceTeardownGenericError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the operation right now. Try again in a moment.'**
+  String get workspaceTeardownGenericError;
 
   /// No description provided for @llmConsentTitle.
   ///
@@ -4814,6 +4916,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to delete speech model files: {error}'**
   String speechModelDeleteFailed(Object error);
+
+  /// No description provided for @speechModelDeleteError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the speech model. Please try again.'**
+  String get speechModelDeleteError;
 
   /// No description provided for @speechTranscribing.
   ///
@@ -9404,6 +9512,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share'**
   String get mediaLibraryShare;
+
+  /// No description provided for @mediaLibraryPhotoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo} other{{count} photos}}'**
+  String mediaLibraryPhotoCount(int count);
+
+  /// No description provided for @mediaLibraryItemCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String mediaLibraryItemCount(int count);
 
   /// No description provided for @esp32BoardTitle.
   ///

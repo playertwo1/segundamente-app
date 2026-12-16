@@ -8,7 +8,7 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
   group('AppDatabase migrations', () {
-    test('upgrades schema 14 to 20 with a reply cursor baseline', () async {
+    test('upgrades schema 14 to 21 with a reply cursor baseline', () async {
       final tempDir = await Directory.systemTemp.createTemp(
         'memex_app_database_migration_',
       );
@@ -18,7 +18,7 @@ void main() {
       final db = AppDatabase.forTesting(NativeDatabase(dbFile));
       try {
         final schemaVersion = await _userVersion(db);
-        expect(schemaVersion, 20);
+        expect(schemaVersion, 21);
 
         final taskColumns = await _columnNames(db, 'tasks');
         expect(taskColumns, contains('run_id'));
@@ -75,10 +75,77 @@ CREATE TABLE card_cache (
 
       final db = AppDatabase.forTesting(NativeDatabase(dbFile));
       try {
-        expect(await _userVersion(db), 20);
-        expect(await _columnNames(db, 'card_cache'), contains('props'));
+        expect(await _userVersion(db), 21);
+        expect(
+          await _columnNames(db, 'card_cache'),
+          containsAll(['props', 'title', 'assets']),
+        );
         // Emptied, so the next read rebuilds it with the properties filled.
         expect(await db.cardDao.isCacheEmpty(), isTrue);
+      } finally {
+        await db.close();
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test(
+        'upgrades schema 20: adds card_cache title/assets, creates media_asset_index, and resets card_cache',
+        () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'memex_app_database_v20_migration_',
+      );
+      final dbFile = File('${tempDir.path}/memex.sqlite');
+      final raw = sqlite.sqlite3.open(dbFile.path);
+      raw.execute('''
+CREATE TABLE card_cache (
+  fact_id TEXT NOT NULL PRIMARY KEY,
+  card_path TEXT NOT NULL,
+  timestamp INTEGER NOT NULL,
+  tags TEXT NOT NULL,
+  props TEXT NOT NULL DEFAULT ''
+)''');
+      raw.execute(
+        "INSERT INTO card_cache VALUES ('2026/11/05.md#ts_1', 'p', 1, '[]', '')",
+      );
+      raw.execute('PRAGMA user_version = 20');
+      raw.dispose();
+
+      final db = AppDatabase.forTesting(NativeDatabase(dbFile));
+      try {
+        expect(await _userVersion(db), 21);
+        expect(
+          await _columnNames(db, 'card_cache'),
+          containsAll(['title', 'assets']),
+        );
+        expect(await _tableNames(db), contains('media_asset_index'));
+        expect(
+          await _columnNames(db, 'media_asset_index'),
+          containsAll([
+            'file_name',
+            'fact_id',
+            'card_title',
+            'card_timestamp',
+          ]),
+        );
+        expect(
+          await _indexNames(db, 'media_asset_index'),
+          contains('idx_media_asset_index_fact_id'),
+        );
+        expect(await db.cardDao.isCacheEmpty(), isTrue);
+
+        // Verify defaults on newly inserted rows after upgrade.
+        await db.cardDao.upsertCard(
+          CardCacheCompanion.insert(
+            factId: '2026/11/05.md#ts_2',
+            cardPath: 'Cards/2026/11/05_ts_2.yaml',
+            timestamp: 2,
+            tags: '[]',
+          ),
+        );
+        final rows = await db.cardDao.getCards(limit: 10);
+        expect(rows, hasLength(1));
+        expect(rows.single.title, isNull);
+        expect(rows.single.assets, '[]');
       } finally {
         await db.close();
         await tempDir.delete(recursive: true);
@@ -95,7 +162,7 @@ CREATE TABLE card_cache (
 
       final db = AppDatabase.forTesting(NativeDatabase(dbFile));
       try {
-        expect(await _userVersion(db), 20);
+        expect(await _userVersion(db), 21);
         final cursor = await db.select(db.personaChatReplyCursors).getSingle();
         expect(cursor.consumedThroughMessageId, 2);
 

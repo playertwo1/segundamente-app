@@ -1259,8 +1259,8 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                                               ),
                                               child: CardTasksSection(
                                                 viewModel: tasks,
-                                                onOpenTodo: () =>
-                                                    context.push(AppRoutes.todo),
+                                                onOpenTodo: () => context
+                                                    .push(AppRoutes.todo),
                                               ),
                                             )
                                           : const SizedBox.shrink(),
@@ -1550,7 +1550,9 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
     final persona = comment.character;
     final isUser = entry.isUser;
     final authorName = isUser
-        ? (_userName.isNotEmpty ? _userName : UserStorage.l10n.commentAuthorUser)
+        ? (_userName.isNotEmpty
+            ? _userName
+            : UserStorage.l10n.commentAuthorUser)
         : (persona?.name ?? UserStorage.l10n.commentAuthorAi);
     final todoProposal = comment.todoProposal;
     return Padding(

@@ -7,7 +7,20 @@ import 'package:memex/domain/models/card_props.dart';
 
 part 'card_dao.g.dart';
 
-@DriftAccessor(tables: [CardCache])
+/// Lightweight card metadata used to link local media assets to their cards.
+class CardAssetLink {
+  const CardAssetLink({
+    required this.factId,
+    required this.title,
+    required this.assetFileNames,
+  });
+
+  final String factId;
+  final String? title;
+  final List<String> assetFileNames;
+}
+
+@DriftAccessor(tables: [CardCache, MediaAssetIndex])
 class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
   CardDao(super.db);
 
@@ -31,9 +44,89 @@ class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
     await into(cardCache).insertOnConflictUpdate(card);
   }
 
+  /// Atomically replace all cached cards (and optionally the media asset index)
+  /// in a single transaction
+  Future<void> replaceAllCards(
+    List<CardCacheCompanion> cards, {
+    List<MediaAssetIndexCompanion>? mediaAssets,
+  }) async {
+    await transaction(() async {
+      await delete(cardCache).go();
+      if (cards.isNotEmpty) {
+        await batch((b) {
+          b.insertAllOnConflictUpdate(cardCache, cards);
+        });
+      }
+      if (mediaAssets != null) {
+        await delete(mediaAssetIndex).go();
+        if (mediaAssets.isNotEmpty) {
+          await batch((b) {
+            b.insertAll(
+              mediaAssetIndex,
+              mediaAssets,
+              mode: InsertMode.insertOrReplace,
+            );
+          });
+        }
+      }
+    });
+  }
+
   /// Delete a card from cache by factId
   Future<void> deleteCard(String factId) async {
     await (delete(cardCache)..where((tbl) => tbl.factId.equals(factId))).go();
+  }
+
+  /// Replace all indexed media asset rows for [factId].
+  Future<void> replaceMediaAssetsForCard({
+    required String factId,
+    required String? cardTitle,
+    required int cardTimestamp,
+    required Iterable<String> fileNames,
+  }) async {
+    final normalizedTitle =
+        (cardTitle ?? '').trim().isEmpty ? null : cardTitle!.trim();
+    final uniqueNames = <String>{
+      for (final name in fileNames)
+        if (name.trim().isNotEmpty) name.trim(),
+    };
+
+    await transaction(() async {
+      await (delete(mediaAssetIndex)..where((tbl) => tbl.factId.equals(factId)))
+          .go();
+      if (uniqueNames.isEmpty) return;
+      await batch((b) {
+        b.insertAll(
+          mediaAssetIndex,
+          [
+            for (final fileName in uniqueNames)
+              MediaAssetIndexCompanion.insert(
+                fileName: fileName,
+                factId: factId,
+                cardTitle: Value(normalizedTitle),
+                cardTimestamp: cardTimestamp,
+              ),
+          ],
+          mode: InsertMode.insertOrReplace,
+        );
+      });
+    });
+  }
+
+  /// Delete all indexed media asset rows owned by [factId].
+  Future<void> deleteMediaAssetsForCard(String factId) async {
+    await (delete(mediaAssetIndex)..where((tbl) => tbl.factId.equals(factId)))
+        .go();
+  }
+
+  /// Clear all rows from the media asset index.
+  Future<void> clearMediaAssetIndex() async {
+    await delete(mediaAssetIndex).go();
+  }
+
+  /// Fetch all indexed media asset links.
+  Future<List<MediaAssetIndexData>> getAllMediaAssets() {
+    return select(mediaAssetIndex).get();
   }
 
   /// Tag list of every cached card, one entry per card.
@@ -41,7 +134,27 @@ class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
     final query = selectOnly(cardCache)..addColumns([cardCache.tags]);
     final rows = await query.get();
     return [
-      for (final row in rows) _decodeTags(row.read(cardCache.tags)),
+      for (final row in rows) _decodeStringList(row.read(cardCache.tags)),
+    ];
+  }
+
+  /// Cached cards that reference at least one asset, ordered newest-first.
+  Future<List<CardAssetLink>> getAssetCardLinks() async {
+    final query = selectOnly(cardCache)
+      ..addColumns([cardCache.factId, cardCache.title, cardCache.assets])
+      ..where(cardCache.assets.equals('[]').not())
+      ..orderBy([
+        OrderingTerm(expression: cardCache.timestamp, mode: OrderingMode.desc),
+        OrderingTerm(expression: cardCache.factId, mode: OrderingMode.desc),
+      ]);
+    final rows = await query.get();
+    return [
+      for (final row in rows)
+        CardAssetLink(
+          factId: row.read(cardCache.factId)!,
+          title: row.read(cardCache.title),
+          assetFileNames: _decodeStringList(row.read(cardCache.assets)),
+        ),
     ];
   }
 
@@ -80,10 +193,10 @@ class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
         final prop = propOfTag(t);
         final one = prop != null
             ? cardCache.props.like('%|$prop|%')
-            : cardCache.tags.like('%"${_likeLiteral(t)}"%',
-                    escapeChar: _likeEscape) |
-                cardCache.tags.like('%"${_likeLiteral(t)}/%',
-                    escapeChar: _likeEscape);
+            : cardCache.tags
+                    .like('%"${_likeLiteral(t)}"%', escapeChar: _likeEscape) |
+                cardCache.tags
+                    .like('%"${_likeLiteral(t)}/%', escapeChar: _likeEscape);
         query.where((tbl) => one);
       }
     }
@@ -102,13 +215,13 @@ class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
   }
 }
 
-List<String> _decodeTags(String? raw) {
+List<String> _decodeStringList(String? raw) {
   if (raw == null || raw.isEmpty) return const [];
   try {
     final decoded = jsonDecode(raw);
     if (decoded is List) return decoded.map((e) => e.toString()).toList();
   } on FormatException {
-    // A malformed row counts as untagged instead of breaking the whole list.
+    // A malformed row degrades to an empty list instead of breaking the query.
   }
   return const [];
 }

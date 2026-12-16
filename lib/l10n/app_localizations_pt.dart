@@ -591,6 +591,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get calendarShortSat => 'Sáb';
 
   @override
+  String get calendarPreviousMonth => 'Mês anterior';
+
+  @override
+  String get calendarNextMonth => 'Próximo mês';
+
+  @override
   String noRecordsOnDate(Object date) {
     return 'Sem registros em $date';
   }
@@ -2055,6 +2061,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get backupAndRestore => 'Backup e restauração';
 
   @override
+  String get manualBackupAndRestore => 'Backup e restauração manuais';
+
+  @override
+  String get backupOperationInProgressNotice =>
+      'Aguarde a conclusão da operação de backup ou restauração em andamento.';
+
+  @override
   String get createBackup => 'Criar backup';
 
   @override
@@ -2088,6 +2101,17 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get confirmRestoreMessage =>
       'A restauração substituirá todos os dados atuais, incluindo cartões, base de conhecimento, insights e configurações. Isso não pode ser desfeito. Continuar?';
+
+  @override
+  String get confirmRestoreFreshInstallMessage =>
+      'Isso restaurará seu diário, configurações e histórico a partir deste backup e concluirá a configuração inicial.';
+
+  @override
+  String get orDivider => 'ou';
+
+  @override
+  String get restoreBackupOnboardingHint =>
+      'Recupere seu diário a partir de um arquivo .memex';
 
   @override
   String get restoreComplete => 'Restauração concluída';
@@ -2387,6 +2411,21 @@ class AppLocalizationsPt extends AppLocalizations {
       'Excluir permanentemente todos os dados locais e redefinir o app.';
 
   @override
+  String get deleteAccountBusySubtitle =>
+      'Aguardando tarefas em segundo plano terminarem...';
+
+  @override
+  String get deleteAccountFailed => 'Não foi possível excluir a conta agora.';
+
+  @override
+  String get activeTasksTimeoutError =>
+      'Há tarefas em segundo plano em andamento; tente novamente quando terminarem.';
+
+  @override
+  String get clearTokenUnexpectedError =>
+      'Não foi possível limpar o usuário local agora.';
+
+  @override
   String get deleteAccountConfirmTitle => 'Excluir conta?';
 
   @override
@@ -2401,6 +2440,30 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get deleteAccountTypeHint =>
       'Digite seu nome de usuário para confirmar';
+
+  @override
+  String get deleteAccountInProgress =>
+      'Aguardando tarefas em segundo plano para excluir sua conta...';
+
+  @override
+  String get deleteAccountNotRemovedHint =>
+      'Seus dados ainda não foram removidos.';
+
+  @override
+  String get clearTokenInProgress =>
+      'Aguardando tarefas em segundo plano para limpar o usuário...';
+
+  @override
+  String get clearTokenNotClearedHint =>
+      'Sua sessão atual ainda não foi encerrada.';
+
+  @override
+  String get backgroundTasksStillRunningError =>
+      'Algumas tarefas em segundo plano ainda estão em andamento. Tente novamente em instantes.';
+
+  @override
+  String get workspaceTeardownGenericError =>
+      'Não foi possível concluir a operação agora. Tente novamente em instantes.';
 
   @override
   String get llmConsentTitle => 'Consentimento de compartilhamento de dados';
@@ -2707,6 +2770,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String speechModelDeleteFailed(Object error) {
     return 'Falha ao excluir arquivos do modelo de fala: $error';
   }
+
+  @override
+  String get speechModelDeleteError =>
+      'Não foi possível excluir o modelo de fala. Tente novamente.';
 
   @override
   String get speechTranscribing => 'Reconhecendo...';
@@ -5377,6 +5444,28 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get mediaLibraryShare => 'Compartilhar';
+
+  @override
+  String mediaLibraryPhotoCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fotos',
+      one: '1 foto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mediaLibraryItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count itens',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get esp32BoardTitle => 'Placa ESP32-S3';

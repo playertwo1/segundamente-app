@@ -151,10 +151,9 @@ void main() {
     expect(alertDialog.backgroundColor, isNull);
 
     final dialogMaterial = tester.widget<Material>(
-      find.descendant(
-        of: find.byType(Dialog),
-        matching: find.byType(Material),
-      ).first,
+      find
+          .descendant(of: find.byType(Dialog), matching: find.byType(Material))
+          .first,
     );
     final surfaceColor = dialogMaterial.color!;
     expect(surfaceColor, AppColors.surface);
@@ -185,11 +184,60 @@ void main() {
       greaterThanOrEqualTo(4.5),
     );
   });
+
+  testWidgets(
+    'renders fresh-install copy and amber confirm action when isFreshInstall is true',
+    (tester) async {
+      bool? result;
+      await _pumpDialogLauncher(
+        tester,
+        info: _manifestBackupInfo(sizeBytes: 2048),
+        isFreshInstall: true,
+        onResult: (value) => result = value,
+      );
+
+      await tester.tap(find.text('open dialog'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(UserStorage.l10n.confirmRestoreFreshInstallMessage),
+        findsOneWidget,
+      );
+      expect(find.text(UserStorage.l10n.confirmRestoreMessage), findsNothing);
+      expect(find.text('1.0.30+113'), findsOneWidget);
+      expect(find.text('2.0 KB'), findsOneWidget);
+
+      final dialogMaterial = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      final surfaceColor = dialogMaterial.color!;
+      final confirmButton = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, UserStorage.l10n.confirm),
+      );
+      final confirmColor = confirmButton.style?.foregroundColor?.resolve({});
+      expect(confirmColor, AppColors.primary);
+      expect(
+        _contrastRatio(confirmColor!, surfaceColor),
+        greaterThanOrEqualTo(4.5),
+      );
+
+      await tester.tap(find.text(UserStorage.l10n.confirm));
+      await tester.pumpAndSettle();
+
+      expect(result, isTrue);
+    },
+  );
 }
 
 Future<void> _pumpDialogLauncher(
   WidgetTester tester, {
   required BackupFileInfo info,
+  bool isFreshInstall = false,
   ValueChanged<bool?>? onResult,
 }) async {
   await tester.pumpWidget(
@@ -204,7 +252,10 @@ Future<void> _pumpDialogLauncher(
               onPressed: () async {
                 final result = await showDialog<bool>(
                   context: context,
-                  builder: (_) => BackupRestoreConfirmDialog(backupInfo: info),
+                  builder: (_) => BackupRestoreConfirmDialog(
+                    backupInfo: info,
+                    isFreshInstall: isFreshInstall,
+                  ),
                 );
                 onResult?.call(result);
               },

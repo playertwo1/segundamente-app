@@ -157,7 +157,19 @@ void main() {
         'bia',
         taskTimeout: const Duration(milliseconds: 100),
       ),
-      throwsStateError,
+      throwsA(
+        isA<ActiveTasksTimeoutException>()
+            .having(
+              (e) => e.timeout,
+              'timeout',
+              const Duration(milliseconds: 100),
+            )
+            .having(
+              (e) => e.activeTaskCount,
+              'activeTaskCount',
+              greaterThanOrEqualTo(1),
+            ),
+      ),
     );
 
     expect(await UserStorage.getUserId(), 'ana');
@@ -210,6 +222,7 @@ void main() {
       expect(cleared, ['alarms', 'widget']);
 
       expect(await UserStorage.getUserId(), isNull);
+      expect(AppDatabase.isInitialized, isFalse);
       expect(
           await Directory('${shared.path}/workspace/_ana').exists(), isFalse);
       expect(
@@ -231,7 +244,19 @@ void main() {
           'ana',
           taskTimeout: const Duration(milliseconds: 100),
         ),
-        throwsStateError,
+        throwsA(
+          isA<ActiveTasksTimeoutException>()
+              .having(
+                (e) => e.timeout,
+                'timeout',
+                const Duration(milliseconds: 100),
+              )
+              .having(
+                (e) => e.activeTaskCount,
+                'activeTaskCount',
+                greaterThanOrEqualTo(1),
+              ),
+        ),
       );
 
       expect(await UserStorage.getUserId(), 'ana');

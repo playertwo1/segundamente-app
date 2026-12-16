@@ -1,13 +1,24 @@
 import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
 import 'dart:ui' show PlatformDispatcher;
+
 import 'package:google_fonts/google_fonts.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
+import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/data/services/media_service.dart';
+import 'package:memex/data/services/onboarding_service.dart';
+import 'package:memex/main.dart'
+    show rootNavigatorKey, rootShellKey, runExternalBackupRestoreFlow;
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/utils/toast_helper.dart';
+import 'package:memex/utils/workspace_teardown_error.dart';
 
+import 'package:memex/ui/settings/widgets/backup_restore_confirm_dialog.dart';
 import 'package:memex/ui/settings/widgets/data_storage_page.dart';
 import 'package:memex/ui/settings/widgets/ai_service_setup_page.dart';
 import 'package:memex/ui/core/widgets/avatar_picker.dart';
@@ -18,10 +29,23 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 /// User setup screen. Shown when user opens app for the first time or no local userId.
 class UserSetupScreen extends StatefulWidget {
   final VoidCallback onUserCreated;
+  final Future<void> Function(String backupFilePath)? onRestoreBackupFile;
+  final Future<String?> Function()? pickBackupFile;
+  final Future<BackupFileInfo> Function(String path)? inspectBackup;
+  final Future<bool> Function(
+    String path, {
+    BackupProgressCallback? onProgress,
+  })? restoreBackup;
+  final VoidCallback? onResetRootShell;
 
   const UserSetupScreen({
     super.key,
     required this.onUserCreated,
+    this.onRestoreBackupFile,
+    this.pickBackupFile,
+    this.inspectBackup,
+    this.restoreBackup,
+    this.onResetRootShell,
   });
 
   @override
@@ -33,6 +57,7 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
   final _formKey = GlobalKey<FormState>();
   final _userIdController = TextEditingController();
   bool _isSubmitting = false;
+  bool _isRestoringBackup = false;
   String _selectedLocaleTag = 'en';
   String _selectedAvatar = UserStorage.defaultAvatarSeed;
   String? _pendingAvatarImagePath;
@@ -45,6 +70,13 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
     _loadExistingUserId();
     _loadExistingAvatar();
     _userIdController.addListener(_onNicknameChanged);
+  }
+
+  @override
+  void dispose() {
+    _userIdController.removeListener(_onNicknameChanged);
+    _userIdController.dispose();
+    super.dispose();
   }
 
   void _onNicknameChanged() {
@@ -157,197 +189,294 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
     }
   }
 
+  Future<void> _handleRestoreBackup() async {
+    if (_isSubmitting || _isRestoringBackup) return;
+    setState(() => _isRestoringBackup = true);
+
+    try {
+      final filePath = widget.pickBackupFile != null
+          ? await widget.pickBackupFile!()
+          : (await FilePicker.platform.pickFiles(type: FileType.any))
+              ?.files
+              .singleOrNull
+              ?.path;
+      if (!mounted || filePath == null || filePath.isEmpty) return;
+
+      if (!BackupService.isSelectableBackupFile(filePath)) {
+        ToastHelper.showError(context, UserStorage.l10n.invalidBackupFile);
+        return;
+      }
+
+      if (widget.onRestoreBackupFile != null) {
+        await widget.onRestoreBackupFile!(filePath);
+        return;
+      }
+
+      final inspect = widget.inspectBackup ?? BackupService.inspectBackup;
+      final backupInfo = await inspect(filePath);
+      if (!mounted) return;
+
+      final isFreshInstall = !(await UserStorage.hasUser());
+      if (!mounted) return;
+
+      final dialogContext = rootNavigatorKey.currentContext ?? context;
+      if (!dialogContext.mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: dialogContext,
+        builder: (_) => BackupRestoreConfirmDialog(
+          backupInfo: backupInfo,
+          isFreshInstall: isFreshInstall,
+        ),
+      );
+      if (confirmed != true || !mounted || !dialogContext.mounted) return;
+
+      final restore = widget.restoreBackup ?? _memexRouter.restoreBackup;
+      await runExternalBackupRestoreFlow(
+        dialogContext: dialogContext,
+        isMounted: () => mounted,
+        restoreBackup: (onProgress) async {
+          final ok = await restore(backupInfo.path, onProgress: onProgress);
+          if (ok) {
+            await OnboardingService.markOnboardingComplete();
+          }
+          return ok;
+        },
+        resetRootShell: widget.onResetRootShell ??
+            () => rootShellKey.currentState?.resetAndRecheck(),
+      );
+    } catch (e) {
+      if (mounted) {
+        final errorMessage = e is ActiveTasksTimeoutException
+            ? formatWorkspaceTeardownError(e)
+            : UserStorage.l10n.restoreFailed(e);
+        ToastHelper.showError(context, errorMessage);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isRestoringBackup = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isBusy = _isSubmitting || _isRestoringBackup;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox(height: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 12),
 
-                  // ── Avatar ──
-                  GestureDetector(
-                    onTap: _showAvatarPicker,
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 100,
-                          height: 100,
-                          decoration: BoxDecoration(
-                            color: AppColors.cardBackground,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.3),
-                              width: 3,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.1),
-                                blurRadius: 24,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
-                          ),
-                          child: CharacterAvatar(
-                            avatar: _selectedAvatar,
-                            name: _userIdController.text.trim(),
-                            size: 94,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
+                    // ── Avatar ──
+                    Center(
+                      child: GestureDetector(
+                        onTap: isBusy ? null : _showAvatarPicker,
+                        child: Column(
                           children: [
-                            const Icon(Icons.edit,
-                                size: 13, color: AppColors.textTertiary),
-                            const SizedBox(width: 4),
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  width: 96,
+                                  height: 96,
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.background,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: AppColors.primary,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Container(
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.surface,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: CharacterAvatar(
+                                      avatar: _selectedAvatar,
+                                      name: _userIdController.text.trim(),
+                                      size: 90,
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  right: 0,
+                                  bottom: 0,
+                                  child: Container(
+                                    width: 28,
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: AppColors.background,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.edit,
+                                      size: 14,
+                                      color: AppColors.onPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
                             Text(
                               UserStorage.l10n.chooseAvatar,
                               style: GoogleFonts.inter(
                                 fontSize: 12,
-                                color: AppColors.textTertiary,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary,
                               ),
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
 
-                  const SizedBox(height: 28),
+                    const SizedBox(height: 24),
 
-                  // ── Title ──
-                  Text(
-                    UserStorage.l10n.welcomeToMemex,
-                    style: GoogleFonts.inter(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                      letterSpacing: -0.5,
+                    // ── Title ──
+                    Text(
+                      UserStorage.l10n.welcomeToMemex,
+                      style: GoogleFonts.inter(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                        letterSpacing: -0.4,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    UserStorage.l10n.createUserIdToStart,
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      color: AppColors.textTertiary,
-                      height: 1.5,
+                    const SizedBox(height: 6),
+                    Text(
+                      UserStorage.l10n.createUserIdToStart,
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        color: AppColors.textSecondary,
+                        height: 1.4,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
 
-                  const SizedBox(height: 36),
+                    const SizedBox(height: 32),
 
-                  // ── Settings Card ──
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: AppColors.cardBackground,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: AppColors.shadowLight,
-                          blurRadius: 16,
-                          offset: Offset(0, 2),
+                    // ── Language Row (thin AMOLED dividers, no heavy card) ──
+                    Container(
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: AppColors.divider),
+                          bottom: BorderSide(color: AppColors.divider),
                         ),
-                      ],
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: _buildLanguageSelector(),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Language
-                        _buildLanguageSelector(),
 
-                        const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                        // User ID
-                        Text(
-                          UserStorage.l10n.userIdLabel,
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
+                    // ── User ID ──
+                    Text(
+                      UserStorage.l10n.userIdLabel,
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _userIdController,
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        color: AppColors.textPrimary,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: UserStorage.l10n.userIdHint,
+                        hintStyle: GoogleFonts.inter(
+                          fontSize: 15,
+                          color: AppColors.textTertiary,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.person_outline,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                            color: AppColors.divider,
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        TextFormField(
-                          controller: _userIdController,
-                          decoration: InputDecoration(
-                            hintText: UserStorage.l10n.userIdHint,
-                            prefixIcon:
-                                const Icon(Icons.person_outline, size: 20),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide:
-                                  const BorderSide(color: AppColors.divider),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide:
-                                  const BorderSide(color: AppColors.divider),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(
-                                color: AppColors.primary,
-                                width: 2,
-                              ),
-                            ),
-                            filled: true,
-                            fillColor: AppColors.background,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 16,
-                            ),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return UserStorage.l10n.pleaseEnterUserId;
-                            }
-                            if (value.trim().length > 50) {
-                              return UserStorage.l10n.userIdMaxLength;
-                            }
-                            return null;
-                          },
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _handleSubmit(),
-                          enabled: !_isSubmitting,
-                        ),
-
-                        const SizedBox(height: 8),
-                        Text(
-                          UserStorage.l10n.userIdTip,
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            color: AppColors.textTertiary,
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                            color: AppColors.divider,
                           ),
                         ),
-                      ],
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                            color: AppColors.primary,
+                            width: 1.5,
+                          ),
+                        ),
+                        filled: true,
+                        fillColor: AppColors.surface,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return UserStorage.l10n.pleaseEnterUserId;
+                        }
+                        if (value.trim().length > 50) {
+                          return UserStorage.l10n.userIdMaxLength;
+                        }
+                        return null;
+                      },
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _handleSubmit(),
+                      enabled: !isBusy,
                     ),
-                  ),
 
-                  const SizedBox(height: 32),
+                    const SizedBox(height: 8),
+                    Text(
+                      UserStorage.l10n.userIdTip,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
 
-                  // ── Submit Button ──
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _isSubmitting ? null : _handleSubmit,
+                    const SizedBox(height: 32),
+
+                    // ── Primary Action: Continue ──
+                    ElevatedButton(
+                      onPressed: isBusy ? null : _handleSubmit,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: AppColors.onPrimary,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        minimumSize: const Size(double.infinity, 48),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         elevation: 0,
                       ),
@@ -357,22 +486,109 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
                               width: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(Colors.white),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  AppColors.onPrimary,
+                                ),
                               ),
                             )
                           : Text(
                               UserStorage.l10n.startUsing,
                               style: GoogleFonts.inter(
-                                fontSize: 16,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                     ),
-                  ),
 
-                  const SizedBox(height: 16),
-                ],
+                    const SizedBox(height: 24),
+
+                    // ── Subtle "or" Divider ──
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Divider(
+                            color: AppColors.divider,
+                            height: 1,
+                            thickness: 1,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text(
+                            UserStorage.l10n.orDivider,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textTertiary,
+                            ),
+                          ),
+                        ),
+                        const Expanded(
+                          child: Divider(
+                            color: AppColors.divider,
+                            height: 1,
+                            thickness: 1,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // ── Secondary Action: Restore Backup ──
+                    OutlinedButton.icon(
+                      onPressed: isBusy ? null : _handleRestoreBackup,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.textPrimary,
+                        minimumSize: const Size(double.infinity, 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        side: const BorderSide(color: AppColors.divider),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: _isRestoringBackup
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  AppColors.textSecondary,
+                                ),
+                              ),
+                            )
+                          : const Icon(
+                              Icons.history,
+                              size: 20,
+                              color: AppColors.textSecondary,
+                            ),
+                      label: Text(
+                        UserStorage.l10n.restoreBackup,
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+                    Text(
+                      UserStorage.l10n.restoreBackupOnboardingHint,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: AppColors.textTertiary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+
+                    const SizedBox(height: 12),
+                  ],
+                ),
               ),
             ),
           ),
@@ -429,11 +645,7 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
   Widget _buildLanguageSelector() {
     return Row(
       children: [
-        const Icon(
-          Icons.language,
-          size: 18,
-          color: AppColors.textTertiary,
-        ),
+        const Icon(Icons.language, size: 18, color: AppColors.textTertiary),
         const SizedBox(width: 10),
         Expanded(
           child: Text(

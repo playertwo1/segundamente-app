@@ -1,5 +1,6 @@
 import 'package:memex/domain/models/explicit_due.dart';
 import 'package:memex/domain/models/session_report.dart';
+import 'package:memex/utils/text_folding.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -371,13 +372,4 @@ List<TodoItem> searchTodos(List<TodoItem> items, String query) {
   ];
 }
 
-String _fold(String value) {
-  const from = 'áàâãäéèêëíìîïóòôõöúùûüç';
-  const to = 'aaaaaeeeeiiiiooooouuuuc';
-  final buffer = StringBuffer();
-  for (final ch in value.toLowerCase().trim().split('')) {
-    final at = from.indexOf(ch);
-    buffer.write(at >= 0 ? to[at] : ch);
-  }
-  return buffer.toString();
-}
+String _fold(String value) => foldText(value.trim());

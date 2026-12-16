@@ -20,6 +20,25 @@ class TaskContext {
   TaskContext({required this.taskId, required this.taskType, this.bizId});
 }
 
+/// Thrown when [LocalTaskExecutor.stopAndWaitForActiveTasks] times out while
+/// background tasks are still executing.
+class ActiveTasksTimeoutException implements Exception {
+  const ActiveTasksTimeoutException({
+    this.timeout = Duration.zero,
+    this.activeTaskCount = 0,
+    this.message =
+        'Background tasks are still running. Try again after they finish.',
+  });
+
+  final Duration timeout;
+  final int activeTaskCount;
+  final String message;
+
+  @override
+  String toString() =>
+      'ActiveTasksTimeoutException(timeout: $timeout, activeTaskCount: $activeTaskCount)';
+}
+
 /// Lightweight snapshot of active background task pressure.
 class TaskActivitySnapshot {
   final int pending;
@@ -781,13 +800,16 @@ class LocalTaskExecutor {
     final wasRunning = _isRunning;
     final wasAutoPollEnabled = _autoPollEnabled;
     await _beginStop();
+    final active = _activeExecutions.toList();
     try {
-      final active = _activeExecutions.toList();
       if (active.isNotEmpty) {
         await Future.wait(active).timeout(timeout);
       }
       await _finishStop();
     } on TimeoutException {
+      final remainingCount = _activeExecutions.isNotEmpty
+          ? _activeExecutions.length
+          : active.length;
       if (wasRunning) {
         _isRunning = true;
         _autoPollEnabled = wasAutoPollEnabled;
@@ -798,8 +820,9 @@ class LocalTaskExecutor {
           _scheduleNextPoll();
         }
       }
-      throw StateError(
-        'Background tasks are still running. Try again after they finish.',
+      throw ActiveTasksTimeoutException(
+        timeout: timeout,
+        activeTaskCount: remainingCount,
       );
     }
   }

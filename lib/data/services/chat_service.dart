@@ -1034,11 +1034,11 @@ class ChatService {
           continue;
         }
         final data = base64Encode(await File(path).readAsBytes());
-        userContentParts.add(TextPart('Attached file: ${file['name'] ?? path}'));
+        userContentParts
+            .add(TextPart('Attached file: ${file['name'] ?? path}'));
         userContentParts.add(DocumentPart(data, mime));
         if (mime == 'application/pdf') {
-          final reminder =
-              await _savePdfAttachment(userId, path, file['name']);
+          final reminder = await _savePdfAttachment(userId, path, file['name']);
           if (reminder != null) userContentParts.add(TextPart(reminder));
         }
       }

@@ -32,6 +32,7 @@ void _configureSqliteConnection(db) {
     KvStore,
     AgentActivityMessages,
     CardCache,
+    MediaAssetIndex,
     SystemActions,
     ClarificationRequests,
     PersonaChatMessages,
@@ -149,7 +150,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -174,6 +175,7 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(
             'CREATE INDEX IF NOT EXISTS idx_card_cache_timestamp ON card_cache(timestamp)',
           );
+          await _createMediaAssetIndexIndices();
           await customStatement(
             'CREATE INDEX IF NOT EXISTS idx_system_actions_status ON system_actions(status)',
           );
@@ -304,6 +306,27 @@ class AppDatabase extends _$AppDatabase {
               _logger.info('card_cache not emptied: $e');
             }
           }
+          if (from < 21) {
+            // card_cache.title and card_cache.assets are new, along with
+            // media_asset_index: add them and empty card_cache so the next
+            // read rebuilds rows with titles, normalized assets, and the
+            // media asset index filled.
+            for (final column in [cardCache.title, cardCache.assets]) {
+              try {
+                await m.addColumn(cardCache, column);
+              } catch (e) {
+                _logger
+                    .info('card_cache.${column.$name} may already exist: $e');
+              }
+            }
+            await m.createTable(mediaAssetIndex);
+            await _createMediaAssetIndexIndices();
+            try {
+              await customStatement('DELETE FROM card_cache');
+            } catch (e) {
+              _logger.info('card_cache not emptied: $e');
+            }
+          }
         },
       );
 
@@ -408,6 +431,13 @@ class AppDatabase extends _$AppDatabase {
     );
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_clarification_requests_dedupe ON clarification_requests(dedupe_key)',
+    );
+  }
+
+  Future<void> _createMediaAssetIndexIndices() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_media_asset_index_fact_id '
+      'ON media_asset_index(fact_id)',
     );
   }
 

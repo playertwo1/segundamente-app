@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
+import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/main.dart' show runExternalBackupRestoreFlow;
+import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/settings/widgets/backup_restore_page.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -132,8 +135,11 @@ void main() {
 
       await _pumpBackupPage(
         tester,
-        listStoredBackups: () async =>
-            [safetySnapshot, autoSnapshot, manualSnapshot],
+        listStoredBackups: () async => [
+          safetySnapshot,
+          autoSnapshot,
+          manualSnapshot,
+        ],
       );
       await _scrollUntilVisible(tester, find.text(autoName));
       await _scrollUntilVisible(tester, find.text(manualName));
@@ -141,12 +147,18 @@ void main() {
       expect(find.text(autoName), findsOneWidget);
       expect(find.text(safetyName), findsOneWidget);
       expect(find.text(manualName), findsOneWidget);
-      expect(find.textContaining(UserStorage.l10n.backupTypeAutoSnapshot),
-          findsOneWidget);
-      expect(find.textContaining(UserStorage.l10n.backupTypeSafetySnapshot),
-          findsOneWidget);
-      expect(find.textContaining(UserStorage.l10n.backupTypeManualBackup),
-          findsOneWidget);
+      expect(
+        find.textContaining(UserStorage.l10n.backupTypeAutoSnapshot),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(UserStorage.l10n.backupTypeSafetySnapshot),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(UserStorage.l10n.backupTypeManualBackup),
+        findsOneWidget,
+      );
       expect(find.textContaining('3 B'), findsWidgets);
       expect(find.byTooltip(UserStorage.l10n.restoreThisBackup), findsWidgets);
 
@@ -236,10 +248,6 @@ void main() {
     expect(find.text(latestAutoName), findsOneWidget);
     expect(find.text(safetyName), findsOneWidget);
 
-    await _scrollUntilVisible(
-      tester,
-      find.text(UserStorage.l10n.backupDeleted(oldAutoName)),
-    );
     expect(
       find.text(UserStorage.l10n.backupDeleted(oldAutoName)),
       findsOneWidget,
@@ -278,10 +286,6 @@ void main() {
     await _scrollUntilVisible(tester, find.text(snapshot.name));
 
     expect(find.text(snapshot.name), findsOneWidget);
-    await _scrollUntilVisible(
-      tester,
-      find.text(UserStorage.l10n.autoBackupCreated(snapshot.name)),
-    );
     expect(
       find.text(UserStorage.l10n.autoBackupCreated(snapshot.name)),
       findsOneWidget,
@@ -520,12 +524,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(UserStorage.l10n.confirm));
       await tester.pump();
-      await tester.pump();
+      await tester.pump(Duration.zero);
 
-      await _scrollUntilVisible(
-        tester,
-        find.text(UserStorage.l10n.backupProgressRestoringWorkspace),
-      );
       expect(
         find.text(UserStorage.l10n.backupProgressRestoringWorkspace),
         findsOneWidget,
@@ -584,9 +584,7 @@ void main() {
                                   BackupProgressStage.creatingSafetySnapshot,
                                 );
                                 await Future<void>.delayed(Duration.zero);
-                                onProgress(
-                                  BackupProgressStage.rebuildingCache,
-                                );
+                                onProgress(BackupProgressStage.rebuildingCache);
                                 return restoreCompleter.future;
                               },
                               resetRootShell: () {
@@ -635,6 +633,364 @@ void main() {
 
       expect(resetCalls, 1);
       expect(find.text('root-screen'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'pinned status banner shows live progress and completion without scrolling',
+    (tester) async {
+      final snapshotCompleter = Completer<BackupSnapshot?>();
+      final snapshot = BackupSnapshot(
+        id: 'pinned-test',
+        name: 'memex_auto_2026-12-15T10-00-00.memex',
+        createdAt: DateTime(2026, 12, 15, 10),
+        sizeBytes: 1024,
+        filePath: '/tmp/memex_auto_2026-12-15T10-00-00.memex',
+      );
+
+      await _pumpBackupPage(
+        tester,
+        estimateBackupSize: () async => 5 * 1024 * 1024,
+        createAutoBackup: ({
+          String trigger = 'automatic',
+          bool force = false,
+          BackupProgressCallback? onProgress,
+        }) async {
+          onProgress?.call(BackupProgressStage.compressing);
+          return snapshotCompleter.future;
+        },
+      );
+
+      expect(find.byKey(const ValueKey('backup-status-banner')), findsNothing);
+
+      await tester.tap(find.text(UserStorage.l10n.createSnapshotNow));
+      await tester.pump();
+
+      final bannerFinder = find.byKey(const ValueKey('backup-status-banner'));
+      expect(bannerFinder, findsOneWidget);
+      expect(
+        find.text(UserStorage.l10n.backupProgressCompressing),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: bannerFinder,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+
+      final bannerRect = tester.getRect(bannerFinder);
+      final listViewRect = tester.getRect(find.byType(ListView));
+      expect(bannerRect.bottom, lessThanOrEqualTo(listViewRect.top + 1));
+
+      final semantics = tester.widget<Semantics>(
+        find.ancestor(of: bannerFinder, matching: find.byType(Semantics)).first,
+      );
+      expect(semantics.properties.liveRegion, isTrue);
+
+      snapshotCompleter.complete(snapshot);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(UserStorage.l10n.autoBackupCreated(snapshot.name)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: bannerFinder,
+          matching: find.byIcon(Icons.check_circle_outline),
+        ),
+        findsOneWidget,
+      );
+      final statusTextWidget = tester.widget<Text>(
+        find.text(UserStorage.l10n.autoBackupCreated(snapshot.name)),
+      );
+      expect(statusTextWidget.style?.color, AppColors.success);
+    },
+  );
+
+  testWidgets(
+    'blocks header back tap and system back navigation while an operation is busy',
+    (tester) async {
+      final restoreCompleter = Completer<bool>();
+      final snapshot = BackupSnapshot(
+        id: 'busy-back',
+        name: 'memex_auto_2026-12-15T10-00-00.memex',
+        createdAt: DateTime(2026, 12, 15, 10),
+        sizeBytes: 1024,
+        filePath: '/tmp/memex_auto_2026-12-15T10-00-00.memex',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => BackupRestorePage(
+                        estimateBackupSize: () async => 1024,
+                        currentBackupLocationLabel: () async => '/tmp/Backups',
+                        listStoredBackups: () async => [snapshot],
+                        restoreStoredBackup: (s, {onProgress}) async {
+                          onProgress?.call(
+                            BackupProgressStage.restoringWorkspace,
+                          );
+                          return restoreCompleter.future;
+                        },
+                        onResetRootShell: () {},
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('open-backup'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open-backup'));
+      await tester.pumpAndSettle();
+
+      await _scrollUntilVisible(tester, find.text(snapshot.name));
+      await tester.tap(find.byKey(const ValueKey('backup-restore-busy-back')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(UserStorage.l10n.confirm));
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.text(UserStorage.l10n.backupProgressRestoringWorkspace),
+        findsOneWidget,
+      );
+
+      // Header back button tap stays on page and displays notice.
+      await tester.tap(find.byTooltip(UserStorage.l10n.lockBack));
+      await tester.pump();
+      expect(find.byType(BackupRestorePage), findsOneWidget);
+      expect(
+        find.text(UserStorage.l10n.backupOperationInProgressNotice),
+        findsOneWidget,
+      );
+
+      // System back / maybePop is intercepted by PopScope and keeps page open.
+      final popScope = tester.widget<PopScope<dynamic>>(
+        find.byWidgetPredicate((widget) => widget is PopScope),
+      );
+      expect(popScope.canPop, isFalse);
+      final navigator = Navigator.of(
+        tester.element(find.byType(BackupRestorePage)),
+      );
+      await navigator.maybePop();
+      await tester.pump();
+      expect(find.byType(BackupRestorePage), findsOneWidget);
+      expect(find.text('open-backup'), findsNothing);
+
+      // Completing restore allows normal dismissal.
+      restoreCompleter.complete(true);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(UserStorage.l10n.ok));
+      await tester.pumpAndSettle();
+      expect(find.text('open-backup'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'enforces 48dp minimum touch targets and flat editorial layout without shadows',
+    (tester) async {
+      final snapshot = BackupSnapshot(
+        id: 'target-check',
+        name: 'memex_auto_2026-12-15T10-00-00.memex',
+        createdAt: DateTime(2026, 12, 15, 10),
+        sizeBytes: 5 * 1024 * 1024,
+        filePath: '/tmp/memex_auto_2026-12-15T10-00-00.memex',
+      );
+
+      await _pumpBackupPage(
+        tester,
+        isAndroid: true,
+        estimateBackupSize: () async => 5 * 1024 * 1024,
+        listStoredBackups: () async => [snapshot],
+      );
+
+      expect(find.byType(EditorialScaffold), findsOneWidget);
+      expect(
+        find.text(UserStorage.l10n.automaticBackup.toUpperCase()),
+        findsOneWidget,
+      );
+      expect(
+        find.text(UserStorage.l10n.manualBackupAndRestore.toUpperCase()),
+        findsOneWidget,
+      );
+
+      expect(
+        tester
+            .getSize(find.byKey(const ValueKey('backup-location-row')))
+            .height,
+        greaterThanOrEqualTo(48),
+      );
+      expect(
+        tester
+            .getSize(find.byKey(const ValueKey('auto-backup-retention-menu')))
+            .height,
+        greaterThanOrEqualTo(48),
+      );
+      expect(
+        tester
+            .getSize(find.byKey(const ValueKey('auto-backup-max-size-menu')))
+            .height,
+        greaterThanOrEqualTo(48),
+      );
+
+      await _scrollUntilVisible(tester, find.text(snapshot.name));
+
+      expect(
+        find.text(UserStorage.l10n.storedBackups.toUpperCase()),
+        findsOneWidget,
+      );
+
+      final restoreSize = tester.getSize(
+        find.byKey(const ValueKey('backup-restore-target-check')),
+      );
+      final deleteSize = tester.getSize(
+        find.byKey(const ValueKey('backup-delete-target-check')),
+      );
+      expect(restoreSize.width, greaterThanOrEqualTo(48));
+      expect(restoreSize.height, greaterThanOrEqualTo(48));
+      expect(deleteSize.width, greaterThanOrEqualTo(48));
+      expect(deleteSize.height, greaterThanOrEqualTo(48));
+
+      // Verify no BoxShadow exists inside BackupRestorePage.
+      final decoratedBoxes = tester.widgetList<DecoratedBox>(
+        find.descendant(
+          of: find.byType(BackupRestorePage),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      for (final box in decoratedBoxes) {
+        final decoration = box.decoration;
+        if (decoration is BoxDecoration) {
+          expect(decoration.boxShadow ?? const [], isEmpty);
+        }
+      }
+    },
+  );
+
+  testWidgets('renders cleanly at 2.0x text scale without overflow', (
+    tester,
+  ) async {
+    final snapshot = BackupSnapshot(
+      id: 'scale-check',
+      name: 'memex_auto_2026-12-15T10-00-00.memex',
+      createdAt: DateTime(2026, 12, 15, 10),
+      sizeBytes: 5 * 1024 * 1024,
+      filePath: '/tmp/memex_auto_2026-12-15T10-00-00.memex',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(390, 844),
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: BackupRestorePage(
+            isAndroidOverride: true,
+            estimateBackupSize: () async => 5 * 1024 * 1024,
+            currentBackupLocationLabel: () async => '/tmp/Backups',
+            listStoredBackups: () async => [snapshot],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'restore timeout shows localized message with retry SnackBarAction',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      await UserStorage.saveUser('backup-test-user');
+
+      const autoName = 'memex_auto_2026-05-15T10-00-00.memex';
+      final autoSnapshot = BackupSnapshot(
+        id: 'auto',
+        name: autoName,
+        createdAt: DateTime(2026, 5, 15, 10),
+        sizeBytes: 3,
+        filePath: '/tmp/$autoName',
+      );
+      var restoreAttempts = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('pt'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: BackupRestorePage(
+            isAndroidOverride: false,
+            estimateBackupSize: () async => 0,
+            currentBackupLocationLabel: () async => '/tmp/Backups',
+            listStoredBackups: () async => [autoSnapshot],
+            restoreStoredBackup: (snapshot, {onProgress}) async {
+              restoreAttempts += 1;
+              if (restoreAttempts == 1) {
+                throw const ActiveTasksTimeoutException(
+                  timeout: Duration(seconds: 30),
+                  activeTaskCount: 1,
+                );
+              }
+              return true;
+            },
+            onResetRootShell: () {},
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+
+      await _scrollUntilVisible(tester, find.text(autoName));
+      await tester.tap(find.byTooltip(UserStorage.l10n.restoreThisBackup));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(UserStorage.l10n.confirm));
+      await tester.pumpAndSettle();
+
+      expect(restoreAttempts, 1);
+      expect(
+        find.text(UserStorage.l10n.backgroundTasksStillRunningError),
+        findsOneWidget,
+      );
+      expect(find.textContaining('ActiveTasksTimeoutException'), findsNothing);
+      expect(find.text(UserStorage.l10n.retry), findsOneWidget);
+
+      await tester.tap(find.text(UserStorage.l10n.retry));
+      await tester.pumpAndSettle();
+
+      expect(restoreAttempts, 2);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(UserStorage.l10n.restoreComplete),
+        ),
+        findsOneWidget,
+      );
     },
   );
 }

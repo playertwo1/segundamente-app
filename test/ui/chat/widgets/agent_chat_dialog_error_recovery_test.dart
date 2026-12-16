@@ -112,7 +112,8 @@ class _StubChatRouter implements MemexRouter {
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
 
   @override
-  Future<Result<List<TodoItem>>> loadTodos({bool includeDeleted = false}) async =>
+  Future<Result<List<TodoItem>>> loadTodos(
+          {bool includeDeleted = false}) async =>
       const Ok(<TodoItem>[]);
 
   @override
@@ -376,8 +377,10 @@ void main() {
     final retrySend = router.sends.last;
     expect(retrySend.turnId, firstTurnId);
     expect(retrySend.message, 'Salvar nota com foto e PDF');
-    expect(retrySend.images.map((e) => e.path).toList(), ['/tmp/fake_photo.jpg']);
-    expect(retrySend.imageOriginalFilenames?['/tmp/fake_photo.jpg'], 'IMG_001.JPG');
+    expect(
+        retrySend.images.map((e) => e.path).toList(), ['/tmp/fake_photo.jpg']);
+    expect(retrySend.imageOriginalFilenames?['/tmp/fake_photo.jpg'],
+        'IMG_001.JPG');
     expect(retrySend.files, [attachedFile]);
     expect(retrySend.refs, refs);
 
@@ -442,12 +445,12 @@ void main() {
     expect(draftAfterFailure?.text, 'Rascunho importante');
 
     // Tap Restaurar rascunho -> restores text, image, and file to composer.
-    await tester
-        .tap(find.byKey(ValueKey('chat_error_restore_draft_$turnId')));
+    await tester.tap(find.byKey(ValueKey('chat_error_restore_draft_$turnId')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    final editable = tester.widget<EditableText>(find.byType(EditableText).last);
+    final editable =
+        tester.widget<EditableText>(find.byType(EditableText).last);
     expect(editable.controller.text, 'Rascunho importante');
     expect(find.text('audio.m4a'), findsOneWidget);
 
@@ -463,7 +466,8 @@ void main() {
     expect(router.sends, hasLength(2));
     router.controllers.last.add(ChatSessionCreatedEvent('session-1'));
     await tester.pump();
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
 
     final draftAfterConfirm = await tester.runAsync(() async {
@@ -520,7 +524,8 @@ void main() {
     await tester.tap(restoreSecond);
     await tester.pump();
 
-    final editable = tester.widget<EditableText>(find.byType(EditableText).last);
+    final editable =
+        tester.widget<EditableText>(find.byType(EditableText).last);
     expect(editable.controller.text, 'Segunda mensagem na fila');
 
     // First turn can still finish normally without being disrupted.
@@ -538,7 +543,8 @@ void main() {
       'accepted inline retry clears preserved failed draft so dialog dispose and reopen leave composer empty',
       (tester) async {
     await tester.runAsync(
-      () => InputDraftService.instance.saveTextDraft('Mensagem com falha temporaria'),
+      () => InputDraftService.instance
+          .saveTextDraft('Mensagem com falha temporaria'),
     );
 
     final router = _StubChatRouter();
@@ -703,7 +709,8 @@ void main() {
       await tester.pump();
     }
 
-    final editable = tester.widget<EditableText>(find.byType(EditableText).last);
+    final editable =
+        tester.widget<EditableText>(find.byType(EditableText).last);
     expect(editable.controller.text, 'Novo rascunho em andamento');
 
     // Dispose dialog and confirm InputDraftService kept the new draft.
@@ -853,7 +860,8 @@ void main() {
 
     expect(find.text('Pergunta unica'), findsOneWidget);
     expect(find.text('Resposta unica'), findsOneWidget);
-    final editable = tester.widget<EditableText>(find.byType(EditableText).last);
+    final editable =
+        tester.widget<EditableText>(find.byType(EditableText).last);
     expect(editable.controller.text, isEmpty);
   });
 }

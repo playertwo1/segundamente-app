@@ -7,15 +7,18 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/main.dart' show rootShellKey;
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/settings/widgets/backup_progress_l10n.dart';
 import 'package:memex/ui/settings/widgets/backup_restore_confirm_dialog.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
+import 'package:memex/utils/workspace_teardown_error.dart';
 
 typedef AutoBackupCreator = Future<BackupSnapshot?> Function({
   String trigger,
@@ -177,9 +180,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
   }
 
   String _formatDateTime(DateTime dateTime) {
-    return DateFormat.yMd(
-      UserStorage.l10n.localeName,
-    ).add_Hm().format(dateTime);
+    return DateFormat.yMd(UserStorage.l10n.localeName)
+        .add_Hm()
+        .format(dateTime);
   }
 
   int get _autoBackupRetentionMenuValue =>
@@ -587,7 +590,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     final confirmed = await _confirmRestore(backupInfo: backupInfo);
     if (confirmed != true) return;
 
-    final restoreBackup = widget.restoreBackup ?? BackupService.restoreBackup;
+    final restoreBackup = widget.restoreBackup ?? MemexRouter().restoreBackup;
     await _performRestore(
       (onProgress) => restoreBackup(filePath, onProgress: onProgress),
     );
@@ -600,7 +603,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     if (confirmed != true) return;
 
     final restoreStoredBackup =
-        widget.restoreStoredBackup ?? BackupService.restoreStoredBackup;
+        widget.restoreStoredBackup ?? MemexRouter().restoreStoredBackup;
     await _performRestore(
       (onProgress) => restoreStoredBackup(snapshot, onProgress: onProgress),
     );
@@ -677,7 +680,8 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context, true),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                  style:
+                      TextButton.styleFrom(foregroundColor: AppColors.danger),
                   child: Text(UserStorage.l10n.confirm),
                 ),
               ],
@@ -739,541 +743,425 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         });
         ToastHelper.showError(
           context,
-          UserStorage.l10n.restoreFailed(e.toString()),
+          formatWorkspaceTeardownError(e),
+          action: SnackBarAction(
+            label: UserStorage.l10n.retry,
+            textColor: AppColors.primary,
+            onPressed: () {
+              if (!mounted || _isRestoring) return;
+              unawaited(_performRestore(restore));
+            },
+          ),
         );
       }
     }
+  }
+
+  void _showBusyNotice() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ToastHelper.showInfo(
+      context,
+      UserStorage.l10n.backupOperationInProgressNotice,
+    );
+  }
+
+  void _handleBackPressed() {
+    if (_isBusy) {
+      _showBusyNotice();
+      return;
+    }
+    Navigator.of(context).maybePop();
   }
 
   @override
   Widget build(BuildContext context) {
     final isBusy = _isBusy;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(UserStorage.l10n.backupAndRestore),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          _buildAutoBackupCard(isBusy),
-
-          const SizedBox(height: 16),
-
-          // Backup section
-          _buildCard(
-            icon: Icons.backup_outlined,
-            title: UserStorage.l10n.createBackup,
-            subtitle: _estimatedSize.isNotEmpty
-                ? '${UserStorage.l10n.estimatedSize}: $_estimatedSize'
-                : null,
-            description: UserStorage.l10n.backupDescription,
-            buttonText: UserStorage.l10n.createBackup,
-            isLoading: _isBackingUp,
-            onPressed: isBusy ? null : _createBackup,
-          ),
-
-          const SizedBox(height: 16),
-
-          // Restore section
-          _buildCard(
-            icon: Icons.restore_outlined,
-            title: UserStorage.l10n.restoreBackup,
-            description: UserStorage.l10n.restoreDescription,
-            buttonText: UserStorage.l10n.selectBackupFile,
-            isLoading: _isRestoring,
-            onPressed: isBusy ? null : _restoreBackup,
-          ),
-
-          const SizedBox(height: 16),
-          _buildStoredBackupsCard(isBusy),
-
-          // Status
-          if (_statusText.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+    return PopScope(
+      canPop: !isBusy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isBusy) {
+          _showBusyNotice();
+        }
+      },
+      child: EditorialScaffold(
+        title: UserStorage.l10n.backupAndRestore,
+        onBack: _handleBackPressed,
+        body: Column(
+          children: [
+            if (_statusText.isNotEmpty) _buildStatusBanner(isBusy),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 32),
                 children: [
-                  if (isBusy)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 8),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                  Flexible(
-                    child: Text(
-                      _statusText,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: isBusy
-                            ? AppColors.textSecondary
-                            : AppColors.success,
-                      ),
-                    ),
-                  ),
+                  ..._buildAutoBackupSection(isBusy),
+                  ..._buildManualSection(isBusy),
+                  ..._buildStoredBackupsSection(isBusy),
                 ],
               ),
             ),
           ],
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildAutoBackupCard(bool isBusy) {
+  Widget _buildStatusBanner(bool isBusy) {
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        key: const ValueKey('backup-status-banner'),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(
+            top: BorderSide(color: AppColors.divider, width: 1),
+            bottom: BorderSide(color: AppColors.divider, width: 1),
+          ),
+        ),
+        child: Row(
+          children: [
+            if (isBusy)
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.primary,
+                ),
+              )
+            else
+              const Icon(
+                Icons.check_circle_outline,
+                size: 18,
+                color: AppColors.success,
+              ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                _statusText,
+                style: TextStyle(
+                  fontSize: 15,
+                  color: isBusy ? AppColors.textPrimary : AppColors.success,
+                  height: 1.35,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildAutoBackupSection(bool isBusy) {
     final lastBackupText = _lastAutoBackupAt == null
         ? UserStorage.l10n.noAutoBackupYet
         : UserStorage.l10n.lastBackupAt(_formatDateTime(_lastAutoBackupAt!));
 
-    return _settingsCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.auto_awesome_outlined,
-                color: AppColors.primary,
-                size: 24,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  UserStorage.l10n.automaticBackup,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+    return [
+      EditorialSectionLabel(UserStorage.l10n.automaticBackup),
+      const Divider(height: 1, color: AppColors.divider),
+      EditorialRow(
+        leading: const Icon(
+          Icons.cloud_sync_outlined,
+          color: AppColors.textSecondary,
+        ),
+        title: UserStorage.l10n.automaticBackup,
+        trailing: Switch(
+          value: _autoBackupEnabled,
+          onChanged: isBusy ? null : _toggleAutoBackup,
+        ),
+      ),
+      _backupLocationRow(),
+      EditorialRow(
+        title: UserStorage.l10n.autoBackupStatus,
+        subtitle: lastBackupText,
+      ),
+      if (_estimatedSize.isNotEmpty)
+        EditorialRow(
+          title: UserStorage.l10n.estimatedSize,
+          subtitle: _estimatedSize,
+        ),
+      _retentionRow(isBusy),
+      _maxSizeRow(isBusy),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        decoration: const BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: AppColors.divider, width: 1),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: isBusy ? null : _createSnapshotNow,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  side: const BorderSide(color: AppColors.divider),
+                  foregroundColor: AppColors.textPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
+                icon: _isCreatingSnapshot
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.camera_outlined, size: 18),
+                label: Text(UserStorage.l10n.createSnapshotNow),
               ),
-              Switch(
-                value: _autoBackupEnabled,
-                activeThumbColor: AppColors.primary,
-                onChanged: isBusy ? null : _toggleAutoBackup,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            UserStorage.l10n.autoBackupDescription,
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppColors.textTertiary,
-              height: 1.5,
             ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            UserStorage.l10n.backupSensitiveSettingsHint,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 14),
-          _backupLocationRow(),
-          const SizedBox(height: 8),
-          _infoRow(UserStorage.l10n.autoBackupStatus, lastBackupText),
-          const SizedBox(height: 8),
-          if (_estimatedSize.isNotEmpty)
-            _infoRow(UserStorage.l10n.estimatedSize, _estimatedSize),
-          if (_estimatedSize.isNotEmpty) const SizedBox(height: 8),
-          _retentionRow(isBusy),
-          const SizedBox(height: 8),
-          _maxSizeRow(isBusy),
-          const SizedBox(height: 8),
-          Text(
-            UserStorage.l10n.autoBackupRetentionLimitHint(
-              _formatBytes(_autoBackupMaxBytes),
-            ),
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
+            if (widget.isAndroid) ...[
+              const SizedBox(width: 12),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: isBusy ? null : _createSnapshotNow,
-                  icon: _isCreatingSnapshot
+                  onPressed: isBusy ? null : _showBackupLocationMenu,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    side: const BorderSide(color: AppColors.divider),
+                    foregroundColor: AppColors.textPrimary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  icon: _isPickingLocation
                       ? const SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.camera_outlined, size: 18),
-                  label: Text(UserStorage.l10n.createSnapshotNow),
+                      : const Icon(Icons.folder_open_outlined, size: 18),
+                  label: Text(UserStorage.l10n.backupLocationMenu),
                 ),
               ),
-              if (widget.isAndroid) ...[
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: isBusy ? null : _showBackupLocationMenu,
-                    icon: _isPickingLocation
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.folder_open_outlined, size: 18),
-                    label: Text(UserStorage.l10n.backupLocationMenu),
-                  ),
-                ),
-              ],
             ],
-          ),
-        ],
+          ],
+        ),
       ),
-    );
+    ];
+  }
+
+  List<Widget> _buildManualSection(bool isBusy) {
+    return [
+      EditorialSectionLabel(UserStorage.l10n.manualBackupAndRestore),
+      const Divider(height: 1, color: AppColors.divider),
+      EditorialRow(
+        leading: const Icon(
+          Icons.backup_outlined,
+          color: AppColors.textSecondary,
+        ),
+        title: UserStorage.l10n.createBackup,
+        subtitle: _estimatedSize.isNotEmpty
+            ? '${UserStorage.l10n.estimatedSize}: $_estimatedSize'
+            : UserStorage.l10n.backupDescription,
+        trailing: _isBackingUp
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
+        onTap: isBusy ? null : _createBackup,
+      ),
+      EditorialRow(
+        leading: const Icon(
+          Icons.restore_outlined,
+          color: AppColors.textSecondary,
+        ),
+        title: UserStorage.l10n.restoreBackup,
+        subtitle: UserStorage.l10n.selectBackupFile,
+        trailing: _isRestoring
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
+        onTap: isBusy ? null : _restoreBackup,
+      ),
+    ];
   }
 
   Widget _retentionRow(bool isBusy) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: 96,
-          child: Text(
-            UserStorage.l10n.autoBackupRetention,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-            ),
+    return PopupMenuButton<int>(
+      key: const ValueKey('auto-backup-retention-menu'),
+      enabled: !isBusy,
+      tooltip: UserStorage.l10n.autoBackupRetention,
+      initialValue: _autoBackupRetentionMenuValue,
+      onSelected: _setAutoBackupRetentionValue,
+      itemBuilder: (context) => [
+        for (final days in UserStorage.autoBackupRetentionDayOptions)
+          PopupMenuItem<int>(
+            value: days,
+            child: Text(UserStorage.l10n.autoBackupRetentionDays(days)),
           ),
-        ),
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: PopupMenuButton<int>(
-              key: const ValueKey('auto-backup-retention-menu'),
-              enabled: !isBusy,
-              tooltip: UserStorage.l10n.autoBackupRetention,
-              initialValue: _autoBackupRetentionMenuValue,
-              onSelected: _setAutoBackupRetentionValue,
-              itemBuilder: (context) => [
-                for (final days in UserStorage.autoBackupRetentionDayOptions)
-                  PopupMenuItem<int>(
-                    value: days,
-                    child: Text(UserStorage.l10n.autoBackupRetentionDays(days)),
-                  ),
-                PopupMenuItem<int>(
-                  value: UserStorage.autoBackupRetentionForever,
-                  child: Text(UserStorage.l10n.autoBackupRetentionForever),
-                ),
-              ],
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      _formatAutoBackupRetention(_autoBackupRetentionDays),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  _isUpdatingRetention
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.expand_more, size: 16),
-                ],
-              ),
-            ),
-          ),
+        PopupMenuItem<int>(
+          value: UserStorage.autoBackupRetentionForever,
+          child: Text(UserStorage.l10n.autoBackupRetentionForever),
         ),
       ],
+      child: EditorialRow(
+        title: UserStorage.l10n.autoBackupRetention,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(width: 12),
+            Text(
+              _formatAutoBackupRetention(_autoBackupRetentionDays),
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: 4),
+            _isUpdatingRetention
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: AppColors.textSecondary,
+                  ),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _maxSizeRow(bool isBusy) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: 96,
-          child: Text(
-            UserStorage.l10n.autoBackupMaxSize,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: PopupMenuButton<int>(
-              key: const ValueKey('auto-backup-max-size-menu'),
-              enabled: !isBusy,
-              tooltip: UserStorage.l10n.autoBackupMaxSize,
-              initialValue: _autoBackupMaxBytes,
-              onSelected: _setAutoBackupMaxBytesValue,
-              itemBuilder: (context) => [
-                for (final bytes in UserStorage.autoBackupMaxBytesOptions)
-                  PopupMenuItem<int>(
-                    value: bytes,
-                    child: Text(_formatBytes(bytes)),
-                  ),
-              ],
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      _formatBytes(_autoBackupMaxBytes),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  _isUpdatingRetention
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.expand_more, size: 16),
-                ],
-              ),
-            ),
-          ),
-        ),
+    return PopupMenuButton<int>(
+      key: const ValueKey('auto-backup-max-size-menu'),
+      enabled: !isBusy,
+      tooltip: UserStorage.l10n.autoBackupMaxSize,
+      initialValue: _autoBackupMaxBytes,
+      onSelected: _setAutoBackupMaxBytesValue,
+      itemBuilder: (context) => [
+        for (final bytes in UserStorage.autoBackupMaxBytesOptions)
+          PopupMenuItem<int>(value: bytes, child: Text(_formatBytes(bytes))),
       ],
-    );
-  }
-
-  Widget _buildStoredBackupsCard(bool isBusy) {
-    return _settingsCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.history_outlined,
-                color: AppColors.primary,
-                size: 24,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  UserStorage.l10n.storedBackups,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: UserStorage.l10n.refresh,
-                onPressed: isBusy ? null : _loadPageData,
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (_storedBackups.isEmpty)
+      child: EditorialRow(
+        title: UserStorage.l10n.autoBackupMaxSize,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(width: 12),
             Text(
-              UserStorage.l10n.noStoredBackups,
+              _formatBytes(_autoBackupMaxBytes),
               style: const TextStyle(
                 fontSize: 13,
-                color: AppColors.textTertiary,
-                height: 1.5,
-              ),
-            )
-          else
-            ..._storedBackups.map(
-              (snapshot) => _StoredBackupTile(
-                snapshot: snapshot,
-                typeText: _backupTypeText(snapshot),
-                dateText: _formatDateTime(snapshot.createdAt),
-                sizeText: _formatBytes(snapshot.sizeBytes),
-                isDeleting: _deletingBackupId == snapshot.id,
-                onRestore: isBusy ? null : () => _restoreStoredBackup(snapshot),
-                onDelete: isBusy ? null : () => _deleteStoredBackup(snapshot),
+                color: AppColors.textSecondary,
               ),
             ),
-        ],
+            const SizedBox(width: 4),
+            _isUpdatingRetention
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: AppColors.textSecondary,
+                  ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildCard({
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    required String description,
-    required String buttonText,
-    required bool isLoading,
-    VoidCallback? onPressed,
-  }) {
-    return _settingsCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: AppColors.primary, size: 24),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    if (subtitle != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          subtitle,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+  List<Widget> _buildStoredBackupsSection(bool isBusy) {
+    return [
+      Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: EditorialSectionLabel(UserStorage.l10n.storedBackups),
+            ),
+            IconButton(
+              tooltip: UserStorage.l10n.refresh,
+              onPressed: isBusy ? null : _loadPageData,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: const Icon(
+                Icons.refresh,
+                size: 20,
+                color: AppColors.textSecondary,
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            description,
+            ),
+          ],
+        ),
+      ),
+      const Divider(height: 1, color: AppColors.divider),
+      if (_storedBackups.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Text(
+            UserStorage.l10n.noStoredBackups,
             style: const TextStyle(
               fontSize: 13,
-              color: AppColors.textTertiary,
+              color: AppColors.textSecondary,
               height: 1.5,
             ),
           ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: onPressed,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.onPrimary,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: isLoading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.onPrimary,
-                      ),
-                    )
-                  : Text(buttonText),
-            ),
+        )
+      else
+        ..._storedBackups.map(
+          (snapshot) => _StoredBackupTile(
+            snapshot: snapshot,
+            typeText: _backupTypeText(snapshot),
+            dateText: _formatDateTime(snapshot.createdAt),
+            sizeText: _formatBytes(snapshot.sizeBytes),
+            isDeleting: _deletingBackupId == snapshot.id,
+            onRestore: isBusy ? null : () => _restoreStoredBackup(snapshot),
+            onDelete: isBusy ? null : () => _deleteStoredBackup(snapshot),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _settingsCard({required Widget child}) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.textSecondary.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: child,
-    );
+        ),
+    ];
   }
 
   Widget _backupLocationRow() {
     final info = _backupLocationInfo;
     final summary = info == null ? '' : _formatBackupLocationSummary(info);
 
-    return Semantics(
-      button: info != null,
-      child: InkWell(
-        key: const ValueKey('backup-location-row'),
-        onTap: info == null ? null : _showBackupLocationDetails,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 96,
-                child: Text(
-                  UserStorage.l10n.backupLocation,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  summary,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textPrimary,
-                    height: 1.35,
-                  ),
-                ),
-              ),
-              if (info != null) ...[
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.info_outline,
-                  size: 16,
-                  color: AppColors.textSecondary,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return EditorialRow(
+      key: const ValueKey('backup-location-row'),
+      title: UserStorage.l10n.backupLocation,
+      subtitle: summary.isNotEmpty ? summary : null,
+      trailing: info != null
+          ? const Icon(
+              Icons.info_outline,
+              size: 20,
+              color: AppColors.textSecondary,
+            )
+          : null,
+      onTap: info == null ? null : _showBackupLocationDetails,
     );
   }
 
@@ -1288,32 +1176,6 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       case BackupLocationKind.fileSystem:
         return info.label;
     }
-  }
-
-  Widget _infoRow(String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 96,
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
-          ),
-        ),
-      ],
-    );
   }
 }
 
@@ -1339,61 +1201,66 @@ class _StoredBackupTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(color: AppColors.divider),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 4,
+    return Container(
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.fromLTRB(20, 10, 8, 10),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.divider, width: 1)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  snapshot.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$typeText - $dateText - $sizeText',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
           ),
-          leading: Icon(
-            snapshot.isSafetySnapshot
-                ? Icons.health_and_safety_outlined
-                : Icons.inventory_2_outlined,
-            color: AppColors.primary,
+          const SizedBox(width: 8),
+          IconButton(
+            key: ValueKey('backup-restore-${snapshot.id}'),
+            tooltip: l10n.restoreThisBackup,
+            onPressed: onRestore,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: const Icon(
+              Icons.restore_outlined,
+              color: AppColors.textSecondary,
+            ),
           ),
-          title: Text(
-            snapshot.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          IconButton(
+            key: ValueKey('backup-delete-${snapshot.id}'),
+            tooltip: l10n.deleteThisBackup,
+            onPressed: onDelete,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            color: AppColors.danger,
+            icon: isDeleting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.delete_outline),
           ),
-          subtitle: Text(
-            '$typeText - $dateText - $sizeText',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12),
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                key: ValueKey('backup-restore-${snapshot.id}'),
-                tooltip: l10n.restoreThisBackup,
-                onPressed: onRestore,
-                icon: const Icon(Icons.restore_outlined),
-              ),
-              IconButton(
-                key: ValueKey('backup-delete-${snapshot.id}'),
-                tooltip: l10n.deleteThisBackup,
-                onPressed: onDelete,
-                color: AppColors.danger,
-                icon: isDeleting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.delete_outline),
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }
