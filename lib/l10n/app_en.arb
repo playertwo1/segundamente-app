@@ -2224,6 +2224,22 @@
   "mediaLibraryNoMatches": "No items match the current filter.",
   "mediaLibraryOpenRecord": "Open record",
   "mediaLibraryShare": "Share",
+  "@mediaLibraryPhotoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaLibraryPhotoCount": "{count, plural, =1{1 photo} other{{count} photos}}",
+  "@mediaLibraryItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaLibraryItemCount": "{count, plural, =1{1 item} other{{count} items}}",
   "esp32BoardTitle": "ESP32-S3 board",
   "esp32SectionStatus": "Status",
   "esp32LinkNotPaired": "Not paired",

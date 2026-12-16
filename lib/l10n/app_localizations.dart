@@ -9495,6 +9495,18 @@ abstract class AppLocalizations {
   /// **'Share'**
   String get mediaLibraryShare;
 
+  /// No description provided for @mediaLibraryPhotoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo} other{{count} photos}}'**
+  String mediaLibraryPhotoCount(int count);
+
+  /// No description provided for @mediaLibraryItemCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String mediaLibraryItemCount(int count);
+
   /// No description provided for @esp32BoardTitle.
   ///
   /// In en, this message translates to:

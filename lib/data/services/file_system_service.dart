@@ -600,6 +600,14 @@ class FileSystemService {
       }
 
       await AppDatabase.instance.cardDao.upsertCard(entry);
+      await AppDatabase.instance.cardDao.replaceMediaAssetsForCard(
+        factId: factId,
+        cardTitle: cardData.title,
+        cardTimestamp: entry.timestamp.value,
+        fileNames: cardData.deleted == true
+            ? const <String>[]
+            : _extractCardMediaFileNames(cardData),
+      );
 
       // NOTE: Publish responsibility now belongs to _safeWriteCardFileInternal.
       // updateCardCache is also called from rebuildCardCache where we do NOT
@@ -629,6 +637,7 @@ class FileSystemService {
             await (AppDatabase.instance.delete(AppDatabase.instance.cardCache)
                   ..where((tbl) => tbl.factId.equals(cardId)))
                 .go();
+            await AppDatabase.instance.cardDao.deleteMediaAssetsForCard(cardId);
           } catch (e) {
             _logger.warning('Failed to delete card from cache $cardId: $e');
           }
@@ -673,7 +682,10 @@ class FileSystemService {
       _logger.info('Found ${cardFiles.length} card files to index');
 
       if (cardFiles.isEmpty) {
-        await AppDatabase.instance.cardDao.replaceAllCards(const []);
+        await AppDatabase.instance.cardDao.replaceAllCards(
+          const [],
+          mediaAssets: const [],
+        );
         _logger.info('Card cache rebuild complete. Indexed 0 cards.');
         return;
       }
@@ -705,8 +717,11 @@ class FileSystemService {
         _logger.warning(warning);
       }
 
-      // 4. Atomically replace all cache rows in one SQLite transaction.
-      await AppDatabase.instance.cardDao.replaceAllCards(result.entries);
+      // 4. Atomically replace all cache and media index rows in one SQLite transaction.
+      await AppDatabase.instance.cardDao.replaceAllCards(
+        result.entries,
+        mediaAssets: result.mediaAssets,
+      );
       _logger.info(
           'Card cache rebuild complete. Indexed ${result.entries.length} cards.');
     } catch (e) {
@@ -714,6 +729,18 @@ class FileSystemService {
     } finally {
       _isRebuilding = false;
     }
+  }
+
+  static Set<String> _extractCardMediaFileNames(CardData cardData) {
+    final fileNames = <String>{};
+    for (final asset in cardData.assets) {
+      fileNames.addAll(AssetReferenceService.extractFileNames(asset));
+    }
+    final fact = cardData.fact;
+    if (fact != null && fact.isNotEmpty) {
+      fileNames.addAll(AssetReferenceService.extractFileNames(fact));
+    }
+    return fileNames;
   }
 
   /// Parse a factId from an absolute card file path.
@@ -2911,12 +2938,17 @@ CardCacheCompanion? _buildCardCacheEntry(String factId, CardData cardData) {
   );
 }
 
-Future<({List<CardCacheCompanion> entries, List<String> warnings})>
-    _readAndBuildCardCacheEntries(
+Future<
+    ({
+      List<CardCacheCompanion> entries,
+      List<MediaAssetIndexCompanion> mediaAssets,
+      List<String> warnings,
+    })> _readAndBuildCardCacheEntries(
   List<({String cardPath, String factId})> items, {
   required int concurrency,
 }) async {
   final entries = <CardCacheCompanion>[];
+  final mediaByFileName = <String, MediaAssetIndexCompanion>{};
   final warnings = <String>[];
 
   for (var i = 0; i < items.length; i += concurrency) {
@@ -2935,8 +2967,24 @@ Future<({List<CardCacheCompanion> entries, List<String> warnings})>
             warnings.add(
               'Invalid fact_id format for cache update: ${item.factId}',
             );
+            return null;
           }
-          return entry;
+          final fileNames = FileSystemService._extractCardMediaFileNames(
+            cardData,
+          );
+          final normalizedTitle =
+              (cardData.title ?? '').trim().isEmpty ? null : cardData.title!.trim();
+          final cardMedia = <MediaAssetIndexCompanion>[
+            for (final fileName in fileNames)
+              if (fileName.trim().isNotEmpty)
+                MediaAssetIndexCompanion.insert(
+                  fileName: fileName.trim(),
+                  factId: item.factId,
+                  cardTitle: drift.Value(normalizedTitle),
+                  cardTimestamp: entry.timestamp.value,
+                ),
+          ];
+          return (entry: entry, media: cardMedia);
         } catch (e) {
           warnings.add('Error indexing card file ${item.cardPath}: $e');
           return null;
@@ -2944,12 +2992,25 @@ Future<({List<CardCacheCompanion> entries, List<String> warnings})>
       }),
     );
 
-    for (final entry in results) {
-      if (entry != null) {
-        entries.add(entry);
+    for (final result in results) {
+      if (result == null) continue;
+      entries.add(result.entry);
+      for (final asset in result.media) {
+        final fileName = asset.fileName.value;
+        final existing = mediaByFileName[fileName];
+        if (existing == null ||
+            asset.cardTimestamp.value > existing.cardTimestamp.value ||
+            (asset.cardTimestamp.value == existing.cardTimestamp.value &&
+                asset.factId.value.compareTo(existing.factId.value) > 0)) {
+          mediaByFileName[fileName] = asset;
+        }
       }
     }
   }
 
-  return (entries: entries, warnings: warnings);
+  return (
+    entries: entries,
+    mediaAssets: mediaByFileName.values.toList(),
+    warnings: warnings,
+  );
 }

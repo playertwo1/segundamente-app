@@ -1942,6 +1942,286 @@ class CardCacheCompanion extends UpdateCompanion<CardCacheData> {
   }
 }
 
+class $MediaAssetIndexTable extends MediaAssetIndex
+    with TableInfo<$MediaAssetIndexTable, MediaAssetIndexData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MediaAssetIndexTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _fileNameMeta =
+      const VerificationMeta('fileName');
+  @override
+  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
+      'file_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _factIdMeta = const VerificationMeta('factId');
+  @override
+  late final GeneratedColumn<String> factId = GeneratedColumn<String>(
+      'fact_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _cardTitleMeta =
+      const VerificationMeta('cardTitle');
+  @override
+  late final GeneratedColumn<String> cardTitle = GeneratedColumn<String>(
+      'card_title', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _cardTimestampMeta =
+      const VerificationMeta('cardTimestamp');
+  @override
+  late final GeneratedColumn<int> cardTimestamp = GeneratedColumn<int>(
+      'card_timestamp', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [fileName, factId, cardTitle, cardTimestamp];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'media_asset_index';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<MediaAssetIndexData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('file_name')) {
+      context.handle(_fileNameMeta,
+          fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta));
+    } else if (isInserting) {
+      context.missing(_fileNameMeta);
+    }
+    if (data.containsKey('fact_id')) {
+      context.handle(_factIdMeta,
+          factId.isAcceptableOrUnknown(data['fact_id']!, _factIdMeta));
+    } else if (isInserting) {
+      context.missing(_factIdMeta);
+    }
+    if (data.containsKey('card_title')) {
+      context.handle(_cardTitleMeta,
+          cardTitle.isAcceptableOrUnknown(data['card_title']!, _cardTitleMeta));
+    }
+    if (data.containsKey('card_timestamp')) {
+      context.handle(
+          _cardTimestampMeta,
+          cardTimestamp.isAcceptableOrUnknown(
+              data['card_timestamp']!, _cardTimestampMeta));
+    } else if (isInserting) {
+      context.missing(_cardTimestampMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {fileName};
+  @override
+  MediaAssetIndexData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MediaAssetIndexData(
+      fileName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}file_name'])!,
+      factId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}fact_id'])!,
+      cardTitle: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}card_title']),
+      cardTimestamp: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}card_timestamp'])!,
+    );
+  }
+
+  @override
+  $MediaAssetIndexTable createAlias(String alias) {
+    return $MediaAssetIndexTable(attachedDatabase, alias);
+  }
+}
+
+class MediaAssetIndexData extends DataClass
+    implements Insertable<MediaAssetIndexData> {
+  final String fileName;
+  final String factId;
+  final String? cardTitle;
+  final int cardTimestamp;
+  const MediaAssetIndexData(
+      {required this.fileName,
+      required this.factId,
+      this.cardTitle,
+      required this.cardTimestamp});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['file_name'] = Variable<String>(fileName);
+    map['fact_id'] = Variable<String>(factId);
+    if (!nullToAbsent || cardTitle != null) {
+      map['card_title'] = Variable<String>(cardTitle);
+    }
+    map['card_timestamp'] = Variable<int>(cardTimestamp);
+    return map;
+  }
+
+  MediaAssetIndexCompanion toCompanion(bool nullToAbsent) {
+    return MediaAssetIndexCompanion(
+      fileName: Value(fileName),
+      factId: Value(factId),
+      cardTitle: cardTitle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cardTitle),
+      cardTimestamp: Value(cardTimestamp),
+    );
+  }
+
+  factory MediaAssetIndexData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MediaAssetIndexData(
+      fileName: serializer.fromJson<String>(json['fileName']),
+      factId: serializer.fromJson<String>(json['factId']),
+      cardTitle: serializer.fromJson<String?>(json['cardTitle']),
+      cardTimestamp: serializer.fromJson<int>(json['cardTimestamp']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'fileName': serializer.toJson<String>(fileName),
+      'factId': serializer.toJson<String>(factId),
+      'cardTitle': serializer.toJson<String?>(cardTitle),
+      'cardTimestamp': serializer.toJson<int>(cardTimestamp),
+    };
+  }
+
+  MediaAssetIndexData copyWith(
+          {String? fileName,
+          String? factId,
+          Value<String?> cardTitle = const Value.absent(),
+          int? cardTimestamp}) =>
+      MediaAssetIndexData(
+        fileName: fileName ?? this.fileName,
+        factId: factId ?? this.factId,
+        cardTitle: cardTitle.present ? cardTitle.value : this.cardTitle,
+        cardTimestamp: cardTimestamp ?? this.cardTimestamp,
+      );
+  MediaAssetIndexData copyWithCompanion(MediaAssetIndexCompanion data) {
+    return MediaAssetIndexData(
+      fileName: data.fileName.present ? data.fileName.value : this.fileName,
+      factId: data.factId.present ? data.factId.value : this.factId,
+      cardTitle: data.cardTitle.present ? data.cardTitle.value : this.cardTitle,
+      cardTimestamp: data.cardTimestamp.present
+          ? data.cardTimestamp.value
+          : this.cardTimestamp,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MediaAssetIndexData(')
+          ..write('fileName: $fileName, ')
+          ..write('factId: $factId, ')
+          ..write('cardTitle: $cardTitle, ')
+          ..write('cardTimestamp: $cardTimestamp')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(fileName, factId, cardTitle, cardTimestamp);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MediaAssetIndexData &&
+          other.fileName == this.fileName &&
+          other.factId == this.factId &&
+          other.cardTitle == this.cardTitle &&
+          other.cardTimestamp == this.cardTimestamp);
+}
+
+class MediaAssetIndexCompanion extends UpdateCompanion<MediaAssetIndexData> {
+  final Value<String> fileName;
+  final Value<String> factId;
+  final Value<String?> cardTitle;
+  final Value<int> cardTimestamp;
+  final Value<int> rowid;
+  const MediaAssetIndexCompanion({
+    this.fileName = const Value.absent(),
+    this.factId = const Value.absent(),
+    this.cardTitle = const Value.absent(),
+    this.cardTimestamp = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MediaAssetIndexCompanion.insert({
+    required String fileName,
+    required String factId,
+    this.cardTitle = const Value.absent(),
+    required int cardTimestamp,
+    this.rowid = const Value.absent(),
+  })  : fileName = Value(fileName),
+        factId = Value(factId),
+        cardTimestamp = Value(cardTimestamp);
+  static Insertable<MediaAssetIndexData> custom({
+    Expression<String>? fileName,
+    Expression<String>? factId,
+    Expression<String>? cardTitle,
+    Expression<int>? cardTimestamp,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (fileName != null) 'file_name': fileName,
+      if (factId != null) 'fact_id': factId,
+      if (cardTitle != null) 'card_title': cardTitle,
+      if (cardTimestamp != null) 'card_timestamp': cardTimestamp,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MediaAssetIndexCompanion copyWith(
+      {Value<String>? fileName,
+      Value<String>? factId,
+      Value<String?>? cardTitle,
+      Value<int>? cardTimestamp,
+      Value<int>? rowid}) {
+    return MediaAssetIndexCompanion(
+      fileName: fileName ?? this.fileName,
+      factId: factId ?? this.factId,
+      cardTitle: cardTitle ?? this.cardTitle,
+      cardTimestamp: cardTimestamp ?? this.cardTimestamp,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (fileName.present) {
+      map['file_name'] = Variable<String>(fileName.value);
+    }
+    if (factId.present) {
+      map['fact_id'] = Variable<String>(factId.value);
+    }
+    if (cardTitle.present) {
+      map['card_title'] = Variable<String>(cardTitle.value);
+    }
+    if (cardTimestamp.present) {
+      map['card_timestamp'] = Variable<int>(cardTimestamp.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MediaAssetIndexCompanion(')
+          ..write('fileName: $fileName, ')
+          ..write('factId: $factId, ')
+          ..write('cardTitle: $cardTitle, ')
+          ..write('cardTimestamp: $cardTimestamp, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SystemActionsTable extends SystemActions
     with TableInfo<$SystemActionsTable, SystemAction> {
   @override
@@ -4555,6 +4835,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AgentActivityMessagesTable agentActivityMessages =
       $AgentActivityMessagesTable(this);
   late final $CardCacheTable cardCache = $CardCacheTable(this);
+  late final $MediaAssetIndexTable mediaAssetIndex =
+      $MediaAssetIndexTable(this);
   late final $SystemActionsTable systemActions = $SystemActionsTable(this);
   late final $ClarificationRequestsTable clarificationRequests =
       $ClarificationRequestsTable(this);
@@ -4574,6 +4856,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         kvStore,
         agentActivityMessages,
         cardCache,
+        mediaAssetIndex,
         systemActions,
         clarificationRequests,
         personaChatMessages,
@@ -5543,6 +5826,171 @@ typedef $$CardCacheTableProcessedTableManager = ProcessedTableManager<
       BaseReferences<_$AppDatabase, $CardCacheTable, CardCacheData>
     ),
     CardCacheData,
+    PrefetchHooks Function()>;
+typedef $$MediaAssetIndexTableCreateCompanionBuilder = MediaAssetIndexCompanion
+    Function({
+  required String fileName,
+  required String factId,
+  Value<String?> cardTitle,
+  required int cardTimestamp,
+  Value<int> rowid,
+});
+typedef $$MediaAssetIndexTableUpdateCompanionBuilder = MediaAssetIndexCompanion
+    Function({
+  Value<String> fileName,
+  Value<String> factId,
+  Value<String?> cardTitle,
+  Value<int> cardTimestamp,
+  Value<int> rowid,
+});
+
+class $$MediaAssetIndexTableFilterComposer
+    extends Composer<_$AppDatabase, $MediaAssetIndexTable> {
+  $$MediaAssetIndexTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get fileName => $composableBuilder(
+      column: $table.fileName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get factId => $composableBuilder(
+      column: $table.factId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get cardTitle => $composableBuilder(
+      column: $table.cardTitle, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get cardTimestamp => $composableBuilder(
+      column: $table.cardTimestamp, builder: (column) => ColumnFilters(column));
+}
+
+class $$MediaAssetIndexTableOrderingComposer
+    extends Composer<_$AppDatabase, $MediaAssetIndexTable> {
+  $$MediaAssetIndexTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get fileName => $composableBuilder(
+      column: $table.fileName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get factId => $composableBuilder(
+      column: $table.factId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get cardTitle => $composableBuilder(
+      column: $table.cardTitle, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get cardTimestamp => $composableBuilder(
+      column: $table.cardTimestamp,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$MediaAssetIndexTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MediaAssetIndexTable> {
+  $$MediaAssetIndexTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => column);
+
+  GeneratedColumn<String> get factId =>
+      $composableBuilder(column: $table.factId, builder: (column) => column);
+
+  GeneratedColumn<String> get cardTitle =>
+      $composableBuilder(column: $table.cardTitle, builder: (column) => column);
+
+  GeneratedColumn<int> get cardTimestamp => $composableBuilder(
+      column: $table.cardTimestamp, builder: (column) => column);
+}
+
+class $$MediaAssetIndexTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $MediaAssetIndexTable,
+    MediaAssetIndexData,
+    $$MediaAssetIndexTableFilterComposer,
+    $$MediaAssetIndexTableOrderingComposer,
+    $$MediaAssetIndexTableAnnotationComposer,
+    $$MediaAssetIndexTableCreateCompanionBuilder,
+    $$MediaAssetIndexTableUpdateCompanionBuilder,
+    (
+      MediaAssetIndexData,
+      BaseReferences<_$AppDatabase, $MediaAssetIndexTable, MediaAssetIndexData>
+    ),
+    MediaAssetIndexData,
+    PrefetchHooks Function()> {
+  $$MediaAssetIndexTableTableManager(
+      _$AppDatabase db, $MediaAssetIndexTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MediaAssetIndexTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MediaAssetIndexTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MediaAssetIndexTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> fileName = const Value.absent(),
+            Value<String> factId = const Value.absent(),
+            Value<String?> cardTitle = const Value.absent(),
+            Value<int> cardTimestamp = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              MediaAssetIndexCompanion(
+            fileName: fileName,
+            factId: factId,
+            cardTitle: cardTitle,
+            cardTimestamp: cardTimestamp,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String fileName,
+            required String factId,
+            Value<String?> cardTitle = const Value.absent(),
+            required int cardTimestamp,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              MediaAssetIndexCompanion.insert(
+            fileName: fileName,
+            factId: factId,
+            cardTitle: cardTitle,
+            cardTimestamp: cardTimestamp,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$MediaAssetIndexTable, MediaAssetIndexData>(
+                        table),
+                    BaseReferences<_$AppDatabase, $MediaAssetIndexTable,
+                        MediaAssetIndexData>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$MediaAssetIndexTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $MediaAssetIndexTable,
+    MediaAssetIndexData,
+    $$MediaAssetIndexTableFilterComposer,
+    $$MediaAssetIndexTableOrderingComposer,
+    $$MediaAssetIndexTableAnnotationComposer,
+    $$MediaAssetIndexTableCreateCompanionBuilder,
+    $$MediaAssetIndexTableUpdateCompanionBuilder,
+    (
+      MediaAssetIndexData,
+      BaseReferences<_$AppDatabase, $MediaAssetIndexTable, MediaAssetIndexData>
+    ),
+    MediaAssetIndexData,
     PrefetchHooks Function()>;
 typedef $$SystemActionsTableCreateCompanionBuilder = SystemActionsCompanion
     Function({
@@ -6835,6 +7283,8 @@ class $AppDatabaseManager {
       $$AgentActivityMessagesTableTableManager(_db, _db.agentActivityMessages);
   $$CardCacheTableTableManager get cardCache =>
       $$CardCacheTableTableManager(_db, _db.cardCache);
+  $$MediaAssetIndexTableTableManager get mediaAssetIndex =>
+      $$MediaAssetIndexTableTableManager(_db, _db.mediaAssetIndex);
   $$SystemActionsTableTableManager get systemActions =>
       $$SystemActionsTableTableManager(_db, _db.systemActions);
   $$ClarificationRequestsTableTableManager get clarificationRequests =>

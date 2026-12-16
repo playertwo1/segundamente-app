@@ -88,7 +88,8 @@ CREATE TABLE card_cache (
       }
     });
 
-    test('upgrades schema 20: card cache gets title and assets and is emptied',
+    test(
+        'upgrades schema 20: adds card_cache title/assets, creates media_asset_index, and resets card_cache',
         () async {
       final tempDir = await Directory.systemTemp.createTemp(
         'memex_app_database_v20_migration_',
@@ -115,6 +116,20 @@ CREATE TABLE card_cache (
         expect(
           await _columnNames(db, 'card_cache'),
           containsAll(['title', 'assets']),
+        );
+        expect(await _tableNames(db), contains('media_asset_index'));
+        expect(
+          await _columnNames(db, 'media_asset_index'),
+          containsAll([
+            'file_name',
+            'fact_id',
+            'card_title',
+            'card_timestamp',
+          ]),
+        );
+        expect(
+          await _indexNames(db, 'media_asset_index'),
+          contains('idx_media_asset_index_fact_id'),
         );
         expect(await db.cardDao.isCacheEmpty(), isTrue);
 

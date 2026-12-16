@@ -2215,6 +2215,22 @@
   "mediaLibraryNoMatches": "Nenhum item encontrado para esse filtro.",
   "mediaLibraryOpenRecord": "Abrir registro",
   "mediaLibraryShare": "Compartilhar",
+  "@mediaLibraryPhotoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaLibraryPhotoCount": "{count, plural, =1{1 foto} other{{count} fotos}}",
+  "@mediaLibraryItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaLibraryItemCount": "{count, plural, =1{1 item} other{{count} itens}}",
   "esp32BoardTitle": "Placa ESP32-S3",
   "esp32SectionStatus": "Estado",
   "esp32LinkNotPaired": "Não pareado",

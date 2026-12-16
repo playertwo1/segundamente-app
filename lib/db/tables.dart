@@ -75,6 +75,20 @@ class CardCache extends Table {
   Set<Column> get primaryKey => {factId};
 }
 
+/// Persistent index mapping each media asset filename to its owning card.
+/// Kept in sync with CardCache so MediaLibraryService can resolve card links
+/// and titles without hydrating timeline cards.
+class MediaAssetIndex extends Table {
+  TextColumn get fileName =>
+      text()(); // Primary Key: asset basename in Facts/assets/
+  TextColumn get factId => text()(); // Owning card fact_id
+  TextColumn get cardTitle => text().nullable()(); // Owning card title
+  IntColumn get cardTimestamp => integer()(); // Seconds since epoch
+
+  @override
+  Set<Column> get primaryKey => {fileName};
+}
+
 /// System Actions Table
 /// Stores system-level actions (e.g. Calendar, Reminders) waiting for user confirmation
 class SystemActions extends Table {
