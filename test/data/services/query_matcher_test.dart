@@ -163,9 +163,7 @@ void main() {
     });
 
     tearDown(() async {
-      if (AppDatabase.isInitialized) {
-        await AppDatabase.instance.close();
-      }
+      await AppDatabase.closeCurrent();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(pathProviderChannel, null);
       if (await tempDir.exists()) {

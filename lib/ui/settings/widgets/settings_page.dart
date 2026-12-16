@@ -32,8 +32,6 @@ import 'package:memex/data/services/whisper_service.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/data/services/comment_settings_service.dart'
     show CommentSettings;
-import 'package:memex/data/services/local_task_executor.dart'
-    show ActiveTasksTimeoutException;
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/main.dart' show rootShellKey;
 import 'package:memex/utils/result.dart';

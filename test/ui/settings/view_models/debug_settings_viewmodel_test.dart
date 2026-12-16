@@ -265,7 +265,6 @@ class _RecordingDebugSettingsDataController
   final superAgentReprocesses = <ReprocessCardsDebugOptions>[];
   final cloneRequests = <_CloneRequest>[];
   final int clearedFailedAgentContexts;
-  final Future<void> Function(String? userId)? onChangeLocalUser;
   final SandboxUserCloneResult cloneResult;
   int clearDataCount = 0;
   int clearFailedAgentContextsCount = 0;

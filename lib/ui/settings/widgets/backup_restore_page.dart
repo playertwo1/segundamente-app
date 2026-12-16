@@ -137,7 +137,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     final userId = await UserStorage.getUserId();
     final size = includeEstimatedSize
         ? await (widget.estimateBackupSize ??
-              BackupService.estimateBackupSize)()
+            BackupService.estimateBackupSize)()
         : null;
     final location = await _resolveBackupLocationInfo();
     final snapshots =

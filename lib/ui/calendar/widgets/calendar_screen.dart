@@ -110,8 +110,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     vm.fetchMonthData(todayMonth);
 
     if (_pageController.hasClients) {
-      final currentPage = _pageController.page?.round() ?? _initialPage;
-      if (currentPage != targetPage) {
+      final exactPage = _pageController.page ?? _initialPage.toDouble();
+      final currentPage = exactPage.round();
+      if (exactPage != targetPage.toDouble() ||
+          _programmaticTargetPage != null) {
         _programmaticTargetPage = targetPage;
         if ((targetPage - currentPage).abs() == 1) {
           _pageController

@@ -269,18 +269,17 @@ void main() {
     await _pumpBackupPage(
       tester,
       listStoredBackups: () async => List<BackupSnapshot>.of(snapshots),
-      createAutoBackup:
-          ({
-            String trigger = 'automatic',
-            bool force = false,
-            BackupProgressCallback? onProgress,
-          }) async {
-            expect(trigger, 'manual');
-            expect(force, isTrue);
-            onProgress?.call(BackupProgressStage.compressing);
-            snapshots.add(snapshot);
-            return snapshot;
-          },
+      createAutoBackup: ({
+        String trigger = 'automatic',
+        bool force = false,
+        BackupProgressCallback? onProgress,
+      }) async {
+        expect(trigger, 'manual');
+        expect(force, isTrue);
+        onProgress?.call(BackupProgressStage.compressing);
+        snapshots.add(snapshot);
+        return snapshot;
+      },
     );
 
     await tester.tap(find.text(UserStorage.l10n.createSnapshotNow));
@@ -313,15 +312,14 @@ void main() {
         return 42;
       },
       listStoredBackups: () async => List<BackupSnapshot>.of(snapshots),
-      createAutoBackup:
-          ({
-            String trigger = 'automatic',
-            bool force = false,
-            BackupProgressCallback? onProgress,
-          }) async {
-            snapshots.add(snapshot);
-            return snapshot;
-          },
+      createAutoBackup: ({
+        String trigger = 'automatic',
+        bool force = false,
+        BackupProgressCallback? onProgress,
+      }) async {
+        snapshots.add(snapshot);
+        return snapshot;
+      },
     );
 
     expect(estimateCalls, 1);
@@ -433,8 +431,7 @@ void main() {
   });
 
   testWidgets('shows Android SAF folder name and URI details', (tester) async {
-    const treeUri =
-        'content://com.android.externalstorage.documents/tree/'
+    const treeUri = 'content://com.android.externalstorage.documents/tree/'
         'primary%3ADownload%2FMemexBackups';
 
     await _pumpBackupPage(
@@ -654,15 +651,14 @@ void main() {
       await _pumpBackupPage(
         tester,
         estimateBackupSize: () async => 5 * 1024 * 1024,
-        createAutoBackup:
-            ({
-              String trigger = 'automatic',
-              bool force = false,
-              BackupProgressCallback? onProgress,
-            }) async {
-              onProgress?.call(BackupProgressStage.compressing);
-              return snapshotCompleter.future;
-            },
+        createAutoBackup: ({
+          String trigger = 'automatic',
+          bool force = false,
+          BackupProgressCallback? onProgress,
+        }) async {
+          onProgress?.call(BackupProgressStage.compressing);
+          return snapshotCompleter.future;
+        },
       );
 
       expect(find.byKey(const ValueKey('backup-status-banner')), findsNothing);
@@ -988,7 +984,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(restoreAttempts, 2);
-      expect(find.text(UserStorage.l10n.restoreComplete), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(UserStorage.l10n.restoreComplete),
+        ),
+        findsOneWidget,
+      );
     },
   );
 }

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:memex/data/repositories/memex_router.dart';
-import 'package:memex/data/services/local_task_executor.dart'
-    show ActiveTasksTimeoutException;
 import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/settings/view_models/debug_settings_viewmodel.dart';

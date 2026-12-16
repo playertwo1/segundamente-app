@@ -506,6 +506,7 @@ class SearchDao {
     final deduped = <(String, String), CharacterTimelineFtsEntry>{};
     for (final entry in entries) {
       if (entry.eventId.isEmpty) continue;
+      if (source != null && entry.source != source) continue;
       deduped[(entry.source, entry.eventId)] = entry;
     }
 
