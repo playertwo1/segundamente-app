@@ -256,12 +256,10 @@ class RootShell extends StatefulWidget {
   final Future<bool> Function(
     String path, {
     BackupProgressCallback? onProgress,
-  })?
-  restoreBackup;
+  })? restoreBackup;
   final BackupIntentHandler Function(
     Future<void> Function(String backupFilePath) onBackupFileShared,
-  )?
-  backupIntentHandlerBuilder;
+  )? backupIntentHandlerBuilder;
   final WidgetBuilder? mainScreenBuilder;
 
   @override
@@ -285,11 +283,11 @@ class RootShellState extends State<RootShell> {
     super.initState();
     _backupIntentHandler =
         widget.backupIntentHandlerBuilder?.call(_handleExternalBackupFile) ??
-        BackupIntentHandler(
-          logger: _logger,
-          scaffoldMessengerKey: rootScaffoldMessengerKey,
-          onBackupFileShared: _handleExternalBackupFile,
-        );
+            BackupIntentHandler(
+              logger: _logger,
+              scaffoldMessengerKey: rootScaffoldMessengerKey,
+              onBackupFileShared: _handleExternalBackupFile,
+            );
     _backupIntentHandler.init();
     _checkUser();
   }
@@ -558,20 +556,19 @@ class _MemexAppState extends State<MemexApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _floatingChatSubscription = FloatingChatService.instance.openRequests
-        .listen((launch) {
-          final location = AppRoutes.floatingLocationForLaunch(launch);
-          final matches = widget.router.routerDelegate.currentConfiguration;
-          final top = matches.matches.lastOrNull;
-          final current = top is ImperativeRouteMatch
-              ? top.matches.uri
-              : matches.uri;
-          if (launch.mode == FloatingChatMode.bubble &&
-              current.toString() == location) {
-            return;
-          }
-          unawaited(widget.router.push(location));
-        });
+    _floatingChatSubscription =
+        FloatingChatService.instance.openRequests.listen((launch) {
+      final location = AppRoutes.floatingLocationForLaunch(launch);
+      final matches = widget.router.routerDelegate.currentConfiguration;
+      final top = matches.matches.lastOrNull;
+      final current =
+          top is ImperativeRouteMatch ? top.matches.uri : matches.uri;
+      if (launch.mode == FloatingChatMode.bubble &&
+          current.toString() == location) {
+        return;
+      }
+      unawaited(widget.router.push(location));
+    });
     _mainOpenedSubscription = FloatingChatService.instance.mainOpened.listen((
       _,
     ) {
@@ -2134,8 +2131,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         initialImages: [image],
         initialImageOriginalFilenames:
             originalFileName == null || originalFileName.trim().isEmpty
-            ? const {}
-            : {image.path: originalFileName},
+                ? const {}
+                : {image.path: originalFileName},
       );
       return;
     }
@@ -2415,7 +2412,7 @@ Future<void> runExternalBackupRestoreFlow({
   required BuildContext dialogContext,
   required bool Function() isMounted,
   required Future<bool> Function(BackupProgressCallback onProgress)
-  restoreBackup,
+      restoreBackup,
   required VoidCallback resetRootShell,
 }) async {
   final rootNavigator = Navigator.of(dialogContext, rootNavigator: true);

@@ -68,14 +68,13 @@ void main() {
             },
             backupIntentHandlerBuilder: (onBackupFileShared) =>
                 BackupIntentHandler(
-                  logger: Logger('RootShellTest'),
-                  scaffoldMessengerKey: rootScaffoldMessengerKey,
-                  onBackupFileShared: onBackupFileShared,
-                  consumeInitialBackupPath: () async =>
-                      '/tmp/launch_backup.memex',
-                  backupPathStream: const Stream.empty(),
-                  shareHandler: shareHandler,
-                ),
+              logger: Logger('RootShellTest'),
+              scaffoldMessengerKey: rootScaffoldMessengerKey,
+              onBackupFileShared: onBackupFileShared,
+              consumeInitialBackupPath: () async => '/tmp/launch_backup.memex',
+              backupPathStream: const Stream.empty(),
+              shareHandler: shareHandler,
+            ),
             mainScreenBuilder: (_) => const Scaffold(
               body: Center(child: Text('Restored Main Timeline')),
             ),
@@ -128,13 +127,13 @@ void main() {
             },
             backupIntentHandlerBuilder: (onBackupFileShared) =>
                 BackupIntentHandler(
-                  logger: Logger('RootShellTest'),
-                  scaffoldMessengerKey: rootScaffoldMessengerKey,
-                  onBackupFileShared: onBackupFileShared,
-                  consumeInitialBackupPath: () async => null,
-                  backupPathStream: const Stream.empty(),
-                  shareHandler: shareHandler,
-                ),
+              logger: Logger('RootShellTest'),
+              scaffoldMessengerKey: rootScaffoldMessengerKey,
+              onBackupFileShared: onBackupFileShared,
+              consumeInitialBackupPath: () async => null,
+              backupPathStream: const Stream.empty(),
+              shareHandler: shareHandler,
+            ),
             mainScreenBuilder: (_) => const Scaffold(
               body: Center(child: Text('Restored Main Timeline')),
             ),

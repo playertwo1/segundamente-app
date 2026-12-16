@@ -66,16 +66,13 @@ class ShareIntentHandler {
 
     if (onBackupFileShared != null) {
       final backupIntentService = BackupImportIntentService.instance;
-      backupIntentService
-          .consumeInitialBackupPath()
-          .then((path) {
-            if (path != null) {
-              _handleBackupFile(path);
-            }
-          })
-          .catchError((err, stack) {
-            logger.warning('Error reading initial backup import intent: $err');
-          });
+      backupIntentService.consumeInitialBackupPath().then((path) {
+        if (path != null) {
+          _handleBackupFile(path);
+        }
+      }).catchError((err, stack) {
+        logger.warning('Error reading initial backup import intent: $err');
+      });
       _backupPathSubscription = backupIntentService.backupPathStream.listen(
         (path) {
           _handleBackupFile(path);
@@ -87,18 +84,15 @@ class ShareIntentHandler {
     }
 
     final externalFileService = ExternalFileImportIntentService.instance;
-    externalFileService
-        .consumeInitialFilePaths()
-        .then((paths) {
-          if (paths != null && paths.isNotEmpty) {
-            _handleExternalFiles(paths);
-          }
-        })
-        .catchError((err, stack) {
-          logger.warning(
-            'Error reading initial external file import intent: $err',
-          );
-        });
+    externalFileService.consumeInitialFilePaths().then((paths) {
+      if (paths != null && paths.isNotEmpty) {
+        _handleExternalFiles(paths);
+      }
+    }).catchError((err, stack) {
+      logger.warning(
+        'Error reading initial external file import intent: $err',
+      );
+    });
     _externalFileSubscription = externalFileService.filePathStream.listen(
       _handleExternalFiles,
       onError: (err) {
@@ -141,7 +135,7 @@ class ShareIntentHandler {
 
         final isImageAttachment =
             attachment.type == SharedAttachmentType.image ||
-            _looksLikeImageFile(path);
+                _looksLikeImageFile(path);
         if (isImageAttachment) {
           imageFiles.add(XFile(path));
         }
@@ -225,9 +219,8 @@ class ShareIntentHandler {
       if (filePaths.isNotEmpty) {
         onSharedDraft(
           SharedDraft(
-            images: filePaths
-                .map((path) => XFile(path))
-                .toList(growable: false),
+            images:
+                filePaths.map((path) => XFile(path)).toList(growable: false),
           ),
         );
       }
@@ -265,8 +258,7 @@ class ShareIntentHandler {
       final normalizedPath = _normalizeFilePath(path);
       if (BackupService.isMemexBackupFile(normalizedPath)) continue;
 
-      final isImageAttachment =
-          attachment.type == SharedAttachmentType.image ||
+      final isImageAttachment = attachment.type == SharedAttachmentType.image ||
           _looksLikeImageFile(normalizedPath);
       if (!isImageAttachment) {
         hasNonImageFile = true;

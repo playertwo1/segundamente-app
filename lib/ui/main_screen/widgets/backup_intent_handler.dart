@@ -20,13 +20,11 @@ class BackupIntentHandler {
     Future<String?> Function()? consumeInitialBackupPath,
     Stream<String>? backupPathStream,
     ShareHandlerPlatform? shareHandler,
-  }) : _consumeInitialBackupPath =
-           consumeInitialBackupPath ??
-           BackupImportIntentService.instance.consumeInitialBackupPath,
-       _backupPathStream =
-           backupPathStream ??
-           BackupImportIntentService.instance.backupPathStream,
-       _shareHandler = shareHandler ?? ShareHandlerPlatform.instance;
+  })  : _consumeInitialBackupPath = consumeInitialBackupPath ??
+            BackupImportIntentService.instance.consumeInitialBackupPath,
+        _backupPathStream = backupPathStream ??
+            BackupImportIntentService.instance.backupPathStream,
+        _shareHandler = shareHandler ?? ShareHandlerPlatform.instance;
 
   final Logger logger;
   final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey;
@@ -40,15 +38,13 @@ class BackupIntentHandler {
   bool _isHandlingBackupFile = false;
 
   void init() {
-    _consumeInitialBackupPath()
-        .then((path) {
-          if (path != null) {
-            _handleBackupFile(path);
-          }
-        })
-        .catchError((err, stack) {
-          logger.warning('Error reading initial backup import intent: $err');
-        });
+    _consumeInitialBackupPath().then((path) {
+      if (path != null) {
+        _handleBackupFile(path);
+      }
+    }).catchError((err, stack) {
+      logger.warning('Error reading initial backup import intent: $err');
+    });
 
     _backupPathSubscription = _backupPathStream.listen(
       _handleBackupFile,
@@ -57,16 +53,13 @@ class BackupIntentHandler {
       },
     );
 
-    _shareHandler
-        .getInitialSharedMedia()
-        .then((media) {
-          if (media != null) {
-            _handleSharedMedia(media, resetInitialIfHandled: true);
-          }
-        })
-        .catchError((err, stack) {
-          logger.warning('Error reading initial shared backup media: $err');
-        });
+    _shareHandler.getInitialSharedMedia().then((media) {
+      if (media != null) {
+        _handleSharedMedia(media, resetInitialIfHandled: true);
+      }
+    }).catchError((err, stack) {
+      logger.warning('Error reading initial shared backup media: $err');
+    });
 
     _mediaSubscription = _shareHandler.sharedMediaStream.listen(
       (media) => _handleSharedMedia(media, resetInitialIfHandled: false),
@@ -120,7 +113,8 @@ class BackupIntentHandler {
   Future<void> handleSharedMediaForTesting(
     SharedMedia media, {
     bool resetInitialIfHandled = false,
-  }) => _handleSharedMedia(media, resetInitialIfHandled: resetInitialIfHandled);
+  }) =>
+      _handleSharedMedia(media, resetInitialIfHandled: resetInitialIfHandled);
 
   @visibleForTesting
   Future<void> handleBackupFileForTesting(String rawPath) =>

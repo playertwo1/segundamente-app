@@ -2972,8 +2972,9 @@ Future<
           final fileNames = FileSystemService._extractCardMediaFileNames(
             cardData,
           );
-          final normalizedTitle =
-              (cardData.title ?? '').trim().isEmpty ? null : cardData.title!.trim();
+          final normalizedTitle = (cardData.title ?? '').trim().isEmpty
+              ? null
+              : cardData.title!.trim();
           final cardMedia = <MediaAssetIndexCompanion>[
             for (final fileName in fileNames)
               if (fileName.trim().isNotEmpty)

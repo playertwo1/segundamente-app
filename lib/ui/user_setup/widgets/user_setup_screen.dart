@@ -35,8 +35,7 @@ class UserSetupScreen extends StatefulWidget {
   final Future<bool> Function(
     String path, {
     BackupProgressCallback? onProgress,
-  })?
-  restoreBackup;
+  })? restoreBackup;
   final VoidCallback? onResetRootShell;
 
   const UserSetupScreen({
@@ -198,9 +197,9 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
       final filePath = widget.pickBackupFile != null
           ? await widget.pickBackupFile!()
           : (await FilePicker.platform.pickFiles(type: FileType.any))
-                ?.files
-                .singleOrNull
-                ?.path;
+              ?.files
+              .singleOrNull
+              ?.path;
       if (!mounted || filePath == null || filePath.isEmpty) return;
 
       if (!BackupService.isSelectableBackupFile(filePath)) {
@@ -242,8 +241,7 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
           }
           return ok;
         },
-        resetRootShell:
-            widget.onResetRootShell ??
+        resetRootShell: widget.onResetRootShell ??
             () => rootShellKey.currentState?.resetAndRecheck(),
       );
     } catch (e) {

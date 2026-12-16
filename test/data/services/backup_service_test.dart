@@ -55,7 +55,7 @@ void main() {
     _clearBackupStorageChannelMock();
     PathProviderPlatform.instance = originalPathProvider;
     // On Windows SQLite can hold the database file for a moment after close.
-    for (var attempt = 0; ; attempt++) {
+    for (var attempt = 0;; attempt++) {
       try {
         await tempDir.delete(recursive: true);
         break;
@@ -196,8 +196,8 @@ void main() {
     );
     final manifestJson = jsonDecode(utf8.decode(manifest.content));
     final entries = (manifestJson['entries'] as List).whereType<Map>().map(
-      (entry) => entry.cast<String, dynamic>(),
-    );
+          (entry) => entry.cast<String, dynamic>(),
+        );
     final largeEntry = entries.firstWhere(
       (entry) => entry['path'] == 'workspace/Cards/large.bin',
     );
@@ -527,10 +527,10 @@ void main() {
     );
     final cardFile = File(p.join(workspace.path, 'Cards', 'card.md'));
     await cardFile.writeAsString('local changes after backup');
-    final stalePreview = await ImagePreviewCacheService.instance
-        .cacheFileForSource(
-          p.join(workspace.path, 'Facts', 'assets', 'reused.png'),
-        );
+    final stalePreview =
+        await ImagePreviewCacheService.instance.cacheFileForSource(
+      p.join(workspace.path, 'Facts', 'assets', 'reused.png'),
+    );
     await stalePreview.writeAsBytes([0xff, 0xd8, 0xff, 0xd9]);
 
     try {
@@ -608,12 +608,11 @@ void main() {
     late String backup;
 
     Future<List<Object?>> databaseRows() async => [
-      for (final row
-          in await AppDatabase.instance
+          for (final row in await AppDatabase.instance
               .customSelect('SELECT value FROM prior_state')
               .get())
-        row.data['value'],
-    ];
+            row.data['value'],
+        ];
 
     setUp(() async {
       workspace = FileSystemService.instance.getWorkspacePath(user);
@@ -921,7 +920,9 @@ void main() {
     },
   );
 
-  test('restore keeps the main isolate responsive while extracting a larger backup', () async {
+  test(
+      'restore keeps the main isolate responsive while extracting a larger backup',
+      () async {
     final workspace = Directory(
       FileSystemService.instance.getWorkspacePath('backup-service-user'),
     );
@@ -974,7 +975,9 @@ void main() {
     );
   }, timeout: const Timeout(Duration(seconds: 60)));
 
-  test('createBackup includes rows that were only in the WAL, and restore drops sidecars', () async {
+  test(
+      'createBackup includes rows that were only in the WAL, and restore drops sidecars',
+      () async {
     await AppDatabase.init('backup-service-user');
     final database = AppDatabase.instance;
     await database.customStatement('PRAGMA wal_autocheckpoint=0;');
@@ -1058,7 +1061,9 @@ void main() {
     },
   );
 
-  test('restoreBackup creates a before_restore safety snapshot by default before overwriting local state', () async {
+  test(
+      'restoreBackup creates a before_restore safety snapshot by default before overwriting local state',
+      () async {
     final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
     final backupPath = await BackupService.createBackup(
       outputDirectory: exportedDir.path,
@@ -1145,7 +1150,9 @@ void main() {
     },
   );
 
-  test('restoreBackup aborts without modifying local state if safety snapshot creation fails', () async {
+  test(
+      'restoreBackup aborts without modifying local state if safety snapshot creation fails',
+      () async {
     final exportedDir = Directory(p.join(tempDir.path, 'ExportedBackups'));
     final backupPath = await BackupService.createBackup(
       outputDirectory: exportedDir.path,
@@ -1170,7 +1177,9 @@ void main() {
     expect(await cardFile.readAsString(), 'must stay intact');
   });
 
-  test('restoreBackup refreshes UserStorage.localeNotifier when backup has a different language', () async {
+  test(
+      'restoreBackup refreshes UserStorage.localeNotifier when backup has a different language',
+      () async {
     expect(UserStorage.localeNotifier.value, const Locale('en'));
 
     final settings = {'user_id': 'backup-service-user', 'language': 'pt'};
@@ -1267,7 +1276,9 @@ void main() {
   });
 
   group('fresh-install null-user restore', () {
-    test('succeeds when no local user exists and creates zero before_restore snapshots', () async {
+    test(
+        'succeeds when no local user exists and creates zero before_restore snapshots',
+        () async {
       final outputDir = Directory(p.join(tempDir.path, 'Backups'));
       final backupPath = await BackupService.createBackup(
         outputDirectory: outputDir.path,
@@ -1393,28 +1404,28 @@ Future<List<int>> _fileBytes(File file) async {
 void _mockPathProviderChannel(String rootPath) {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-        const MethodChannel('plugins.flutter.io/path_provider'),
-        (call) async {
-          switch (call.method) {
-            case 'getTemporaryDirectory':
-            case 'getApplicationDocumentsDirectory':
-            case 'getApplicationSupportDirectory':
-            case 'getExternalStorageDirectory':
-              return rootPath;
-            case 'getExternalStorageDirectories':
-              return <String>[rootPath];
-          }
-          return null;
-        },
-      );
+    const MethodChannel('plugins.flutter.io/path_provider'),
+    (call) async {
+      switch (call.method) {
+        case 'getTemporaryDirectory':
+        case 'getApplicationDocumentsDirectory':
+        case 'getApplicationSupportDirectory':
+        case 'getExternalStorageDirectory':
+          return rootPath;
+        case 'getExternalStorageDirectories':
+          return <String>[rootPath];
+      }
+      return null;
+    },
+  );
 }
 
 void _clearPathProviderChannelMock() {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-        const MethodChannel('plugins.flutter.io/path_provider'),
-        null,
-      );
+    const MethodChannel('plugins.flutter.io/path_provider'),
+    null,
+  );
 }
 
 void _mockBackupStorageChannel(
@@ -1422,17 +1433,17 @@ void _mockBackupStorageChannel(
 ) {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-        const MethodChannel('com.memexlab.memex/backup_storage'),
-        handler,
-      );
+    const MethodChannel('com.memexlab.memex/backup_storage'),
+    handler,
+  );
 }
 
 void _clearBackupStorageChannelMock() {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-        const MethodChannel('com.memexlab.memex/backup_storage'),
-        null,
-      );
+    const MethodChannel('com.memexlab.memex/backup_storage'),
+    null,
+  );
 }
 
 class FakePathProviderPlatform extends PathProviderPlatform

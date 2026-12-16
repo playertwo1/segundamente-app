@@ -170,7 +170,7 @@ Future<void> _pumpUserSetup(
   Future<String?> Function()? pickBackupFile,
   Future<BackupFileInfo> Function(String path)? inspectBackup,
   Future<bool> Function(String path, {BackupProgressCallback? onProgress})?
-  restoreBackup,
+      restoreBackup,
   VoidCallback? onResetRootShell,
 }) async {
   tester.view.physicalSize = const Size(412, 915);
