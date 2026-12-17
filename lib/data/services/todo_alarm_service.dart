@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:logging/logging.dart';
 import 'package:memex/data/services/file_system_service.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/re_engagement_metrics_service.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/models/re_engagement_metrics.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_item.dart';
@@ -206,40 +208,51 @@ class TodoAlarmService {
   TodoAlarmService._({
     TodoAlarmBackend? backend,
     DateTime Function()? now,
-    ReEngagementMetricsService? metricsService,
+    PersonaMetricsService? metricsService,
+    ReEngagementMetricsService? reEngagementMetricsService,
     Future<String?> Function()? userIdProvider,
   })  : _backend = backend ?? _PluginTodoAlarmBackend(),
         _now = now ?? DateTime.now,
         _metricsService = metricsService,
+        _reEngagementMetricsService = reEngagementMetricsService,
         _userIdProvider = userIdProvider;
 
   @visibleForTesting
   TodoAlarmService.forTesting({
     required TodoAlarmBackend backend,
     DateTime Function()? now,
-    ReEngagementMetricsService? metricsService,
+    PersonaMetricsService? metricsService,
+    ReEngagementMetricsService? reEngagementMetricsService,
     Future<String?> Function()? userIdProvider,
   }) : this._(
           backend: backend,
           now: now,
           metricsService: metricsService,
+          reEngagementMetricsService: reEngagementMetricsService,
           userIdProvider: userIdProvider,
         );
 
-  static final TodoAlarmService instance = TodoAlarmService._();
+  static final TodoAlarmService instance = TodoAlarmService._(
+    metricsService: PersonaMetricsService.instance,
+  );
   static const _payloadPrefix = 'todoAlarm:';
   static const testPayload = 'todoAlarmTest';
   static const testNotificationId = 7;
   static const _channelId = 'todo_reminders';
   static const _notificationIdBase = 1000000000;
   static const _notificationIdRange = 1000000000;
+  static const Duration reminderOnTimeWindow = Duration(minutes: 5);
+  static const Duration reminderMissedThreshold = Duration(minutes: 15);
 
   final Logger _logger = getLogger('TodoAlarmService');
   final TodoAlarmBackend _backend;
   final DateTime Function() _now;
-  final ReEngagementMetricsService? _metricsService;
+  final PersonaMetricsService? _metricsService;
+  final ReEngagementMetricsService? _reEngagementMetricsService;
   final Future<String?> Function()? _userIdProvider;
   final Map<String, tz.TZDateTime> _lastScheduledDates = {};
+  final Map<String, DateTime> _pendingObservationDates = {};
+  final Set<String> _recordedOccurrenceKeys = {};
 
   bool _initialized = false;
   bool get isInitialized => _initialized;
@@ -258,6 +271,7 @@ class TodoAlarmService {
       final notifId = allIds[taskId];
       if (notifId != null) {
         _lastScheduledDates.remove(taskId);
+        _pendingObservationDates.remove(taskId);
         await _backend.cancel(id: notifId);
         await _recordReminderMetricSafely(
           taskId: taskId,
@@ -372,16 +386,29 @@ class TodoAlarmService {
         }
       }
 
+      final seenPendingTaskIds = <String>{};
       for (final request in pending) {
         final payload = request.payload;
         if (payload?.startsWith(_payloadPrefix) != true) continue;
         final taskId = payload!.substring(_payloadPrefix.length);
+        final isDuplicatePending = !seenPendingTaskIds.add(taskId);
         if (status != TodoAlarmStatus.ready ||
             !scheduledDates.containsKey(taskId) ||
-            request.id != allIds[taskId]) {
+            request.id != allIds[taskId] ||
+            isDuplicatePending) {
           await cancelOnce(request.id);
         }
       }
+
+      // Observe reminder delivery reliability (on-time, late, missed,
+      // duplicate) for previously scheduled occurrences whose fire time passed.
+      await _observeReminderDeliveries(
+        items: items,
+        allIds: allIds,
+        pending: pending,
+        activeNotifications: activeNotifications,
+        now: now,
+      );
 
       // Cancel by deterministic id even when the notification already fired
       // and left pendingNotificationRequests().
@@ -405,6 +432,9 @@ class TodoAlarmService {
         }
         if (item.done || item.isTombstoned || !hasFutureSchedule) {
           _lastScheduledDates.remove(item.id);
+        }
+        if (item.done || item.isTombstoned || isActiveSnoozed) {
+          _pendingObservationDates.remove(item.id);
         }
       }
 
@@ -434,6 +464,7 @@ class TodoAlarmService {
         final scheduledDate = scheduledDates[item.id];
         if (scheduledDate == null) continue;
         _lastScheduledDates[item.id] = scheduledDate;
+        _pendingObservationDates[item.id] = scheduledDate.toUtc();
         await _backend.zonedSchedule(
           id: allIds[item.id]!,
           title: UserStorage.l10n.todoAlarmNotificationTitle,
@@ -502,6 +533,86 @@ class TodoAlarmService {
         stackTrace,
       );
       return const [];
+    }
+  }
+
+  Future<void> _observeReminderDeliveries({
+    required List<TodoItem> items,
+    required Map<String, int> allIds,
+    required List<PendingNotificationRequest> pending,
+    required List<ActiveNotification> activeNotifications,
+    required DateTime now,
+  }) async {
+    final metrics = _metricsService;
+    if (metrics == null || _pendingObservationDates.isEmpty) return;
+
+    final itemsById = <String, TodoItem>{
+      for (final item in items) item.id: item,
+    };
+    final pendingTaskIds = <String>{
+      for (final request in pending)
+        if (request.payload?.startsWith(_payloadPrefix) == true)
+          request.payload!.substring(_payloadPrefix.length),
+    };
+    final activeCountByNotifId = <int, int>{};
+    for (final notification in activeNotifications) {
+      final id = notification.id;
+      if (id != null) {
+        activeCountByNotifId[id] = (activeCountByNotifId[id] ?? 0) + 1;
+      }
+    }
+
+    for (final entry
+        in _pendingObservationDates.entries.toList(growable: false)) {
+      final taskId = entry.key;
+      final scheduledAt = entry.value;
+      if (now.toUtc().isBefore(scheduledAt)) continue;
+
+      final item = itemsById[taskId];
+      if (item == null || item.done || item.isTombstoned) {
+        _pendingObservationDates.remove(taskId);
+        continue;
+      }
+
+      final notifId = allIds[taskId];
+      final activeCount =
+          notifId == null ? 0 : (activeCountByNotifId[notifId] ?? 0);
+      final occurrenceKey =
+          PersonaMetricsService.reminderOccurrenceKey(taskId, scheduledAt);
+
+      if (activeCount > 0) {
+        if (_recordedOccurrenceKeys.add(occurrenceKey)) {
+          await metrics.recordReminderDelivery(
+            taskId: taskId,
+            scheduledAt: scheduledAt,
+            observedAt: now,
+            onTimeWindow: reminderOnTimeWindow,
+          );
+        }
+        if (activeCount > 1) {
+          for (var i = 1; i < activeCount; i++) {
+            await metrics.recordReminderDelivery(
+              taskId: taskId,
+              scheduledAt: scheduledAt,
+              observedAt: now,
+              explicitStatus: ReminderDeliveryStatus.duplicate,
+            );
+          }
+        }
+        _pendingObservationDates.remove(taskId);
+      } else if (!pendingTaskIds.contains(taskId) &&
+          item.snoozedUntil == null &&
+          now.toUtc().difference(scheduledAt) >= reminderMissedThreshold) {
+        if (_recordedOccurrenceKeys.add(occurrenceKey)) {
+          await metrics.recordReminderDelivery(
+            taskId: taskId,
+            scheduledAt: scheduledAt,
+            observedAt: now,
+            explicitStatus: ReminderDeliveryStatus.missed,
+          );
+        }
+        _pendingObservationDates.remove(taskId);
+      }
     }
   }
 
@@ -662,7 +773,7 @@ class TodoAlarmService {
     DateTime? scheduledAtUtc,
     DateTime? timestamp,
   }) async {
-    final metrics = _metricsService ??
+    final metrics = _reEngagementMetricsService ??
         (FileSystemService.isInitialized
             ? FileSystemService.instance.reEngagementMetricsService
             : null);

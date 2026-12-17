@@ -213,7 +213,7 @@ void main() {
           ),
           historyWriter: historyWriter,
           characterResolver: characterResolver,
-          metricsService: metrics,
+          reEngagementMetricsService: metrics,
           clock: () => DateTime(2026, 5, 6, 9, 15),
           languageCodeProvider: () => 'en',
         );
@@ -245,7 +245,7 @@ void main() {
           contentGenerator: _FakeDailyContentGenerator(candidate: null),
           historyWriter: historyWriter,
           characterResolver: characterResolver,
-          metricsService: brokenMetrics,
+          reEngagementMetricsService: brokenMetrics,
           clock: () => DateTime(2026, 5, 7, 9, 15),
           languageCodeProvider: () => 'en',
         );
@@ -280,7 +280,7 @@ void main() {
         final alarmService = TodoAlarmService.forTesting(
           backend: backend,
           now: () => now,
-          metricsService: metrics,
+          reEngagementMetricsService: metrics,
           userIdProvider: () async => 'user_1',
         );
 
