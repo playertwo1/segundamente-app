@@ -16,6 +16,7 @@ import 'base_file_service.dart';
 import 'api_exception.dart';
 import 'local_asset_server.dart';
 import 'event_log_service.dart';
+import 're_engagement_metrics_service.dart';
 import 'package:memex/db/app_database.dart';
 import 'package:memex/domain/models/card_model.dart';
 import 'package:memex/domain/models/card_props.dart';
@@ -150,6 +151,9 @@ class FileSystemService {
   /// Event log service for tracking workspace changes
   late final EventLogService eventLogService;
 
+  /// Privacy-safe local metrics store for persona re-engagement and reminders.
+  late final ReEngagementMetricsService reEngagementMetricsService;
+
   /// Card file lock map: serializes concurrent writes per card. Key: "${userId}:${cardId}"
   final Map<String, Lock> _cardLocks = {};
 
@@ -208,6 +212,7 @@ class FileSystemService {
       throw ArgumentError('dataRoot must be an absolute path: $dataRoot');
     }
     eventLogService = EventLogService(dataRoot: dataRoot);
+    reEngagementMetricsService = ReEngagementMetricsService(dataRoot: dataRoot);
   }
 
   /// Convert absolute path to relative to dataRoot.
@@ -1439,6 +1444,11 @@ class FileSystemService {
   /// Get_Systemdirectory path
   String getSystemPath(String userId) {
     return path.join(getWorkspacePath(userId), '_System');
+  }
+
+  /// Directory for local privacy-safe re-engagement and reminder metrics.
+  String getReEngagementMetricsPath(String userId) {
+    return reEngagementMetricsService.getMetricsDirectoryPath(userId);
   }
 
   /// Root for private, character-owned workspaces.

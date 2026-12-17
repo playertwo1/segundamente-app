@@ -8,12 +8,15 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
+import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
+import 'package:memex/data/services/re_engagement_metrics_service.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/domain/models/agent_definitions.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/re_engagement_metrics.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
@@ -106,18 +109,19 @@ class PersonaDailyMessageService {
     PersonaDailyContentGenerator? contentGenerator,
     PersonaDailyHistoryWriter? historyWriter,
     PersonaDailyCharacterResolver? characterResolver,
+    ReEngagementMetricsService? metricsService,
     DateTime Function()? clock,
     String Function()? languageCodeProvider,
   })  : _prefsStore = prefsStore ?? _SharedPrefsDailyStore(),
         _notificationBackend =
             notificationBackend ?? _PluginPersonaDailyNotificationBackend(),
-        _workScheduler =
-            workScheduler ?? _WorkmanagerPersonaDailyScheduler(),
+        _workScheduler = workScheduler ?? _WorkmanagerPersonaDailyScheduler(),
         _contentGenerator =
             contentGenerator ?? _DefaultPersonaDailyContentGenerator(),
         _historyWriter = historyWriter ?? _DefaultPersonaDailyHistoryWriter(),
         _characterResolver =
             characterResolver ?? _DefaultPersonaDailyCharacterResolver(),
+        _metricsService = metricsService,
         _clock = clock ?? DateTime.now,
         _languageCodeProvider =
             languageCodeProvider ?? (() => UserStorage.l10n.localeName);
@@ -134,6 +138,7 @@ class PersonaDailyMessageService {
   final PersonaDailyContentGenerator _contentGenerator;
   final PersonaDailyHistoryWriter _historyWriter;
   final PersonaDailyCharacterResolver _characterResolver;
+  final ReEngagementMetricsService? _metricsService;
   final DateTime Function() _clock;
   final String Function() _languageCodeProvider;
   final _logger = getLogger('PersonaDailyMessageService');
@@ -236,6 +241,7 @@ class PersonaDailyMessageService {
   /// local calendar date.
   Future<PersonaDailyRunOutcome> runScheduledCheck({
     required String userId,
+    bool? screenLocked,
   }) {
     final existing = _inFlightChecks[userId];
     if (existing != null) {
@@ -245,7 +251,10 @@ class PersonaDailyMessageService {
     late final Future<PersonaDailyRunOutcome> future;
     future = () async {
       try {
-        return await _runScheduledCheckInternal(userId: userId);
+        return await _runScheduledCheckInternal(
+          userId: userId,
+          screenLocked: screenLocked,
+        );
       } finally {
         if (identical(_inFlightChecks[userId], future)) {
           _inFlightChecks.remove(userId);
@@ -258,6 +267,7 @@ class PersonaDailyMessageService {
 
   Future<PersonaDailyRunOutcome> _runScheduledCheckInternal({
     required String userId,
+    bool? screenLocked,
   }) async {
     try {
       final settings = await _prefsStore.loadSettings(userId);
@@ -314,6 +324,19 @@ class PersonaDailyMessageService {
           ),
         );
         await _scheduleTomorrow(now, settings);
+        await _recordDeliveryMetricSafely(
+          userId: userId,
+          source: existing.source,
+          outcome: posted
+              ? PersonaDeliveryOutcome.reconciled
+              : PersonaDeliveryOutcome.historyOnlyBlocked,
+          episodeId: existing.episodeId,
+          characterId: targetCharacter.id,
+          factId: existing.factId,
+          screenLocked: screenLocked,
+          hasReferenceLink: existing.factId != null,
+          timestamp: now,
+        );
         return posted
             ? PersonaDailyRunOutcome.reconciledNotification
             : PersonaDailyRunOutcome.savedHistoryNotificationBlocked;
@@ -412,6 +435,20 @@ class PersonaDailyMessageService {
 
       await _scheduleTomorrow(now, settings);
 
+      await _recordDeliveryMetricSafely(
+        userId: userId,
+        source: source,
+        outcome: posted
+            ? PersonaDeliveryOutcome.delivered
+            : PersonaDeliveryOutcome.historyOnlyBlocked,
+        episodeId: episodeId,
+        characterId: character.id,
+        factId: factId,
+        screenLocked: screenLocked,
+        hasReferenceLink: factId != null,
+        timestamp: now,
+      );
+
       if (!posted) {
         return PersonaDailyRunOutcome.savedHistoryNotificationBlocked;
       }
@@ -478,7 +515,8 @@ class PersonaDailyMessageService {
     try {
       return await _contentGenerator.loadEligibleContext(userId);
     } catch (error, stackTrace) {
-      _logger.info('Eligible context load failed, using fallback', error, stackTrace);
+      _logger.info(
+          'Eligible context load failed, using fallback', error, stackTrace);
       return null;
     }
   }
@@ -497,7 +535,8 @@ class PersonaDailyMessageService {
         languageCode: languageCode,
       );
     } catch (error, stackTrace) {
-      _logger.info('AI daily generation failed, using fallback', error, stackTrace);
+      _logger.info(
+          'AI daily generation failed, using fallback', error, stackTrace);
       return null;
     }
   }
@@ -553,6 +592,51 @@ class PersonaDailyMessageService {
       alreadyHandledToday: true,
     );
     await _workScheduler.scheduleNextRun(delay);
+  }
+
+  ReEngagementMetricsService? _resolveMetricsService() {
+    if (_metricsService != null) return _metricsService;
+    if (FileSystemService.isInitialized) {
+      return FileSystemService.instance.reEngagementMetricsService;
+    }
+    return null;
+  }
+
+  Future<void> _recordDeliveryMetricSafely({
+    required String userId,
+    required PersonaDailyMessageSource source,
+    required PersonaDeliveryOutcome outcome,
+    required String episodeId,
+    required String characterId,
+    required String? factId,
+    required bool? screenLocked,
+    required bool hasReferenceLink,
+    required DateTime timestamp,
+  }) async {
+    final metrics = _resolveMetricsService();
+    if (metrics == null) return;
+    final kind = source == PersonaDailyMessageSource.contextAi
+        ? PersonaMessageKind.contextualNudge
+        : PersonaMessageKind.dailyGreeting;
+    try {
+      await metrics.recordPersonaDelivery(
+        userId: userId,
+        messageKind: kind,
+        outcome: outcome,
+        episodeId: episodeId,
+        characterId: characterId,
+        factId: factId,
+        screenLocked: screenLocked,
+        hasReferenceLink: hasReferenceLink,
+        timestamp: timestamp,
+      );
+    } catch (error, stackTrace) {
+      _logger.warning(
+        'Best-effort persona delivery metric failed',
+        error,
+        stackTrace,
+      );
+    }
   }
 }
 
@@ -809,8 +893,7 @@ class _PluginPersonaDailyNotificationBackend
   }
 }
 
-class _WorkmanagerPersonaDailyScheduler
-    implements PersonaDailyWorkScheduler {
+class _WorkmanagerPersonaDailyScheduler implements PersonaDailyWorkScheduler {
   @override
   Future<void> scheduleNextRun(Duration delay) async {
     if (!Platform.isAndroid && !Platform.isIOS) return;
@@ -882,22 +965,19 @@ class _DefaultPersonaDailyContentGenerator
             'Summary: ${candidate.summary}\n'
             'Include a brief invitation to revisit the note.';
 
-    final response = await resources.client
-        .generate(
-          [
-            UserMessage([TextPart(prompt)]),
-          ],
-          modelConfig: resources.modelConfig,
-        )
-        .timeout(const Duration(seconds: 20));
+    final response = await resources.client.generate(
+      [
+        UserMessage([TextPart(prompt)]),
+      ],
+      modelConfig: resources.modelConfig,
+    ).timeout(const Duration(seconds: 20));
     final text = response.textOutput?.trim();
     if (text == null || text.isEmpty) return null;
     return text;
   }
 }
 
-class _DefaultPersonaDailyHistoryWriter
-    implements PersonaDailyHistoryWriter {
+class _DefaultPersonaDailyHistoryWriter implements PersonaDailyHistoryWriter {
   @override
   Future<int> saveDailyMessage({
     required String userId,

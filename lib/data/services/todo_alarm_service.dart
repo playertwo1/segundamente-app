@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:logging/logging.dart';
+import 'package:memex/data/services/file_system_service.dart';
+import 'package:memex/data/services/re_engagement_metrics_service.dart';
+import 'package:memex/domain/models/re_engagement_metrics.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/reminder_diagnosis.dart';
@@ -203,14 +206,25 @@ class TodoAlarmService {
   TodoAlarmService._({
     TodoAlarmBackend? backend,
     DateTime Function()? now,
+    ReEngagementMetricsService? metricsService,
+    Future<String?> Function()? userIdProvider,
   })  : _backend = backend ?? _PluginTodoAlarmBackend(),
-        _now = now ?? DateTime.now;
+        _now = now ?? DateTime.now,
+        _metricsService = metricsService,
+        _userIdProvider = userIdProvider;
 
   @visibleForTesting
   TodoAlarmService.forTesting({
     required TodoAlarmBackend backend,
     DateTime Function()? now,
-  }) : this._(backend: backend, now: now);
+    ReEngagementMetricsService? metricsService,
+    Future<String?> Function()? userIdProvider,
+  }) : this._(
+          backend: backend,
+          now: now,
+          metricsService: metricsService,
+          userIdProvider: userIdProvider,
+        );
 
   static final TodoAlarmService instance = TodoAlarmService._();
   static const _payloadPrefix = 'todoAlarm:';
@@ -223,6 +237,8 @@ class TodoAlarmService {
   final Logger _logger = getLogger('TodoAlarmService');
   final TodoAlarmBackend _backend;
   final DateTime Function() _now;
+  final ReEngagementMetricsService? _metricsService;
+  final Future<String?> Function()? _userIdProvider;
   final Map<String, tz.TZDateTime> _lastScheduledDates = {};
 
   bool _initialized = false;
@@ -243,6 +259,10 @@ class TodoAlarmService {
       if (notifId != null) {
         _lastScheduledDates.remove(taskId);
         await _backend.cancel(id: notifId);
+        await _recordReminderMetricSafely(
+          taskId: taskId,
+          outcome: ReminderLifecycleOutcome.cancelled,
+        );
       }
     }
   }
@@ -454,6 +474,12 @@ class TodoAlarmService {
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           payload: '$_payloadPrefix${item.id}',
         );
+        await _recordReminderMetricSafely(
+          taskId: item.id,
+          outcome: ReminderLifecycleOutcome.scheduled,
+          scheduledAtUtc: scheduledDate.toUtc(),
+          timestamp: now,
+        );
       }
       return TodoAlarmStatus.ready;
     } catch (error, stackTrace) {
@@ -627,6 +653,38 @@ class TodoAlarmService {
               'Could not handle Todo alarm action', error, stackTrace);
         },
       ));
+    }
+  }
+
+  Future<void> _recordReminderMetricSafely({
+    required String taskId,
+    required ReminderLifecycleOutcome outcome,
+    DateTime? scheduledAtUtc,
+    DateTime? timestamp,
+  }) async {
+    final metrics = _metricsService ??
+        (FileSystemService.isInitialized
+            ? FileSystemService.instance.reEngagementMetricsService
+            : null);
+    if (metrics == null) return;
+    try {
+      final userId = _userIdProvider != null
+          ? await _userIdProvider()
+          : await UserStorage.getUserId();
+      if (userId == null || userId.isEmpty) return;
+      await metrics.recordReminderLifecycle(
+        userId: userId,
+        taskId: taskId,
+        outcome: outcome,
+        scheduledAtUtc: scheduledAtUtc,
+        timestamp: timestamp ?? _now(),
+      );
+    } catch (error, stackTrace) {
+      _logger.warning(
+        'Best-effort reminder lifecycle metric failed',
+        error,
+        stackTrace,
+      );
     }
   }
 
