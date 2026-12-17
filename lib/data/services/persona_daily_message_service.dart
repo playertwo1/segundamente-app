@@ -23,6 +23,9 @@ import 'package:workmanager/workmanager.dart';
 
 const personaDailyMessageTask = 'persona_daily_message';
 const personaDailyMessageUniqueName = 'persona_daily_message_schedule';
+const personaDailyMessagePeriodicTask = 'persona_daily_message_periodic';
+const personaDailyMessagePeriodicUniqueName =
+    'persona_daily_message_periodic_check';
 
 /// Persistence contract for daily persona message settings and delivery state.
 abstract class PersonaDailyPrefsStore {
@@ -111,8 +114,7 @@ class PersonaDailyMessageService {
   })  : _prefsStore = prefsStore ?? _SharedPrefsDailyStore(),
         _notificationBackend =
             notificationBackend ?? _PluginPersonaDailyNotificationBackend(),
-        _workScheduler =
-            workScheduler ?? _WorkmanagerPersonaDailyScheduler(),
+        _workScheduler = workScheduler ?? _WorkmanagerPersonaDailyScheduler(),
         _contentGenerator =
             contentGenerator ?? _DefaultPersonaDailyContentGenerator(),
         _historyWriter = historyWriter ?? _DefaultPersonaDailyHistoryWriter(),
@@ -149,23 +151,44 @@ class PersonaDailyMessageService {
     return 2000001000 + (profileDateKey.hashCode.abs() % 100000000);
   }
 
+  static bool isDailyMessageTask(String taskName) =>
+      taskName == personaDailyMessageTask ||
+      taskName == personaDailyMessageUniqueName ||
+      taskName == personaDailyMessagePeriodicTask ||
+      taskName == personaDailyMessagePeriodicUniqueName;
+
   /// Background WorkManager entrypoint.
-  static Future<bool> runBackgroundTask() async {
+  ///
+  /// Returns `false` for retryable initialization or check failures so Android
+  /// WorkManager schedules a backoff retry, and `true` for terminal or
+  /// non-retryable outcomes (including missing user profile).
+  static Future<bool> runBackgroundTask({
+    PersonaDailyMessageService? service,
+    Future<void> Function()? initL10n,
+    Future<void> Function()? ensureRouterInitialized,
+    Future<String?> Function()? getUserId,
+  }) async {
     try {
-      await UserStorage.initL10n();
-      final router = MemexRouter();
-      await router.ensureInitialized();
-      final userId = await UserStorage.getUserId();
+      await (initL10n ?? UserStorage.initL10n)();
+      if (ensureRouterInitialized != null) {
+        await ensureRouterInitialized();
+      } else {
+        final router = MemexRouter();
+        await router.ensureInitialized();
+      }
+      final userId = await (getUserId ?? UserStorage.getUserId)();
       if (userId == null || userId.isEmpty) return true;
-      await instance.runScheduledCheck(userId: userId);
-      return true;
+      final outcome = await (service ?? instance).runScheduledCheck(
+        userId: userId,
+      );
+      return outcome != PersonaDailyRunOutcome.failed;
     } catch (error, stackTrace) {
       getLogger('PersonaDailyMessageService').warning(
         'Background daily persona message failed',
         error,
         stackTrace,
       );
-      return true;
+      return false;
     }
   }
 
@@ -259,8 +282,10 @@ class PersonaDailyMessageService {
   Future<PersonaDailyRunOutcome> _runScheduledCheckInternal({
     required String userId,
   }) async {
+    PersonaDailyMessageSettings? loadedSettings;
     try {
       final settings = await _prefsStore.loadSettings(userId);
+      loadedSettings = settings;
       if (!settings.enabled) {
         await _workScheduler.cancelScheduledRun();
         return PersonaDailyRunOutcome.disabled;
@@ -420,6 +445,17 @@ class PersonaDailyMessageService {
           : PersonaDailyRunOutcome.deliveredWithFallback;
     } catch (error, stackTrace) {
       _logger.warning('Daily persona check failed', error, stackTrace);
+      if (loadedSettings != null && loadedSettings.enabled) {
+        try {
+          await _scheduleTomorrow(_clock(), loadedSettings);
+        } catch (scheduleError, scheduleStackTrace) {
+          _logger.warning(
+            'Best-effort schedule tomorrow fallback failed',
+            scheduleError,
+            scheduleStackTrace,
+          );
+        }
+      }
       return PersonaDailyRunOutcome.failed;
     }
   }
@@ -478,7 +514,8 @@ class PersonaDailyMessageService {
     try {
       return await _contentGenerator.loadEligibleContext(userId);
     } catch (error, stackTrace) {
-      _logger.info('Eligible context load failed, using fallback', error, stackTrace);
+      _logger.info(
+          'Eligible context load failed, using fallback', error, stackTrace);
       return null;
     }
   }
@@ -497,7 +534,8 @@ class PersonaDailyMessageService {
         languageCode: languageCode,
       );
     } catch (error, stackTrace) {
-      _logger.info('AI daily generation failed, using fallback', error, stackTrace);
+      _logger.info(
+          'AI daily generation failed, using fallback', error, stackTrace);
       return null;
     }
   }
@@ -809,8 +847,7 @@ class _PluginPersonaDailyNotificationBackend
   }
 }
 
-class _WorkmanagerPersonaDailyScheduler
-    implements PersonaDailyWorkScheduler {
+class _WorkmanagerPersonaDailyScheduler implements PersonaDailyWorkScheduler {
   @override
   Future<void> scheduleNextRun(Duration delay) async {
     if (!Platform.isAndroid && !Platform.isIOS) return;
@@ -882,22 +919,19 @@ class _DefaultPersonaDailyContentGenerator
             'Summary: ${candidate.summary}\n'
             'Include a brief invitation to revisit the note.';
 
-    final response = await resources.client
-        .generate(
-          [
-            UserMessage([TextPart(prompt)]),
-          ],
-          modelConfig: resources.modelConfig,
-        )
-        .timeout(const Duration(seconds: 20));
+    final response = await resources.client.generate(
+      [
+        UserMessage([TextPart(prompt)]),
+      ],
+      modelConfig: resources.modelConfig,
+    ).timeout(const Duration(seconds: 20));
     final text = response.textOutput?.trim();
     if (text == null || text.isEmpty) return null;
     return text;
   }
 }
 
-class _DefaultPersonaDailyHistoryWriter
-    implements PersonaDailyHistoryWriter {
+class _DefaultPersonaDailyHistoryWriter implements PersonaDailyHistoryWriter {
   @override
   Future<int> saveDailyMessage({
     required String userId,

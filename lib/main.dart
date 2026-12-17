@@ -193,6 +193,21 @@ void main() async {
       getLogger('TodoSyncService')
           .warning('Todo periodic sync unavailable', error, stackTrace);
     }
+    try {
+      await Workmanager().registerPeriodicTask(
+        personaDailyMessagePeriodicUniqueName,
+        personaDailyMessagePeriodicTask,
+        frequency: const Duration(hours: 6),
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+        constraints: Constraints(networkType: NetworkType.notRequired),
+      );
+    } catch (error, stackTrace) {
+      getLogger('PersonaDailyMessageService').warning(
+        'Periodic daily persona safety-net unavailable',
+        error,
+        stackTrace,
+      );
+    }
   }
 
   // Set status bar style & enable edge-to-edge
