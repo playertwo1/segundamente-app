@@ -10676,6 +10676,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not load revision history.'**
   String get reportRevisionsLoadFailed;
+
+  /// No description provided for @locationSearchSemanticLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search location'**
+  String get locationSearchSemanticLabel;
+
+  /// No description provided for @locationSearchLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching places...'**
+  String get locationSearchLoading;
+
+  /// No description provided for @locationSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No places found for this search.'**
+  String get locationSearchEmpty;
+
+  /// No description provided for @locationSearchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not search places. Check your connection and try again.'**
+  String get locationSearchError;
+
+  /// No description provided for @clearSearchAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearSearchAction;
 }
 
 class _AppLocalizationsDelegate

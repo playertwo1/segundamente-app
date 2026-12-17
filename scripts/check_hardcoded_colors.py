@@ -65,7 +65,7 @@ LEGACY_COLOR_ALLOWLIST: dict[str, int] = {
     "lib/ui/main_screen/widgets/radial_menu.dart": 4,
     "lib/ui/saved_views/widgets/saved_views_screen.dart": 2,
     "lib/ui/timeline/widgets/comment_chat_bubble.dart": 2,
-    "lib/ui/timeline/widgets/location_picker_page.dart": 6,
+    "lib/ui/timeline/widgets/location_picker_page.dart": 0,
     "lib/ui/timeline/widgets/timeline/asset_header_gallery.dart": 12,
     "lib/ui/timeline/widgets/timeline_card_detail_screen.dart": 13,
     "lib/ui/timeline/widgets/timeline_model_config_banner.dart": 2,
