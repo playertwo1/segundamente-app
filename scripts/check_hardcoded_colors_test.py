@@ -92,7 +92,7 @@ class CheckHardcodedColorsTest(unittest.TestCase):
             if path.startswith("lib/ui/settings/")
         ]
         self.assertEqual(settings_entries, [])
-        self.assertEqual(len(LEGACY_COLOR_ALLOWLIST), 50)
+        self.assertEqual(len(LEGACY_COLOR_ALLOWLIST), 49)
 
 
 if __name__ == "__main__":

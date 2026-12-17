@@ -26,7 +26,6 @@ COLOR_LITERAL_RE = re.compile(
 # permitted count of hardcoded non-transparent color literals.
 # Never add lib/ui/settings/ files here; lower counts as files are migrated.
 LEGACY_COLOR_ALLOWLIST: dict[str, int] = {
-    "lib/ui/app_lock/widgets/app_lock_settings_page.dart": 1,
     "lib/ui/card_attachments/widgets/card_detail_notification_widget.dart": 4,
     "lib/ui/card_attachments/widgets/clarification_request_card.dart": 1,
     "lib/ui/card_attachments/widgets/system_action_card.dart": 1,

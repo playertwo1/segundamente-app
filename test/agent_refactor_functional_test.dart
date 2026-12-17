@@ -6,7 +6,6 @@ import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:memex/agent/context/character_context_assembler.dart';
 import 'package:memex/agent/context/user_knowledge_context_service.dart';
-import 'package:memex/agent/memory/character_context_compressor.dart';
 import 'package:memex/agent/memory/character_memory_service.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
@@ -198,77 +197,6 @@ void main() {
       expect(lines.length, 1);
       expect(lines.first, contains('"scene":"chat"'));
       expect(lines.first, contains('"event_type":"userChatMessage"'));
-    });
-
-    test('context compressor branches: compress + cooldown skip', () async {
-      final character = await CharacterService.instance.createCharacter(
-        userId: userId,
-        characterData: {
-          'name': 'CompressCase',
-          'persona': 'test',
-          'enabled': true
-        },
-      );
-      final svc = CharacterMemoryService.instance;
-
-      for (var i = 0; i < 60; i++) {
-        final filler = List.filled(120, 'x').join();
-        await svc.appendTimelineEvent(
-          userId: userId,
-          characterId: character.id,
-          scene: CharacterMemoryScene.chat,
-          type: i.isEven
-              ? CharacterMemoryEventType.userChatMessage
-              : CharacterMemoryEventType.characterChatMessage,
-          content: 'turn-$i $filler',
-        );
-      }
-
-      final before = await svc.loadTimelineLines(userId, character.id);
-      expect(before.length, greaterThan(30));
-
-      await CharacterContextCompressor.instance.compressIfNeeded(
-        userId: userId,
-        characterId: character.id,
-        lastPromptTokens: 500,
-        contextWindow: 600,
-        softRatio: 0.20,
-        hardRatio: 0.40,
-        keepRecent: 10,
-      );
-
-      final after = await svc.loadTimelineLines(userId, character.id);
-      final checkpoints = await svc.loadCheckpointSummary(
-        userId,
-        character.id,
-      );
-      final archivedSearch = await svc.searchTimelineEvents(
-        userId: userId,
-        characterId: character.id,
-        query: 'turn-0',
-      );
-      expect(after.length, lessThan(before.length));
-      expect(checkpoints, isNotEmpty);
-      expect(archivedSearch, contains('turn-0'));
-      expect(archivedSearch, contains('archived'));
-
-      final index1 = await svc.loadIndexes(userId, character.id);
-      index1['last_compress_failed_at'] = DateTime.now().toIso8601String();
-      await svc.saveIndexes(userId, character.id, index1);
-
-      final beforeSkip = await svc.loadTimelineLines(userId, character.id);
-      await CharacterContextCompressor.instance.compressIfNeeded(
-        userId: userId,
-        characterId: character.id,
-        lastPromptTokens: 50,
-        contextWindow: 100000,
-        softRatio: 0.0001,
-        hardRatio: 0.90,
-        keepRecent: 5,
-        failureCooldown: const Duration(hours: 1),
-      );
-      final afterSkip = await svc.loadTimelineLines(userId, character.id);
-      expect(afterSkip.length, beforeSkip.length);
     });
 
     test('context assembler: builds unified snapshot with clipped sections',

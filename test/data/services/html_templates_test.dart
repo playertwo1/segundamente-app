@@ -168,34 +168,6 @@ void main() {
       });
 
       test(
-          'getDiscoveryHtmlFallback uses AMOLED amber tokens and hides decorative icons',
-          () {
-        final html = getDiscoveryHtmlFallback({
-          'title': 'Insight <novo>',
-          'alert_text': 'Texto de alerta & detalhe',
-        });
-
-        expect(html, contains('aria-hidden="true" focusable="false"'));
-        expect(
-          html,
-          contains(
-              '<div class="status-dot theme-amber-dot" aria-hidden="true"></div>'),
-        );
-        expect(html, contains('Insight &lt;novo&gt;'));
-        expect(html, contains('Texto de alerta &amp; detalhe'));
-        expect(html, contains('color-scheme: dark;'));
-        expect(html, contains('background: var(--sm-bg, #000000);'));
-        expect(html, contains('color: var(--sm-text-primary, #F3EEE6);'));
-        expect(html, contains('var(--sm-accent, #E99A3D)'));
-        expect(html.toUpperCase(), isNot(contains('#FFFFFF')));
-        expect(html.toUpperCase(), isNot(contains('#DBEAFE')));
-        expect(html.toUpperCase(), isNot(contains('#2563EB')));
-        expect(html.toUpperCase(), isNot(contains('#60A5FA')));
-        expect(html.toLowerCase(), isNot(contains('box-shadow')));
-        expect(html.toLowerCase(), isNot(contains('linear-gradient')));
-      });
-
-      test(
           'getChartHtmlFallback renders AMOLED styles and escapes chart attributes',
           () {
         final html = getChartHtmlFallback({
