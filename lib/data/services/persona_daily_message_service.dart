@@ -9,11 +9,13 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/domain/models/agent_definitions.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
@@ -109,6 +111,7 @@ class PersonaDailyMessageService {
     PersonaDailyContentGenerator? contentGenerator,
     PersonaDailyHistoryWriter? historyWriter,
     PersonaDailyCharacterResolver? characterResolver,
+    PersonaMetricsService? metricsService,
     DateTime Function()? clock,
     String Function()? languageCodeProvider,
   })  : _prefsStore = prefsStore ?? _SharedPrefsDailyStore(),
@@ -120,6 +123,13 @@ class PersonaDailyMessageService {
         _historyWriter = historyWriter ?? _DefaultPersonaDailyHistoryWriter(),
         _characterResolver =
             characterResolver ?? _DefaultPersonaDailyCharacterResolver(),
+        _metricsService = metricsService ??
+            (prefsStore == null
+                ? PersonaMetricsService.instance
+                : PersonaMetricsService(
+                    store: InMemoryPersonaMetricsStore(),
+                    clock: clock,
+                  )),
         _clock = clock ?? DateTime.now,
         _languageCodeProvider =
             languageCodeProvider ?? (() => UserStorage.l10n.localeName);
@@ -136,6 +146,7 @@ class PersonaDailyMessageService {
   final PersonaDailyContentGenerator _contentGenerator;
   final PersonaDailyHistoryWriter _historyWriter;
   final PersonaDailyCharacterResolver _characterResolver;
+  final PersonaMetricsService _metricsService;
   final DateTime Function() _clock;
   final String Function() _languageCodeProvider;
   final _logger = getLogger('PersonaDailyMessageService');
@@ -180,6 +191,7 @@ class PersonaDailyMessageService {
       if (userId == null || userId.isEmpty) return true;
       final outcome = await (service ?? instance).runScheduledCheck(
         userId: userId,
+        deliveryContext: PersonaDeliveryContext.androidBackground,
       );
       return outcome != PersonaDailyRunOutcome.failed;
     } catch (error, stackTrace) {
@@ -225,11 +237,18 @@ class PersonaDailyMessageService {
     PersonaDailyMessageSettings settings,
   ) async {
     await _prefsStore.saveSettings(userId, settings);
+    final now = _clock();
+    await _metricsService.registerFeedbackDirective(
+      userId: userId,
+      type: FeedbackDirectiveType.preferenceChange,
+      scopeKey: _preferenceScopeKey(userId),
+      expectedState: _encodeSettingsState(settings),
+      timestamp: now,
+    );
     if (!settings.enabled) {
       await _workScheduler.cancelScheduledRun();
       return;
     }
-    final now = _clock();
     await _prefsStore.saveLastTimezoneOffsetMinutes(
       userId,
       now.timeZoneOffset.inMinutes,
@@ -252,13 +271,18 @@ class PersonaDailyMessageService {
     if (resolvedUserId == null || resolvedUserId.isEmpty) {
       return PersonaDailyRunOutcome.disabled;
     }
-    return runScheduledCheck(userId: resolvedUserId);
+    return runScheduledCheck(
+      userId: resolvedUserId,
+      deliveryContext: PersonaDeliveryContext.foregroundReconcile,
+    );
   }
 
   /// Evaluates and executes at most one daily persona message for today's
   /// local calendar date.
   Future<PersonaDailyRunOutcome> runScheduledCheck({
     required String userId,
+    PersonaDeliveryContext deliveryContext =
+        PersonaDeliveryContext.foregroundDirect,
   }) {
     final existing = _inFlightChecks[userId];
     if (existing != null) {
@@ -268,7 +292,10 @@ class PersonaDailyMessageService {
     late final Future<PersonaDailyRunOutcome> future;
     future = () async {
       try {
-        return await _runScheduledCheckInternal(userId: userId);
+        return await _runScheduledCheckInternal(
+          userId: userId,
+          deliveryContext: deliveryContext,
+        );
       } finally {
         if (identical(_inFlightChecks[userId], future)) {
           _inFlightChecks.remove(userId);
@@ -281,13 +308,24 @@ class PersonaDailyMessageService {
 
   Future<PersonaDailyRunOutcome> _runScheduledCheckInternal({
     required String userId,
+    required PersonaDeliveryContext deliveryContext,
   }) async {
     PersonaDailyMessageSettings? loadedSettings;
     try {
       final settings = await _prefsStore.loadSettings(userId);
+      final settings = await _prefsStore.loadSettings(userId);
       loadedSettings = settings;
+      final now = _clock();
       if (!settings.enabled) {
         await _workScheduler.cancelScheduledRun();
+        await _metricsService.evaluateFeedbackDirectives(
+          userId: userId,
+          scopeKey: _preferenceScopeKey(userId),
+          type: FeedbackDirectiveType.preferenceChange,
+          timestamp: now,
+          wasHonored: (directive) =>
+              directive.expectedState.startsWith('enabled=false'),
+        );
         return PersonaDailyRunOutcome.disabled;
       }
 
@@ -296,7 +334,6 @@ class PersonaDailyMessageService {
         return PersonaDailyRunOutcome.noCharacter;
       }
 
-      final now = _clock();
       final currentOffset = now.timeZoneOffset.inMinutes;
       final previousOffset =
           await _prefsStore.loadLastTimezoneOffsetMinutes(userId);
@@ -330,13 +367,24 @@ class PersonaDailyMessageService {
           messageId: existing.messageId,
           timestamp: now,
         );
-        await _prefsStore.saveDeliveryRecord(
-          existing.copyWith(
-            notificationPosted: posted,
-            notificationBlocked: !posted,
-            timezoneOffsetMinutes: currentOffset,
-            updatedAt: now,
-          ),
+        final reconciledRecord = existing.copyWith(
+          notificationPosted: posted,
+          notificationBlocked: !posted,
+          timezoneOffsetMinutes: currentOffset,
+          updatedAt: now,
+          deliveryContext: deliveryContext,
+        );
+        await _prefsStore.saveDeliveryRecord(reconciledRecord);
+        await _metricsService.recordPersonaDelivery(
+          userId: userId,
+          messageRefId: existing.episodeId,
+          characterId: targetCharacter.id,
+          kind: reconciledRecord.kind,
+          deliveredOnAndroid: posted,
+          deliveryContext: deliveryContext,
+          notificationBlocked: !posted,
+          localDateKey: existing.localDateKey,
+          timestamp: now,
         );
         await _scheduleTomorrow(now, settings);
         return posted
@@ -417,6 +465,7 @@ class PersonaDailyMessageService {
         factId: factId,
         timezoneOffsetMinutes: currentOffset,
         updatedAt: now,
+        deliveryContext: deliveryContext,
       );
       await _prefsStore.saveDeliveryRecord(savedRecord);
 
@@ -427,11 +476,34 @@ class PersonaDailyMessageService {
         messageId: savedMessageId,
         timestamp: now,
       );
-      await _prefsStore.saveDeliveryRecord(
-        savedRecord.copyWith(
-          notificationPosted: posted,
-          notificationBlocked: !posted,
-          updatedAt: now,
+      final finalRecord = savedRecord.copyWith(
+        notificationPosted: posted,
+        notificationBlocked: !posted,
+        updatedAt: now,
+      );
+      await _prefsStore.saveDeliveryRecord(finalRecord);
+
+      await _metricsService.recordPersonaDelivery(
+        userId: userId,
+        messageRefId: episodeId,
+        characterId: character.id,
+        kind: finalRecord.kind,
+        deliveredOnAndroid: posted,
+        deliveryContext: deliveryContext,
+        notificationBlocked: !posted,
+        localDateKey: dateKey,
+        timestamp: now,
+      );
+      await _metricsService.evaluateFeedbackDirectives(
+        userId: userId,
+        scopeKey: _preferenceScopeKey(userId),
+        type: FeedbackDirectiveType.preferenceChange,
+        timestamp: now,
+        wasHonored: (directive) => _didHonorDailyPreference(
+          directive: directive,
+          settings: settings,
+          deliveredCharacterId: character.id,
+          deliveredAt: now,
         ),
       );
 
@@ -591,6 +663,49 @@ class PersonaDailyMessageService {
       alreadyHandledToday: true,
     );
     await _workScheduler.scheduleNextRun(delay);
+  }
+
+  static String _preferenceScopeKey(String userId) => 'daily_persona:$userId';
+
+  static String _encodeSettingsState(PersonaDailyMessageSettings settings) {
+    final charHash = settings.characterId == null
+        ? ''
+        : opaqueMetricHash(settings.characterId!);
+    return 'enabled=${settings.enabled}|char=$charHash|'
+        'time=${settings.hour}:${settings.minute}';
+  }
+
+  static bool _didHonorDailyPreference({
+    required FeedbackDirectiveRecord directive,
+    required PersonaDailyMessageSettings settings,
+    required String deliveredCharacterId,
+    required DateTime deliveredAt,
+  }) {
+    if (!settings.enabled) return false;
+    final parts = <String, String>{};
+    for (final segment in directive.expectedState.split('|')) {
+      final idx = segment.indexOf('=');
+      if (idx > 0) {
+        parts[segment.substring(0, idx)] = segment.substring(idx + 1);
+      }
+    }
+    if (parts['enabled'] == 'false') return false;
+    final expectedCharHash = parts['char'] ?? '';
+    if (expectedCharHash.isNotEmpty &&
+        opaqueMetricHash(deliveredCharacterId) != expectedCharHash) {
+      return false;
+    }
+    final expectedTime = parts['time']?.split(':');
+    if (expectedTime != null && expectedTime.length == 2) {
+      final hour = int.tryParse(expectedTime[0]);
+      final minute = int.tryParse(expectedTime[1]);
+      if (hour != null &&
+          minute != null &&
+          !PersonaDailyScheduler.isDueToday(deliveredAt, hour, minute)) {
+        return false;
+      }
+    }
+    return true;
   }
 }
 
@@ -817,6 +932,15 @@ class _PluginPersonaDailyNotificationBackend
     );
 
     try {
+      await _android?.createNotificationChannel(
+        AndroidNotificationChannel(
+          PersonaDailyMessageService.channelId,
+          channelName,
+          importance: Importance.defaultImportance,
+          enableVibration: true,
+          showBadge: true,
+        ),
+      );
       await _plugin.show(
         id: id,
         title: title,
@@ -828,6 +952,7 @@ class _PluginPersonaDailyNotificationBackend
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
             visibility: NotificationVisibility.private,
+            showWhen: true,
             category: AndroidNotificationCategory.message,
             styleInformation: MessagingStyleInformation(
               person,
