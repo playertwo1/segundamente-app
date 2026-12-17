@@ -2345,6 +2345,7 @@
   "reminderGuideNotifications": "Ligue as notificações deste app.",
   "reminderGuideChannel": "Ligue o canal Lembretes de tarefas.",
   "reminderGuideExact": "Ligue os alarmes exatos para um lembrete real tocar no horário.",
+  "reminderGuideApproximate": "Os lembretes estão ativos em modo aproximado. Ligue os alarmes exatos para tocarem no horário.",
   "reminderSyncFailed": "A sincronização falhou. Uma tarefa só aparece como recebida se este celular já a tiver.",
   "reminderOriginLocal": "Tarefa local",
   "reminderOriginReceived": "Recebida do outro aparelho",

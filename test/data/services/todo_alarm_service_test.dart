@@ -374,21 +374,82 @@ void main() {
     expect(backend.cancelledIds, isEmpty);
   });
 
-  test('denied exact alarms cancels pending requests and skips scheduling',
+  test(
+      'denied exact alarms schedules active reminders with inexactAllowWhileIdle and returns exactAlarmsDenied',
       () async {
-    final task = _makeTask(id: 'task-denied-exact');
-    await service.synchronize([task]);
-    final id = backend.scheduledCalls.single.id;
-    backend.scheduledCalls.clear();
-    backend.cancelledIds.clear();
+    final task1 = _makeTask(id: 'task-denied-exact-1');
+    final task2 = _makeTask(
+      id: 'task-denied-exact-2',
+      dueDate: '2026-11-16',
+      dueTime: '14:00',
+    );
     backend.alarmStatus = TodoAlarmStatus.exactAlarmsDenied;
 
-    final status = await service.synchronize([task]);
+    final status = await service.synchronize([task1, task2]);
 
     expect(status, TodoAlarmStatus.exactAlarmsDenied);
-    expect(backend.cancelledIds, [id]);
-    expect(backend.scheduledCalls, isEmpty);
-    expect(backend.pending, isEmpty);
+    expect(backend.cancelledIds, isEmpty);
+    expect(backend.scheduledCalls, hasLength(2));
+    for (final call in backend.scheduledCalls) {
+      expect(call.scheduleMode, AndroidScheduleMode.inexactAllowWhileIdle);
+    }
+    expect(
+      backend.pending.keys,
+      unorderedEquals(backend.scheduledCalls.map((c) => c.id)),
+    );
+  });
+
+  test(
+      'granting exact alarms after exactAlarmsDenied reschedules with exactAllowWhileIdle using same notification id',
+      () async {
+    final task = _makeTask(id: 'task-upgrade-exact');
+    backend.alarmStatus = TodoAlarmStatus.exactAlarmsDenied;
+
+    final inexactStatus = await service.synchronize([task]);
+    expect(inexactStatus, TodoAlarmStatus.exactAlarmsDenied);
+    expect(backend.scheduledCalls, hasLength(1));
+    final inexactCall = backend.scheduledCalls.single;
+    expect(
+      inexactCall.scheduleMode,
+      AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+
+    backend.scheduledCalls.clear();
+    backend.cancelledIds.clear();
+    backend.alarmStatus = TodoAlarmStatus.ready;
+
+    final exactStatus = await service.synchronize([task]);
+    expect(exactStatus, TodoAlarmStatus.ready);
+    expect(backend.cancelledIds, isEmpty);
+    expect(backend.scheduledCalls, hasLength(1));
+    final exactCall = backend.scheduledCalls.single;
+    expect(exactCall.id, inexactCall.id);
+    expect(exactCall.scheduleMode, AndroidScheduleMode.exactAllowWhileIdle);
+    expect(backend.pending.keys, [inexactCall.id]);
+  });
+
+  test(
+      'notificationsDenied and bothPermissionsDenied cancel pending requests and skip scheduling',
+      () async {
+    for (final deniedStatus in [
+      TodoAlarmStatus.notificationsDenied,
+      TodoAlarmStatus.bothPermissionsDenied,
+    ]) {
+      final task = _makeTask(id: 'task-${deniedStatus.name}');
+      backend.alarmStatus = TodoAlarmStatus.ready;
+      await service.synchronize([task]);
+      final id = backend.scheduledCalls.last.id;
+      backend.scheduledCalls.clear();
+      backend.cancelledIds.clear();
+      backend.alarmStatus = deniedStatus;
+
+      final status = await service.synchronize([task]);
+
+      expect(status, deniedStatus);
+      expect(backend.cancelledIds, [id]);
+      expect(backend.scheduledCalls, isEmpty);
+      expect(backend.pending, isEmpty);
+    }
   });
 
   test(
@@ -562,8 +623,7 @@ void main() {
       body: 'Ignorar',
     );
 
-    final facts =
-        await service.inspect([scheduledTask.id, activeTask.id]);
+    final facts = await service.inspect([scheduledTask.id, activeTask.id]);
 
     expect(facts.supported, isTrue);
     expect(facts.pendingReadable, isTrue);
