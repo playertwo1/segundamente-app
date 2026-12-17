@@ -47,8 +47,7 @@ final Uint16List _latin1FoldTable = _buildLatin1FoldTable();
 Uint16List _buildLatin1FoldTable() {
   final table = Uint16List(128);
   for (var codeUnit = 0x80; codeUnit <= 0xFF; codeUnit++) {
-    final lowered =
-        (codeUnit >= 0xC0 && codeUnit <= 0xD6) ||
+    final lowered = (codeUnit >= 0xC0 && codeUnit <= 0xD6) ||
             (codeUnit >= 0xD8 && codeUnit <= 0xDE)
         ? codeUnit + 32
         : codeUnit;
@@ -105,9 +104,8 @@ String foldText(String input) {
       if (outLen == out.length) {
         out = _growUint16(out, outLen, outLen + 1);
       }
-      out[outLen++] = (codeUnit >= 0x41 && codeUnit <= 0x5A)
-          ? codeUnit + 32
-          : codeUnit;
+      out[outLen++] =
+          (codeUnit >= 0x41 && codeUnit <= 0x5A) ? codeUnit + 32 : codeUnit;
       continue;
     }
 
@@ -266,9 +264,8 @@ FoldedText foldTextWithMap(String input) {
         out = _growUint16(out, outLen, outLen + 1);
         indexes = _growInt32(indexes, outLen, outLen + 1);
       }
-      out[outLen] = (codeUnit >= 0x41 && codeUnit <= 0x5A)
-          ? codeUnit + 32
-          : codeUnit;
+      out[outLen] =
+          (codeUnit >= 0x41 && codeUnit <= 0x5A) ? codeUnit + 32 : codeUnit;
       indexes[outLen++] = i;
       continue;
     }
