@@ -15,6 +15,7 @@ import 'package:memex/domain/models/agent_definitions.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/persona_daily_context_ranker.dart';
