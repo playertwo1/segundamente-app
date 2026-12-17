@@ -2562,6 +2562,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skillsManagementEmpty => 'No skills yet';
 
   @override
+  String get skillsUnsavedLabel => 'Unsaved';
+
+  @override
+  String get skillsUserNotFound =>
+      'No active user session found. Sign in and try again.';
+
+  @override
+  String get skillsDirectoryLoadFailed => 'Could not load this skills folder.';
+
+  @override
+  String get skillsFileLoadFailed => 'Could not read this skill file.';
+
+  @override
   String get downloadSkill => 'Download Skill';
 
   @override

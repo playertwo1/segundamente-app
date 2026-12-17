@@ -2586,6 +2586,21 @@ class AppLocalizationsPt extends AppLocalizations {
   String get skillsManagementEmpty => 'Ainda não há skills';
 
   @override
+  String get skillsUnsavedLabel => 'Não salvo';
+
+  @override
+  String get skillsUserNotFound =>
+      'Nenhuma sessão de usuário ativa encontrada. Entre e tente novamente.';
+
+  @override
+  String get skillsDirectoryLoadFailed =>
+      'Não foi possível carregar esta pasta de skills.';
+
+  @override
+  String get skillsFileLoadFailed =>
+      'Não foi possível ler este arquivo de skill.';
+
+  @override
   String get downloadSkill => 'Baixar skill';
 
   @override

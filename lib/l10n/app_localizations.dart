@@ -4611,6 +4611,30 @@ abstract class AppLocalizations {
   /// **'No skills yet'**
   String get skillsManagementEmpty;
 
+  /// No description provided for @skillsUnsavedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved'**
+  String get skillsUnsavedLabel;
+
+  /// No description provided for @skillsUserNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No active user session found. Sign in and try again.'**
+  String get skillsUserNotFound;
+
+  /// No description provided for @skillsDirectoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this skills folder.'**
+  String get skillsDirectoryLoadFailed;
+
+  /// No description provided for @skillsFileLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read this skill file.'**
+  String get skillsFileLoadFailed;
+
   /// No description provided for @downloadSkill.
   ///
   /// In en, this message translates to:
