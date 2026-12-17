@@ -409,6 +409,12 @@ observation. Do not compose or send a user-facing reply.
           'created_at': context.resumedThought!.createdAt.toIso8601String(),
           'wake_at': context.resumedThought!.wakeAt.toIso8601String(),
         },
+      if (context.snoozedTaskIds.isNotEmpty)
+        'snoozed_task_ids': context.snoozedTaskIds,
+      if (context.recentDismissedSuggestions.isNotEmpty)
+        'recent_dismissed_suggestions': context.recentDismissedSuggestions
+            .map((signal) => signal.toJson())
+            .toList(),
     };
     return '''
 You are awake for a private moment of reflection. Decide whether you want to

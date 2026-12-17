@@ -2,9 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
+import 'package:memex/data/services/persona_outreach_feedback_logger.dart';
+import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
+import 'package:memex/domain/models/persona_task_suggestion.dart';
+import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -269,6 +275,8 @@ class _FakeWorkScheduler implements PersonaDailyWorkScheduler {
 
 class _FakeContentGenerator implements PersonaDailyContentGenerator {
   PersonaDailyContextCandidate? candidate;
+  List<PersonaDailyContextCandidate>? candidates;
+  Set<String> lastExcludedIds = const {};
   String? aiResponse;
   bool throwOnGenerate = false;
   int generateCalls = 0;
@@ -277,9 +285,21 @@ class _FakeContentGenerator implements PersonaDailyContentGenerator {
 
   @override
   Future<PersonaDailyContextCandidate?> loadEligibleContext(
-    String userId,
-  ) async =>
-      candidate;
+    String userId, {
+    Set<String> excludedIds = const {},
+  }) async {
+    lastExcludedIds = Set.unmodifiable(excludedIds);
+    if (candidates != null) {
+      for (final item in candidates!) {
+        if (!excludedIds.contains(item.factId) &&
+            (item.taskId == null || !excludedIds.contains(item.taskId))) {
+          return item;
+        }
+      }
+      return null;
+    }
+    return candidate;
+  }
 
   @override
   Future<String?> generateFromContext({
@@ -396,6 +416,8 @@ void main() {
     required _FakeWorkScheduler scheduler,
     required _FakeContentGenerator contentGenerator,
     required _FakeHistoryWriter historyWriter,
+    ActiveAssistantService? activeAssistantService,
+    PersonaFeedbackComplianceRecorder? feedbackRecorder,
     String languageCode = 'pt',
   }) {
     return PersonaDailyMessageService(
@@ -405,6 +427,17 @@ void main() {
       contentGenerator: contentGenerator,
       historyWriter: historyWriter,
       characterResolver: _FakeCharacterResolver([aria, theo]),
+      activeAssistantService: activeAssistantService ??
+          ActiveAssistantService.forTesting(
+            clock: clock.call,
+            loadSettings: () async => ActiveAssistantSettings(
+              quietHoursEnabled: false,
+            ),
+            saveSettings: (_) async {},
+            loadStalledSnoozeMap: () async => const {},
+            loadPersonaSuggestionsRaw: () async => null,
+          ),
+      feedbackRecorder: feedbackRecorder ?? (_) async {},
       clock: clock.call,
       languageCodeProvider: () => languageCode,
     );
@@ -454,7 +487,8 @@ void main() {
     expect(notifications.posted.length, 1);
     expect(notifications.posted.first.payload, 'persona:aria:100');
     // Lock screen body must stay neutral (not leak the idea text).
-    expect(notifications.posted.first.neutralBody, isNot(contains('local-first')));
+    expect(
+        notifications.posted.first.neutralBody, isNot(contains('local-first')));
 
     // Day 2: no eligible context -> brief local greeting, no AI call.
     clock.now = DateTime(2026, 12, 8, 9, 10);
@@ -586,7 +620,8 @@ void main() {
     expect(notifications.posted.length, 2);
   });
 
-  test('reconciles interruption between saving history and posting notification',
+  test(
+      'reconciles interruption between saving history and posting notification',
       () async {
     final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
     final prefs = _InMemoryPrefsStore();
@@ -922,7 +957,8 @@ void main() {
     expect(identical(firstFuture, secondFuture), isTrue);
 
     gate.complete();
-    final outcomes = await Future.wait([firstFuture, secondFuture, thirdFuture]);
+    final outcomes =
+        await Future.wait([firstFuture, secondFuture, thirdFuture]);
 
     expect(
       outcomes,
@@ -973,5 +1009,242 @@ void main() {
     expect(recoveredOutcome, PersonaDailyRunOutcome.deliveredWithFallback);
     expect(history.saved.length, 1);
     expect(notifications.posted.length, 1);
+  });
+
+  test('defers delivery during quiet hours and delivers after quiet hours end',
+      () async {
+    // 2026-12-07 06:30 Sao Paulo = 09:30 UTC (inside 22:00-08:00 quiet hours)
+    final clock = _FakeClock(DateTime.utc(2026, 12, 7, 9, 30));
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final generator = _FakeContentGenerator()
+      ..candidate = PersonaDailyContextCandidate(
+        factId: 'fact_quiet',
+        title: 'Private note',
+        summary: 'Sensitive private note text that must not appear in logs.',
+        timestamp: DateTime.utc(2026, 12, 6, 18, 0),
+      )
+      ..aiResponse = 'Oi! Vamos retomar aquela nota?';
+    final history = _FakeHistoryWriter();
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: clock.call,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: true,
+        quietHoursStartMinutes: 1320, // 22:00
+        quietHoursEndMinutes: 480, // 08:00
+      ),
+      saveSettings: (_) async {},
+      loadStalledSnoozeMap: () async => const {},
+      loadPersonaSuggestionsRaw: () async => null,
+    );
+    final service = createService(
+      clock: clock,
+      prefs: prefs,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+      activeAssistantService: assistantService,
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+    );
+
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+    scheduler.scheduledDelays.clear();
+
+    final deferred = await service.runScheduledCheck(userId: 'u1');
+    expect(deferred, PersonaDailyRunOutcome.deferredSilenced);
+    expect(generator.generateCalls, 0);
+    expect(history.saved, isEmpty);
+    expect(notifications.posted, isEmpty);
+    // 06:30 -> 08:00 Sao Paulo = 90 minutes
+    expect(scheduler.scheduledDelays, [const Duration(minutes: 90)]);
+    expect(complianceEvents.length, 1);
+    expect(complianceEvents.first.channel, PersonaOutreachChannel.dailyMessage);
+    expect(complianceEvents.first.gate, PersonaFeedbackGate.quietHours);
+    expect(
+      complianceEvents.first.status,
+      PersonaFeedbackComplianceStatus.respected,
+    );
+    expect(
+      complianceEvents.first.deferredUntil,
+      DateTime.utc(2026, 12, 7, 11, 0),
+    );
+    expect(
+      jsonEncode(complianceEvents.first.toJson()),
+      isNot(contains('Sensitive private note')),
+    );
+
+    // Advance clock to 08:00 Sao Paulo (11:00 UTC) -> quiet hours ended -> delivers.
+    clock.now = DateTime.utc(2026, 12, 7, 11, 0);
+    final delivered = await service.runScheduledCheck(userId: 'u1');
+    expect(delivered, PersonaDailyRunOutcome.deliveredWithContext);
+    expect(generator.generateCalls, 1);
+    expect(history.saved.length, 1);
+    expect(notifications.posted.length, 1);
+  });
+
+  test('defers delivery during temporary silencedUntilIso and delivers after',
+      () async {
+    // 2026-12-07 10:00 Sao Paulo = 13:00 UTC (outside quiet hours)
+    final clock = _FakeClock(DateTime.utc(2026, 12, 7, 13, 0));
+    final silencedUntil = DateTime.utc(2026, 12, 7, 15, 0);
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final generator = _FakeContentGenerator();
+    final history = _FakeHistoryWriter();
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: clock.call,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: true,
+        silencedUntilIso: silencedUntil.toIso8601String(),
+      ),
+      saveSettings: (_) async {},
+      loadStalledSnoozeMap: () async => const {},
+      loadPersonaSuggestionsRaw: () async => null,
+    );
+    final service = createService(
+      clock: clock,
+      prefs: prefs,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+      activeAssistantService: assistantService,
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+    );
+
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+    scheduler.scheduledDelays.clear();
+
+    final deferred = await service.runScheduledCheck(userId: 'u1');
+    expect(deferred, PersonaDailyRunOutcome.deferredSilenced);
+    expect(scheduler.scheduledDelays, [const Duration(hours: 2)]);
+    expect(complianceEvents.single.gate, PersonaFeedbackGate.temporarySilence);
+    expect(history.saved, isEmpty);
+    expect(notifications.posted, isEmpty);
+
+    clock.now = silencedUntil;
+    final delivered = await service.runScheduledCheck(userId: 'u1');
+    expect(delivered, PersonaDailyRunOutcome.deliveredWithFallback);
+    expect(history.saved.length, 1);
+    expect(notifications.posted.length, 1);
+  });
+
+  test(
+      'excludes snoozed task IDs and recently dismissed suggestions from daily candidate selection',
+      () async {
+    final clock = _FakeClock(DateTime.utc(2026, 12, 7, 13, 0));
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final generator = _FakeContentGenerator()
+      ..candidates = [
+        PersonaDailyContextCandidate(
+          factId: 'snoozed-task-1',
+          taskId: 'snoozed-task-1',
+          title: 'Snoozed task',
+          summary: 'Secret snoozed task details.',
+          timestamp: DateTime.utc(2026, 12, 6, 18, 0),
+        ),
+        PersonaDailyContextCandidate(
+          factId: 'dismissed-prop-1',
+          taskId: 'dismissed-prop-1',
+          title: 'Dismissed suggestion',
+          summary: 'Secret dismissed suggestion details.',
+          timestamp: DateTime.utc(2026, 12, 6, 17, 0),
+        ),
+        PersonaDailyContextCandidate(
+          factId: 'eligible-fact-2',
+          title: 'Fresh note',
+          summary: 'Eligible note to discuss today.',
+          timestamp: DateTime.utc(2026, 12, 6, 16, 0),
+        ),
+      ]
+      ..aiResponse = 'Como está andando aquela nota elegível?';
+    final history = _FakeHistoryWriter();
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final dismissedSuggestion = PersonaTaskSuggestion(
+      id: 'sug-dismissed-1',
+      characterId: 'aria',
+      characterName: 'Aria',
+      message: 'Raw suggestion text that must never be logged',
+      proposal: TodoProposal(
+        id: 'dismissed-prop-1',
+        title: 'Dismissed task title',
+        dateState: TodoProposalDateState.unspecified,
+        timeState: TodoProposalTimeState.unspecified,
+      ),
+      createdAt: DateTime.utc(2026, 12, 6, 10, 0).toIso8601String(),
+      dismissed: true,
+      dismissedAt: DateTime.utc(2026, 12, 6, 12, 0).toIso8601String(),
+    );
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: clock.call,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: false,
+      ),
+      saveSettings: (_) async {},
+      loadStalledSnoozeMap: () async => {
+        'snoozed-task-1': DateTime.utc(2026, 12, 10, 0, 0).toIso8601String(),
+      },
+      loadPersonaSuggestionsRaw: () async =>
+          jsonEncode([dismissedSuggestion.toJson()]),
+    );
+    final service = createService(
+      clock: clock,
+      prefs: prefs,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+      activeAssistantService: assistantService,
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+    );
+
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+
+    final outcome = await service.runScheduledCheck(userId: 'u1');
+    expect(outcome, PersonaDailyRunOutcome.deliveredWithContext);
+    expect(
+      generator.lastExcludedIds,
+      containsAll(['snoozed-task-1', 'dismissed-prop-1', 'sug-dismissed-1']),
+    );
+    expect(history.saved.single.factId, 'eligible-fact-2');
+    expect(complianceEvents, isNotEmpty);
+    expect(
+      complianceEvents.first.status,
+      PersonaFeedbackComplianceStatus.respected,
+    );
+    final loggedJson = jsonEncode(complianceEvents.first.toJson());
+    expect(loggedJson, isNot(contains('Secret snoozed task')));
+    expect(loggedJson, isNot(contains('Raw suggestion text')));
   });
 }

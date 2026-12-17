@@ -21,8 +21,7 @@ class PersonaDailyMessageSettings {
   }) {
     return PersonaDailyMessageSettings(
       enabled: enabled ?? this.enabled,
-      characterId:
-          clearCharacterId ? null : (characterId ?? this.characterId),
+      characterId: clearCharacterId ? null : (characterId ?? this.characterId),
       hour: hour ?? this.hour,
       minute: minute ?? this.minute,
     );
@@ -183,12 +182,14 @@ class PersonaDailyContextCandidate {
     required this.summary,
     required this.timestamp,
     this.title,
+    this.taskId,
   });
 
   final String factId;
   final String? title;
   final String summary;
   final DateTime timestamp;
+  final String? taskId;
 }
 
 /// Result of a single scheduled or reconciled daily persona evaluation.
@@ -196,6 +197,7 @@ enum PersonaDailyRunOutcome {
   disabled,
   noCharacter,
   beforeScheduledTime,
+  deferredSilenced,
   alreadyDeliveredToday,
   reconciledNotification,
   deliveredWithContext,
