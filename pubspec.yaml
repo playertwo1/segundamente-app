@@ -29,7 +29,6 @@ dependencies:
   http: ^1.1.2
   google_sign_in: ^6.2.2
   dio: ^5.4.0
-  web_socket_channel: ^3.0.1
 
   # Local Storage
   shared_preferences: ^2.2.2
@@ -75,7 +74,6 @@ dependencies:
   sqlite3_flutter_libs: ^0.5.41
   drift_flutter: ^0.2.8
   path: ^1.9.1
-  google_generative_ai: ^0.4.7
   synchronized: ^3.4.0
   exif: ^3.3.0
   video_player: ^2.10.1
