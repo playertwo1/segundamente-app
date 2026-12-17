@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_task_suggestion.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/daily_briefing_builder.dart';
 import 'package:memex/domain/use_cases/persona_suggestion_governor.dart';
@@ -35,6 +37,7 @@ class ActiveAssistantService {
     Future<void> Function(Map<String, String>)? saveStalledSnoozeMap,
     Future<String?> Function()? loadPersonaSuggestionsRaw,
     Future<void> Function(String)? savePersonaSuggestionsRaw,
+    PersonaMetricsService? metricsService,
   })  : _clock = clock ?? DateTime.now,
         _loadSettings = loadSettings ?? UserStorage.getActiveAssistantSettings,
         _saveSettings = saveSettings ?? UserStorage.setActiveAssistantSettings,
@@ -49,7 +52,8 @@ class ActiveAssistantService {
         _loadPersonaSuggestionsRaw = loadPersonaSuggestionsRaw ??
             UserStorage.getActiveAssistantPersonaSuggestionsRaw,
         _savePersonaSuggestionsRaw = savePersonaSuggestionsRaw ??
-            UserStorage.setActiveAssistantPersonaSuggestionsRaw;
+            UserStorage.setActiveAssistantPersonaSuggestionsRaw,
+        _metricsService = metricsService;
 
   @visibleForTesting
   ActiveAssistantService.forTesting({
@@ -62,6 +66,7 @@ class ActiveAssistantService {
     Future<void> Function(Map<String, String>)? saveStalledSnoozeMap,
     Future<String?> Function()? loadPersonaSuggestionsRaw,
     Future<void> Function(String)? savePersonaSuggestionsRaw,
+    PersonaMetricsService? metricsService,
   }) : this._(
           clock: clock,
           loadSettings: loadSettings,
@@ -72,11 +77,15 @@ class ActiveAssistantService {
           saveStalledSnoozeMap: saveStalledSnoozeMap,
           loadPersonaSuggestionsRaw: loadPersonaSuggestionsRaw,
           savePersonaSuggestionsRaw: savePersonaSuggestionsRaw,
+          metricsService: metricsService,
         );
 
-  static final ActiveAssistantService instance = ActiveAssistantService._();
+  static final ActiveAssistantService instance = ActiveAssistantService._(
+    metricsService: PersonaMetricsService.instance,
+  );
 
   final DateTime Function() _clock;
+  final PersonaMetricsService? _metricsService;
 
   /// Current time on this service's clock, so callers judge silence against
   /// the same time the service used to set it.
@@ -92,8 +101,16 @@ class ActiveAssistantService {
 
   Future<ActiveAssistantSettings> loadSettings() => _loadSettings();
 
-  Future<void> saveSettings(ActiveAssistantSettings settings) =>
-      _saveSettings(settings);
+  Future<void> saveSettings(ActiveAssistantSettings settings) async {
+    await _saveSettings(settings);
+    await _metricsService?.registerFeedbackDirective(
+      type: FeedbackDirectiveType.preferenceChange,
+      scopeKey: 'assistant_settings',
+      expectedState:
+          'suggestions=${settings.personaSuggestionsEnabled}|max=${settings.maxPersonaSuggestionsPerDay}|quiet=${settings.quietHoursEnabled}|stalled=${settings.stalledReminderEnabled}',
+      timestamp: _clock(),
+    );
+  }
 
   Future<Map<String, String>> loadStalledSnoozeMap() => _loadStalledSnoozeMap();
 
@@ -146,6 +163,27 @@ class ActiveAssistantService {
       settings: settings,
       recentSuggestionTimestamps: timestamps,
     );
+    await _metricsService?.evaluateFeedbackDirectives(
+      scopeKey: 'assistant_silence',
+      type: FeedbackDirectiveType.snooze,
+      timestamp: currentTime,
+      wasHonored: (directive) {
+        final until = directive.effectiveUntil;
+        if (until != null && currentTime.isBefore(until)) {
+          return !allowed;
+        }
+        return true;
+      },
+    );
+    await _metricsService?.evaluateFeedbackDirectives(
+      scopeKey: 'assistant_settings',
+      type: FeedbackDirectiveType.preferenceChange,
+      timestamp: currentTime,
+      wasHonored: (directive) {
+        if (!settings.personaSuggestionsEnabled) return !allowed;
+        return true;
+      },
+    );
     if (!allowed) {
       return false;
     }
@@ -176,6 +214,12 @@ class ActiveAssistantService {
     }).toList();
     if (changed) {
       await _savePersonaSuggestions(updated);
+      await _metricsService?.registerFeedbackDirective(
+        type: FeedbackDirectiveType.dismissal,
+        scopeKey: 'persona_suggestion:$suggestionId',
+        expectedState: 'dismissed',
+        timestamp: _clock(),
+      );
     }
   }
 
@@ -259,13 +303,52 @@ class ActiveAssistantService {
     }
 
     List<PersonaTaskSuggestion> personaSuggestions = const [];
+    final allSuggestions = await loadPersonaSuggestions();
     if (settings.personaSuggestionsEnabled &&
         !settings.isSilencedAt(currentTime)) {
-      final all = await loadPersonaSuggestions();
       personaSuggestions = [
-        for (final s in all)
+        for (final s in allSuggestions)
           if (!s.dismissed) s
       ];
+    }
+
+    // Evaluate pending feedback directives on this relevant occasion.
+    if (_metricsService != null) {
+      final surfacedTaskIds = {for (final n in stalledNudges) n.item.id};
+      for (final entry in snoozeMap.entries) {
+        final until = DateTime.tryParse(entry.value);
+        if (until != null && currentTime.isBefore(until)) {
+          await _metricsService.evaluateFeedbackDirectives(
+            scopeKey: 'stalled_task:${entry.key}',
+            type: FeedbackDirectiveType.snooze,
+            timestamp: currentTime,
+            wasHonored: (_) => !surfacedTaskIds.contains(entry.key),
+          );
+        }
+      }
+      final surfacedSuggestionIds = {for (final s in personaSuggestions) s.id};
+      for (final s in allSuggestions) {
+        if (s.dismissed) {
+          await _metricsService.evaluateFeedbackDirectives(
+            scopeKey: 'persona_suggestion:${s.id}',
+            type: FeedbackDirectiveType.dismissal,
+            timestamp: currentTime,
+            wasHonored: (_) => !surfacedSuggestionIds.contains(s.id),
+          );
+        }
+      }
+      final dismissedBriefingKey = await _loadDismissedBriefingKey();
+      if (dismissedBriefingKey != null && dismissedBriefingKey.isNotEmpty) {
+        final surfacedBriefingKey = briefing == null
+            ? null
+            : '${briefing.dateKey}:${briefing.period.name}';
+        await _metricsService.evaluateFeedbackDirectives(
+          scopeKey: 'briefing:$dismissedBriefingKey',
+          type: FeedbackDirectiveType.dismissal,
+          timestamp: currentTime,
+          wasHonored: (_) => surfacedBriefingKey != dismissedBriefingKey,
+        );
+      }
     }
 
     return ActiveAssistantState(
@@ -279,13 +362,27 @@ class ActiveAssistantService {
   Future<void> dismissBriefing(DailyBriefing briefing) async {
     final briefingKey = '${briefing.dateKey}:${briefing.period.name}';
     await _saveDismissedBriefingKey(briefingKey);
+    await _metricsService?.registerFeedbackDirective(
+      type: FeedbackDirectiveType.dismissal,
+      scopeKey: 'briefing:$briefingKey',
+      expectedState: 'dismissed',
+      timestamp: _clock(),
+    );
   }
 
   Future<void> silenceFor(Duration duration, {DateTime? now}) async {
     final currentTime = now ?? _clock();
     final settings = await loadSettings();
-    final until = currentTime.add(duration).toUtc().toIso8601String();
-    await saveSettings(settings.copyWith(silencedUntilIso: until));
+    final untilDate = currentTime.add(duration).toUtc();
+    final until = untilDate.toIso8601String();
+    await _saveSettings(settings.copyWith(silencedUntilIso: until));
+    await _metricsService?.registerFeedbackDirective(
+      type: FeedbackDirectiveType.snooze,
+      scopeKey: 'assistant_silence',
+      expectedState: 'silenced',
+      effectiveUntil: untilDate,
+      timestamp: currentTime,
+    );
   }
 
   Future<void> snoozeStalledTask(
@@ -295,7 +392,8 @@ class ActiveAssistantService {
   }) async {
     final currentTime = now ?? _clock();
     final map = Map<String, String>.from(await loadStalledSnoozeMap());
-    map[taskId] = currentTime.add(duration).toUtc().toIso8601String();
+    final untilDate = currentTime.add(duration).toUtc();
+    map[taskId] = untilDate.toIso8601String();
 
     map.removeWhere((_, untilIso) {
       final parsed = DateTime.tryParse(untilIso);
@@ -303,6 +401,13 @@ class ActiveAssistantService {
     });
 
     await saveStalledSnoozeMap(map);
+    await _metricsService?.registerFeedbackDirective(
+      type: FeedbackDirectiveType.snooze,
+      scopeKey: 'stalled_task:$taskId',
+      expectedState: 'snoozed',
+      effectiveUntil: untilDate,
+      timestamp: currentTime,
+    );
   }
 
   Future<void> clearStalledSnooze(String taskId) async {
