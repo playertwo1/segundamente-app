@@ -6049,4 +6049,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reportRevisionsLoadFailed => 'Could not load revision history.';
+
+  @override
+  String get locationSearchSemanticLabel => 'Search location';
+
+  @override
+  String get locationSearchLoading => 'Searching places...';
+
+  @override
+  String get locationSearchEmpty => 'No places found for this search.';
+
+  @override
+  String get locationSearchError =>
+      'Could not search places. Check your connection and try again.';
+
+  @override
+  String get clearSearchAction => 'Clear';
 }

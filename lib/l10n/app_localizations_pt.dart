@@ -6107,4 +6107,20 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get reportRevisionsLoadFailed =>
       'Não foi possível carregar o histórico de revisões.';
+
+  @override
+  String get locationSearchSemanticLabel => 'Buscar local';
+
+  @override
+  String get locationSearchLoading => 'Buscando locais...';
+
+  @override
+  String get locationSearchEmpty => 'Nenhum local encontrado para esta busca.';
+
+  @override
+  String get locationSearchError =>
+      'Não foi possível buscar locais. Verifique sua conexão e tente novamente.';
+
+  @override
+  String get clearSearchAction => 'Limpar';
 }

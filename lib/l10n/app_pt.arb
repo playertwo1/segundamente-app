@@ -2434,5 +2434,10 @@
   "savedViewsLoadFailed": "Não foi possível carregar as visualizações salvas.",
   "topicsLoadFailed": "Não foi possível carregar os tópicos.",
   "glossaryLoadFailed": "Não foi possível carregar o glossário.",
-  "reportRevisionsLoadFailed": "Não foi possível carregar o histórico de revisões."
+  "reportRevisionsLoadFailed": "Não foi possível carregar o histórico de revisões.",
+  "locationSearchSemanticLabel": "Buscar local",
+  "locationSearchLoading": "Buscando locais...",
+  "locationSearchEmpty": "Nenhum local encontrado para esta busca.",
+  "locationSearchError": "Não foi possível buscar locais. Verifique sua conexão e tente novamente.",
+  "clearSearchAction": "Limpar"
 }

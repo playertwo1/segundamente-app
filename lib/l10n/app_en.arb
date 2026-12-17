@@ -2443,5 +2443,10 @@
   "savedViewsLoadFailed": "Could not load saved views.",
   "topicsLoadFailed": "Could not load topics.",
   "glossaryLoadFailed": "Could not load the glossary.",
-  "reportRevisionsLoadFailed": "Could not load revision history."
+  "reportRevisionsLoadFailed": "Could not load revision history.",
+  "locationSearchSemanticLabel": "Search location",
+  "locationSearchLoading": "Searching places...",
+  "locationSearchEmpty": "No places found for this search.",
+  "locationSearchError": "Could not search places. Check your connection and try again.",
+  "clearSearchAction": "Clear"
 }
