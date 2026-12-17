@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
 import 'package:memex/utils/logger.dart';
@@ -155,6 +156,115 @@ class JsonlFileStore {
     }
   }
 
+  static const int backwardReadChunkSize = 65536;
+
+  /// Scans lines backwards from [beforeOffset] (or EOF), invoking [onLine]
+  /// with each completed line's exact UTF-8 start byte offset and raw bytes
+  /// (excluding the trailing LF `0x0A`).
+  ///
+  /// Scanning stops immediately when [onLine] returns `false` or offset `0`
+  /// is reached. When [ignoreUnterminatedTailAtEof] is `true` and scanning
+  /// starts at EOF, any trailing bytes after the last `0x0A` are ignored.
+  Future<void> scanLinesBackwards(
+    File file, {
+    int? beforeOffset,
+    bool ignoreUnterminatedTailAtEof = false,
+    required bool Function(int startOffset, List<int> lineBytes) onLine,
+  }) async {
+    if (!await file.exists()) return;
+    final length = await file.length();
+    final endExclusive = beforeOffset == null
+        ? length
+        : math.max(0, math.min(length, beforeOffset));
+    if (endExclusive <= 0) return;
+
+    final buffer = Uint8List(math.min(backwardReadChunkSize, endExclusive));
+    final carryChunks = <Uint8List>[];
+    var carryLength = 0;
+    var droppingUnterminatedTail =
+        ignoreUnterminatedTailAtEof && endExclusive == length;
+    var position = endExclusive;
+    var keepScanning = true;
+
+    List<int> assembleLine(Uint8List chunk, int start, int end) {
+      final segmentLength = end - start;
+      if (carryLength == 0) {
+        return Uint8List.sublistView(chunk, start, end);
+      }
+      final combined = Uint8List(segmentLength + carryLength);
+      if (segmentLength > 0) {
+        combined.setRange(0, segmentLength, chunk, start);
+      }
+      var writeOffset = segmentLength;
+      for (var index = carryChunks.length - 1; index >= 0; index--) {
+        final part = carryChunks[index];
+        combined.setRange(writeOffset, writeOffset + part.length, part);
+        writeOffset += part.length;
+      }
+      carryChunks.clear();
+      carryLength = 0;
+      return combined;
+    }
+
+    final handle = await file.open();
+    try {
+      while (position > 0 && keepScanning) {
+        final readSize = math.min(buffer.length, position);
+        position -= readSize;
+        await handle.setPosition(position);
+
+        var bytesRead = 0;
+        while (bytesRead < readSize) {
+          final n = await handle.readInto(buffer, bytesRead, readSize);
+          if (n <= 0) break;
+          bytesRead += n;
+        }
+        if (bytesRead == 0) break;
+
+        var segmentEnd = bytesRead;
+        for (var i = bytesRead - 1; i >= 0; i--) {
+          if (buffer[i] != 0x0A) continue;
+          if (droppingUnterminatedTail) {
+            droppingUnterminatedTail = false;
+            carryChunks.clear();
+            carryLength = 0;
+            segmentEnd = i;
+            continue;
+          }
+          final lineStart = i + 1;
+          if (segmentEnd > lineStart || carryLength > 0) {
+            final lineBytes = assembleLine(buffer, lineStart, segmentEnd);
+            keepScanning = onLine(position + lineStart, lineBytes);
+            if (!keepScanning) break;
+          }
+          segmentEnd = i;
+        }
+
+        if (!keepScanning) break;
+        if (!droppingUnterminatedTail && segmentEnd > 0) {
+          carryChunks.add(buffer.sublist(0, segmentEnd));
+          carryLength += segmentEnd;
+        }
+      }
+
+      if (keepScanning &&
+          position == 0 &&
+          !droppingUnterminatedTail &&
+          carryLength > 0) {
+        final combined = Uint8List(carryLength);
+        var writeOffset = 0;
+        for (var index = carryChunks.length - 1; index >= 0; index--) {
+          final part = carryChunks[index];
+          combined.setRange(writeOffset, writeOffset + part.length, part);
+          writeOffset += part.length;
+        }
+        onLine(0, combined);
+      }
+    } finally {
+      await handle.close();
+    }
+  }
+
   /// Reads at most [limit] JSONL rows backwards from [beforeOffset].
   ///
   /// The cursor is a UTF-8 byte offset and therefore remains independent of
@@ -164,96 +274,41 @@ class JsonlFileStore {
     required int limit,
     int? beforeOffset,
   }) async {
-    if (limit <= 0 || !await file.exists()) return JsonlPage.empty;
-    final length = await file.length();
-    var endExclusive = beforeOffset == null
-        ? length
-        : math.max(0, math.min(length, beforeOffset));
-    if (endExclusive == 0) return JsonlPage.empty;
+    if (limit <= 0) return JsonlPage.empty;
 
-    const chunkSize = 8192;
-    final chunks = <List<int>>[];
-    var position = endExclusive;
-    var bufferStart = endExclusive;
-    final handle = await file.open();
-    try {
-      while (position > 0) {
-        final readSize = math.min(chunkSize, position);
-        position -= readSize;
-        bufferStart = position;
-        await handle.setPosition(position);
-        chunks.insert(0, await handle.read(readSize));
-
-        final bytes = chunks.expand((chunk) => chunk).toList(growable: false);
-        var localStart = 0;
-        if (bufferStart > 0) {
-          final newline = bytes.indexOf(0x0A);
-          if (newline < 0) continue;
-          localStart = newline + 1;
+    final collected = <_DecodedLine>[];
+    await scanLinesBackwards(
+      file,
+      beforeOffset: beforeOffset,
+      // Writers terminate every committed row with a newline. Ignore an
+      // incomplete final row here; readAllRecoveringTail owns physical repair.
+      ignoreUnterminatedTailAtEof: true,
+      onLine: (startOffset, lineBytes) {
+        if (lineBytes.isEmpty) return true;
+        try {
+          final decoded = jsonDecode(utf8.decode(lineBytes));
+          if (decoded is Map) {
+            collected.add(
+              _DecodedLine(
+                startOffset: startOffset,
+                value: Map<String, dynamic>.from(decoded),
+              ),
+            );
+          }
+        } catch (error) {
+          _logger.warning('Skipping malformed JSONL page row: $error');
         }
-        final lines = _decodeCompleteLines(
-          bytes.sublist(localStart),
-          absoluteStart: bufferStart + localStart,
-          reachesFileEnd: endExclusive == length,
-        );
-        if (lines.length <= limit && bufferStart > 0) continue;
+        return collected.length < limit;
+      },
+    );
 
-        final selected =
-            lines.length <= limit ? lines : lines.sublist(lines.length - limit);
-        return JsonlPage(
-          rows: selected.map((line) => line.value).toList(growable: false),
-          olderOffset: selected.isEmpty || selected.first.startOffset == 0
-              ? null
-              : selected.first.startOffset,
-        );
-      }
-    } finally {
-      await handle.close();
-    }
-    return JsonlPage.empty;
-  }
-
-  List<_DecodedLine> _decodeCompleteLines(
-    List<int> bytes, {
-    required int absoluteStart,
-    required bool reachesFileEnd,
-  }) {
-    final result = <_DecodedLine>[];
-    var start = 0;
-    for (var index = 0; index < bytes.length; index++) {
-      if (bytes[index] != 0x0A) continue;
-      _decodePageLine(result, bytes, start, index, absoluteStart);
-      start = index + 1;
-    }
-    // Writers terminate every committed row with a newline. Ignore an
-    // incomplete final row here; readAllRecoveringTail owns physical repair.
-    if (!reachesFileEnd && start < bytes.length) {
-      _decodePageLine(result, bytes, start, bytes.length, absoluteStart);
-    }
-    return result;
-  }
-
-  void _decodePageLine(
-    List<_DecodedLine> output,
-    List<int> bytes,
-    int start,
-    int end,
-    int absoluteStart,
-  ) {
-    if (end <= start) return;
-    try {
-      final decoded = jsonDecode(utf8.decode(bytes.sublist(start, end)));
-      if (decoded is Map) {
-        output.add(
-          _DecodedLine(
-            startOffset: absoluteStart + start,
-            value: Map<String, dynamic>.from(decoded),
-          ),
-        );
-      }
-    } catch (error) {
-      _logger.warning('Skipping malformed JSONL page row: $error');
-    }
+    if (collected.isEmpty) return JsonlPage.empty;
+    final firstOffset = collected.last.startOffset;
+    return JsonlPage(
+      rows:
+          collected.reversed.map((line) => line.value).toList(growable: false),
+      olderOffset: firstOffset == 0 ? null : firstOffset,
+    );
   }
 }
 

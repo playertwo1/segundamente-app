@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:memex/data/model/chat_artifact.dart';
 import 'package:memex/data/services/file_system_service.dart';
@@ -184,17 +183,7 @@ class ChatSessionStorage {
         limit: limit,
         beforeCursor: beforeCursor,
       );
-      final messages = <Map<String, dynamic>>[];
-      for (final line in linePage.lines) {
-        try {
-          final decoded = jsonDecode(line.text);
-          if (decoded is Map) {
-            messages.add(Map<String, dynamic>.from(decoded));
-          }
-        } catch (e) {
-          _logger.warning('Failed to parse chat message JSONL page line: $e');
-        }
-      }
+      final messages = linePage.lines.map((line) => line.message).toList();
 
       return ChatSessionMessagePage(
         messages: messages,
@@ -411,15 +400,10 @@ class ChatSessionStorage {
       final lines = page.lines;
       if (lines.isEmpty) return false;
       for (final line in lines.reversed) {
-        try {
-          final decoded = jsonDecode(line.text);
-          if (decoded is Map &&
-              decoded['role'] == role &&
-              decoded['turn_id']?.toString() == turnId) {
-            return true;
-          }
-        } catch (_) {
-          continue;
+        final decoded = line.message;
+        if (decoded['role'] == role &&
+            decoded['turn_id']?.toString() == turnId) {
+          return true;
         }
       }
       if (!page.hasMore) return false;
@@ -467,15 +451,7 @@ class ChatSessionStorage {
       final messagesFile = _messagesFile(userId, sessionId);
       final page = await _readMessageTurnGroupsBefore(messagesFile, limit: 1);
       if (page.lines.isEmpty) return null;
-      try {
-        final decoded = jsonDecode(page.lines.last.text);
-        if (decoded is Map) {
-          return previewForMessage(Map<String, dynamic>.from(decoded));
-        }
-      } catch (_) {
-        return null;
-      }
-      return null;
+      return previewForMessage(page.lines.last.message);
     });
   }
 
@@ -690,172 +666,76 @@ class ChatSessionStorage {
     required int limit,
     String? beforeCursor,
   }) async {
-    if (limit <= 0 || !await file.exists()) {
-      return const _MessageLinePage(lines: [], olderCursor: null);
-    }
-    final length = await file.length();
-    if (length == 0) {
+    if (limit <= 0) {
       return const _MessageLinePage(lines: [], olderCursor: null);
     }
 
     final parsedCursor = int.tryParse(beforeCursor ?? '');
-    var endExclusive = parsedCursor == null
-        ? length
-        : math.max(0, math.min(length, parsedCursor));
-    if (endExclusive <= 0) {
+    if (parsedCursor != null && parsedCursor <= 0) {
       return const _MessageLinePage(lines: [], olderCursor: null);
     }
 
-    const chunkSize = 8192;
-    final chunks = <List<int>>[];
-    var position = endExclusive;
-    var bufferStart = endExclusive;
-
-    final raf = await file.open();
-    try {
-      while (position > 0) {
-        final readSize = math.min(chunkSize, position);
-        position -= readSize;
-        bufferStart = position;
-        await raf.setPosition(position);
-        final chunk = await raf.read(readSize);
-        chunks.insert(0, chunk);
-
-        final lineRecords = _lineRecordsFromChunks(
-          chunks,
-          bufferStart: bufferStart,
-        );
-        if (lineRecords.isEmpty) continue;
-
-        final page = _selectTurnGroupPage(
-          lineRecords,
-          limit: limit,
-          bufferStartsAtFileStart: bufferStart == 0,
-        );
-        if (page != null) return page;
-      }
-    } finally {
-      await raf.close();
-    }
-
-    return const _MessageLinePage(lines: [], olderCursor: null);
-  }
-
-  List<_MessageLineRecord> _lineRecordsFromChunks(
-    List<List<int>> chunks, {
-    required int bufferStart,
-  }) {
-    final bytes = chunks.expand((chunk) => chunk).toList();
-    var localStart = 0;
-    if (bufferStart > 0) {
-      final firstNewline = bytes.indexOf(0x0A);
-      if (firstNewline < 0) return const [];
-      localStart = firstNewline + 1;
-    }
-    return _decodeLineRecords(
-      bytes.sublist(localStart),
-      absoluteStart: bufferStart + localStart,
-    );
-  }
-
-  _MessageLinePage? _selectTurnGroupPage(
-    List<_MessageLineRecord> lineRecords, {
-    required int limit,
-    required bool bufferStartsAtFileStart,
-  }) {
-    if (lineRecords.isEmpty) {
-      return const _MessageLinePage(lines: [], olderCursor: null);
-    }
-
+    final collectedReversed = <_MessageLineRecord>[];
     var groupCount = 0;
-    var pageStartIndex = 0;
-    String? previousGroupKey;
-    for (var i = lineRecords.length - 1; i >= 0; i--) {
-      final groupKey = _messageTurnGroupKey(lineRecords[i]);
-      if (previousGroupKey != groupKey) {
-        groupCount++;
-        previousGroupKey = groupKey;
-        if (groupCount > limit) {
-          pageStartIndex = i + 1;
-          break;
+    String? currentGroupKey;
+    var hasOlderGroup = false;
+
+    await _jsonl.scanLinesBackwards(
+      file,
+      beforeOffset: parsedCursor,
+      onLine: (startOffset, lineBytes) {
+        final end = lineBytes.isNotEmpty && lineBytes.last == 0x0D
+            ? lineBytes.length - 1
+            : lineBytes.length;
+        if (end <= 0) return true;
+
+        final Map<String, dynamic> message;
+        try {
+          final text = utf8.decode(
+            end == lineBytes.length ? lineBytes : lineBytes.sublist(0, end),
+          );
+          if (text.trim().isEmpty) return true;
+          final decoded = jsonDecode(text);
+          if (decoded is! Map) {
+            _logger.warning(
+              'Skipping non-object chat message JSONL page line at $startOffset',
+            );
+            return true;
+          }
+          message = Map<String, dynamic>.from(decoded);
+        } catch (e) {
+          _logger.warning('Failed to parse chat message JSONL page line: $e');
+          return true;
         }
-      }
-    }
 
-    if (groupCount <= limit) {
-      if (!bufferStartsAtFileStart) return null;
-      return _MessageLinePage(lines: lineRecords, olderCursor: null);
-    }
+        final turnId = _stringOrNull(message['turn_id']);
+        final groupKey = turnId != null ? 'turn:$turnId' : 'line:$startOffset';
 
-    final returned = lineRecords.sublist(pageStartIndex);
-    return _MessageLinePage(
-      lines: returned,
-      olderCursor: returned.first.startOffset.toString(),
+        if (currentGroupKey != groupKey) {
+          if (groupCount == limit) {
+            hasOlderGroup = true;
+            return false;
+          }
+          groupCount++;
+          currentGroupKey = groupKey;
+        }
+
+        collectedReversed.add(
+          _MessageLineRecord(startOffset: startOffset, message: message),
+        );
+        return true;
+      },
     );
-  }
 
-  String _messageTurnGroupKey(_MessageLineRecord record) {
-    try {
-      final decoded = jsonDecode(record.text);
-      if (decoded is Map) {
-        final turnId = _stringOrNull(decoded['turn_id']);
-        if (turnId != null) return 'turn:$turnId';
-      }
-    } catch (_) {
-      // Invalid JSONL rows are isolated so they cannot merge with neighbors.
+    if (collectedReversed.isEmpty) {
+      return const _MessageLinePage(lines: [], olderCursor: null);
     }
-    return 'line:${record.startOffset}';
-  }
 
-  List<_MessageLineRecord> _decodeLineRecords(
-    List<int> bytes, {
-    required int absoluteStart,
-  }) {
-    final records = <_MessageLineRecord>[];
-    var localLineStart = 0;
-    for (var i = 0; i < bytes.length; i++) {
-      if (bytes[i] != 0x0A) continue;
-      _addLineRecord(
-        records,
-        bytes,
-        localLineStart,
-        i,
-        absoluteStart,
-      );
-      localLineStart = i + 1;
-    }
-    if (localLineStart < bytes.length) {
-      _addLineRecord(
-        records,
-        bytes,
-        localLineStart,
-        bytes.length,
-        absoluteStart,
-      );
-    }
-    return records;
-  }
-
-  void _addLineRecord(
-    List<_MessageLineRecord> records,
-    List<int> bytes,
-    int localStart,
-    int localEnd,
-    int absoluteStart,
-  ) {
-    var end = localEnd;
-    if (end > localStart && bytes[end - 1] == 0x0D) {
-      end -= 1;
-    }
-    if (end <= localStart) return;
-    final text = utf8.decode(bytes.sublist(localStart, end));
-    if (text.trim().isEmpty) return;
-    records.add(
-      _MessageLineRecord(
-        startOffset: absoluteStart + localStart,
-        text: text,
-      ),
-    );
+    final lines = collectedReversed.reversed.toList(growable: false);
+    final olderCursor = hasOlderGroup && lines.first.startOffset > 0
+        ? lines.first.startOffset.toString()
+        : null;
+    return _MessageLinePage(lines: lines, olderCursor: olderCursor);
   }
 
   Future<void> _writeMessagesFile(
@@ -1064,9 +944,9 @@ class _MessageLinePage {
 class _MessageLineRecord {
   const _MessageLineRecord({
     required this.startOffset,
-    required this.text,
+    required this.message,
   });
 
   final int startOffset;
-  final String text;
+  final Map<String, dynamic> message;
 }
