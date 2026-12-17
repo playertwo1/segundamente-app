@@ -4421,6 +4421,74 @@ class AppLocalizationsEn extends AppLocalizations {
   String get globalSearchOpen => 'Search';
 
   @override
+  String get globalSearchFilterAll => 'All';
+
+  @override
+  String get globalSearchFilterTimeline => 'Timeline';
+
+  @override
+  String get globalSearchFilterKnowledge => 'Knowledge';
+
+  @override
+  String get globalSearchFilterHasPhoto => 'Has photo';
+
+  @override
+  String get globalSearchFilterHasAudio => 'Has audio';
+
+  @override
+  String get globalSearchFilterLast7Days => '7 days';
+
+  @override
+  String get globalSearchFilterLast30Days => '30 days';
+
+  @override
+  String get globalSearchFilterThisYear => 'This year';
+
+  @override
+  String get globalSearchFilterTags => 'Tags';
+
+  @override
+  String globalSearchFilterTagsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tags',
+      one: '1 tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get globalSearchFilterTagSheetTitle => 'Filter by tags';
+
+  @override
+  String get globalSearchFilterTagEmpty => 'No tags available yet.';
+
+  @override
+  String get globalSearchFilterClearAll => 'Clear all';
+
+  @override
+  String get globalSearchFilterClearFilters => 'Clear filters';
+
+  @override
+  String globalSearchFilterActiveCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active filters',
+      one: '$count active filter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get globalSearchFilterNoResultsHint =>
+      'No results match the active filters. Clear filters to see all matches.';
+
+  @override
+  String get globalSearchFilterGroupSemantics => 'Search filters';
+
+  @override
   String knowledgeReaderMeta(int minutes) {
     return 'Knowledge · Markdown · $minutes min';
   }

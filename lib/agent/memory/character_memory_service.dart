@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:memex/db/app_database.dart';
-import 'package:memex/db/daos/search_dao.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:path/path.dart' as p;
@@ -64,11 +63,6 @@ class CharacterMemoryService {
 
   String _indexesPath(String userId, String characterId) {
     return p.join(_characterMemoryDir(userId, characterId), 'indexes.json');
-  }
-
-  String _checkpointsPath(String userId, String characterId) {
-    return p.join(
-        _characterMemoryDir(userId, characterId), 'checkpoints.jsonl');
   }
 
   String _memoriesPath(String userId, String characterId) {
@@ -137,12 +131,6 @@ class CharacterMemoryService {
       String userId, String characterId) async {
     await ensureMigrated(userId, characterId);
     return _loadIndexes(userId, characterId);
-  }
-
-  Future<void> saveIndexes(
-      String userId, String characterId, Map<String, dynamic> indexes) async {
-    await ensureMigrated(userId, characterId);
-    await _writeIndexes(userId, characterId, indexes);
   }
 
   Future<void> ensureMigrated(String userId, String characterId) async {
@@ -368,16 +356,6 @@ class CharacterMemoryService {
     return _formatMemoryEntries(filtered);
   }
 
-  /// Build all memories as text for context injection.
-  Future<String> buildAllMemoriesText({
-    required String userId,
-    required String characterId,
-  }) async {
-    final entries = await loadMemoryEntries(userId, characterId);
-    if (entries.isEmpty) return '';
-    return _formatMemoryEntries(entries);
-  }
-
   String _formatMemoryEntries(Iterable<Map<String, dynamic>> entries) {
     final b = StringBuffer();
     for (final entry in entries) {
@@ -400,117 +378,6 @@ class CharacterMemoryService {
       } catch (_) {}
     }
     return entries;
-  }
-
-  Future<void> replaceWorldEntries(
-    String userId,
-    String characterId,
-    List<Map<String, dynamic>> entries,
-  ) async {
-    final lockKey = 'world_entries:$userId:$characterId';
-    await _withLock(lockKey, () async {
-      await ensureMigrated(userId, characterId);
-      final dir = _characterMemoryDir(userId, characterId);
-      await _ensureDir(dir);
-      final file = File(_worldEntriesPath(userId, characterId));
-      final content =
-          entries.isEmpty ? '' : '${entries.map(jsonEncode).join('\n')}\n';
-      await file.writeAsString(content);
-      await _rebuildWorldFts(characterId, entries);
-    });
-  }
-
-  Future<void> _rebuildWorldFts(
-    String characterId,
-    List<Map<String, dynamic>> entries,
-  ) async {
-    if (!AppDatabase.isInitialized) return;
-    try {
-      final dao = AppDatabase.instance.searchDao;
-      await dao.createCharacterFtsTables();
-      final entriesById = <String, CharacterWorldFtsEntry>{};
-      for (final entry in entries) {
-        final id = (entry['uid'] ?? entry['id'] ?? '').toString();
-        if (id.isEmpty) continue;
-        entriesById[id] = CharacterWorldFtsEntry(
-          entryId: id,
-          keys: ((entry['keys'] as List?) ?? const []).join(' '),
-          comment: (entry['comment'] ?? '').toString(),
-          content: (entry['content'] ?? '').toString(),
-        );
-      }
-      await dao.replaceCharacterWorldFts(characterId, entriesById.values);
-    } catch (e) {
-      _logger.warning('Failed to rebuild character world FTS: $e');
-    }
-  }
-
-  Future<String> buildTriggeredWorldEntriesText({
-    required String userId,
-    required String characterId,
-    required String queryHint,
-    int maxEntries = 6,
-  }) async {
-    if (!AppDatabase.isInitialized) return '';
-    final entries = await loadWorldEntries(userId, characterId);
-    if (entries.isEmpty) return '';
-    final activated = <Map<String, dynamic>>[
-      for (final entry in entries)
-        if (entry['enabled'] != false && entry['constant'] == true) entry,
-    ];
-    if (queryHint.trim().isNotEmpty) {
-      final byId = {
-        for (final entry in entries)
-          (entry['uid'] ?? entry['id'] ?? '').toString(): entry
-      };
-      final seen = activated
-          .map((e) => (e['uid'] ?? e['id'] ?? '').toString())
-          .where((e) => e.isNotEmpty)
-          .toSet();
-      for (final entry in entries) {
-        if (entry['enabled'] == false) continue;
-        final id = (entry['uid'] ?? entry['id'] ?? '').toString();
-        final text =
-            '$id ${entry['comment'] ?? ''} ${entry['content'] ?? ''} ${((entry['keys'] as List?) ?? const []).join(' ')}'
-                .toLowerCase();
-        if (text.contains(queryHint.toLowerCase()) && seen.add(id)) {
-          activated.add(entry);
-        }
-        if (activated.length >= maxEntries) break;
-      }
-      if (activated.length < maxEntries) {
-        final results = await AppDatabase.instance.searchDao
-            .searchCharacterWorldEntries(characterId, queryHint,
-                limit: maxEntries);
-        for (final result in results) {
-          final id = (result['id'] ?? '').toString();
-          final entry = byId[id];
-          if (entry != null && seen.add(id)) activated.add(entry);
-          if (activated.length >= maxEntries) break;
-        }
-      }
-    }
-    return _formatWorldEntries(activated, maxEntries);
-  }
-
-  String _formatWorldEntries(
-      List<Map<String, dynamic>> entries, int maxEntries) {
-    final b = StringBuffer();
-    final seen = <String>{};
-    for (final entry in entries) {
-      if (entry['enabled'] == false) continue;
-      final id =
-          (entry['uid'] ?? entry['id'] ?? entry['content'] ?? '').toString();
-      if (id.isNotEmpty && !seen.add(id)) continue;
-      if (seen.length > maxEntries) break;
-      final comment = entry['comment'] as String?;
-      if (comment != null && comment.trim().isNotEmpty) {
-        b.writeln('### $comment');
-      }
-      b.writeln(entry['content'] ?? '');
-      b.writeln('');
-    }
-    return b.toString().trim();
   }
 
   Future<void> appendTimelineEvent({
@@ -593,112 +460,6 @@ class CharacterMemoryService {
     final file = File(_timelinePath(userId, characterId));
     if (!await file.exists()) return [];
     return file.readAsLines();
-  }
-
-  Future<void> replaceTimelineLines(
-    String userId,
-    String characterId,
-    List<String> lines,
-  ) async {
-    final lockKey = 'timeline:$userId:$characterId';
-    await _withLock(lockKey, () async {
-      await ensureMigrated(userId, characterId);
-      final dir = _characterMemoryDir(userId, characterId);
-      await _ensureDir(dir);
-      final path = _timelinePath(userId, characterId);
-      final content = lines.isEmpty
-          ? ''
-          : '${lines.map((e) => e.trimRight()).join('\n')}\n';
-      await File(path).writeAsString(content);
-      await _rebuildTimelineFts(characterId, lines, source: 'recent');
-    });
-  }
-
-  Future<void> appendArchivedTimelineLines(
-    String userId,
-    String characterId,
-    List<String> lines,
-  ) async {
-    if (lines.isEmpty) return;
-    final lockKey = 'archived_timeline:$userId:$characterId';
-    await _withLock(lockKey, () async {
-      await ensureMigrated(userId, characterId);
-      final dir = _characterMemoryDir(userId, characterId);
-      await _ensureDir(dir);
-      final path = _archivedTimelinePath(userId, characterId);
-      final content = '${lines.map((e) => e.trimRight()).join('\n')}\n';
-      await File(path).writeAsString(content, mode: FileMode.append);
-      if (!AppDatabase.isInitialized) return;
-      try {
-        final dao = AppDatabase.instance.searchDao;
-        await dao.createCharacterFtsTables();
-        final entries = _parseTimelineFtsEntries(lines, source: 'archived');
-        await dao.upsertCharacterTimelineFtsBatch(characterId, entries);
-      } catch (e) {
-        _logger.warning('Failed to upsert archived character timeline FTS: $e');
-      }
-    });
-  }
-
-  /// Count the number of lines in the archived timeline file.
-  Future<int> countArchivedTimelineLines(
-      String userId, String characterId) async {
-    final path = _archivedTimelinePath(userId, characterId);
-    final file = File(path);
-    if (!await file.exists()) return 0;
-    final lines = await file.readAsLines();
-    return lines.where((l) => l.trim().isNotEmpty).length;
-  }
-
-  List<CharacterTimelineFtsEntry> _parseTimelineFtsEntries(
-    List<String> lines, {
-    required String source,
-  }) {
-    final entriesByKey = <(String, String), CharacterTimelineFtsEntry>{};
-    for (final line in lines) {
-      try {
-        final obj = jsonDecode(line);
-        if (obj is! Map) continue;
-        final event = Map<String, dynamic>.from(obj);
-        final eventId = (event['event_id'] ?? '').toString();
-        if (eventId.isEmpty) continue;
-        entriesByKey[(source, eventId)] = CharacterTimelineFtsEntry(
-          eventId: eventId,
-          source: source,
-          scene: (event['scene'] ?? '').toString(),
-          threadId: (event['thread_id'] ?? '').toString(),
-          ts: (event['ts'] ?? '').toString(),
-          eventType: (event['event_type'] ?? '').toString(),
-          content: (event['content'] ?? '').toString(),
-          factId: (event['fact_id'] ?? '').toString(),
-        );
-      } catch (_) {}
-    }
-    return entriesByKey.values.toList(growable: false);
-  }
-
-  Future<void> _rebuildTimelineFts(
-    String characterId,
-    List<String> lines, {
-    required String source,
-  }) async {
-    if (!AppDatabase.isInitialized) return;
-    try {
-      final dao = AppDatabase.instance.searchDao;
-      await dao.createCharacterFtsTables();
-      final entries = _parseTimelineFtsEntries(lines, source: source);
-      if (source == 'recent') {
-        await dao.replaceCharacterTimelineFts(
-          characterId,
-          entries,
-          source: 'recent',
-        );
-      } else {
-        await dao.upsertCharacterTimelineFtsBatch(characterId, entries);
-      }
-    } catch (e) {
-      _logger.warning('Failed to rebuild character timeline FTS: $e');
-    }
   }
 
   Future<void> _upsertTimelineFts(
@@ -841,47 +602,5 @@ class CharacterMemoryService {
     }
     b.writeln(clipped);
     return b.toString().trim();
-  }
-
-  /// Replace the checkpoint file with a single rolling summary.
-  Future<void> replaceCheckpoint(
-    String userId,
-    String characterId,
-    Map<String, dynamic> checkpoint,
-  ) async {
-    final lockKey = 'checkpoint:$userId:$characterId';
-    await _withLock(lockKey, () async {
-      await ensureMigrated(userId, characterId);
-      final dir = _characterMemoryDir(userId, characterId);
-      await _ensureDir(dir);
-      final file = File(_checkpointsPath(userId, characterId));
-      await file.writeAsString('${jsonEncode(checkpoint)}\n');
-
-      final indexes = await _loadIndexes(userId, characterId);
-      indexes['last_checkpoint_at'] = DateTime.now().toIso8601String();
-      await _writeIndexes(userId, characterId, indexes);
-    });
-  }
-
-  /// Load the single rolling checkpoint summary text.
-  /// Returns the summary string directly, or empty if none exists.
-  Future<String> loadCheckpointSummary(
-    String userId,
-    String characterId,
-  ) async {
-    await ensureMigrated(userId, characterId);
-    final file = File(_checkpointsPath(userId, characterId));
-    if (!await file.exists()) return '';
-    final lines = await file.readAsLines();
-    if (lines.isEmpty) return '';
-    // Take the last line (the most recent / only checkpoint in rolling mode)
-    final lastLine = lines.last;
-    try {
-      final obj = jsonDecode(lastLine);
-      if (obj is Map) {
-        return (obj['summary'] as String?) ?? '';
-      }
-    } catch (_) {}
-    return '';
   }
 }

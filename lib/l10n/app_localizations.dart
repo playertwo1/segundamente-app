@@ -7797,6 +7797,108 @@ abstract class AppLocalizations {
   /// **'Search'**
   String get globalSearchOpen;
 
+  /// No description provided for @globalSearchFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get globalSearchFilterAll;
+
+  /// No description provided for @globalSearchFilterTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get globalSearchFilterTimeline;
+
+  /// No description provided for @globalSearchFilterKnowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'Knowledge'**
+  String get globalSearchFilterKnowledge;
+
+  /// No description provided for @globalSearchFilterHasPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Has photo'**
+  String get globalSearchFilterHasPhoto;
+
+  /// No description provided for @globalSearchFilterHasAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Has audio'**
+  String get globalSearchFilterHasAudio;
+
+  /// No description provided for @globalSearchFilterLast7Days.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get globalSearchFilterLast7Days;
+
+  /// No description provided for @globalSearchFilterLast30Days.
+  ///
+  /// In en, this message translates to:
+  /// **'30 days'**
+  String get globalSearchFilterLast30Days;
+
+  /// No description provided for @globalSearchFilterThisYear.
+  ///
+  /// In en, this message translates to:
+  /// **'This year'**
+  String get globalSearchFilterThisYear;
+
+  /// No description provided for @globalSearchFilterTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get globalSearchFilterTags;
+
+  /// No description provided for @globalSearchFilterTagsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 tag} other{{count} tags}}'**
+  String globalSearchFilterTagsCount(int count);
+
+  /// No description provided for @globalSearchFilterTagSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by tags'**
+  String get globalSearchFilterTagSheetTitle;
+
+  /// No description provided for @globalSearchFilterTagEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags available yet.'**
+  String get globalSearchFilterTagEmpty;
+
+  /// No description provided for @globalSearchFilterClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get globalSearchFilterClearAll;
+
+  /// No description provided for @globalSearchFilterClearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get globalSearchFilterClearFilters;
+
+  /// No description provided for @globalSearchFilterActiveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} active filter} other{{count} active filters}}'**
+  String globalSearchFilterActiveCount(int count);
+
+  /// No description provided for @globalSearchFilterNoResultsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No results match the active filters. Clear filters to see all matches.'**
+  String get globalSearchFilterNoResultsHint;
+
+  /// No description provided for @globalSearchFilterGroupSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Search filters'**
+  String get globalSearchFilterGroupSemantics;
+
   /// No description provided for @knowledgeReaderMeta.
   ///
   /// In en, this message translates to:
