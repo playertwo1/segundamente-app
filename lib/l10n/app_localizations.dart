@@ -4245,6 +4245,12 @@ abstract class AppLocalizations {
   /// **'Switching storage…'**
   String get switchingStorage;
 
+  /// No description provided for @storageSwitchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not switch storage location. Your current storage was kept.'**
+  String get storageSwitchFailed;
+
   /// No description provided for @customFolderAccessDenied.
   ///
   /// In en, this message translates to:

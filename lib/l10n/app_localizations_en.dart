@@ -2358,6 +2358,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get switchingStorage => 'Switching storage…';
 
   @override
+  String get storageSwitchFailed =>
+      'Could not switch storage location. Your current storage was kept.';
+
+  @override
   String get customFolderAccessDenied =>
       'Cannot read or write this folder. Please grant storage permission or choose another location.';
 

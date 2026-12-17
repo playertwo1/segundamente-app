@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/backup_service.dart';
+import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/utils/toast_helper.dart';
@@ -16,9 +18,54 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 class DataStoragePage extends StatefulWidget {
   final bool onboardingMode;
 
+  @visibleForTesting
+  final bool? isIOSOverride;
+
+  @visibleForTesting
+  final bool showCustomFolderOption;
+
+  @visibleForTesting
+  final Future<String?> Function()? pickDirectoryPath;
+
+  @visibleForTesting
+  final Future<bool> Function(String path)? verifyPathWritable;
+
+  @visibleForTesting
+  final Future<bool> Function()? isICloudAvailable;
+
+  @visibleForTesting
+  final Future<void> Function()? createSafetySnapshot;
+
+  @visibleForTesting
+  final Future<void> Function(String userId)? setWorkspaceStorageToApp;
+
+  @visibleForTesting
+  final Future<void> Function(String userId, String path)?
+      setWorkspaceStorageToCustom;
+
+  @visibleForTesting
+  final Future<void> Function(String userId)? setWorkspaceStorageToICloud;
+
+  @visibleForTesting
+  final Future<void> Function()? applyWorkspaceStorageChange;
+
+  @visibleForTesting
+  final VoidCallback? onResetAndRecheck;
+
   const DataStoragePage({
     super.key,
     this.onboardingMode = false,
+    this.isIOSOverride,
+    this.showCustomFolderOption = false,
+    this.pickDirectoryPath,
+    this.verifyPathWritable,
+    this.isICloudAvailable,
+    this.createSafetySnapshot,
+    this.setWorkspaceStorageToApp,
+    this.setWorkspaceStorageToCustom,
+    this.setWorkspaceStorageToICloud,
+    this.applyWorkspaceStorageChange,
+    this.onResetAndRecheck,
   });
 
   @override
@@ -26,6 +73,8 @@ class DataStoragePage extends StatefulWidget {
 }
 
 class _DataStoragePageState extends State<DataStoragePage> {
+  static final _logger = getLogger('DataStoragePage');
+
   StorageLocation _location = StorageLocation.app;
   String? _customPath;
   bool _icloudAvailable = false;
@@ -33,6 +82,8 @@ class _DataStoragePageState extends State<DataStoragePage> {
   bool _isSwitching = false;
   StorageLocation? _switchingTarget;
   String? _userId;
+
+  bool get _isIOS => widget.isIOSOverride ?? Platform.isIOS;
 
   @override
   void initState() {
@@ -52,11 +103,13 @@ class _DataStoragePageState extends State<DataStoragePage> {
       return;
     }
     var location = await UserStorage.getWorkspaceStorageLocation(userId);
-    if (Platform.isIOS && location == StorageLocation.custom) {
+    if (_isIOS && location == StorageLocation.custom) {
       location = StorageLocation.app;
     }
     final customPath = await UserStorage.getCustomDataRootPath(userId);
-    final icloudAvailable = await UserStorage.isICloudAvailable();
+    final icloudAvailable = widget.isICloudAvailable != null
+        ? await widget.isICloudAvailable!()
+        : await UserStorage.isICloudAvailable();
     if (mounted) {
       setState(() {
         _userId = userId;
@@ -70,6 +123,9 @@ class _DataStoragePageState extends State<DataStoragePage> {
 
   /// Verify we can read/write the path (create and delete a test file). Returns true if OK.
   Future<bool> _verifyPathWritable(String path) async {
+    if (widget.verifyPathWritable != null) {
+      return widget.verifyPathWritable!(path);
+    }
     try {
       final dir = Directory(path);
       if (!await dir.exists()) await dir.create(recursive: true);
@@ -82,17 +138,108 @@ class _DataStoragePageState extends State<DataStoragePage> {
     }
   }
 
+  Future<void> _applyWorkspaceStorageChange() async {
+    if (widget.applyWorkspaceStorageChange != null) {
+      await widget.applyWorkspaceStorageChange!();
+      return;
+    }
+    await MemexRouter().applyWorkspaceStorageChange();
+  }
+
+  void _resetAndRecheck() {
+    if (widget.onResetAndRecheck != null) {
+      widget.onResetAndRecheck!();
+      return;
+    }
+    rootShellKey.currentState?.resetAndRecheck();
+  }
+
+  Future<void> _runStorageSwitch({
+    required StorageLocation target,
+    required Future<void> Function() switchStorage,
+    required VoidCallback onSuccessState,
+    required Future<void> Function() onRetry,
+  }) async {
+    if (_isSwitching || !mounted) return;
+    setState(() {
+      _isSwitching = true;
+      _switchingTarget = target;
+    });
+
+    var succeeded = false;
+    try {
+      if (!await _createSafetySnapshotBeforeSwitch()) {
+        return;
+      }
+      await switchStorage();
+      if (!widget.onboardingMode) {
+        await _applyWorkspaceStorageChange();
+      }
+      succeeded = true;
+    } catch (e, st) {
+      _logger.warning(
+        'Failed to switch workspace storage to $target: $e',
+        e,
+        st,
+      );
+      if (mounted) {
+        ToastHelper.showError(
+          context,
+          UserStorage.l10n.storageSwitchFailed,
+          action: SnackBarAction(
+            label: UserStorage.l10n.retry,
+            textColor: AppColors.primary,
+            onPressed: () {
+              if (!mounted || _isSwitching) return;
+              unawaited(onRetry());
+            },
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          if (succeeded) {
+            onSuccessState();
+          }
+          _isSwitching = false;
+          _switchingTarget = null;
+        });
+      }
+    }
+
+    if (succeeded && mounted && !widget.onboardingMode) {
+      _resetAndRecheck();
+    }
+  }
+
+  Future<void> _switchToCustomPath(String uid, String path) async {
+    await _runStorageSwitch(
+      target: StorageLocation.custom,
+      switchStorage: () => widget.setWorkspaceStorageToCustom != null
+          ? widget.setWorkspaceStorageToCustom!(uid, path)
+          : UserStorage.setWorkspaceStorageToCustom(uid, path),
+      onSuccessState: () {
+        _location = StorageLocation.custom;
+        _customPath = path;
+      },
+      onRetry: () => _switchToCustomPath(uid, path),
+    );
+  }
+
   Future<void> _pickFolder() async {
     final uid = _userId;
-    if (uid == null) return;
-    if (Platform.isIOS) {
+    if (uid == null || _isSwitching) return;
+    if (_isIOS) {
       if (mounted) {
         ToastHelper.showInfo(
             context, UserStorage.l10n.customFolderAccessDenied);
       }
       return;
     }
-    final path = await FilePicker.platform.getDirectoryPath();
+    final path = widget.pickDirectoryPath != null
+        ? await widget.pickDirectoryPath!()
+        : await FilePicker.platform.getDirectoryPath();
     if (path == null || path.isEmpty || !mounted) return;
     final canWrite = await _verifyPathWritable(path);
     if (!canWrite && mounted) {
@@ -100,105 +247,61 @@ class _DataStoragePageState extends State<DataStoragePage> {
       return;
     }
     if (!mounted) return;
-    setState(() {
-      _isSwitching = true;
-      _switchingTarget = StorageLocation.custom;
-    });
-    if (!await _createSafetySnapshotBeforeSwitch()) {
-      if (!mounted) return;
-      setState(() {
-        _isSwitching = false;
-        _switchingTarget = null;
-      });
-      return;
-    }
-    await UserStorage.setWorkspaceStorageToCustom(uid, path);
-    if (!widget.onboardingMode) {
-      await MemexRouter().applyWorkspaceStorageChange();
-    }
-    if (!mounted) return;
-    setState(() {
-      _location = StorageLocation.custom;
-      _customPath = path;
-      _isSwitching = false;
-      _switchingTarget = null;
-    });
-    if (!widget.onboardingMode) {
-      rootShellKey.currentState?.resetAndRecheck();
-    }
+    await _switchToCustomPath(uid, path);
   }
 
   Future<void> _selectApp() async {
     final uid = _userId;
-    if (uid == null) return;
-    setState(() {
-      _isSwitching = true;
-      _switchingTarget = StorageLocation.app;
-    });
-    if (!await _createSafetySnapshotBeforeSwitch()) {
-      if (!mounted) return;
-      setState(() {
-        _isSwitching = false;
-        _switchingTarget = null;
-      });
-      return;
-    }
-    await UserStorage.setWorkspaceStorageToApp(uid);
-    if (!widget.onboardingMode) {
-      await MemexRouter().applyWorkspaceStorageChange();
-    }
-    if (!mounted) return;
-    setState(() {
-      _location = StorageLocation.app;
-      _customPath = null;
-      _isSwitching = false;
-      _switchingTarget = null;
-    });
-    if (!widget.onboardingMode) {
-      rootShellKey.currentState?.resetAndRecheck();
-    }
+    if (uid == null || _isSwitching) return;
+    await _runStorageSwitch(
+      target: StorageLocation.app,
+      switchStorage: () => widget.setWorkspaceStorageToApp != null
+          ? widget.setWorkspaceStorageToApp!(uid)
+          : UserStorage.setWorkspaceStorageToApp(uid),
+      onSuccessState: () {
+        _location = StorageLocation.app;
+        _customPath = null;
+      },
+      onRetry: _selectApp,
+    );
   }
 
   Future<void> _selectICloud() async {
     final uid = _userId;
-    if (uid == null) return;
+    if (uid == null || _isSwitching) return;
     if (!_icloudAvailable) {
       ToastHelper.showInfo(context, UserStorage.l10n.icloudRequiresCapability);
       return;
     }
-    setState(() {
-      _isSwitching = true;
-      _switchingTarget = StorageLocation.icloud;
-    });
-    if (!await _createSafetySnapshotBeforeSwitch()) {
-      if (!mounted) return;
-      setState(() {
-        _isSwitching = false;
-        _switchingTarget = null;
-      });
-      return;
-    }
-    await UserStorage.setWorkspaceStorageToICloud(uid);
-    if (!widget.onboardingMode) {
-      await MemexRouter().applyWorkspaceStorageChange();
-    }
-    if (!mounted) return;
-    setState(() {
-      _location = StorageLocation.icloud;
-      _isSwitching = false;
-      _switchingTarget = null;
-    });
-    if (!widget.onboardingMode) {
-      rootShellKey.currentState?.resetAndRecheck();
-    }
+    await _runStorageSwitch(
+      target: StorageLocation.icloud,
+      switchStorage: () => widget.setWorkspaceStorageToICloud != null
+          ? widget.setWorkspaceStorageToICloud!(uid)
+          : UserStorage.setWorkspaceStorageToICloud(uid),
+      onSuccessState: () {
+        _location = StorageLocation.icloud;
+      },
+      onRetry: _selectICloud,
+    );
   }
 
   Future<bool> _createSafetySnapshotBeforeSwitch() async {
     if (widget.onboardingMode) return true;
     try {
-      await BackupService.createSafetySnapshot(reason: 'before_storage_switch');
+      if (widget.createSafetySnapshot != null) {
+        await widget.createSafetySnapshot!();
+      } else {
+        await BackupService.createSafetySnapshot(
+          reason: 'before_storage_switch',
+        );
+      }
       return true;
-    } catch (e) {
+    } catch (e, st) {
+      _logger.warning(
+        'Failed to create safety snapshot before storage switch: $e',
+        e,
+        st,
+      );
       if (mounted) {
         ToastHelper.showError(
             context, UserStorage.l10n.backupFailed(e.toString()));
@@ -218,7 +321,7 @@ class _DataStoragePageState extends State<DataStoragePage> {
     }
   }
 
-  String get _dataStorageDescription => Platform.isIOS
+  String get _dataStorageDescription => _isIOS
       ? UserStorage.l10n.dataStorageDescriptionIOS
       : UserStorage.l10n.dataStorageDescriptionAndroid;
 
@@ -232,7 +335,6 @@ class _DataStoragePageState extends State<DataStoragePage> {
       items.add(item);
     }
 
-    // ignore: unused_local_variable
     final customCard = _buildOptionCard(
       title: l10n.storageLocationCustom,
       subtitle: l10n.storageLocationCustomDesc,
@@ -271,12 +373,15 @@ class _DataStoragePageState extends State<DataStoragePage> {
       enabled: _icloudAvailable,
     );
 
-    if (Platform.isIOS) {
+    if (_isIOS) {
       // iOS priority: iCloud -> app storage
       add(iCloudCard);
       add(appCard);
     } else {
       // Android: only app storage (custom folder removed for Google Play policy compliance)
+      if (widget.showCustomFolderOption) {
+        add(customCard);
+      }
       add(appCard);
     }
 
@@ -286,124 +391,142 @@ class _DataStoragePageState extends State<DataStoragePage> {
   @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.dataStorage),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-      ),
-      bottomNavigationBar: widget.onboardingMode
-          ? Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                8,
-                16,
-                MediaQuery.of(context).padding.bottom + 16,
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: AppColors.onPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+    final canPopRoute = Navigator.canPop(context);
+    return PopScope(
+      canPop: !_isSwitching,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.dataStorage),
+          backgroundColor: AppColors.background,
+          surfaceTintColor: AppColors.background,
+          leading: _isSwitching && canPopRoute
+              ? IconButton(
+                  key: const ValueKey('data-storage-back-button'),
+                  icon: const Icon(
+                    Icons.arrow_back,
+                    color: AppColors.textTertiary,
                   ),
-                  child: Text(
-                    UserStorage.l10n.startUsing,
-                    style: GoogleFonts.inter(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            )
-          : null,
-      body: _loading
-          ? const Center(child: AgentLogoLoading())
-          : _userId == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      _dataStorageDescription,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontSize: 14, color: AppColors.textSecondary),
-                    ),
-                  ),
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: null,
                 )
-              : Stack(
-                  children: [
-                    ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        Text(
-                          _dataStorageDescription,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        // Current
-                        Text(
-                          l10n.storageLocationCurrent(
-                              _locationLabel(_location)),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        if (!Platform.isIOS &&
-                            _customPath != null &&
-                            _customPath!.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              _customPath!,
-                              style: const TextStyle(
-                                  fontSize: 12, color: AppColors.textSecondary),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        const SizedBox(height: 24),
-                        ..._buildStorageOptions(l10n),
-                      ],
-                    ),
-                    if (_isSwitching)
-                      Positioned.fill(
-                        child: ColoredBox(
-                          color: AppColors.background.withValues(alpha: 0.72),
-                          child: Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const AgentLogoLoading(),
-                                const SizedBox(height: 16),
-                                Text(
-                                  _switchingTarget == StorageLocation.icloud
-                                      ? UserStorage.l10n.switchingToICloud
-                                      : UserStorage.l10n.switchingStorage,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+              : null,
+        ),
+        bottomNavigationBar: widget.onboardingMode
+            ? Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  8,
+                  16,
+                  MediaQuery.of(context).padding.bottom + 16,
                 ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _isSwitching
+                        ? null
+                        : () => Navigator.of(context).pop(true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.onPrimary,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      UserStorage.l10n.startUsing,
+                      style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : null,
+        body: _loading
+            ? const Center(child: AgentLogoLoading())
+            : _userId == null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        _dataStorageDescription,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 14, color: AppColors.textSecondary),
+                      ),
+                    ),
+                  )
+                : Stack(
+                    children: [
+                      ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          Text(
+                            _dataStorageDescription,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          // Current
+                          Text(
+                            l10n.storageLocationCurrent(
+                                _locationLabel(_location)),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          if (!_isIOS &&
+                              _customPath != null &&
+                              _customPath!.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                _customPath!,
+                                style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          const SizedBox(height: 24),
+                          ..._buildStorageOptions(l10n),
+                        ],
+                      ),
+                      if (_isSwitching)
+                        Positioned.fill(
+                          child: ColoredBox(
+                            color: AppColors.background.withValues(alpha: 0.72),
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const AgentLogoLoading(),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    _switchingTarget == StorageLocation.icloud
+                                        ? UserStorage.l10n.switchingToICloud
+                                        : UserStorage.l10n.switchingStorage,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+      ),
     );
   }
 

@@ -1074,6 +1074,7 @@
   "loadingFromICloud": "Restaurando dados do iCloud…",
   "switchingToICloud": "Alternando para armazenamento iCloud…",
   "switchingStorage": "Alternando armazenamento…",
+  "storageSwitchFailed": "Não foi possível alterar o local de armazenamento. Seu armazenamento atual foi mantido.",
   "customFolderAccessDenied": "Não é possível ler ou escrever nesta pasta. Conceda permissão de armazenamento ou escolha outro local.",
   "configured": "Configurado",
   "apiKeyNotSet": "API Key não definida — toque para configurar",

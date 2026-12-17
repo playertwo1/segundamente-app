@@ -1076,6 +1076,7 @@
   "loadingFromICloud": "Restoring data from iCloud…",
   "switchingToICloud": "Switching to iCloud storage…",
   "switchingStorage": "Switching storage…",
+  "storageSwitchFailed": "Could not switch storage location. Your current storage was kept.",
   "customFolderAccessDenied": "Cannot read or write this folder. Please grant storage permission or choose another location.",
   "@storageLocationCurrent": {
     "placeholders": {
