@@ -64,7 +64,13 @@ class OpenAiAuthService {
     String responseBody, {
     DateTime Function()? now,
   }) {
-    final decoded = jsonDecode(responseBody);
+    return _parseTokenExchangePayload(jsonDecode(responseBody), now: now);
+  }
+
+  static OpenAiTokenExchangeResult _parseTokenExchangePayload(
+    dynamic decoded, {
+    DateTime Function()? now,
+  }) {
     if (decoded is! Map<String, dynamic>) {
       throw Exception('Invalid OpenAI token response format');
     }
@@ -206,7 +212,9 @@ class OpenAiAuthService {
 
         _logger.info('Token exchange successful.');
 
-        final parsed = parseTokenExchangeResponse(tokenResponse.body);
+        final parsed = _parseTokenExchangePayload(
+          jsonDecode(tokenResponse.body),
+        );
         _logger.info('OpenAI auth tokens stored');
 
         await _tokenStore.saveTokens(
