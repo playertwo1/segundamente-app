@@ -371,48 +371,6 @@ String getChartHtmlFallback(Map<String, dynamic> chart) {
 </style>''';
 }
 
-/// Generate discovery HTML fallback
-///
-/// mirrors backend `get_discovery_html_fallback` in `app/services/html_templates.py`
-String getDiscoveryHtmlFallback(Map<String, dynamic> discovery) {
-  final title = _escapeHtml(discovery['title'] as String? ?? '');
-  final alertText = _escapeHtml(discovery['alert_text'] as String? ?? '');
-
-  return '''
-<div class="alert-card">
-  <div class="card-header">
-    <div class="icon-box theme-amber-bg">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
-    </div>
-    <span class="header-title">$title</span>
-    <div class="status-dot theme-amber-dot" aria-hidden="true"></div>
-  </div>
-  <p class="alert-text">$alertText</p>
-</div>
-<style>
-  ${AmoledCssTokens.rootStyleBlock}
-  .alert-card {
-    padding: 16px;
-    background: var(--sm-bg, ${AmoledCssTokens.bgHex});
-    color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex});
-    border: 1px solid var(--sm-divider, ${AmoledCssTokens.dividerHex});
-    border-radius: 12px;
-    font-family: ${AmoledCssTokens.fontFamily};
-  }
-  .card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-  .icon-box { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .theme-amber-bg {
-    background: var(--sm-icon-bg, ${AmoledCssTokens.iconBgHex});
-    color: var(--sm-accent, ${AmoledCssTokens.accentHex});
-    border: 1px solid var(--sm-divider, ${AmoledCssTokens.dividerHex});
-  }
-  .header-title { font-size: 15px; font-weight: 600; color: var(--sm-text-primary, ${AmoledCssTokens.textPrimaryHex}); }
-  .status-dot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-  .theme-amber-dot { background: var(--sm-accent, ${AmoledCssTokens.accentHex}); }
-  .alert-text { font-size: 14px; color: var(--sm-text-secondary, ${AmoledCssTokens.textSecondaryHex}); line-height: 1.6; margin: 0; overflow-wrap: break-word; }
-</style>''';
-}
-
 /// Generate fallback card HTML
 ///
 /// mirrors backend `get_fallback_card_html` in `app/services/html_templates.py`
