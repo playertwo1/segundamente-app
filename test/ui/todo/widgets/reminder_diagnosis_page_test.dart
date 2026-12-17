@@ -159,7 +159,8 @@ void main() {
       done: false,
       createdAt: '2026-11-15T08:00:00Z',
     );
-    final notificationId = TodoAlarmService.deterministicNotificationId(item.id);
+    final notificationId =
+        TodoAlarmService.deterministicNotificationId(item.id);
     backend.active.add(
       ActiveNotification(
         id: notificationId,
@@ -201,8 +202,7 @@ void main() {
     expect(find.text('Nenhum alarme agendado'), findsOneWidget);
   });
 
-  testWidgets(
-      'keeps scheduled alarm visible when tray check is unavailable',
+  testWidgets('keeps scheduled alarm visible when tray check is unavailable',
       (tester) async {
     final backend = _Backend();
     final alarms = TodoAlarmService.forTesting(backend: backend);
@@ -307,5 +307,58 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Could not check the tray'), findsNWidgets(2));
+  });
+
+  testWidgets(
+      'distinguishes approximate mode guidance from blocked notifications guidance',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'en'});
+    await UserStorage.initL10n();
+
+    final backend = _Backend()
+      ..notifications = true
+      ..channel = true
+      ..exact = false;
+    final alarms = TodoAlarmService.forTesting(backend: backend);
+
+    Widget buildPage(Key key) => MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ReminderDiagnosisPage(
+            key: key,
+            items: const [],
+            syncKnown: true,
+            syncFailed: false,
+            isSynced: (_) => false,
+            alarms: alarms,
+            now: () => DateTime.utc(2026, 11, 15, 12),
+          ),
+        );
+
+    await tester.pumpWidget(buildPage(const ValueKey('approximate_mode')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Reminders are active in approximate mode. Turn on exact alarms so they fire on time.',
+      ),
+      findsOneWidget,
+    );
+
+    backend.notifications = false;
+    await tester.pumpWidget(buildPage(const ValueKey('blocked_mode')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Reminders are active in approximate mode. Turn on exact alarms so they fire on time.',
+      ),
+      findsNothing,
+    );
+    expect(
+      find.textContaining('Turn on notifications for this app.'),
+      findsOneWidget,
+    );
   });
 }

@@ -5704,6 +5704,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Turn on exact alarms so a real reminder can fire on time.';
 
   @override
+  String get reminderGuideApproximate =>
+      'Reminders are active in approximate mode. Turn on exact alarms so they fire on time.';
+
+  @override
   String get reminderSyncFailed =>
       'Sync failed. A task is not marked as received unless this phone already has it.';
 

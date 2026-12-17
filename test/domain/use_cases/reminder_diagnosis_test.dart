@@ -85,7 +85,8 @@ void main() {
     expect(row.inTray, ReminderCheck.no);
   });
 
-  test('unavailable tray query stays unverified without masking scheduled alarm',
+  test(
+      'unavailable tray query stays unverified without masking scheduled alarm',
       () {
     final diagnosis = run(
       _facts(
@@ -133,5 +134,36 @@ void main() {
     expect(row.schedule, ReminderCheck.unverified);
     expect(row.inTray, ReminderCheck.unverified);
     expect(diagnosis.canTest, isFalse);
+    expect(diagnosis.schedulingMode, ReminderSchedulingMode.unverified);
+  });
+
+  test(
+      'schedulingMode distinguishes approximate mode from exact and blocked notifications',
+      () {
+    expect(run(_facts()).schedulingMode, ReminderSchedulingMode.exact);
+    expect(
+      run(_facts(exact: false)).schedulingMode,
+      ReminderSchedulingMode.approximate,
+    );
+    expect(
+      run(_facts(notifications: false)).schedulingMode,
+      ReminderSchedulingMode.blocked,
+    );
+    expect(
+      run(_facts(channel: false)).schedulingMode,
+      ReminderSchedulingMode.blocked,
+    );
+    expect(
+      run(_facts(notifications: false, exact: false)).schedulingMode,
+      ReminderSchedulingMode.blocked,
+    );
+    expect(
+      run(_facts(notifications: null, exact: false)).schedulingMode,
+      ReminderSchedulingMode.unverified,
+    );
+    expect(
+      run(_facts(supported: false)).schedulingMode,
+      ReminderSchedulingMode.unsupported,
+    );
   });
 }

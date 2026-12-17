@@ -5753,6 +5753,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Ligue os alarmes exatos para um lembrete real tocar no horário.';
 
   @override
+  String get reminderGuideApproximate =>
+      'Os lembretes estão ativos em modo aproximado. Ligue os alarmes exatos para tocarem no horário.';
+
+  @override
   String get reminderSyncFailed =>
       'A sincronização falhou. Uma tarefa só aparece como recebida se este celular já a tiver.';
 

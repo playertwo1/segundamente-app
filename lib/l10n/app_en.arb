@@ -2335,6 +2335,7 @@
   "reminderGuideNotifications": "Turn on notifications for this app.",
   "reminderGuideChannel": "Turn on the Task reminders channel.",
   "reminderGuideExact": "Turn on exact alarms so a real reminder can fire on time.",
+  "reminderGuideApproximate": "Reminders are active in approximate mode. Turn on exact alarms so they fire on time.",
   "reminderSyncFailed": "Sync failed. A task is not marked as received unless this phone already has it.",
   "reminderOriginLocal": "Local task",
   "reminderOriginReceived": "Received from the other device",
