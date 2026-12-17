@@ -1,0 +1,379 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/timeline_card_model.dart';
+import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/domain/use_cases/persona_daily_context_ranker.dart';
+
+TimelineCardModel _card({
+  required String id,
+  required DateTime timestamp,
+  String? title,
+  String? rawText,
+  String status = 'completed',
+}) {
+  return TimelineCardModel(
+    id: id,
+    timestamp: timestamp,
+    tags: const [],
+    status: status,
+    title: title,
+    uiConfigs: const [],
+    rawText: rawText,
+  );
+}
+
+TodoItem _todo({
+  required String id,
+  required String text,
+  required DateTime createdAt,
+  String? dueDate,
+  String? dueTime,
+  TodoPriority priority = TodoPriority.normal,
+  bool done = false,
+  String? snoozedUntil,
+  int version = 1,
+}) {
+  return TodoItem(
+    id: id,
+    text: text,
+    due: dueDate ?? 'sem prazo',
+    dueDate: dueDate,
+    dueTime: dueTime,
+    priority: priority,
+    done: done,
+    createdAt: createdAt.toIso8601String(),
+    snoozedUntil: snoozedUntil,
+    version: version,
+  );
+}
+
+void main() {
+  final aria = CharacterModel(
+    id: 'aria',
+    name: 'Aria',
+    tags: const ['planner'],
+    persona: 'Helpful persona',
+    enabled: true,
+    isPrimaryCompanion: true,
+  );
+
+  group('PersonaDailyContextRanker cooldown', () {
+    test('excludes unchanged card within 7-day cooldown window', () {
+      final day1 = DateTime(2026, 12, 7, 9, 0);
+      final day2 = DateTime(2026, 12, 8, 9, 0);
+      final cardTime = DateTime(2026, 12, 6, 18, 0);
+      final cards = [
+        _card(
+          id: 'card_1',
+          title: 'Project sketch',
+          rawText: 'Need to outline the local-first sync milestone.',
+          timestamp: cardTime,
+        ),
+      ];
+
+      final day1Selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: cards,
+        todos: const [],
+        recentNudges: const [],
+        now: day1,
+      );
+      expect(day1Selected, isNotNull);
+      expect(day1Selected!.factId, 'card_1');
+
+      final nudges = PersonaDailyContextRanker.pruneAndRecordNudge(
+        const [],
+        factId: day1Selected.factId,
+        updatedAt: day1Selected.effectiveUpdatedAt,
+        nudgedAt: day1,
+      );
+
+      final day2Selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: cards,
+        todos: const [],
+        recentNudges: nudges,
+        now: day2,
+      );
+      expect(day2Selected, isNull);
+    });
+
+    test('allows re-selection within cooldown when card was updated', () {
+      final day1 = DateTime(2026, 12, 7, 9, 0);
+      final day2 = DateTime(2026, 12, 8, 9, 0);
+      final nudges = [
+        PersonaDailyNudgedEntry(
+          factId: 'card_1',
+          updatedAt: DateTime(2026, 12, 6, 18, 0),
+          nudgedAt: day1,
+        ),
+      ];
+
+      final updatedCard = _card(
+        id: 'card_1',
+        title: 'Project sketch',
+        rawText: 'Updated with concrete milestones and next steps.',
+        timestamp: DateTime(2026, 12, 8, 7, 30),
+      );
+
+      final selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: [updatedCard],
+        todos: const [],
+        recentNudges: nudges,
+        now: day2,
+      );
+      expect(selected, isNotNull);
+      expect(selected!.factId, 'card_1');
+      expect(selected.whyNowSignal, 'recent_update');
+    });
+
+    test(
+        're-enables unchanged card after 7-day cooldown expires if still fresh',
+        () {
+      final day1 = DateTime(2026, 12, 7, 9, 0);
+      final day8 = DateTime(2026, 12, 14, 9, 0);
+      final cardTime = DateTime(2026, 12, 6, 18, 0);
+      final nudges = [
+        PersonaDailyNudgedEntry(
+          factId: 'card_1',
+          updatedAt: cardTime,
+          nudgedAt: day1,
+        ),
+      ];
+
+      final card = _card(
+        id: 'card_1',
+        title: 'Weekly review',
+        rawText: 'Reflect on weekly goals and priorities.',
+        timestamp: cardTime,
+      );
+
+      final selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: [card],
+        todos: const [],
+        recentNudges: nudges,
+        now: day8,
+      );
+      expect(selected, isNotNull);
+      expect(selected!.factId, 'card_1');
+    });
+
+    test('pruneAndRecordNudge drops entries older than 7 days', () {
+      final now = DateTime(2026, 12, 15, 9, 0);
+      final existing = [
+        PersonaDailyNudgedEntry(
+          factId: 'expired',
+          updatedAt: DateTime(2026, 12, 1, 9, 0),
+          nudgedAt: DateTime(2026, 12, 7, 9, 0),
+        ),
+        PersonaDailyNudgedEntry(
+          factId: 'active',
+          updatedAt: DateTime(2026, 12, 10, 9, 0),
+          nudgedAt: DateTime(2026, 12, 12, 9, 0),
+        ),
+      ];
+
+      final updated = PersonaDailyContextRanker.pruneAndRecordNudge(
+        existing,
+        factId: 'fresh',
+        updatedAt: DateTime(2026, 12, 14, 20, 0),
+        nudgedAt: now,
+      );
+
+      expect(updated.map((e) => e.factId), ['active', 'fresh']);
+    });
+  });
+
+  group('PersonaDailyContextRanker deterministic scoring', () {
+    test('ranks open commitments ahead of stale cards', () {
+      final now = DateTime(2026, 12, 10, 9, 0);
+      final staleCard = _card(
+        id: 'stale_card',
+        title: 'Old note',
+        rawText: 'An old reflection written three weeks ago.',
+        timestamp: DateTime(2026, 11, 18, 12, 0),
+      );
+      final dueTodayTodo = _todo(
+        id: 't1',
+        text: 'Send quarterly budget draft',
+        createdAt: DateTime(2026, 12, 8, 10, 0),
+        dueDate: '2026-12-10',
+      );
+
+      final selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: [staleCard],
+        todos: [dueTodayTodo],
+        recentNudges: const [],
+        now: now,
+      );
+      expect(selected, isNotNull);
+      expect(selected!.factId, 'todo:t1');
+      expect(selected.kind, PersonaDailyContextKind.commitment);
+      expect(selected.whyNowSignal, 'open_commitment_due_today');
+    });
+
+    test('ranks stalled open commitment when latest note was already nudged',
+        () {
+      final day1 = DateTime(2026, 12, 9, 9, 0);
+      final day2 = DateTime(2026, 12, 10, 9, 0);
+      final cardTime = DateTime(2026, 12, 8, 19, 0);
+
+      final recentCard = _card(
+        id: 'card_recent',
+        title: 'Product idea',
+        rawText: 'Explore offline-first sync for notes.',
+        timestamp: cardTime,
+      );
+      final stalledTodo = _todo(
+        id: 't_stalled',
+        text: 'Review insurance renewal options',
+        createdAt: DateTime(2026, 12, 5, 10, 0),
+      );
+
+      final selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: [recentCard],
+        todos: [stalledTodo],
+        recentNudges: [
+          PersonaDailyNudgedEntry(
+            factId: 'card_recent',
+            updatedAt: cardTime,
+            nudgedAt: day1,
+          ),
+        ],
+        now: day2,
+      );
+      expect(selected, isNotNull);
+      expect(selected!.factId, 'todo:t_stalled');
+      expect(selected.whyNowSignal, 'stalled_commitment');
+    });
+
+    test('ranks recently updated note ahead of stale cards', () {
+      final now = DateTime(2026, 12, 10, 9, 0);
+      final staleCard = _card(
+        id: 'card_stale',
+        title: 'Old idea',
+        rawText: 'Something written last month that is now stale.',
+        timestamp: DateTime(2026, 11, 10, 10, 0),
+      );
+      final updatedCard = _card(
+        id: 'card_updated',
+        title: 'Launch checklist',
+        rawText: 'Added final QA items — should we ship Friday?',
+        timestamp: DateTime(2026, 12, 10, 8, 0),
+      );
+
+      final selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: [staleCard, updatedCard],
+        todos: const [],
+        recentNudges: [
+          PersonaDailyNudgedEntry(
+            factId: 'card_updated',
+            updatedAt: DateTime(2026, 12, 8, 8, 0),
+            nudgedAt: DateTime(2026, 12, 9, 9, 0),
+          ),
+        ],
+        now: now,
+      );
+      expect(selected, isNotNull);
+      expect(selected!.factId, 'card_updated');
+      expect(selected.whyNowSignal, 'recent_update');
+      expect(selected.hasCardOrigin, isTrue);
+    });
+
+    test('returns null when only stale cards or completed todos exist', () {
+      final now = DateTime(2026, 12, 20, 9, 0);
+      final staleCard = _card(
+        id: 'card_old',
+        title: 'Ancient note',
+        rawText: 'This note is older than two weeks and untouched.',
+        timestamp: DateTime(2026, 12, 1, 9, 0),
+      );
+      final completedTodo = _todo(
+        id: 't_done',
+        text: 'Already finished task',
+        createdAt: DateTime(2026, 12, 19, 10, 0),
+        dueDate: '2026-12-20',
+        done: true,
+      );
+
+      final selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: [staleCard],
+        todos: [completedTodo],
+        recentNudges: const [],
+        now: now,
+      );
+      expect(selected, isNull);
+    });
+
+    test('ignores snoozed open commitments', () {
+      final now = DateTime(2026, 12, 10, 9, 0);
+      final snoozed = _todo(
+        id: 't_snoozed',
+        text: 'Call accountant about taxes',
+        createdAt: DateTime(2026, 12, 5, 10, 0),
+        dueDate: '2026-12-10',
+        snoozedUntil: DateTime(2026, 12, 11, 9, 0).toIso8601String(),
+      );
+
+      final selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: const [],
+        todos: [snoozed],
+        recentNudges: const [],
+        now: now,
+      );
+      expect(selected, isNull);
+    });
+  });
+
+  group('PersonaDailyContextRanker.buildContextPrompt', () {
+    test('includes whyNowSignal and candidate age for Portuguese locale', () {
+      final now = DateTime(2026, 12, 10, 9, 0);
+      final candidate = PersonaDailyContextCandidate(
+        factId: 'card_42',
+        title: 'Plano de estudos',
+        summary: 'Vale focar em Flutter ou Rust primeiro?',
+        timestamp: DateTime(2026, 12, 8, 9, 0),
+        kind: PersonaDailyContextKind.note,
+        whyNowSignal: 'open_question',
+      );
+
+      final prompt = PersonaDailyContextRanker.buildContextPrompt(
+        character: aria,
+        candidate: candidate,
+        languageCode: 'pt_BR',
+        now: now,
+      );
+
+      expect(prompt, contains('whyNowSignal=open_question'));
+      expect(prompt, contains('há 2 dias'));
+      expect(prompt, contains('máximo 2 frases'));
+      expect(prompt, contains('por que vale revisitar este item agora'));
+      expect(prompt, contains('Plano de estudos'));
+    });
+
+    test('includes whyNowSignal and candidate age for English locale', () {
+      final now = DateTime(2026, 12, 10, 9, 0);
+      final candidate = PersonaDailyContextCandidate(
+        factId: 'todo:t7',
+        title: 'Prepare board slides',
+        summary: 'Prepare board slides (2026-12-10)',
+        timestamp: DateTime(2026, 12, 7, 9, 0),
+        kind: PersonaDailyContextKind.commitment,
+        whyNowSignal: 'open_commitment_due_today',
+        hasCardOrigin: false,
+      );
+
+      final prompt = PersonaDailyContextRanker.buildContextPrompt(
+        character: aria,
+        candidate: candidate,
+        languageCode: 'en_US',
+        now: now,
+      );
+
+      expect(prompt, contains('whyNowSignal=open_commitment_due_today'));
+      expect(prompt, contains('3 days ago'));
+      expect(prompt, contains('max 2 sentences'));
+      expect(prompt, contains('why this item is worth revisiting now'));
+      expect(prompt, contains('Prepare board slides'));
+    });
+  });
+}

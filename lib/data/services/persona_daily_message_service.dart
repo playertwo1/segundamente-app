@@ -14,6 +14,9 @@ import 'package:memex/domain/models/agent_definitions.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/timeline_card_model.dart';
+import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/domain/use_cases/persona_daily_context_ranker.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
@@ -40,6 +43,11 @@ abstract class PersonaDailyPrefsStore {
   Future<void> markPermissionAsked();
   Future<int?> loadLastTimezoneOffsetMinutes(String userId);
   Future<void> saveLastTimezoneOffsetMinutes(String userId, int offsetMinutes);
+  Future<List<PersonaDailyNudgedEntry>> loadRecentNudgedEntries(String userId);
+  Future<void> saveRecentNudgedEntries(
+    String userId,
+    List<PersonaDailyNudgedEntry> entries,
+  );
 }
 
 /// Platform notification contract for daily persona messages.
@@ -111,10 +119,12 @@ class PersonaDailyMessageService {
   })  : _prefsStore = prefsStore ?? _SharedPrefsDailyStore(),
         _notificationBackend =
             notificationBackend ?? _PluginPersonaDailyNotificationBackend(),
-        _workScheduler =
-            workScheduler ?? _WorkmanagerPersonaDailyScheduler(),
-        _contentGenerator =
-            contentGenerator ?? _DefaultPersonaDailyContentGenerator(),
+        _workScheduler = workScheduler ?? _WorkmanagerPersonaDailyScheduler(),
+        _contentGenerator = contentGenerator ??
+            _DefaultPersonaDailyContentGenerator(
+              prefsStore: prefsStore ?? _SharedPrefsDailyStore(),
+              clock: clock ?? DateTime.now,
+            ),
         _historyWriter = historyWriter ?? _DefaultPersonaDailyHistoryWriter(),
         _characterResolver =
             characterResolver ?? _DefaultPersonaDailyCharacterResolver(),
@@ -144,6 +154,23 @@ class PersonaDailyMessageService {
     Future<SharedPreferences> Function()? getInstance,
   }) =>
       _SharedPrefsDailyStore(getInstance: getInstance);
+
+  @visibleForTesting
+  static PersonaDailyContentGenerator createDefaultContentGenerator({
+    PersonaDailyPrefsStore? prefsStore,
+    DateTime Function()? clock,
+    Future<List<TimelineCardModel>> Function(String userId)? loadCards,
+    Future<List<TodoItem>> Function(String userId)? loadTodos,
+    Future<String?> Function({required String userId, required String prompt})?
+        invokeLlm,
+  }) =>
+      _DefaultPersonaDailyContentGenerator(
+        prefsStore: prefsStore,
+        clock: clock,
+        loadCards: loadCards,
+        loadTodos: loadTodos,
+        invokeLlm: invokeLlm,
+      );
 
   static int notificationIdForDateKey(String profileDateKey) {
     return 2000001000 + (profileDateKey.hashCode.abs() % 100000000);
@@ -339,7 +366,16 @@ class PersonaDailyMessageService {
       String? factId;
       String content;
 
-      final candidate = await _loadCandidateSafely(userId);
+      final recentNudges = await _prefsStore.loadRecentNudgedEntries(userId);
+      final rawCandidate = await _loadCandidateSafely(userId);
+      final candidate = rawCandidate != null &&
+              !PersonaDailyContextRanker.isExcludedByCooldown(
+                candidate: rawCandidate,
+                recentNudges: recentNudges,
+                now: now,
+              )
+          ? rawCandidate
+          : null;
       if (candidate != null) {
         final aiText = await _generateWithAiSafely(
           userId: userId,
@@ -348,11 +384,13 @@ class PersonaDailyMessageService {
           languageCode: languageCode,
         );
         if (aiText != null && aiText.trim().isNotEmpty) {
-          content = _ensureOriginLink(
-            aiText.trim(),
-            factId: candidate.factId,
-            languageCode: languageCode,
-          );
+          content = candidate.hasCardOrigin
+              ? _ensureOriginLink(
+                  aiText.trim(),
+                  factId: candidate.factId,
+                  languageCode: languageCode,
+                )
+              : aiText.trim();
           factId = candidate.factId;
           source = PersonaDailyMessageSource.contextAi;
         } else {
@@ -394,6 +432,16 @@ class PersonaDailyMessageService {
         updatedAt: now,
       );
       await _prefsStore.saveDeliveryRecord(savedRecord);
+
+      if (source == PersonaDailyMessageSource.contextAi && candidate != null) {
+        final updatedNudges = PersonaDailyContextRanker.pruneAndRecordNudge(
+          recentNudges,
+          factId: candidate.factId,
+          updatedAt: candidate.effectiveUpdatedAt,
+          nudgedAt: now,
+        );
+        await _prefsStore.saveRecentNudgedEntries(userId, updatedNudges);
+      }
 
       // 2. Attempt native Android notification on separate persona channel.
       final posted = await _tryPostDailyNotification(
@@ -478,7 +526,8 @@ class PersonaDailyMessageService {
     try {
       return await _contentGenerator.loadEligibleContext(userId);
     } catch (error, stackTrace) {
-      _logger.info('Eligible context load failed, using fallback', error, stackTrace);
+      _logger.info(
+          'Eligible context load failed, using fallback', error, stackTrace);
       return null;
     }
   }
@@ -497,7 +546,8 @@ class PersonaDailyMessageService {
         languageCode: languageCode,
       );
     } catch (error, stackTrace) {
-      _logger.info('AI daily generation failed, using fallback', error, stackTrace);
+      _logger.info(
+          'AI daily generation failed, using fallback', error, stackTrace);
       return null;
     }
   }
@@ -568,6 +618,7 @@ class _SharedPrefsDailyStore implements PersonaDailyPrefsStore {
   static const _latestPrefix = 'persona_daily_latest_v1_';
   static const _askedKey = 'persona_daily_permission_asked_v1';
   static const _tzOffsetPrefix = 'persona_daily_tz_offset_v1_';
+  static const _recentNudgesPrefix = 'persona_daily_recent_nudges_v1_';
 
   Future<SharedPreferences> _getReloadedPrefs() async {
     final prefs = await _getInstance();
@@ -677,6 +728,45 @@ class _SharedPrefsDailyStore implements PersonaDailyPrefsStore {
   ) async {
     final prefs = await _getInstance();
     await prefs.setInt('$_tzOffsetPrefix$userId', offsetMinutes);
+  }
+
+  @override
+  Future<List<PersonaDailyNudgedEntry>> loadRecentNudgedEntries(
+    String userId,
+  ) async {
+    final prefs = await _getReloadedPrefs();
+    final raw = prefs.getString('$_recentNudgesPrefix$userId');
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        final entries = <PersonaDailyNudgedEntry>[];
+        for (final item in decoded) {
+          if (item is Map) {
+            final parsed = PersonaDailyNudgedEntry.fromJson(
+              Map<String, dynamic>.from(item),
+            );
+            if (parsed.factId.isNotEmpty) {
+              entries.add(parsed);
+            }
+          }
+        }
+        return List.unmodifiable(entries);
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  @override
+  Future<void> saveRecentNudgedEntries(
+    String userId,
+    List<PersonaDailyNudgedEntry> entries,
+  ) async {
+    final prefs = await _getInstance();
+    await prefs.setString(
+      '$_recentNudgesPrefix$userId',
+      jsonEncode([for (final entry in entries) entry.toJson()]),
+    );
   }
 }
 
@@ -809,8 +899,7 @@ class _PluginPersonaDailyNotificationBackend
   }
 }
 
-class _WorkmanagerPersonaDailyScheduler
-    implements PersonaDailyWorkScheduler {
+class _WorkmanagerPersonaDailyScheduler implements PersonaDailyWorkScheduler {
   @override
   Future<void> scheduleNextRun(Duration delay) async {
     if (!Platform.isAndroid && !Platform.isIOS) return;
@@ -835,29 +924,66 @@ class _WorkmanagerPersonaDailyScheduler
 
 class _DefaultPersonaDailyContentGenerator
     implements PersonaDailyContentGenerator {
+  _DefaultPersonaDailyContentGenerator({
+    PersonaDailyPrefsStore? prefsStore,
+    DateTime Function()? clock,
+    Future<List<TimelineCardModel>> Function(String userId)? loadCards,
+    Future<List<TodoItem>> Function(String userId)? loadTodos,
+    Future<String?> Function({required String userId, required String prompt})?
+        invokeLlm,
+  })  : _prefsStore = prefsStore,
+        _clock = clock ?? DateTime.now,
+        _loadCards = loadCards,
+        _loadTodos = loadTodos,
+        _invokeLlm = invokeLlm;
+
+  final PersonaDailyPrefsStore? _prefsStore;
+  final DateTime Function() _clock;
+  final Future<List<TimelineCardModel>> Function(String userId)? _loadCards;
+  final Future<List<TodoItem>> Function(String userId)? _loadTodos;
+  final Future<String?> Function({
+    required String userId,
+    required String prompt,
+  })? _invokeLlm;
+
   @override
   Future<PersonaDailyContextCandidate?> loadEligibleContext(
     String userId,
   ) async {
-    final router = MemexRouter();
-    await router.ensureInitialized();
-    final result = await router.fetchTimelineCards(page: 1, limit: 10);
-    final cards = result.when(
-      onOk: (items) => items,
-      onError: (_, __) => const [],
-    );
-    for (final card in cards) {
-      final rawText = (card.rawInputContent ?? card.title ?? '').trim();
-      if (card.id.isNotEmpty && rawText.length >= 12) {
-        return PersonaDailyContextCandidate(
-          factId: card.id,
-          title: card.title,
-          summary: rawText.length > 240 ? rawText.substring(0, 240) : rawText,
-          timestamp: card.timestamp,
-        );
-      }
+    final now = _clock();
+    final recentNudges = _prefsStore != null
+        ? await _prefsStore.loadRecentNudgedEntries(userId)
+        : const <PersonaDailyNudgedEntry>[];
+
+    final List<TimelineCardModel> cards;
+    final List<TodoItem> todos;
+    if (_loadCards != null || _loadTodos != null) {
+      cards = _loadCards != null
+          ? await _loadCards(userId)
+          : const <TimelineCardModel>[];
+      todos =
+          _loadTodos != null ? await _loadTodos(userId) : const <TodoItem>[];
+    } else {
+      final router = MemexRouter();
+      await router.ensureInitialized();
+      final cardResult = await router.fetchTimelineCards(page: 1, limit: 25);
+      cards = cardResult.when(
+        onOk: (items) => items,
+        onError: (_, __) => const <TimelineCardModel>[],
+      );
+      final todoResult = await router.loadTodos();
+      todos = todoResult.when(
+        onOk: (items) => items,
+        onError: (_, __) => const <TodoItem>[],
+      );
     }
-    return null;
+
+    return PersonaDailyContextRanker.selectBestCandidate(
+      cards: cards,
+      todos: todos,
+      recentNudges: recentNudges,
+      now: now,
+    );
   }
 
   @override
@@ -867,37 +993,36 @@ class _DefaultPersonaDailyContentGenerator
     required PersonaDailyContextCandidate candidate,
     required String languageCode,
   }) async {
+    final prompt = PersonaDailyContextRanker.buildContextPrompt(
+      character: character,
+      candidate: candidate,
+      languageCode: languageCode,
+      now: _clock(),
+    );
+
+    if (_invokeLlm != null) {
+      final text = (await _invokeLlm(userId: userId, prompt: prompt))?.trim();
+      if (text == null || text.isEmpty) return null;
+      return text;
+    }
+
     final resources = await UserStorage.getAgentLLMResources(
       AgentDefinitions.characterAgent,
       defaultClientKey: LLMConfig.defaultClientKey,
     );
-    final isPortuguese = languageCode.toLowerCase().startsWith('pt');
-    final prompt = isPortuguese
-        ? 'Você é ${character.name}. Escreva uma única mensagem curta e natural (máximo 2 frases) para puxar assunto hoje sobre esta anotação do usuário, fazendo uma pergunta concreta sem inventar fatos:\n'
-            'Título: ${candidate.title ?? "-"}\n'
-            'Resumo: ${candidate.summary}\n'
-            'Inclua um convite breve para revisitar a anotação.'
-        : 'You are ${character.name}. Write a single short, natural message (max 2 sentences) to start a conversation today about this user note, asking a concrete question without inventing facts:\n'
-            'Title: ${candidate.title ?? "-"}\n'
-            'Summary: ${candidate.summary}\n'
-            'Include a brief invitation to revisit the note.';
-
-    final response = await resources.client
-        .generate(
-          [
-            UserMessage([TextPart(prompt)]),
-          ],
-          modelConfig: resources.modelConfig,
-        )
-        .timeout(const Duration(seconds: 20));
+    final response = await resources.client.generate(
+      [
+        UserMessage([TextPart(prompt)]),
+      ],
+      modelConfig: resources.modelConfig,
+    ).timeout(const Duration(seconds: 20));
     final text = response.textOutput?.trim();
     if (text == null || text.isEmpty) return null;
     return text;
   }
 }
 
-class _DefaultPersonaDailyHistoryWriter
-    implements PersonaDailyHistoryWriter {
+class _DefaultPersonaDailyHistoryWriter implements PersonaDailyHistoryWriter {
   @override
   Future<int> saveDailyMessage({
     required String userId,
