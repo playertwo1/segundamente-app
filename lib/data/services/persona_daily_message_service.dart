@@ -9,9 +9,11 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
+import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/persona_outreach_feedback_logger.dart';
+import 'package:memex/data/services/re_engagement_metrics_service.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/agent_definitions.dart';
@@ -20,6 +22,8 @@ import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
 import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
+import 'package:memex/domain/models/re_engagement_metrics.dart'
+    as re_engagement;
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 import 'package:memex/utils/logger.dart';
@@ -30,6 +34,9 @@ import 'package:workmanager/workmanager.dart';
 
 const personaDailyMessageTask = 'persona_daily_message';
 const personaDailyMessageUniqueName = 'persona_daily_message_schedule';
+const personaDailyMessagePeriodicTask = 'persona_daily_message_periodic';
+const personaDailyMessagePeriodicUniqueName =
+    'persona_daily_message_periodic_check';
 
 /// Persistence contract for daily persona message settings and delivery state.
 abstract class PersonaDailyPrefsStore {
@@ -120,6 +127,7 @@ class PersonaDailyMessageService {
     String quietHoursTimeZone = todoTimeZone,
     PersonaFeedbackComplianceRecorder? feedbackRecorder,
     PersonaMetricsService? metricsService,
+    ReEngagementMetricsService? reEngagementMetricsService,
     DateTime Function()? clock,
     String Function()? languageCodeProvider,
   })  : _prefsStore = prefsStore ?? _SharedPrefsDailyStore(),
@@ -143,6 +151,7 @@ class PersonaDailyMessageService {
                     store: InMemoryPersonaMetricsStore(),
                     clock: clock,
                   )),
+        _reEngagementMetricsService = reEngagementMetricsService,
         _clock = clock ?? DateTime.now,
         _languageCodeProvider =
             languageCodeProvider ?? (() => UserStorage.l10n.localeName);
@@ -163,6 +172,7 @@ class PersonaDailyMessageService {
   final String _quietHoursTimeZone;
   final PersonaFeedbackComplianceRecorder _feedbackRecorder;
   final PersonaMetricsService _metricsService;
+  final ReEngagementMetricsService? _reEngagementMetricsService;
   final DateTime Function() _clock;
   final String Function() _languageCodeProvider;
   final _logger = getLogger('PersonaDailyMessageService');
@@ -178,26 +188,45 @@ class PersonaDailyMessageService {
     return 2000001000 + (profileDateKey.hashCode.abs() % 100000000);
   }
 
+  static bool isDailyMessageTask(String taskName) =>
+      taskName == personaDailyMessageTask ||
+      taskName == personaDailyMessageUniqueName ||
+      taskName == personaDailyMessagePeriodicTask ||
+      taskName == personaDailyMessagePeriodicUniqueName;
+
   /// Background WorkManager entrypoint.
-  static Future<bool> runBackgroundTask() async {
+  ///
+  /// Returns `false` for retryable initialization or check failures so Android
+  /// WorkManager schedules a backoff retry, and `true` for terminal or
+  /// non-retryable outcomes (including missing user profile).
+  static Future<bool> runBackgroundTask({
+    PersonaDailyMessageService? service,
+    Future<void> Function()? initL10n,
+    Future<void> Function()? ensureRouterInitialized,
+    Future<String?> Function()? getUserId,
+  }) async {
     try {
-      await UserStorage.initL10n();
-      final router = MemexRouter();
-      await router.ensureInitialized();
-      final userId = await UserStorage.getUserId();
+      await (initL10n ?? UserStorage.initL10n)();
+      if (ensureRouterInitialized != null) {
+        await ensureRouterInitialized();
+      } else {
+        final router = MemexRouter();
+        await router.ensureInitialized();
+      }
+      final userId = await (getUserId ?? UserStorage.getUserId)();
       if (userId == null || userId.isEmpty) return true;
-      await instance.runScheduledCheck(
+      final outcome = await (service ?? instance).runScheduledCheck(
         userId: userId,
         deliveryContext: PersonaDeliveryContext.androidBackground,
       );
-      return true;
+      return outcome != PersonaDailyRunOutcome.failed;
     } catch (error, stackTrace) {
       getLogger('PersonaDailyMessageService').warning(
         'Background daily persona message failed',
         error,
         stackTrace,
       );
-      return true;
+      return false;
     }
   }
 
@@ -278,6 +307,7 @@ class PersonaDailyMessageService {
   /// local calendar date.
   Future<PersonaDailyRunOutcome> runScheduledCheck({
     required String userId,
+    bool? screenLocked,
     PersonaDeliveryContext deliveryContext =
         PersonaDeliveryContext.foregroundDirect,
   }) {
@@ -291,6 +321,7 @@ class PersonaDailyMessageService {
       try {
         return await _runScheduledCheckInternal(
           userId: userId,
+          screenLocked: screenLocked,
           deliveryContext: deliveryContext,
         );
       } finally {
@@ -305,10 +336,13 @@ class PersonaDailyMessageService {
 
   Future<PersonaDailyRunOutcome> _runScheduledCheckInternal({
     required String userId,
+    bool? screenLocked,
     required PersonaDeliveryContext deliveryContext,
   }) async {
+    PersonaDailyMessageSettings? loadedSettings;
     try {
       final settings = await _prefsStore.loadSettings(userId);
+      loadedSettings = settings;
       final now = _clock();
       if (!settings.enabled) {
         await _workScheduler.cancelScheduledRun();
@@ -390,6 +424,19 @@ class PersonaDailyMessageService {
           timestamp: now,
         );
         await _scheduleTomorrow(now, settings);
+        await _recordDeliveryMetricSafely(
+          userId: userId,
+          source: existing.source,
+          outcome: posted
+              ? re_engagement.PersonaDeliveryOutcome.reconciled
+              : re_engagement.PersonaDeliveryOutcome.historyOnlyBlocked,
+          episodeId: existing.episodeId,
+          characterId: targetCharacter.id,
+          factId: existing.factId,
+          screenLocked: screenLocked,
+          hasReferenceLink: existing.factId != null,
+          timestamp: now,
+        );
         return posted
             ? PersonaDailyRunOutcome.reconciledNotification
             : PersonaDailyRunOutcome.savedHistoryNotificationBlocked;
@@ -527,6 +574,20 @@ class PersonaDailyMessageService {
 
       await _scheduleTomorrow(now, settings);
 
+      await _recordDeliveryMetricSafely(
+        userId: userId,
+        source: source,
+        outcome: posted
+            ? re_engagement.PersonaDeliveryOutcome.delivered
+            : re_engagement.PersonaDeliveryOutcome.historyOnlyBlocked,
+        episodeId: episodeId,
+        characterId: character.id,
+        factId: factId,
+        screenLocked: screenLocked,
+        hasReferenceLink: factId != null,
+        timestamp: now,
+      );
+
       if (!posted) {
         return PersonaDailyRunOutcome.savedHistoryNotificationBlocked;
       }
@@ -535,6 +596,17 @@ class PersonaDailyMessageService {
           : PersonaDailyRunOutcome.deliveredWithFallback;
     } catch (error, stackTrace) {
       _logger.warning('Daily persona check failed', error, stackTrace);
+      if (loadedSettings != null && loadedSettings.enabled) {
+        try {
+          await _scheduleTomorrow(_clock(), loadedSettings);
+        } catch (scheduleError, scheduleStackTrace) {
+          _logger.warning(
+            'Best-effort schedule tomorrow fallback failed',
+            scheduleError,
+            scheduleStackTrace,
+          );
+        }
+      }
       return PersonaDailyRunOutcome.failed;
     }
   }
@@ -767,6 +839,53 @@ class PersonaDailyMessageService {
       alreadyHandledToday: true,
     );
     await _workScheduler.scheduleNextRun(delay);
+  }
+
+  ReEngagementMetricsService? _resolveReEngagementMetricsService() {
+    if (_reEngagementMetricsService != null) {
+      return _reEngagementMetricsService;
+    }
+    if (FileSystemService.isInitialized) {
+      return FileSystemService.instance.reEngagementMetricsService;
+    }
+    return null;
+  }
+
+  Future<void> _recordDeliveryMetricSafely({
+    required String userId,
+    required PersonaDailyMessageSource source,
+    required re_engagement.PersonaDeliveryOutcome outcome,
+    required String episodeId,
+    required String characterId,
+    required String? factId,
+    required bool? screenLocked,
+    required bool hasReferenceLink,
+    required DateTime timestamp,
+  }) async {
+    final metrics = _resolveReEngagementMetricsService();
+    if (metrics == null) return;
+    final kind = source == PersonaDailyMessageSource.contextAi
+        ? re_engagement.PersonaMessageKind.contextualNudge
+        : re_engagement.PersonaMessageKind.dailyGreeting;
+    try {
+      await metrics.recordPersonaDelivery(
+        userId: userId,
+        messageKind: kind,
+        outcome: outcome,
+        episodeId: episodeId,
+        characterId: characterId,
+        factId: factId,
+        screenLocked: screenLocked,
+        hasReferenceLink: hasReferenceLink,
+        timestamp: timestamp,
+      );
+    } catch (error, stackTrace) {
+      _logger.warning(
+        'Best-effort persona delivery metric failed',
+        error,
+        stackTrace,
+      );
+    }
   }
 
   static String _preferenceScopeKey(String userId) => 'daily_persona:$userId';

@@ -10137,6 +10137,12 @@ abstract class AppLocalizations {
   /// **'Turn on exact alarms so a real reminder can fire on time.'**
   String get reminderGuideExact;
 
+  /// No description provided for @reminderGuideApproximate.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders are active in approximate mode. Turn on exact alarms so they fire on time.'**
+  String get reminderGuideApproximate;
+
   /// No description provided for @reminderSyncFailed.
   ///
   /// In en, this message translates to:

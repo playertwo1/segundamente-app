@@ -261,9 +261,13 @@ class _FakeNotificationBackend implements PersonaDailyNotificationBackend {
 class _FakeWorkScheduler implements PersonaDailyWorkScheduler {
   final List<Duration> scheduledDelays = [];
   int cancelCalls = 0;
+  bool throwOnSchedule = false;
 
   @override
   Future<void> scheduleNextRun(Duration delay) async {
+    if (throwOnSchedule) {
+      throw StateError('Simulated scheduler failure');
+    }
     scheduledDelays.add(delay);
   }
 
@@ -341,6 +345,7 @@ class _SavedHistoryMessage {
 class _FakeHistoryWriter implements PersonaDailyHistoryWriter {
   int _nextId = 100;
   final List<_SavedHistoryMessage> saved = [];
+  bool throwOnSave = false;
 
   @override
   Future<int> saveDailyMessage({
@@ -351,6 +356,9 @@ class _FakeHistoryWriter implements PersonaDailyHistoryWriter {
     required DateTime timestamp,
     String? factId,
   }) async {
+    if (throwOnSave) {
+      throw StateError('Simulated history write failure');
+    }
     // Mimic PersonaChatConversationStorage.appendTurn idempotency by episodeId.
     final existing = saved.where((m) => m.episodeId == episodeId).firstOrNull;
     if (existing != null) return existing.id;
@@ -1246,5 +1254,199 @@ void main() {
     final loggedJson = jsonEncode(complianceEvents.first.toJson());
     expect(loggedJson, isNot(contains('Secret snoozed task')));
     expect(loggedJson, isNot(contains('Raw suggestion text')));
+  });
+
+  test('isDailyMessageTask matches one-off and periodic task names', () {
+    expect(
+      PersonaDailyMessageService.isDailyMessageTask(personaDailyMessageTask),
+      isTrue,
+    );
+    expect(
+      PersonaDailyMessageService.isDailyMessageTask(
+        personaDailyMessageUniqueName,
+      ),
+      isTrue,
+    );
+    expect(
+      PersonaDailyMessageService.isDailyMessageTask(
+        personaDailyMessagePeriodicTask,
+      ),
+      isTrue,
+    );
+    expect(
+      PersonaDailyMessageService.isDailyMessageTask(
+        personaDailyMessagePeriodicUniqueName,
+      ),
+      isTrue,
+    );
+    expect(
+      PersonaDailyMessageService.isDailyMessageTask('unrelated_task'),
+      isFalse,
+    );
+  });
+
+  test('runBackgroundTask returns false when initialization throws', () async {
+    final l10nFailed = await PersonaDailyMessageService.runBackgroundTask(
+      initL10n: () async => throw StateError('l10n init failed'),
+      ensureRouterInitialized: () async {},
+      getUserId: () async => 'u1',
+    );
+    expect(l10nFailed, isFalse);
+
+    final routerFailed = await PersonaDailyMessageService.runBackgroundTask(
+      initL10n: () async {},
+      ensureRouterInitialized: () async =>
+          throw StateError('router init failed'),
+      getUserId: () async => 'u1',
+    );
+    expect(routerFailed, isFalse);
+  });
+
+  test('runBackgroundTask returns true when userId is null or empty', () async {
+    final nullUser = await PersonaDailyMessageService.runBackgroundTask(
+      initL10n: () async {},
+      ensureRouterInitialized: () async {},
+      getUserId: () async => null,
+    );
+    expect(nullUser, isTrue);
+
+    final emptyUser = await PersonaDailyMessageService.runBackgroundTask(
+      initL10n: () async {},
+      ensureRouterInitialized: () async {},
+      getUserId: () async => '',
+    );
+    expect(emptyUser, isTrue);
+  });
+
+  test(
+      'runBackgroundTask returns false on check failure and true on disabled/success/already-delivered',
+      () async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final generator = _FakeContentGenerator();
+    final history = _FakeHistoryWriter();
+    final service = createService(
+      clock: clock,
+      prefs: prefs,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+    );
+
+    // Disabled -> returns true (no retry).
+    final disabledResult = await PersonaDailyMessageService.runBackgroundTask(
+      service: service,
+      initL10n: () async {},
+      ensureRouterInitialized: () async {},
+      getUserId: () async => 'u1',
+    );
+    expect(disabledResult, isTrue);
+
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+
+    // Check failure (loadSettings throws) -> returns false (retry).
+    prefs.throwOnLoadSettings = true;
+    final failedResult = await PersonaDailyMessageService.runBackgroundTask(
+      service: service,
+      initL10n: () async {},
+      ensureRouterInitialized: () async {},
+      getUserId: () async => 'u1',
+    );
+    expect(failedResult, isFalse);
+    expect(history.saved, isEmpty);
+
+    // Retry succeeds -> returns true and delivers once.
+    prefs.throwOnLoadSettings = false;
+    final deliveredResult = await PersonaDailyMessageService.runBackgroundTask(
+      service: service,
+      initL10n: () async {},
+      ensureRouterInitialized: () async {},
+      getUserId: () async => 'u1',
+    );
+    expect(deliveredResult, isTrue);
+    expect(history.saved.length, 1);
+    expect(notifications.posted.length, 1);
+
+    // Repeated periodic safety-net triggers on the same day return true and
+    // never double-deliver.
+    for (final hour in [12, 18, 23]) {
+      clock.now = DateTime(2026, 12, 7, hour, 0);
+      final periodicResult = await PersonaDailyMessageService.runBackgroundTask(
+        service: service,
+        initL10n: () async {},
+        ensureRouterInitialized: () async {},
+        getUserId: () async => 'u1',
+      );
+      expect(periodicResult, isTrue);
+    }
+    expect(history.saved.length, 1);
+    expect(notifications.posted.length, 1);
+  });
+
+  test(
+      'schedules tomorrow on best-effort fallback when check fails after loading enabled settings',
+      () async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final generator = _FakeContentGenerator();
+    final history = _FakeHistoryWriter()..throwOnSave = true;
+    final service = createService(
+      clock: clock,
+      prefs: prefs,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+    );
+
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+    scheduler.scheduledDelays.clear();
+
+    // Downstream failure after settings loaded -> returns false via
+    // runBackgroundTask, and schedules tomorrow (~23h55m) as a fallback.
+    final result = await PersonaDailyMessageService.runBackgroundTask(
+      service: service,
+      initL10n: () async {},
+      ensureRouterInitialized: () async {},
+      getUserId: () async => 'u1',
+    );
+    expect(result, isFalse);
+    expect(scheduler.scheduledDelays.length, 1);
+    expect(
+      scheduler.scheduledDelays.single,
+      const Duration(hours: 23, minutes: 55),
+    );
+
+    // Even if best-effort scheduling also throws, failure is returned cleanly.
+    scheduler.throwOnSchedule = true;
+    final resultWhenSchedulerFails =
+        await PersonaDailyMessageService.runBackgroundTask(
+      service: service,
+      initL10n: () async {},
+      ensureRouterInitialized: () async {},
+      getUserId: () async => 'u1',
+    );
+    expect(resultWhenSchedulerFails, isFalse);
   });
 }

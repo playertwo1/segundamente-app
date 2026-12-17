@@ -30,13 +30,23 @@ class _FakeRouter implements MemexRouter {
   Future<Result<TodoShortcutSettings>> loadTodoShortcutSettings() async =>
       Ok(TodoShortcutSettings.defaults);
 
-  @override
-  Future<Result<TodoAlarmStatus>> todoAlarmStatus() async =>
-      const Ok(TodoAlarmStatus.unsupported);
+  TodoAlarmStatus alarmStatusResult = TodoAlarmStatus.unsupported;
+  TodoAlarmStatus? requestedAlarmStatusResult;
+  int synchronizeAlarmCalls = 0;
 
   @override
-  Future<Result<TodoAlarmStatus>> synchronizeTodoAlarms() async =>
-      const Ok(TodoAlarmStatus.unsupported);
+  Future<Result<TodoAlarmStatus>> todoAlarmStatus() async =>
+      Ok(alarmStatusResult);
+
+  @override
+  Future<Result<TodoAlarmStatus>> requestTodoAlarmPermissions() async =>
+      Ok(requestedAlarmStatusResult ?? alarmStatusResult);
+
+  @override
+  Future<Result<TodoAlarmStatus>> synchronizeTodoAlarms() async {
+    synchronizeAlarmCalls += 1;
+    return Ok(alarmStatusResult);
+  }
 
   @override
   Future<Result<void>> editTodo({
@@ -52,7 +62,7 @@ class _FakeRouter implements MemexRouter {
     TodoRecurrence? recurrence,
     bool clearRecurrence = false,
     List<String>? attachments,
-    }) async {
+  }) async {
     final index = items.indexWhere((i) => i.id == id);
     if (index >= 0) {
       items[index] = items[index].copyWith(
@@ -254,7 +264,8 @@ void main() {
     expect(fakeSync.syncReasons, isEmpty);
   });
 
-  test('syncNow runs when paired, reloads router tasks, and updates isItemSynced',
+  test(
+      'syncNow runs when paired, reloads router tasks, and updates isItemSynced',
       () async {
     final localTask = _item('t1', 'Local');
     final remoteTask = _item('t2', 'Do PC');
@@ -346,7 +357,8 @@ void main() {
     expect(viewModel.syncStatus.state, TodoSyncBadgeState.synced);
   });
 
-  test('statusNotifier transitions reload items without looping and stop on dispose',
+  test(
+      'statusNotifier transitions reload items without looping and stop on dispose',
       () async {
     final router = _FakeRouter([_item('t1', 'Inicial')]);
     final fakeSync = _FakeTodoSyncService(
@@ -550,8 +562,7 @@ void main() {
     viewModel.dispose();
   });
 
-  test('the priority filter applies to every section of the all tab',
-      () async {
+  test('the priority filter applies to every section of the all tab', () async {
     final router = _FakeRouter([
       _item('late', 'Pagar', date: '2026-11-12', priority: TodoPriority.urgent),
       _item('today', 'Revisar', date: '2026-11-13'),
@@ -754,7 +765,8 @@ void main() {
     );
 
     expect(await viewModel.pickPhoto(ImageSource.camera), '/fotos/camera.jpg');
-    expect(await viewModel.pickPhoto(ImageSource.gallery), '/fotos/gallery.jpg');
+    expect(
+        await viewModel.pickPhoto(ImageSource.gallery), '/fotos/gallery.jpg');
     viewModel.dispose();
   });
 
@@ -931,9 +943,7 @@ void main() {
         createdAt: '2026-11-01T10:00:00.000Z',
       );
       final router = _FakeRouter([item]);
-      Map<String, String> snoozeMap = {
-        'stalled_1': '2026-11-20T10:00:00.000Z'
-      };
+      Map<String, String> snoozeMap = {'stalled_1': '2026-11-20T10:00:00.000Z'};
       final assistantService = ActiveAssistantService.forTesting(
         clock: () => fixedClock,
         loadSettings: () async => ActiveAssistantSettings.defaults,
@@ -962,5 +972,30 @@ void main() {
       // Verify snooze was cleared
       expect(snoozeMap.containsKey('stalled_1'), isFalse);
     });
+  });
+
+  test(
+      'refreshAlarmStatus and configureAlarmPermissions synchronize alarms when exactAlarmsDenied',
+      () async {
+    final router = _FakeRouter([])
+      ..alarmStatusResult = TodoAlarmStatus.exactAlarmsDenied;
+    final viewModel = TodoViewModel(
+      router: router,
+      autoSyncOnLoad: false,
+    );
+    addTearDown(viewModel.dispose);
+
+    await viewModel.refreshAlarmStatus();
+    expect(router.synchronizeAlarmCalls, 1);
+    expect(viewModel.alarmStatus, TodoAlarmStatus.exactAlarmsDenied);
+
+    await viewModel.configureAlarmPermissions();
+    expect(router.synchronizeAlarmCalls, 2);
+    expect(viewModel.alarmStatus, TodoAlarmStatus.exactAlarmsDenied);
+
+    router.alarmStatusResult = TodoAlarmStatus.notificationsDenied;
+    await viewModel.refreshAlarmStatus();
+    expect(router.synchronizeAlarmCalls, 2);
+    expect(viewModel.alarmStatus, TodoAlarmStatus.notificationsDenied);
   });
 }
