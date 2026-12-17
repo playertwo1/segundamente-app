@@ -183,6 +183,9 @@ String _triLine(String label, ReminderTri value, AppLocalizations l10n) {
 
 String _guidance(ReminderDiagnosis diagnosis, AppLocalizations l10n) {
   if (!diagnosis.supported) return l10n.reminderUnsupported;
+  if (diagnosis.schedulingMode == ReminderSchedulingMode.approximate) {
+    return l10n.reminderGuideApproximate;
+  }
   final blocked = <String>[
     if (diagnosis.notifications == ReminderTri.off)
       l10n.reminderGuideNotifications,

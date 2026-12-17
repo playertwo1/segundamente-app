@@ -369,13 +369,14 @@ class TodoAlarmService {
         }
       }
 
+      final canSchedule = _hasNotificationPermission(status);
       final seenPendingTaskIds = <String>{};
       for (final request in pending) {
         final payload = request.payload;
         if (payload?.startsWith(_payloadPrefix) != true) continue;
         final taskId = payload!.substring(_payloadPrefix.length);
         final isDuplicatePending = !seenPendingTaskIds.add(taskId);
-        if (status != TodoAlarmStatus.ready ||
+        if (!canSchedule ||
             !scheduledDates.containsKey(taskId) ||
             request.id != allIds[taskId] ||
             isDuplicatePending) {
@@ -441,7 +442,11 @@ class TodoAlarmService {
         }
       }
 
-      if (status != TodoAlarmStatus.ready) return status;
+      if (!canSchedule) return status;
+
+      final scheduleMode = status == TodoAlarmStatus.ready
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle;
 
       for (final item in active) {
         final scheduledDate = scheduledDates[item.id];
@@ -485,11 +490,11 @@ class TodoAlarmService {
               ],
             ),
           ),
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          androidScheduleMode: scheduleMode,
           payload: '$_payloadPrefix${item.id}',
         );
       }
-      return TodoAlarmStatus.ready;
+      return status;
     } catch (error, stackTrace) {
       _logger.warning('Could not synchronize Todo alarms', error, stackTrace);
       return TodoAlarmStatus.unavailable;

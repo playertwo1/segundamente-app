@@ -9,6 +9,14 @@ enum ReminderCheck { yes, no, unverified }
 
 enum ReminderTestResult { posted, blocked, unverified, unsupported }
 
+enum ReminderSchedulingMode {
+  exact,
+  approximate,
+  blocked,
+  unverified,
+  unsupported,
+}
+
 class ReminderTaskRow {
   const ReminderTaskRow({
     required this.id,
@@ -89,6 +97,25 @@ class ReminderDiagnosis {
   /// open notification channel.
   bool get canTest =>
       supported && notifications == ReminderTri.on && channel == ReminderTri.on;
+
+  /// Distinguishes reminders active in exact mode, active in approximate mode
+  /// (exact alarms denied while notifications and channel remain on), and
+  /// blocked (notifications or channel off).
+  ReminderSchedulingMode get schedulingMode {
+    if (!supported) return ReminderSchedulingMode.unsupported;
+    if (notifications == ReminderTri.off || channel == ReminderTri.off) {
+      return ReminderSchedulingMode.blocked;
+    }
+    if (notifications == ReminderTri.unverified ||
+        channel == ReminderTri.unverified ||
+        exactAlarms == ReminderTri.unverified) {
+      return ReminderSchedulingMode.unverified;
+    }
+    if (exactAlarms == ReminderTri.off) {
+      return ReminderSchedulingMode.approximate;
+    }
+    return ReminderSchedulingMode.exact;
+  }
 }
 
 ReminderTri _tri(bool? value) => switch (value) {
