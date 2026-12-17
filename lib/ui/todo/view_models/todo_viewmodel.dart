@@ -108,7 +108,8 @@ class TodoViewModel extends ChangeNotifier {
       cancelNotice: _assistantNotifier.cancelTaskNotice,
     );
     _syncService.statusNotifier.addListener(_onSyncStatusChanged);
-    TodoNotificationLaunch.mutationRevision.addListener(_onNotificationMutation);
+    TodoNotificationLaunch.mutationRevision
+        .addListener(_onNotificationMutation);
   }
 
   final MemexRouter _router;
@@ -726,7 +727,8 @@ class TodoViewModel extends ChangeNotifier {
       onError: (_, __) => alarmStatus = TodoAlarmStatus.unavailable,
     );
     if (_disposed) return;
-    if (alarmStatus == TodoAlarmStatus.ready) {
+    if (alarmStatus == TodoAlarmStatus.ready ||
+        alarmStatus == TodoAlarmStatus.exactAlarmsDenied) {
       (await _router.synchronizeTodoAlarms()).when(
         onOk: (value) => alarmStatus = value,
         onError: (_, __) => alarmStatus = TodoAlarmStatus.unavailable,
@@ -742,7 +744,8 @@ class TodoViewModel extends ChangeNotifier {
       onError: (_, __) => alarmStatus = TodoAlarmStatus.unavailable,
     );
     if (_disposed) return;
-    if (alarmStatus == TodoAlarmStatus.ready) {
+    if (alarmStatus == TodoAlarmStatus.ready ||
+        alarmStatus == TodoAlarmStatus.exactAlarmsDenied) {
       (await _router.synchronizeTodoAlarms()).when(
         onOk: (value) => alarmStatus = value,
         onError: (_, __) => alarmStatus = TodoAlarmStatus.unavailable,
@@ -809,7 +812,8 @@ class TodoViewModel extends ChangeNotifier {
       await _activeAssistantService.silenceFor(duration, now: _now());
       await refreshActiveAssistantState();
     } catch (e, st) {
-      _logger.warning('Failed to silence active assistant in view model', e, st);
+      _logger.warning(
+          'Failed to silence active assistant in view model', e, st);
     }
   }
 
@@ -965,7 +969,8 @@ class TodoViewModel extends ChangeNotifier {
   /// use case (e.g. from a notification action).
   Future<CompleteTodoResult> completeTaskById(String id) async {
     final result = await _completeTodoTask.completeById(id);
-    if (result.succeeded || result.status == CompleteTodoStatus.alreadyCompleted) {
+    if (result.succeeded ||
+        result.status == CompleteTodoStatus.alreadyCompleted) {
       await load();
     } else if (result.error != null && !_disposed) {
       errorMessage = '${result.error}';
@@ -1040,10 +1045,9 @@ class TodoViewModel extends ChangeNotifier {
     final state = placementStateFor(item);
     return switch (section) {
       TodoListSection.all => true,
-      TodoListSection.today =>
-        state == TodoTaskState.today ||
-            state == TodoTaskState.overdue ||
-            state == TodoTaskState.noDate,
+      TodoListSection.today => state == TodoTaskState.today ||
+          state == TodoTaskState.overdue ||
+          state == TodoTaskState.noDate,
       TodoListSection.upcoming => state == TodoTaskState.upcoming,
       TodoListSection.overdue => state == TodoTaskState.overdue,
       TodoListSection.completed => false,

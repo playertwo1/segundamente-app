@@ -34,18 +34,12 @@ A Segunda Mente ajuda a guardar pensamentos, conversas, imagens e documentos sem
 
 ## O que o aplicativo faz
 
-- Registra texto, imagens, áudio, transcrições e documentos nos fluxos suportados.
-- Organiza registros em cartões da linha do tempo e arquivos Markdown de conhecimento.
-- Organiza tarefas com subtarefas, prioridades e lembretes. Para incluir um cartão da linha do tempo, abra o registro e confirme em **Tarefas deste registro → Adicionar ao Todo**.
-- Transcreve áudio em português no aparelho com o Whisper large-v3 turbo. Ative **Configurações → Transcrição no aparelho** e baixe o modelo uma vez, cerca de 538 MB.
-- Abre o chat sobre outros apps pela bolha nativa do Android. Ative **Configurações → Bolha do chat** no Android 11 ou superior e autorize as bolhas do app no sistema quando solicitado.
-- Mostra tarefas atrasadas, de hoje e sem data no widget grande do Android. Os atalhos **Capturar**, **Tarefas** e **Linha do tempo** abrem seus próprios destinos. A bolha retoma a conversa atual, inclusive uma selecionada no **Histórico de chat**.
-- Gera insights que ajudam a encontrar padrões e relações entre registros.
-- Permite criar personas que comentam nos registros, conversar com elas e incluir uma contribuição contextual no chat principal quando o assunto combina.
-- Orienta as personas a responder com 3 a 6 frases em conversas substantivas, evitando repetição e conteúdo de preenchimento; Quick Query não inclui essa participação.
-- Cria relatórios de sessões com resumos, decisões, ideias, tarefas e referências a trechos ou horários.
-- Exporta relatórios em Markdown, PDF e DOCX.
-- Mantém busca, dados estruturados e arquivos do workspace no dispositivo ou no local de armazenamento escolhido.
+- Aprimoramento da busca global com chips de filtro inline e otimização de desempenho em text folding com fast path ASCII (`text_folding.dart`).
+- Adição de métricas semanais privadas para personas e confiabilidade Android no agendamento de alarmes (`inexactAllowWhileIdle` e store local de reengajamento).
+- Exportação portátil do diário em Markdown (#65).
+- Atualizações de UI com tema AMOLED unificado e seletor de local estabilizado na linha do tempo.
+- Refatoração e limpeza de código legado, remoção de arquivos órfãos e pacotes sem uso (`google_generative_ai`, `web_socket_channel`).
+- Atualizações em OAuth (núcleo PKCE compartilhado e refresh de token OpenAI) e melhorias de resiliência e tratamento de erros no chat, backups e configurações.
 
 A leitura de anexos e as capacidades de cada fluxo dependem do modelo configurado. Conversas aprofundadas a partir de comentários e criação de documentos nesses fios fazem parte da F10; consulte [o roadmap](ROADMAP.md) para acompanhar o estado e as evidências.
 
