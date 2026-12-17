@@ -313,7 +313,6 @@ class PersonaDailyMessageService {
     PersonaDailyMessageSettings? loadedSettings;
     try {
       final settings = await _prefsStore.loadSettings(userId);
-      final settings = await _prefsStore.loadSettings(userId);
       loadedSettings = settings;
       final now = _clock();
       if (!settings.enabled) {
