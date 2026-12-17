@@ -2329,6 +2329,37 @@ class AppLocalizationsPt extends AppLocalizations {
   String get backupProgressRebuildingCache => 'Reconstruindo cache...';
 
   @override
+  String get exportAsMarkdown => 'Exportar como Markdown';
+
+  @override
+  String get exportAsMarkdownDescription =>
+      'Exporte registros do diário, notas de conhecimento e mídias referenciadas em um arquivo .zip portátil com arquivos Markdown.';
+
+  @override
+  String get exportMarkdownComplete => 'Exportação em Markdown concluída';
+
+  @override
+  String get exportMarkdownEmpty =>
+      'Ainda não há registros do diário ou notas de conhecimento para exportar.';
+
+  @override
+  String exportMarkdownFailed(Object error) {
+    return 'Falha ao exportar Markdown: $error';
+  }
+
+  @override
+  String get exportMarkdownProgressScanningEntries =>
+      'Lendo registros do diário...';
+
+  @override
+  String get exportMarkdownProgressScanningKnowledge =>
+      'Lendo notas de conhecimento...';
+
+  @override
+  String get exportMarkdownProgressPackingArchive =>
+      'Empacotando arquivo Markdown...';
+
+  @override
   String get dataStorage => 'Armazenamento de dados';
 
   @override
