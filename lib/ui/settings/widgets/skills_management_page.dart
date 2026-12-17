@@ -10,6 +10,7 @@ import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 
 /// Skills directory browser & downloader.
@@ -25,7 +26,10 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
   final List<String> _pathStack = [];
   List<FileSystemEntity> _entries = [];
   bool _isLoading = true;
+  String? _errorMessage;
   String? _skillsRoot;
+
+  bool get _hasWorkspace => _skillsRoot != null && _pathStack.isNotEmpty;
 
   @override
   void initState() {
@@ -34,23 +38,56 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
   }
 
   Future<void> _init() async {
-    final userId = await UserStorage.getUserId();
-    if (userId == null) return;
-    final settingsPath = FileSystemService.instance.getUserSettingsPath(userId);
-    final root = path.join(settingsPath, 'skills');
-    final dir = Directory(root);
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
     }
-    _skillsRoot = root;
-    _pathStack.add(root);
-    await _loadEntries();
+    try {
+      final userId = await UserStorage.getUserId();
+      if (userId == null || userId.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _entries = [];
+            _errorMessage = UserStorage.l10n.skillsUserNotFound;
+            _isLoading = false;
+          });
+        }
+        return;
+      }
+      final settingsPath =
+          FileSystemService.instance.getUserSettingsPath(userId);
+      final root = path.join(settingsPath, 'skills');
+      final dir = Directory(root);
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+      _skillsRoot = root;
+      _pathStack
+        ..clear()
+        ..add(root);
+      await _loadEntries();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _entries = [];
+          _errorMessage = UserStorage.l10n.skillsDirectoryLoadFailed;
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   String get _currentDir => _pathStack.last;
 
   Future<void> _loadEntries() async {
-    setState(() => _isLoading = true);
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
     try {
       final dir = Directory(_currentDir);
       final list = await dir.list().toList();
@@ -63,6 +100,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
       if (mounted) {
         setState(() {
           _entries = list;
+          _errorMessage = null;
           _isLoading = false;
         });
       }
@@ -70,9 +108,18 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
       if (mounted) {
         setState(() {
           _entries = [];
+          _errorMessage = UserStorage.l10n.skillsDirectoryLoadFailed;
           _isLoading = false;
         });
       }
+    }
+  }
+
+  Future<void> _retryLoad() async {
+    if (!_hasWorkspace) {
+      await _init();
+    } else {
+      await _loadEntries();
     }
   }
 
@@ -137,41 +184,15 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
 
   Future<void> _showNewFolderDialog() async {
     final l10n = UserStorage.l10n;
-    final ctrl = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        backgroundColor: AppColors.cardBackground,
-        title: Text(l10n.newFolder),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: ctrl,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: l10n.folderName,
-              border: const OutlineInputBorder(),
-            ),
-            validator: (v) => _validateName(v, l10n),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(ctx, ctrl.text.trim());
-              }
-            },
-            child: Text(l10n.confirm),
-          ),
-        ],
+      builder: (_) => _TextInputDialog(
+        title: l10n.newFolder,
+        labelText: l10n.folderName,
+        autofocus: true,
+        cancelLabel: l10n.cancel,
+        confirmLabel: l10n.confirm,
+        validator: (v) => _validateName(v, l10n),
       ),
     );
     if (name == null || name.isEmpty) return;
@@ -188,41 +209,15 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
 
   Future<void> _showNewFileDialog() async {
     final l10n = UserStorage.l10n;
-    final ctrl = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        backgroundColor: AppColors.cardBackground,
-        title: Text(l10n.newFile),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: ctrl,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: l10n.fileName,
-              border: const OutlineInputBorder(),
-            ),
-            validator: (v) => _validateName(v, l10n),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(ctx, ctrl.text.trim());
-              }
-            },
-            child: Text(l10n.confirm),
-          ),
-        ],
+      builder: (_) => _TextInputDialog(
+        title: l10n.newFile,
+        labelText: l10n.fileName,
+        autofocus: true,
+        cancelLabel: l10n.cancel,
+        confirmLabel: l10n.confirm,
+        validator: (v) => _validateName(v, l10n),
       ),
     );
     if (name == null || name.isEmpty) return;
@@ -247,10 +242,16 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
   // ── File View / Edit ────────────────────────────────────────────────────
 
   void _openFileEditor(String filePath) {
+    final displayPath = _skillsRoot == null
+        ? '/${path.basename(filePath)}'
+        : '/${path.relative(filePath, from: _skillsRoot!)}';
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => _FileEditorPage(filePath: filePath),
+        builder: (_) => _FileEditorPage(
+          filePath: filePath,
+          displayPath: displayPath,
+        ),
       ),
     );
   }
@@ -259,57 +260,21 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
 
   Future<void> _showDownloadDialog() async {
     final l10n = UserStorage.l10n;
-    final urlCtrl = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
     final url = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        backgroundColor: AppColors.cardBackground,
-        title: Text(l10n.downloadSkill),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.downloadToCurrentDir(_displayPath),
-                style: Theme.of(ctx).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: urlCtrl,
-                decoration: InputDecoration(
-                  hintText: l10n.urlHint,
-                  labelText: 'URL',
-                  border: const OutlineInputBorder(),
-                ),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return l10n.invalidUrl;
-                  final uri = Uri.tryParse(v.trim());
-                  if (uri == null || !uri.hasScheme) return l10n.invalidUrl;
-                  return null;
-                },
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(ctx, urlCtrl.text.trim());
-              }
-            },
-            child: Text(l10n.confirm),
-          ),
-        ],
+      builder: (_) => _TextInputDialog(
+        title: l10n.downloadSkill,
+        description: l10n.downloadToCurrentDir(_displayPath),
+        hintText: l10n.urlHint,
+        labelText: 'URL',
+        cancelLabel: l10n.cancel,
+        confirmLabel: l10n.confirm,
+        validator: (v) {
+          if (v == null || v.trim().isEmpty) return l10n.invalidUrl;
+          final uri = Uri.tryParse(v.trim());
+          if (uri == null || !uri.hasScheme) return l10n.invalidUrl;
+          return null;
+        },
       ),
     );
     if (url == null || url.isEmpty) return;
@@ -433,79 +398,190 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
-    return Scaffold(
-      appBar: AppBar(
-        leading: _canGoBack ? AppBackButton(onTap: _goBack) : null,
-        title: Text(l10n.skillsManagement),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.create_new_folder_outlined),
-            tooltip: l10n.newFolder,
-            onPressed: _showNewFolderDialog,
-          ),
-          IconButton(
-            icon: const Icon(Icons.note_add_outlined),
-            tooltip: l10n.newFile,
-            onPressed: _showNewFileDialog,
-          ),
-          IconButton(
-            icon: const Icon(Icons.download),
-            tooltip: l10n.downloadSkill,
-            onPressed: _showDownloadDialog,
-          ),
-        ],
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Breadcrumb path bar
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: Text(
-              _displayPath,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontFamily: 'monospace',
-                  ),
+    return PopScope(
+      canPop: !_canGoBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _goBack();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: _canGoBack ? AppBackButton(onTap: _goBack) : null,
+          title: Text(l10n.skillsManagement),
+          backgroundColor: AppColors.background,
+          surfaceTintColor: AppColors.background,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.create_new_folder_outlined),
+              tooltip: l10n.newFolder,
+              onPressed: _hasWorkspace ? _showNewFolderDialog : null,
             ),
-          ),
-          Expanded(
-            child: _isLoading
-                ? const Center(child: const AgentLogoLoading())
-                : _entries.isEmpty
-                    ? Center(child: Text(l10n.skillsManagementEmpty))
-                    : ListView.builder(
-                        itemCount: _entries.length,
-                        itemBuilder: (context, index) {
-                          final entity = _entries[index];
-                          final isDir = entity is Directory;
-                          final name = path.basename(entity.path);
-                          return ListTile(
-                            leading: Icon(
-                              isDir ? Icons.folder : Icons.insert_drive_file,
-                              color: isDir
-                                  ? AppColors.primary
-                                  : AppColors.textSecondary,
+            IconButton(
+              icon: const Icon(Icons.note_add_outlined),
+              tooltip: l10n.newFile,
+              onPressed: _hasWorkspace ? _showNewFileDialog : null,
+            ),
+            IconButton(
+              icon: const Icon(Icons.download),
+              tooltip: l10n.downloadSkill,
+              onPressed: _hasWorkspace ? _showDownloadDialog : null,
+            ),
+          ],
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Breadcrumb path bar
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(
+                  top: BorderSide(color: AppColors.divider, width: 0.5),
+                  bottom: BorderSide(color: AppColors.divider, width: 0.5),
+                ),
+              ),
+              child: Text(
+                _displayPath,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontFamily: 'monospace',
+                      color: AppColors.textSecondary,
+                    ),
+              ),
+            ),
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: AgentLogoLoading())
+                  : _errorMessage != null
+                      ? EditorialStateView(
+                          message: _errorMessage!,
+                          actionLabel: l10n.retry,
+                          onAction: _retryLoad,
+                        )
+                      : _entries.isEmpty
+                          ? EditorialStateView(
+                              message: l10n.skillsManagementEmpty,
+                            )
+                          : ListView.builder(
+                              itemCount: _entries.length,
+                              itemBuilder: (context, index) {
+                                final entity = _entries[index];
+                                final isDir = entity is Directory;
+                                final name = path.basename(entity.path);
+                                return ListTile(
+                                  leading: Icon(
+                                    isDir
+                                        ? Icons.folder
+                                        : Icons.insert_drive_file,
+                                    color: isDir
+                                        ? AppColors.primary
+                                        : AppColors.textSecondary,
+                                  ),
+                                  title: Text(name),
+                                  trailing: IconButton(
+                                    tooltip: UserStorage.l10n.delete,
+                                    icon: const Icon(Icons.delete,
+                                        size: 20, color: AppColors.danger),
+                                    onPressed: () => _deleteEntry(entity),
+                                  ),
+                                  onTap: isDir
+                                      ? () => _enterDirectory(entity.path)
+                                      : () => _openFileEditor(entity.path),
+                                );
+                              },
                             ),
-                            title: Text(name),
-                            trailing: IconButton(
-                              tooltip: UserStorage.l10n.delete,
-                              icon: const Icon(Icons.delete,
-                                  size: 20, color: AppColors.danger),
-                              onPressed: () => _deleteEntry(entity),
-                            ),
-                            onTap: isDir
-                                ? () => _enterDirectory(entity.path)
-                                : () => _openFileEditor(entity.path),
-                          );
-                        },
-                      ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _TextInputDialog extends StatefulWidget {
+  const _TextInputDialog({
+    required this.title,
+    required this.labelText,
+    required this.cancelLabel,
+    required this.confirmLabel,
+    required this.validator,
+    this.description,
+    this.hintText,
+    this.autofocus = false,
+  });
+
+  final String title;
+  final String? description;
+  final String? hintText;
+  final String labelText;
+  final bool autofocus;
+  final String cancelLabel;
+  final String confirmLabel;
+  final FormFieldValidator<String> validator;
+
+  @override
+  State<_TextInputDialog> createState() => _TextInputDialogState();
+}
+
+class _TextInputDialogState extends State<_TextInputDialog> {
+  final TextEditingController _controller = TextEditingController();
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final field = TextFormField(
+      controller: _controller,
+      autofocus: widget.autofocus,
+      decoration: InputDecoration(
+        hintText: widget.hintText,
+        labelText: widget.labelText,
+        border: const OutlineInputBorder(),
+      ),
+      validator: widget.validator,
+    );
+
+    return AlertDialog(
+      scrollable: true,
+      backgroundColor: AppColors.cardBackground,
+      title: Text(widget.title),
+      content: Form(
+        key: _formKey,
+        child: widget.description == null
+            ? field
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.description!,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  field,
+                ],
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(widget.cancelLabel),
+        ),
+        TextButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.pop(context, _controller.text.trim());
+            }
+          },
+          child: Text(widget.confirmLabel),
+        ),
+      ],
     );
   }
 }
@@ -516,16 +592,20 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
 
 class _FileEditorPage extends StatefulWidget {
   final String filePath;
-  const _FileEditorPage({required this.filePath});
+  final String? displayPath;
+  const _FileEditorPage({required this.filePath, this.displayPath});
 
   @override
   State<_FileEditorPage> createState() => _FileEditorPageState();
 }
 
 class _FileEditorPageState extends State<_FileEditorPage> {
-  late TextEditingController _contentCtrl;
+  late final TextEditingController _contentCtrl;
+  String _originalContent = '';
   bool _isLoading = true;
+  bool _isSaving = false;
   bool _hasChanges = false;
+  String? _loadError;
 
   @override
   void initState() {
@@ -535,24 +615,76 @@ class _FileEditorPageState extends State<_FileEditorPage> {
   }
 
   Future<void> _loadFile() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _loadError = null;
+      });
+    }
     try {
       final content = await File(widget.filePath).readAsString();
+      if (!mounted) return;
+      _originalContent = content;
       _contentCtrl.text = content;
+      setState(() {
+        _hasChanges = false;
+        _loadError = null;
+        _isLoading = false;
+      });
     } catch (_) {
-      _contentCtrl.text = '';
+      if (!mounted) return;
+      setState(() {
+        _loadError = UserStorage.l10n.skillsFileLoadFailed;
+        _isLoading = false;
+      });
     }
-    if (mounted) setState(() => _isLoading = false);
   }
 
   Future<void> _save() async {
+    if (_isSaving || !_hasChanges || _loadError != null) return;
     final l10n = UserStorage.l10n;
+    setState(() => _isSaving = true);
     try {
-      await File(widget.filePath).writeAsString(_contentCtrl.text);
-      _hasChanges = false;
-      if (mounted) ToastHelper.showSuccess(context, l10n.saveSuccess);
+      final text = _contentCtrl.text;
+      await File(widget.filePath).writeAsString(text);
+      if (!mounted) return;
+      setState(() {
+        _originalContent = text;
+        _hasChanges = false;
+        _isSaving = false;
+      });
+      ToastHelper.showSuccess(context, l10n.saveSuccess);
     } catch (e) {
-      if (mounted) ToastHelper.showError(context, l10n.saveFailed(e));
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ToastHelper.showError(context, l10n.saveFailed(e));
     }
+  }
+
+  Future<bool> _showDiscardDialog() async {
+    final l10n = UserStorage.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.cardBackground,
+        title: Text(l10n.discardChangesTitle),
+        content: Text(l10n.discardChangesMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              l10n.discardButton,
+              style: const TextStyle(color: AppColors.danger),
+            ),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 
   @override
@@ -565,41 +697,128 @@ class _FileEditorPageState extends State<_FileEditorPage> {
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
     final fileName = path.basename(widget.filePath);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(fileName),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        actions: [
-          TextButton(
-            onPressed: _save,
-            child: Text(l10n.save),
+    final pathLabel = widget.displayPath ?? '/$fileName';
+    final canSave =
+        !_isLoading && _loadError == null && _hasChanges && !_isSaving;
+    return PopScope(
+      canPop: !_hasChanges,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final shouldPop = await _showDiscardDialog();
+        if (shouldPop && context.mounted) {
+          Navigator.of(context).pop(result);
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: AppBackButton(
+            onTap: () => Navigator.maybePop(context),
           ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: const AgentLogoLoading())
-          : Padding(
-              padding: const EdgeInsets.all(12),
-              child: TextField(
-                controller: _contentCtrl,
-                maxLines: null,
-                expands: true,
-                textAlignVertical: TextAlignVertical.top,
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 13,
+          title: Text(fileName, overflow: TextOverflow.ellipsis),
+          backgroundColor: AppColors.background,
+          surfaceTintColor: AppColors.background,
+          actions: [
+            if (_hasChanges)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    l10n.skillsUnsavedLabel,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                  ),
                 ),
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  labelText: l10n.fileContent,
-                  alignLabelWithHint: true,
+              ),
+            TextButton(
+              onPressed: canSave ? _save : null,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                disabledForegroundColor: AppColors.textTertiary,
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              child: Text(l10n.save),
+            ),
+          ],
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(
+                  top: BorderSide(color: AppColors.divider, width: 0.5),
+                  bottom: BorderSide(color: AppColors.divider, width: 0.5),
                 ),
-                onChanged: (_) {
-                  if (!_hasChanges) setState(() => _hasChanges = true);
-                },
+              ),
+              child: Text(
+                pathLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontFamily: 'monospace',
+                      color: AppColors.textSecondary,
+                    ),
               ),
             ),
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: AgentLogoLoading())
+                  : _loadError != null
+                      ? EditorialStateView(
+                          message: _loadError!,
+                          actionLabel: l10n.retry,
+                          onAction: _loadFile,
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: TextField(
+                            controller: _contentCtrl,
+                            maxLines: null,
+                            expands: true,
+                            textAlignVertical: TextAlignVertical.top,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 14,
+                              height: 1.6,
+                              color: AppColors.textPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              border: const OutlineInputBorder(
+                                borderSide:
+                                    BorderSide(color: AppColors.divider),
+                              ),
+                              enabledBorder: const OutlineInputBorder(
+                                borderSide:
+                                    BorderSide(color: AppColors.divider),
+                              ),
+                              focusedBorder: const OutlineInputBorder(
+                                borderSide: BorderSide(
+                                  color: AppColors.controlBorder,
+                                ),
+                              ),
+                              labelText: l10n.fileContent,
+                              labelStyle: const TextStyle(
+                                color: AppColors.textSecondary,
+                              ),
+                              alignLabelWithHint: true,
+                            ),
+                            onChanged: (value) {
+                              final dirty = value != _originalContent;
+                              if (dirty != _hasChanges) {
+                                setState(() => _hasChanges = dirty);
+                              }
+                            },
+                          ),
+                        ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
