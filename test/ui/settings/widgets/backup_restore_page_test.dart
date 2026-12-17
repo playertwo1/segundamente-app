@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
+import 'package:memex/data/services/journal_markdown_export_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/main.dart' show runExternalBackupRestoreFlow;
@@ -993,6 +994,109 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'exports journal as Markdown zip with progress feedback and share handoff',
+    (tester) async {
+      final exportCompleter = Completer<JournalMarkdownExportResult>();
+      JournalMarkdownExportProgressCallback? capturedProgress;
+      String? sharedPath;
+      String? sharedMimeType;
+
+      await _pumpBackupPage(
+        tester,
+        exportMarkdownArchive: ({onProgress}) {
+          capturedProgress = onProgress;
+          return exportCompleter.future;
+        },
+        shareExportedFile: (filePath, {required mimeType}) async {
+          sharedPath = filePath;
+          sharedMimeType = mimeType;
+        },
+      );
+
+      final rowFinder = find.byKey(const ValueKey('export-markdown-row'));
+      await _scrollUntilVisible(tester, rowFinder);
+
+      expect(find.text(UserStorage.l10n.exportAsMarkdown), findsOneWidget);
+      expect(
+        find.text(UserStorage.l10n.exportAsMarkdownDescription),
+        findsOneWidget,
+      );
+      expect(tester.getSize(rowFinder).height, greaterThanOrEqualTo(48));
+
+      await tester.tap(rowFinder);
+      await tester.pump();
+
+      expect(
+        find.text(UserStorage.l10n.exportMarkdownProgressScanningEntries),
+        findsOneWidget,
+      );
+
+      capturedProgress?.call(
+        JournalMarkdownExportProgressStage.packingArchive,
+      );
+      await tester.pump();
+      expect(
+        find.text(UserStorage.l10n.exportMarkdownProgressPackingArchive),
+        findsOneWidget,
+      );
+
+      exportCompleter.complete(
+        const JournalMarkdownExportResult(
+          archivePath: '/tmp/segunda_mente_markdown_2026-05-16T09-30-00.zip',
+          entryCount: 3,
+          knowledgeCount: 2,
+          assetCount: 1,
+          sizeBytes: 1024,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(UserStorage.l10n.exportMarkdownComplete),
+        findsOneWidget,
+      );
+      expect(
+        sharedPath,
+        '/tmp/segunda_mente_markdown_2026-05-16T09-30-00.zip',
+      );
+      expect(sharedMimeType, JournalMarkdownExportService.zipMimeType);
+    },
+  );
+
+  testWidgets(
+    'shows localized Portuguese empty-journal message without sharing when workspace has no entries',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt'});
+      await UserStorage.initL10n();
+      await UserStorage.saveUser('backup-test-user');
+
+      var shareCalled = false;
+
+      await _pumpBackupPage(
+        tester,
+        exportMarkdownArchive: ({onProgress}) async {
+          throw const EmptyJournalExportException();
+        },
+        shareExportedFile: (filePath, {required mimeType}) async {
+          shareCalled = true;
+        },
+      );
+
+      final rowFinder = find.byKey(const ValueKey('export-markdown-row'));
+      await _scrollUntilVisible(tester, rowFinder);
+
+      expect(find.text('Exportar como Markdown'), findsOneWidget);
+
+      await tester.tap(rowFinder);
+      await tester.pumpAndSettle();
+
+      expect(shareCalled, isFalse);
+      expect(find.text(UserStorage.l10n.exportMarkdownEmpty), findsOneWidget);
+      expect(find.byKey(const ValueKey('backup-status-banner')), findsNothing);
+    },
+  );
 }
 
 Future<void> _pumpBackupPage(
@@ -1003,6 +1107,8 @@ Future<void> _pumpBackupPage(
   Future<List<BackupSnapshot>> Function()? listStoredBackups,
   AutoBackupCreator? createAutoBackup,
   StoredBackupDeleter? deleteStoredBackup,
+  MarkdownArchiveExporter? exportMarkdownArchive,
+  ExportedFileSharer? shareExportedFile,
   Future<void> Function()? pruneAutoBackups,
 }) async {
   await tester.pumpWidget(
@@ -1017,6 +1123,8 @@ Future<void> _pumpBackupPage(
         listStoredBackups: listStoredBackups ?? () async => const [],
         createAutoBackup: createAutoBackup,
         deleteStoredBackup: deleteStoredBackup,
+        exportMarkdownArchive: exportMarkdownArchive,
+        shareExportedFile: shareExportedFile,
         pruneAutoBackups: pruneAutoBackups,
       ),
     ),

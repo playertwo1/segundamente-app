@@ -2308,6 +2308,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupProgressRebuildingCache => 'Rebuilding cache...';
 
   @override
+  String get exportAsMarkdown => 'Export as Markdown';
+
+  @override
+  String get exportAsMarkdownDescription =>
+      'Export journal entries, knowledge notes, and referenced media as a portable .zip archive of Markdown files.';
+
+  @override
+  String get exportMarkdownComplete => 'Markdown export ready';
+
+  @override
+  String get exportMarkdownEmpty =>
+      'There are no journal entries or knowledge notes to export yet.';
+
+  @override
+  String exportMarkdownFailed(Object error) {
+    return 'Markdown export failed: $error';
+  }
+
+  @override
+  String get exportMarkdownProgressScanningEntries =>
+      'Reading journal entries...';
+
+  @override
+  String get exportMarkdownProgressScanningKnowledge =>
+      'Reading knowledge notes...';
+
+  @override
+  String get exportMarkdownProgressPackingArchive =>
+      'Packing Markdown archive...';
+
+  @override
   String get dataStorage => 'Data Storage';
 
   @override

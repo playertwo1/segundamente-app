@@ -4161,6 +4161,54 @@ abstract class AppLocalizations {
   /// **'Rebuilding cache...'**
   String get backupProgressRebuildingCache;
 
+  /// No description provided for @exportAsMarkdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as Markdown'**
+  String get exportAsMarkdown;
+
+  /// No description provided for @exportAsMarkdownDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Export journal entries, knowledge notes, and referenced media as a portable .zip archive of Markdown files.'**
+  String get exportAsMarkdownDescription;
+
+  /// No description provided for @exportMarkdownComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Markdown export ready'**
+  String get exportMarkdownComplete;
+
+  /// No description provided for @exportMarkdownEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no journal entries or knowledge notes to export yet.'**
+  String get exportMarkdownEmpty;
+
+  /// No description provided for @exportMarkdownFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Markdown export failed: {error}'**
+  String exportMarkdownFailed(Object error);
+
+  /// No description provided for @exportMarkdownProgressScanningEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading journal entries...'**
+  String get exportMarkdownProgressScanningEntries;
+
+  /// No description provided for @exportMarkdownProgressScanningKnowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading knowledge notes...'**
+  String get exportMarkdownProgressScanningKnowledge;
+
+  /// No description provided for @exportMarkdownProgressPackingArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Packing Markdown archive...'**
+  String get exportMarkdownProgressPackingArchive;
+
   /// No description provided for @dataStorage.
   ///
   /// In en, this message translates to:

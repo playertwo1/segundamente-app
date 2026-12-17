@@ -1,6 +1,24 @@
 import 'package:memex/data/services/backup_service.dart';
+import 'package:memex/data/services/journal_markdown_export_service.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/utils/user_storage.dart';
+
+/// Maps a typed [JournalMarkdownExportProgressStage] emitted by
+/// [JournalMarkdownExportService] to a localized user-facing label.
+String localizedMarkdownExportProgressStage(
+  JournalMarkdownExportProgressStage stage, {
+  AppLocalizations? l10n,
+}) {
+  final strings = l10n ?? UserStorage.l10n;
+  return switch (stage) {
+    JournalMarkdownExportProgressStage.scanningEntries =>
+      strings.exportMarkdownProgressScanningEntries,
+    JournalMarkdownExportProgressStage.scanningKnowledge =>
+      strings.exportMarkdownProgressScanningKnowledge,
+    JournalMarkdownExportProgressStage.packingArchive =>
+      strings.exportMarkdownProgressPackingArchive,
+  };
+}
 
 /// Maps a typed [BackupProgressStage] emitted by [BackupService] to a
 /// localized user-facing label.

@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
+import 'package:memex/data/services/journal_markdown_export_service.dart';
 import 'package:memex/main.dart' show rootShellKey;
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
@@ -38,6 +39,15 @@ typedef BackupFileRestorer = Future<bool> Function(
   BackupProgressCallback? onProgress,
 });
 
+typedef MarkdownArchiveExporter = Future<JournalMarkdownExportResult> Function({
+  JournalMarkdownExportProgressCallback? onProgress,
+});
+
+typedef ExportedFileSharer = Future<void> Function(
+  String filePath, {
+  required String mimeType,
+});
+
 class BackupRestorePage extends StatefulWidget {
   final bool? isAndroidOverride;
   final Future<int> Function()? estimateBackupSize;
@@ -48,6 +58,8 @@ class BackupRestorePage extends StatefulWidget {
   final StoredBackupDeleter? deleteStoredBackup;
   final BackupFileRestorer? restoreBackup;
   final StoredBackupRestorer? restoreStoredBackup;
+  final MarkdownArchiveExporter? exportMarkdownArchive;
+  final ExportedFileSharer? shareExportedFile;
   final VoidCallback? onResetRootShell;
   final Future<void> Function()? pruneAutoBackups;
   final Future<void> Function()? useDefaultBackupDirectory;
@@ -64,6 +76,8 @@ class BackupRestorePage extends StatefulWidget {
     this.deleteStoredBackup,
     this.restoreBackup,
     this.restoreStoredBackup,
+    this.exportMarkdownArchive,
+    this.shareExportedFile,
     this.onResetRootShell,
     this.pruneAutoBackups,
     this.useDefaultBackupDirectory,
@@ -79,6 +93,7 @@ class BackupRestorePage extends StatefulWidget {
 class _BackupRestorePageState extends State<BackupRestorePage> {
   final Logger _logger = getLogger('BackupRestorePage');
   bool _isBackingUp = false;
+  bool _isExportingMarkdown = false;
   bool _isRestoring = false;
   bool _isCreatingSnapshot = false;
   bool _isPickingLocation = false;
@@ -122,6 +137,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
 
   bool get _isBusy =>
       _isBackingUp ||
+      _isExportingMarkdown ||
       _isRestoring ||
       _isCreatingSnapshot ||
       _isPickingLocation ||
@@ -262,6 +278,75 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         ToastHelper.showError(
           context,
           UserStorage.l10n.backupFailed(e.toString()),
+        );
+      }
+    }
+  }
+
+  Future<void> _exportMarkdown() async {
+    if (_isExportingMarkdown) return;
+    setState(() {
+      _isExportingMarkdown = true;
+      _statusText = localizedMarkdownExportProgressStage(
+        JournalMarkdownExportProgressStage.scanningEntries,
+      );
+    });
+
+    try {
+      final exporter = widget.exportMarkdownArchive ??
+          JournalMarkdownExportService.exportArchive;
+      final result = await exporter(
+        onProgress: (stage) {
+          if (mounted) {
+            setState(
+              () => _statusText = localizedMarkdownExportProgressStage(stage),
+            );
+          }
+        },
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _isExportingMarkdown = false;
+        _statusText = UserStorage.l10n.exportMarkdownComplete;
+      });
+
+      if (widget.shareExportedFile != null) {
+        await widget.shareExportedFile!(
+          result.archivePath,
+          mimeType: JournalMarkdownExportService.zipMimeType,
+        );
+      } else {
+        final xFile = XFile(
+          result.archivePath,
+          mimeType: JournalMarkdownExportService.zipMimeType,
+        );
+        final box = context.findRenderObject() as RenderBox?;
+        await Share.shareXFiles(
+          [xFile],
+          sharePositionOrigin: box != null
+              ? box.localToGlobal(Offset.zero) & box.size
+              : const Rect.fromLTWH(0, 0, 100, 100),
+        );
+      }
+    } on EmptyJournalExportException {
+      if (mounted) {
+        setState(() {
+          _isExportingMarkdown = false;
+          _statusText = '';
+        });
+        ToastHelper.showInfo(context, UserStorage.l10n.exportMarkdownEmpty);
+      }
+    } catch (e, stack) {
+      _logger.severe('Markdown export failed: $e', e, stack);
+      if (mounted) {
+        setState(() {
+          _isExportingMarkdown = false;
+          _statusText = '';
+        });
+        ToastHelper.showError(
+          context,
+          UserStorage.l10n.exportMarkdownFailed(e.toString()),
         );
       }
     }
@@ -1000,6 +1085,27 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                 color: AppColors.textSecondary,
               ),
         onTap: isBusy ? null : _restoreBackup,
+      ),
+      EditorialRow(
+        key: const ValueKey('export-markdown-row'),
+        leading: const Icon(
+          Icons.description_outlined,
+          color: AppColors.textSecondary,
+        ),
+        title: UserStorage.l10n.exportAsMarkdown,
+        subtitle: UserStorage.l10n.exportAsMarkdownDescription,
+        trailing: _isExportingMarkdown
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
+        onTap: isBusy ? null : _exportMarkdown,
       ),
     ];
   }

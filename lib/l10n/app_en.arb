@@ -1062,6 +1062,19 @@
   "backupProgressRestoringDatabase": "Restoring database...",
   "backupProgressRestoringWorkspace": "Restoring workspace...",
   "backupProgressRebuildingCache": "Rebuilding cache...",
+  "exportAsMarkdown": "Export as Markdown",
+  "exportAsMarkdownDescription": "Export journal entries, knowledge notes, and referenced media as a portable .zip archive of Markdown files.",
+  "exportMarkdownComplete": "Markdown export ready",
+  "exportMarkdownEmpty": "There are no journal entries or knowledge notes to export yet.",
+  "@exportMarkdownFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "exportMarkdownFailed": "Markdown export failed: {error}",
+  "exportMarkdownProgressScanningEntries": "Reading journal entries...",
+  "exportMarkdownProgressScanningKnowledge": "Reading knowledge notes...",
+  "exportMarkdownProgressPackingArchive": "Packing Markdown archive...",
   "dataStorage": "Data Storage",
   "dataStorageDescriptionAndroid": "Choose a custom folder to store your workspace. Data is kept when you reinstall the app.",
   "dataStorageDescriptionIOS": "Turn on iCloud to sync your workspace across devices and keep data when you reinstall the app.",

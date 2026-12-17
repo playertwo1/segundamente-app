@@ -1055,6 +1055,19 @@
   "backupProgressRestoringDatabase": "Restaurando banco de dados...",
   "backupProgressRestoringWorkspace": "Restaurando workspace...",
   "backupProgressRebuildingCache": "Reconstruindo cache...",
+  "exportAsMarkdown": "Exportar como Markdown",
+  "exportAsMarkdownDescription": "Exporte registros do diário, notas de conhecimento e mídias referenciadas em um arquivo .zip portátil com arquivos Markdown.",
+  "exportMarkdownComplete": "Exportação em Markdown concluída",
+  "exportMarkdownEmpty": "Ainda não há registros do diário ou notas de conhecimento para exportar.",
+  "exportMarkdownFailed": "Falha ao exportar Markdown: {error}",
+  "@exportMarkdownFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "exportMarkdownProgressScanningEntries": "Lendo registros do diário...",
+  "exportMarkdownProgressScanningKnowledge": "Lendo notas de conhecimento...",
+  "exportMarkdownProgressPackingArchive": "Empacotando arquivo Markdown...",
   "dataStorage": "Armazenamento de dados",
   "dataStorageDescriptionAndroid": "Escolha uma pasta personalizada para armazenar seu workspace. Os dados permanecem quando você reinstala o app.",
   "dataStorageDescriptionIOS": "Ative o iCloud para sincronizar seu workspace entre dispositivos e manter os dados após reinstalar o app.",
