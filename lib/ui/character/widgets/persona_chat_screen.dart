@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/character_emoji.dart';
 import 'package:memex/domain/models/persona_chat.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/character/view_models/persona_chat_viewmodel.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -602,6 +604,7 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
       time: time,
       characterAvatar: _character?.avatar,
       characterName: _character?.name ?? '',
+      characterId: _currentCharacterId,
       showCharacterAvatar: showCharacterAvatar,
     );
   }
@@ -763,6 +766,7 @@ class PersonaChatMessageBubble extends StatelessWidget {
     required this.time,
     required this.characterAvatar,
     required this.characterName,
+    this.characterId,
     required this.showCharacterAvatar,
   });
 
@@ -771,6 +775,7 @@ class PersonaChatMessageBubble extends StatelessWidget {
   final String time;
   final String? characterAvatar;
   final String characterName;
+  final String? characterId;
   final bool showCharacterAvatar;
 
   @override
@@ -812,6 +817,13 @@ class PersonaChatMessageBubble extends StatelessWidget {
                                   uri.pathSegments.isNotEmpty) {
                                 final factId = uri.pathSegments.first;
                                 if (factId.isNotEmpty) {
+                                  unawaited(
+                                    PersonaMetricsService.instance
+                                        .recordMeaningfulReturn(
+                                      characterId: characterId,
+                                      action: PersonaReturnAction.revisitNote,
+                                    ),
+                                  );
                                   context.push(
                                     '${AppRoutes.timelineCardDetail}/$factId',
                                   );
