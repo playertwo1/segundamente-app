@@ -248,14 +248,14 @@ void main() {
         factId,
       }) async {
         initiativeMessages += messages.length;
-        await chatService.addCharacterMessages(
+        final ids = await chatService.addCharacterMessages(
           characterId,
           messages,
           timestamp: timestamp,
           origin: PersonaChatMessageOrigin.initiative,
           contactEpisodeId: contactEpisodeId,
         );
-        return true;
+        return ids.first;
       },
       wakeScheduler: ({
         required userId,

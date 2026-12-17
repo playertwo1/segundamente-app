@@ -5,13 +5,167 @@ import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
+import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/task_handlers/character_initiative_handler.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/character_model.dart';
-import 'package:memex/domain/models/persona_task_suggestion.dart';
+import 'package:memex/domain/models/persona_daily_message.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
+import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
+
+class _InMemoryDailyPrefsStore implements PersonaDailyPrefsStore {
+  final Map<String, PersonaDailyMessageSettings> settingsByUser = {};
+  final Map<String, PersonaDailyDeliveryRecord> recordsByKey = {};
+  final Map<String, PersonaDailyDeliveryRecord> latestByUser = {};
+  final Map<String, int> tzOffsets = {};
+  bool askedPermission = false;
+
+  @override
+  Future<PersonaDailyMessageSettings> loadSettings(String userId) async =>
+      settingsByUser[userId] ?? const PersonaDailyMessageSettings();
+
+  @override
+  Future<void> saveSettings(
+    String userId,
+    PersonaDailyMessageSettings settings,
+  ) async {
+    settingsByUser[userId] = settings;
+  }
+
+  @override
+  Future<PersonaDailyDeliveryRecord?> loadDeliveryRecord(
+    String profileDateKey,
+  ) async =>
+      recordsByKey[profileDateKey];
+
+  @override
+  Future<void> saveDeliveryRecord(PersonaDailyDeliveryRecord record) async {
+    recordsByKey[record.profileDateKey] = record;
+    latestByUser[record.userId] = record;
+  }
+
+  @override
+  Future<PersonaDailyDeliveryRecord?> loadLatestDeliveryRecord(
+    String userId,
+  ) async =>
+      latestByUser[userId];
+
+  @override
+  Future<bool> wasPermissionAsked() async => askedPermission;
+
+  @override
+  Future<void> markPermissionAsked() async {
+    askedPermission = true;
+  }
+
+  @override
+  Future<int?> loadLastTimezoneOffsetMinutes(String userId) async =>
+      tzOffsets[userId];
+
+  @override
+  Future<void> saveLastTimezoneOffsetMinutes(
+    String userId,
+    int offsetMinutes,
+  ) async {
+    tzOffsets[userId] = offsetMinutes;
+  }
+}
+
+class _FakeDailyNotificationBackend implements PersonaDailyNotificationBackend {
+  int showCalls = 0;
+
+  @override
+  Future<PersonaDailyNotificationStatus> readStatus() async =>
+      const PersonaDailyNotificationStatus(
+        notificationsEnabled: true,
+        channelEnabled: true,
+      );
+
+  @override
+  Future<bool?> requestPermission() async => true;
+
+  @override
+  Future<bool?> openAppNotificationSettings() async => true;
+
+  @override
+  Future<bool> showDailyNotification({
+    required int id,
+    required String characterId,
+    required String characterName,
+    String? avatarPath,
+    required String title,
+    required String neutralBody,
+    required String payload,
+    required String channelName,
+    required DateTime timestamp,
+  }) async {
+    showCalls++;
+    return true;
+  }
+}
+
+class _NoopWorkScheduler implements PersonaDailyWorkScheduler {
+  @override
+  Future<void> scheduleNextRun(Duration delay) async {}
+
+  @override
+  Future<void> cancelScheduledRun() async {}
+}
+
+class _NoopContentGenerator implements PersonaDailyContentGenerator {
+  @override
+  Future<PersonaDailyContextCandidate?> loadEligibleContext(
+    String userId,
+  ) async =>
+      null;
+
+  @override
+  Future<String?> generateFromContext({
+    required String userId,
+    required CharacterModel character,
+    required PersonaDailyContextCandidate candidate,
+    required String languageCode,
+  }) async =>
+      null;
+}
+
+class _FakeHistoryWriter implements PersonaDailyHistoryWriter {
+  int savedCount = 0;
+
+  @override
+  Future<int> saveDailyMessage({
+    required String userId,
+    required String characterId,
+    required String content,
+    required String episodeId,
+    required DateTime timestamp,
+    String? factId,
+  }) async {
+    savedCount++;
+    return 900 + savedCount;
+  }
+}
+
+class _SingleCharacterResolver implements PersonaDailyCharacterResolver {
+  _SingleCharacterResolver(this.character);
+  final CharacterModel character;
+
+  @override
+  Future<List<CharacterModel>> getAllCharacters(String userId) async =>
+      [character];
+
+  @override
+  Future<CharacterModel?> getCharacter(
+    String userId,
+    String characterId,
+  ) async =>
+      characterId == character.id ? character : null;
+
+  @override
+  Future<CharacterModel?> getPrimaryCompanion(String userId) async => character;
+}
 
 void main() {
   final now = DateTime.parse('2026-07-13T21:00:00+08:00');
@@ -45,12 +199,31 @@ void main() {
     DateTime? scheduledWakeAt;
     String? scheduledWakeReason;
     var clockReads = 0;
-    String? notifiedBody;
+    int? notifiedMessageId;
+    final dailyPrefs = _InMemoryDailyPrefsStore();
+    final dailyService = PersonaDailyMessageService(
+      prefsStore: dailyPrefs,
+      notificationBackend: _FakeDailyNotificationBackend(),
+      workScheduler: _NoopWorkScheduler(),
+      contentGenerator: _NoopContentGenerator(),
+      historyWriter: _FakeHistoryWriter(),
+      characterResolver: _SingleCharacterResolver(character),
+      clock: () => now,
+      languageCodeProvider: () => 'en',
+    );
     final handler = CharacterInitiativeTaskHandler(
-      notifier: (
-          {required characterId, required characterName, required body}) async {
+      dailyMessageService: dailyService,
+      notifier: ({
+        required characterId,
+        required characterName,
+        required messageId,
+        avatarPath,
+        timestamp,
+      }) async {
+        expect(characterId, character.id);
         expect(characterName, character.name);
-        notifiedBody = body;
+        notifiedMessageId = messageId;
+        return true;
       },
       workspaceService: workspaceService,
       primaryCompanionLoader: (_) async => character,
@@ -98,7 +271,7 @@ void main() {
         sentMessages = messages;
         sentFactId = factId;
         sentEpisodeId = contactEpisodeId;
-        return true;
+        return 42;
       },
       wakeScheduler: ({
         required userId,
@@ -123,7 +296,7 @@ void main() {
       sentMessages?.map((message) => message.content),
       ['你刚才那句，', '我过了一会儿还是觉得有点可爱。'],
     );
-    expect(notifiedBody, '你刚才那句，');
+    expect(notifiedMessageId, 42);
     expect(sentFactId, '2026/07/13.md#ts_1');
     expect(sentEpisodeId, 'character_initiative:event-1');
     expect(scheduledWakeAt, now.add(const Duration(hours: 6)));
@@ -178,7 +351,7 @@ void main() {
         factId,
       }) async {
         sent = true;
-        return true;
+        return 1;
       },
       wakeScheduler: ({
         required userId,
@@ -270,7 +443,7 @@ void main() {
         factId,
       }) async {
         sent = true;
-        return true;
+        return 1;
       },
       wakeScheduler: ({
         required userId,
@@ -342,7 +515,7 @@ void main() {
         required expectedGeneration,
         factId,
       }) async =>
-          true,
+          1,
       wakeScheduler: ({
         required userId,
         required wakeAt,
@@ -421,7 +594,7 @@ void main() {
         required expectedGeneration,
         factId,
       }) async =>
-          true,
+          1,
       wakeScheduler: ({
         required userId,
         required wakeAt,
@@ -505,7 +678,7 @@ void main() {
         factId,
       }) async {
         sent = true;
-        return true;
+        return 1;
       },
       wakeScheduler: ({
         required userId,
@@ -600,7 +773,7 @@ void main() {
         factId,
       }) async {
         sent = true;
-        return true;
+        return 1;
       },
       wakeScheduler: ({
         required userId,
@@ -698,7 +871,7 @@ void main() {
         required expectedGeneration,
         factId,
       }) async =>
-          true,
+          1,
       wakeScheduler: ({
         required userId,
         required wakeAt,
@@ -721,5 +894,225 @@ void main() {
     expect(suggestions.first.characterName, character.name);
     expect(suggestions.first.message, 'Você me lembrou de tomar chá.');
     expect(suggestions.first.proposal.title, 'Comprar chá verde');
+  });
+
+  test(
+      'coordinates with PersonaDailyMessageService to avoid duplicate same-day pings when daily already notified',
+      () async {
+    final dailyPrefs = _InMemoryDailyPrefsStore();
+    final dateKey = PersonaDailyScheduler.formatLocalDateKey(now);
+    final pKey = PersonaDailyScheduler.profileDateKey('user-1', now);
+    await dailyPrefs.saveDeliveryRecord(
+      PersonaDailyDeliveryRecord(
+        profileDateKey: pKey,
+        userId: 'user-1',
+        localDateKey: dateKey,
+        characterId: character.id,
+        episodeId: PersonaDailyScheduler.episodeId('user-1', now),
+        messageId: 10,
+        historySaved: true,
+        notificationPosted: true,
+        notificationBlocked: false,
+        source: PersonaDailyMessageSource.localFallback,
+        timezoneOffsetMinutes: now.timeZoneOffset.inMinutes,
+        updatedAt: now.subtract(const Duration(hours: 2)),
+      ),
+    );
+
+    final dailyService = PersonaDailyMessageService(
+      prefsStore: dailyPrefs,
+      notificationBackend: _FakeDailyNotificationBackend(),
+      workScheduler: _NoopWorkScheduler(),
+      contentGenerator: _NoopContentGenerator(),
+      historyWriter: _FakeHistoryWriter(),
+      characterResolver: _SingleCharacterResolver(character),
+      clock: () => now,
+      languageCodeProvider: () => 'en',
+    );
+
+    var notifyCalls = 0;
+    var committed = false;
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      dailyMessageService: dailyService,
+      clock: () => now,
+      notifier: ({
+        required characterId,
+        required characterName,
+        required messageId,
+        avatarPath,
+        timestamp,
+      }) async {
+        notifyCalls++;
+        return true;
+      },
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async =>
+          CharacterInitiativeDecision.speak(
+        ['Thought of you again.'],
+        wakeAt: now.add(const Duration(hours: 6)),
+        reason: 'Check in tomorrow.',
+      ),
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async {
+        committed = true;
+        return 55;
+      },
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {},
+    );
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-after-daily'},
+      TaskContext(
+        taskId: 'task-after-daily',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    expect(committed, isTrue);
+    expect(notifyCalls, 0);
+  });
+
+  test(
+      'records initiative notification in daily ledger so daily check and later initiative do not double-notify',
+      () async {
+    final dailyPrefs = _InMemoryDailyPrefsStore();
+    await dailyPrefs.saveSettings(
+      'user-1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        hour: 9,
+        minute: 0,
+      ),
+    );
+    final dailyBackend = _FakeDailyNotificationBackend();
+    final historyWriter = _FakeHistoryWriter();
+    final dailyService = PersonaDailyMessageService(
+      prefsStore: dailyPrefs,
+      notificationBackend: dailyBackend,
+      workScheduler: _NoopWorkScheduler(),
+      contentGenerator: _NoopContentGenerator(),
+      historyWriter: historyWriter,
+      characterResolver: _SingleCharacterResolver(character),
+      clock: () => now,
+      languageCodeProvider: () => 'en',
+    );
+
+    final notifiedIds = <int>[];
+    var nextMessageId = 70;
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      dailyMessageService: dailyService,
+      clock: () => now,
+      notifier: ({
+        required characterId,
+        required characterName,
+        required messageId,
+        avatarPath,
+        timestamp,
+      }) async {
+        notifiedIds.add(messageId);
+        return true;
+      },
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async =>
+          CharacterInitiativeDecision.speak(
+        ['Checking in.'],
+        wakeAt: now.add(const Duration(hours: 6)),
+        reason: 'Check in later.',
+      ),
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async =>
+          nextMessageId++,
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {},
+    );
+
+    // 1. First initiative notifies and records today's delivery ledger entry.
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-first-today'},
+      TaskContext(
+        taskId: 'task-first-today',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    expect(notifiedIds, [70]);
+    final record = await dailyService.loadTodayRecord('user-1');
+    expect(record, isNotNull);
+    expect(record!.notificationPosted, isTrue);
+    expect(record.historySaved, isTrue);
+    expect(record.messageId, 70);
+    expect(record.source, PersonaDailyMessageSource.initiative);
+
+    // 2. Daily scheduled check on the same day sees alreadyDeliveredToday.
+    final dailyOutcome = await dailyService.runScheduledCheck(userId: 'user-1');
+    expect(dailyOutcome, PersonaDailyRunOutcome.alreadyDeliveredToday);
+    expect(dailyBackend.showCalls, 0);
+    expect(historyWriter.savedCount, 0);
+
+    // 3. Second initiative on the same day does not post a second notification.
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-second-today'},
+      TaskContext(
+        taskId: 'task-second-today',
+        taskType: 'character_initiative_task',
+      ),
+    );
+    expect(notifiedIds, [70]);
   });
 }

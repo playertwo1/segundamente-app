@@ -262,10 +262,33 @@ class PersonaChatService {
     required String contactEpisodeId,
     int? expectedGeneration,
     String? userId,
-  }) {
+  }) async {
+    final ids = await tryAddInitiativeMessageIds(
+      characterId,
+      messages,
+      factId: factId,
+      isRead: isRead,
+      timestamp: timestamp,
+      contactEpisodeId: contactEpisodeId,
+      expectedGeneration: expectedGeneration,
+      userId: userId,
+    );
+    return ids != null;
+  }
+
+  Future<List<int>?> tryAddInitiativeMessageIds(
+    String characterId,
+    List<CharacterOutgoingMessage> messages, {
+    String? factId,
+    bool isRead = false,
+    DateTime? timestamp,
+    required String contactEpisodeId,
+    int? expectedGeneration,
+    String? userId,
+  }) async {
     _requireMessages(messages);
     final createdAt = timestamp ?? DateTime.now();
-    return _storage.tryAppendInitiativeTurn(
+    final records = await _storage.tryAppendInitiativeTurnRecords(
       userId: _resolveUserId(userId),
       characterId: characterId,
       turnId: contactEpisodeId,
@@ -282,6 +305,7 @@ class PersonaChatService {
         turnId: contactEpisodeId,
       ),
     );
+    return records?.map((record) => record.id).toList(growable: false);
   }
 
   Future<List<int>> completeConversationEpisode({

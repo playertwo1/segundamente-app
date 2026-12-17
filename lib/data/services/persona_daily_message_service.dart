@@ -4,12 +4,11 @@ import 'dart:io';
 
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
-import 'package:memex/data/services/todo_alarm_service.dart';
+import 'package:memex/data/services/persona_message_notifier.dart';
 import 'package:memex/domain/models/agent_definitions.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/llm_config.dart';
@@ -20,6 +19,9 @@ import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
+
+export 'package:memex/data/services/persona_message_notifier.dart'
+    show PersonaDailyNotificationBackend;
 
 const personaDailyMessageTask = 'persona_daily_message';
 const personaDailyMessageUniqueName = 'persona_daily_message_schedule';
@@ -40,24 +42,6 @@ abstract class PersonaDailyPrefsStore {
   Future<void> markPermissionAsked();
   Future<int?> loadLastTimezoneOffsetMinutes(String userId);
   Future<void> saveLastTimezoneOffsetMinutes(String userId, int offsetMinutes);
-}
-
-/// Platform notification contract for daily persona messages.
-abstract class PersonaDailyNotificationBackend {
-  Future<PersonaDailyNotificationStatus> readStatus();
-  Future<bool?> requestPermission();
-  Future<bool?> openAppNotificationSettings();
-  Future<bool> showDailyNotification({
-    required int id,
-    required String characterId,
-    required String characterName,
-    String? avatarPath,
-    required String title,
-    required String neutralBody,
-    required String payload,
-    required String channelName,
-    required DateTime timestamp,
-  });
 }
 
 /// Persistent background scheduler contract (WorkManager on Android).
@@ -110,9 +94,8 @@ class PersonaDailyMessageService {
     String Function()? languageCodeProvider,
   })  : _prefsStore = prefsStore ?? _SharedPrefsDailyStore(),
         _notificationBackend =
-            notificationBackend ?? _PluginPersonaDailyNotificationBackend(),
-        _workScheduler =
-            workScheduler ?? _WorkmanagerPersonaDailyScheduler(),
+            notificationBackend ?? PersonaMessageNotifier.instance,
+        _workScheduler = workScheduler ?? _WorkmanagerPersonaDailyScheduler(),
         _contentGenerator =
             contentGenerator ?? _DefaultPersonaDailyContentGenerator(),
         _historyWriter = historyWriter ?? _DefaultPersonaDailyHistoryWriter(),
@@ -125,7 +108,7 @@ class PersonaDailyMessageService {
   static final PersonaDailyMessageService instance =
       PersonaDailyMessageService();
 
-  static const String channelId = 'persona_messages';
+  static const String channelId = PersonaMessageNotifier.channelId;
   static const int testNotificationId = 2000000007;
 
   final PersonaDailyPrefsStore _prefsStore;
@@ -175,6 +158,50 @@ class PersonaDailyMessageService {
   Future<PersonaDailyDeliveryRecord?> loadTodayRecord(String userId) {
     final pKey = PersonaDailyScheduler.profileDateKey(userId, _clock());
     return _prefsStore.loadDeliveryRecord(pKey);
+  }
+
+  /// Returns `true` when any persona outreach (daily message or character
+  /// initiative) has already posted a system notification for [userId] on the
+  /// local calendar day of [now].
+  Future<bool> hasNotifiedToday({
+    required String userId,
+    DateTime? now,
+  }) async {
+    final pKey = PersonaDailyScheduler.profileDateKey(userId, now ?? _clock());
+    final existing = await _prefsStore.loadDeliveryRecord(pKey);
+    return existing?.notificationPosted == true;
+  }
+
+  /// Records a posted character initiative notification in the shared daily
+  /// delivery ledger so subsequent initiative runs and daily message checks on
+  /// the same local calendar day do not double-notify.
+  Future<void> recordInitiativeNotification({
+    required String userId,
+    required String characterId,
+    required int messageId,
+    required String episodeId,
+    required DateTime timestamp,
+    String? factId,
+  }) async {
+    final dateKey = PersonaDailyScheduler.formatLocalDateKey(timestamp);
+    final pKey = PersonaDailyScheduler.profileDateKey(userId, timestamp);
+    await _prefsStore.saveDeliveryRecord(
+      PersonaDailyDeliveryRecord(
+        profileDateKey: pKey,
+        userId: userId,
+        localDateKey: dateKey,
+        characterId: characterId,
+        episodeId: episodeId,
+        messageId: messageId,
+        historySaved: true,
+        notificationPosted: true,
+        notificationBlocked: false,
+        source: PersonaDailyMessageSource.initiative,
+        factId: factId,
+        timezoneOffsetMinutes: timestamp.timeZoneOffset.inMinutes,
+        updatedAt: timestamp,
+      ),
+    );
   }
 
   Future<PersonaDailyDeliveryRecord?> loadLatestRecord(String userId) =>
@@ -478,7 +505,8 @@ class PersonaDailyMessageService {
     try {
       return await _contentGenerator.loadEligibleContext(userId);
     } catch (error, stackTrace) {
-      _logger.info('Eligible context load failed, using fallback', error, stackTrace);
+      _logger.info(
+          'Eligible context load failed, using fallback', error, stackTrace);
       return null;
     }
   }
@@ -497,7 +525,8 @@ class PersonaDailyMessageService {
         languageCode: languageCode,
       );
     } catch (error, stackTrace) {
-      _logger.info('AI daily generation failed, using fallback', error, stackTrace);
+      _logger.info(
+          'AI daily generation failed, using fallback', error, stackTrace);
       return null;
     }
   }
@@ -526,9 +555,10 @@ class PersonaDailyMessageService {
       return false;
     }
     final l10n = UserStorage.l10n;
-    final payload = messageId == null
-        ? 'persona:${character.id}'
-        : 'persona:${character.id}:$messageId';
+    final payload = PersonaMessageNotifier.buildPayload(
+      characterId: character.id,
+      messageId: messageId,
+    );
     return _notificationBackend.showDailyNotification(
       id: notificationIdForDateKey(profileDateKey),
       characterId: character.id,
@@ -680,137 +710,7 @@ class _SharedPrefsDailyStore implements PersonaDailyPrefsStore {
   }
 }
 
-class _PluginPersonaDailyNotificationBackend
-    implements PersonaDailyNotificationBackend {
-  final _plugin = FlutterLocalNotificationsPlugin();
-  var _ready = false;
-
-  AndroidFlutterLocalNotificationsPlugin? get _android =>
-      _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
-
-  Future<void> _ensureReady() async {
-    if (_ready) return;
-    if (!TodoAlarmService.instance.isInitialized) {
-      await _plugin.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('ic_todo_notification'),
-        ),
-      );
-    }
-    _ready = true;
-  }
-
-  @override
-  Future<PersonaDailyNotificationStatus> readStatus() async {
-    if (!Platform.isAndroid) {
-      return const PersonaDailyNotificationStatus(
-        notificationsEnabled: false,
-        channelEnabled: false,
-        isSupported: false,
-      );
-    }
-    await _ensureReady();
-    final android = _android;
-    if (android == null) {
-      return const PersonaDailyNotificationStatus(
-        notificationsEnabled: false,
-        channelEnabled: false,
-        isSupported: false,
-      );
-    }
-    final appEnabled = await android.areNotificationsEnabled() ?? false;
-    final channels = await android.getNotificationChannels();
-    var channelEnabled = true;
-    if (channels != null) {
-      for (final channel in channels) {
-        if (channel.id == PersonaDailyMessageService.channelId) {
-          channelEnabled = channel.importance != Importance.none;
-          break;
-        }
-      }
-    }
-    return PersonaDailyNotificationStatus(
-      notificationsEnabled: appEnabled,
-      channelEnabled: channelEnabled,
-    );
-  }
-
-  @override
-  Future<bool?> requestPermission() async {
-    if (!Platform.isAndroid) return false;
-    await _ensureReady();
-    return _android?.requestNotificationsPermission();
-  }
-
-  @override
-  Future<bool?> openAppNotificationSettings() async {
-    if (!Platform.isAndroid) return false;
-    await _ensureReady();
-    return _android?.openAppNotificationSettings();
-  }
-
-  @override
-  Future<bool> showDailyNotification({
-    required int id,
-    required String characterId,
-    required String characterName,
-    String? avatarPath,
-    required String title,
-    required String neutralBody,
-    required String payload,
-    required String channelName,
-    required DateTime timestamp,
-  }) async {
-    if (!Platform.isAndroid) return false;
-    await _ensureReady();
-
-    AndroidIcon<Object>? icon;
-    if (avatarPath != null &&
-        avatarPath.isNotEmpty &&
-        File(avatarPath).existsSync()) {
-      icon = BitmapFilePathAndroidIcon(avatarPath);
-    }
-
-    final person = Person(
-      name: characterName,
-      key: characterId,
-      icon: icon,
-    );
-
-    try {
-      await _plugin.show(
-        id: id,
-        title: title,
-        body: neutralBody,
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            PersonaDailyMessageService.channelId,
-            channelName,
-            importance: Importance.defaultImportance,
-            priority: Priority.defaultPriority,
-            visibility: NotificationVisibility.private,
-            category: AndroidNotificationCategory.message,
-            styleInformation: MessagingStyleInformation(
-              person,
-              conversationTitle: characterName,
-              messages: [
-                Message(neutralBody, timestamp, person),
-              ],
-            ),
-          ),
-        ),
-        payload: payload,
-      );
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-}
-
-class _WorkmanagerPersonaDailyScheduler
-    implements PersonaDailyWorkScheduler {
+class _WorkmanagerPersonaDailyScheduler implements PersonaDailyWorkScheduler {
   @override
   Future<void> scheduleNextRun(Duration delay) async {
     if (!Platform.isAndroid && !Platform.isIOS) return;
@@ -882,22 +782,19 @@ class _DefaultPersonaDailyContentGenerator
             'Summary: ${candidate.summary}\n'
             'Include a brief invitation to revisit the note.';
 
-    final response = await resources.client
-        .generate(
-          [
-            UserMessage([TextPart(prompt)]),
-          ],
-          modelConfig: resources.modelConfig,
-        )
-        .timeout(const Duration(seconds: 20));
+    final response = await resources.client.generate(
+      [
+        UserMessage([TextPart(prompt)]),
+      ],
+      modelConfig: resources.modelConfig,
+    ).timeout(const Duration(seconds: 20));
     final text = response.textOutput?.trim();
     if (text == null || text.isEmpty) return null;
     return text;
   }
 }
 
-class _DefaultPersonaDailyHistoryWriter
-    implements PersonaDailyHistoryWriter {
+class _DefaultPersonaDailyHistoryWriter implements PersonaDailyHistoryWriter {
   @override
   Future<int> saveDailyMessage({
     required String userId,
