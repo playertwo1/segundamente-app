@@ -25,6 +25,8 @@ import 'package:memex/data/services/agent_background_task_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/app_update_service.dart';
 import 'package:memex/data/services/user_notification_service.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:path/path.dart' as path;
 import 'package:image_picker/image_picker.dart';
 import 'package:memex/data/repositories/get_timeline_card.dart'; // Import for fetchTimelineCard
@@ -2783,4 +2785,36 @@ class MemexRouter {
         await _ensureInitialized();
         return _mediaLibraryService.listAll();
       });
+
+  // ---------------------------------------------------------------------------
+  // Persona weekly effectiveness & reminder reliability metrics
+  // ---------------------------------------------------------------------------
+
+  Future<Result<PersonaWeeklyMetricsReport>> getPersonaWeeklyMetricsReport({
+    DateTime? now,
+    int windowDays = 7,
+  }) =>
+      runResult(
+        () => PersonaMetricsService.instance.buildWeeklyReport(
+          now: now,
+          windowDays: windowDays,
+        ),
+      );
+
+  Future<Result<void>> recordPersonaContextRelevanceSample({
+    required String messageRefId,
+    required PersonaMessageKind messageKind,
+    required PersonaContextTargetKind targetKind,
+    required bool rightTarget,
+    required bool clearWhyNow,
+  }) =>
+      runResult(
+        () => PersonaMetricsService.instance.recordContextRelevanceSample(
+          messageRefId: messageRefId,
+          messageKind: messageKind,
+          targetKind: targetKind,
+          rightTarget: rightTarget,
+          clearWhyNow: clearWhyNow,
+        ),
+      );
 }
