@@ -457,7 +457,7 @@ void main() {
       expect(
         PersonaWeeklyMetricsAggregator.verifyReminderTargetOpen(
           requestedTaskId: 'task-42',
-          resolution: TodoNotificationTaskResolution.open(item),
+          resolution: const TodoNotificationTaskResolution.open(item),
           openedTaskId: 'task-42',
         ),
         ReminderTargetOpenOutcome.openedCorrectTarget,
@@ -465,7 +465,7 @@ void main() {
       expect(
         PersonaWeeklyMetricsAggregator.verifyReminderTargetOpen(
           requestedTaskId: 'task-42',
-          resolution: TodoNotificationTaskResolution.open(other),
+          resolution: const TodoNotificationTaskResolution.open(other),
           openedTaskId: 'task-99',
         ),
         ReminderTargetOpenOutcome.wrongTarget,
@@ -473,7 +473,8 @@ void main() {
       expect(
         PersonaWeeklyMetricsAggregator.verifyReminderTargetOpen(
           requestedTaskId: 'task-42',
-          resolution: TodoNotificationTaskResolution.alreadyCompleted(item),
+          resolution:
+              const TodoNotificationTaskResolution.alreadyCompleted(item),
         ),
         ReminderTargetOpenOutcome.targetAlreadyCompleted,
       );

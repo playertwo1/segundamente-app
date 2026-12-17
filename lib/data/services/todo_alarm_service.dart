@@ -539,7 +539,8 @@ class TodoAlarmService {
       }
     }
 
-    for (final entry in _pendingObservationDates.entries.toList(growable: false)) {
+    for (final entry
+        in _pendingObservationDates.entries.toList(growable: false)) {
       final taskId = entry.key;
       final scheduledAt = entry.value;
       if (now.toUtc().isBefore(scheduledAt)) continue;

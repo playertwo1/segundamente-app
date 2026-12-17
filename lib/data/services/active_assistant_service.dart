@@ -255,7 +255,10 @@ class ActiveAssistantService {
     final allSuggestions = await loadPersonaSuggestions();
     if (settings.personaSuggestionsEnabled &&
         !settings.isSilencedAt(currentTime)) {
-      personaSuggestions = [for (final s in allSuggestions) if (!s.dismissed) s];
+      personaSuggestions = [
+        for (final s in allSuggestions)
+          if (!s.dismissed) s
+      ];
     }
 
     // Evaluate pending feedback directives on this relevant occasion.

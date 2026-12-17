@@ -23,8 +23,7 @@ class PersonaDailyMessageSettings {
   }) {
     return PersonaDailyMessageSettings(
       enabled: enabled ?? this.enabled,
-      characterId:
-          clearCharacterId ? null : (characterId ?? this.characterId),
+      characterId: clearCharacterId ? null : (characterId ?? this.characterId),
       hour: hour ?? this.hour,
       minute: minute ?? this.minute,
     );

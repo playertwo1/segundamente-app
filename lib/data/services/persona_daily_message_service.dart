@@ -114,8 +114,7 @@ class PersonaDailyMessageService {
   })  : _prefsStore = prefsStore ?? _SharedPrefsDailyStore(),
         _notificationBackend =
             notificationBackend ?? _PluginPersonaDailyNotificationBackend(),
-        _workScheduler =
-            workScheduler ?? _WorkmanagerPersonaDailyScheduler(),
+        _workScheduler = workScheduler ?? _WorkmanagerPersonaDailyScheduler(),
         _contentGenerator =
             contentGenerator ?? _DefaultPersonaDailyContentGenerator(),
         _historyWriter = historyWriter ?? _DefaultPersonaDailyHistoryWriter(),
@@ -551,7 +550,8 @@ class PersonaDailyMessageService {
     try {
       return await _contentGenerator.loadEligibleContext(userId);
     } catch (error, stackTrace) {
-      _logger.info('Eligible context load failed, using fallback', error, stackTrace);
+      _logger.info(
+          'Eligible context load failed, using fallback', error, stackTrace);
       return null;
     }
   }
@@ -570,7 +570,8 @@ class PersonaDailyMessageService {
         languageCode: languageCode,
       );
     } catch (error, stackTrace) {
-      _logger.info('AI daily generation failed, using fallback', error, stackTrace);
+      _logger.info(
+          'AI daily generation failed, using fallback', error, stackTrace);
       return null;
     }
   }
@@ -935,8 +936,7 @@ class _PluginPersonaDailyNotificationBackend
   }
 }
 
-class _WorkmanagerPersonaDailyScheduler
-    implements PersonaDailyWorkScheduler {
+class _WorkmanagerPersonaDailyScheduler implements PersonaDailyWorkScheduler {
   @override
   Future<void> scheduleNextRun(Duration delay) async {
     if (!Platform.isAndroid && !Platform.isIOS) return;
@@ -1008,22 +1008,19 @@ class _DefaultPersonaDailyContentGenerator
             'Summary: ${candidate.summary}\n'
             'Include a brief invitation to revisit the note.';
 
-    final response = await resources.client
-        .generate(
-          [
-            UserMessage([TextPart(prompt)]),
-          ],
-          modelConfig: resources.modelConfig,
-        )
-        .timeout(const Duration(seconds: 20));
+    final response = await resources.client.generate(
+      [
+        UserMessage([TextPart(prompt)]),
+      ],
+      modelConfig: resources.modelConfig,
+    ).timeout(const Duration(seconds: 20));
     final text = response.textOutput?.trim();
     if (text == null || text.isEmpty) return null;
     return text;
   }
 }
 
-class _DefaultPersonaDailyHistoryWriter
-    implements PersonaDailyHistoryWriter {
+class _DefaultPersonaDailyHistoryWriter implements PersonaDailyHistoryWriter {
   @override
   Future<int> saveDailyMessage({
     required String userId,

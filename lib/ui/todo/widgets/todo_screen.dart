@@ -310,7 +310,8 @@ class _TodoScreenState extends State<TodoScreen>
               recurrence: null,
               priority: quick.priority,
               subtasks: const [],
-              alertMinutes: widget.viewModel.shortcutSettings.defaultAlertMinutes,
+              alertMinutes:
+                  widget.viewModel.shortcutSettings.defaultAlertMinutes,
               attachments: const [],
             ),
           );
@@ -1272,9 +1273,8 @@ class _TodoScreenState extends State<TodoScreen>
                   child: Icon(
                     Icons.expand_more,
                     size: 20,
-                    color: isOverdue
-                        ? AppColors.primary
-                        : AppColors.textSecondary,
+                    color:
+                        isOverdue ? AppColors.primary : AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -1491,8 +1491,7 @@ class _TodoScreenState extends State<TodoScreen>
                     ],
                   ),
                 ),
-                for (final item in group.items)
-                  _taskRow(item, l10n, viewModel),
+                for (final item in group.items) _taskRow(item, l10n, viewModel),
               ],
             ],
           ),
