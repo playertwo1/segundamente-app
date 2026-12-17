@@ -2380,6 +2380,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get switchingStorage => 'Alternando armazenamento…';
 
   @override
+  String get storageSwitchFailed =>
+      'Não foi possível alterar o local de armazenamento. Seu armazenamento atual foi mantido.';
+
+  @override
   String get customFolderAccessDenied =>
       'Não é possível ler ou escrever nesta pasta. Conceda permissão de armazenamento ou escolha outro local.';
 
