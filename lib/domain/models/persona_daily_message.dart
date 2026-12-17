@@ -1,3 +1,5 @@
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
+
 /// Configuration for the daily persona message pilot.
 class PersonaDailyMessageSettings {
   const PersonaDailyMessageSettings({
@@ -79,6 +81,7 @@ class PersonaDailyDeliveryRecord {
     required this.updatedAt,
     this.messageId,
     this.factId,
+    this.deliveryContext = PersonaDeliveryContext.foregroundDirect,
   });
 
   final String profileDateKey;
@@ -94,6 +97,13 @@ class PersonaDailyDeliveryRecord {
   final String? factId;
   final int timezoneOffsetMinutes;
   final DateTime updatedAt;
+  final PersonaDeliveryContext deliveryContext;
+
+  /// Explicit classification separating contextual nudges from fallback daily
+  /// greetings.
+  PersonaMessageKind get kind => source == PersonaDailyMessageSource.contextAi
+      ? PersonaMessageKind.contextualNudge
+      : PersonaMessageKind.dailyGreeting;
 
   PersonaDailyDeliveryRecord copyWith({
     int? messageId,
@@ -104,6 +114,7 @@ class PersonaDailyDeliveryRecord {
     String? factId,
     int? timezoneOffsetMinutes,
     DateTime? updatedAt,
+    PersonaDeliveryContext? deliveryContext,
   }) {
     return PersonaDailyDeliveryRecord(
       profileDateKey: profileDateKey,
@@ -120,6 +131,7 @@ class PersonaDailyDeliveryRecord {
       timezoneOffsetMinutes:
           timezoneOffsetMinutes ?? this.timezoneOffsetMinutes,
       updatedAt: updatedAt ?? this.updatedAt,
+      deliveryContext: deliveryContext ?? this.deliveryContext,
     );
   }
 
@@ -134,6 +146,8 @@ class PersonaDailyDeliveryRecord {
         'notificationPosted': notificationPosted,
         'notificationBlocked': notificationBlocked,
         'source': source.wireValue,
+        'kind': kind.wireValue,
+        'deliveryContext': deliveryContext.wireValue,
         if (factId != null) 'factId': factId,
         'timezoneOffsetMinutes': timezoneOffsetMinutes,
         'updatedAt': updatedAt.toIso8601String(),
@@ -157,6 +171,9 @@ class PersonaDailyDeliveryRecord {
       timezoneOffsetMinutes: rawOffset is num ? rawOffset.toInt() : 0,
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
+      deliveryContext: PersonaDeliveryContext.fromWire(
+        json['deliveryContext'] as String?,
+      ),
     );
   }
 }

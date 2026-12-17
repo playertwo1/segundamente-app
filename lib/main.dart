@@ -82,6 +82,7 @@ import 'package:memex/data/services/app_action_link_service.dart';
 import 'package:memex/data/services/app_action_service.dart';
 import 'package:memex/data/services/active_assistant_notifier.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
 import 'package:memex/domain/use_cases/complete_todo_task.dart';
@@ -114,9 +115,17 @@ Future<void> _handleTodoAlarmResponse(NotificationResponse response) async {
   }
   // Persona messages share the plugin, so their taps arrive here too.
   if (payload != null && payload.startsWith('persona:')) {
+    final target = payload.substring('persona:'.length);
+    final parts = target.split(':');
+    final characterId = parts.first;
+    // Track notification open separately; never counted as a meaningful return.
+    unawaited(
+      PersonaMetricsService.instance.recordNotificationOpened(
+        characterId: characterId,
+      ),
+    );
     AppActionService.instance.handleAction(
-      '${AppActionService.openPersonaChatPrefix}'
-      '${payload.substring('persona:'.length)}',
+      '${AppActionService.openPersonaChatPrefix}$target',
       source: 'persona_notification',
     );
     return;
