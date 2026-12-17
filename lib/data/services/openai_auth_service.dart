@@ -1,16 +1,29 @@
-import 'dart:convert';
-import 'dart:math';
 import 'dart:async';
-import 'package:crypto/crypto.dart';
+import 'dart:convert';
+
+import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
 import 'package:logging/logging.dart';
-import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
-import 'package:memex/utils/secret_storage.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
 import 'local_server_service.dart';
-import 'package:memex/utils/user_storage.dart';
+import 'oauth_pkce_core.dart';
+
+class OpenAiTokenExchangeResult {
+  const OpenAiTokenExchangeResult({
+    required this.accessToken,
+    required this.refreshToken,
+    required this.accountId,
+    required this.expiresAt,
+    this.idToken,
+  });
+
+  final String accessToken;
+  final String refreshToken;
+  final String accountId;
+  final int expiresAt;
+  final String? idToken;
+}
 
 class OpenAiAuthService {
   static final Logger _logger = Logger('OpenAiAuthService');
@@ -19,66 +32,125 @@ class OpenAiAuthService {
   static const String issuer = 'https://auth.openai.com';
   static const int oauthPort = 1455;
   static const String redirectUri = 'http://localhost:$oauthPort/auth/callback';
+  static const Set<String> _allowedCallbackPaths = {'/auth/callback'};
+
+  static final OAuthTokenStore _tokenStore = OAuthTokenStore(
+    providerName: 'OpenAI',
+    accessTokenKey: 'openai_access_token',
+    refreshTokenKey: 'openai_refresh_token',
+    expiresAtKey: 'openai_expires_at',
+    accountKey: 'openai_account_id',
+    accountMapField: 'accountId',
+    requireAccountOnRead: true,
+    logger: _logger,
+  );
 
   @visibleForTesting
-  static String handleOAuthCallback({
+  static String? handleOAuthCallback({
     required Uri uri,
     required String expectedState,
     required Completer<Map<String, String>?> completer,
   }) {
-    if (uri.path == '/cancel') {
-      if (!completer.isCompleted) completer.complete(null); // Cancelled
-      return oauthCallbackPage(status: OAuthCallbackStatus.cancelled);
-    }
-
-    if (uri.queryParameters['state'] != expectedState) {
-      if (!completer.isCompleted) {
-        completer.completeError('Invalid state received from callback');
-      }
-      return oauthCallbackPage(status: OAuthCallbackStatus.invalidState);
-    }
-
-    if (uri.queryParameters.containsKey('error')) {
-      final errorDetail = uri.queryParameters['error_description'] ??
-          uri.queryParameters['error'];
-      if (!completer.isCompleted) {
-        completer.completeError(errorDetail ?? 'Unknown error');
-      }
-      return oauthCallbackPage(
-        status: OAuthCallbackStatus.error,
-        detail: errorDetail,
-      );
-    }
-
-    final code = uri.queryParameters['code'];
-    if (code != null && code.isNotEmpty) {
-      if (!completer.isCompleted) {
-        completer.complete({'code': code});
-      }
-      return oauthCallbackPage(status: OAuthCallbackStatus.success);
-    }
-
-    if (!completer.isCompleted) {
-      completer.completeError('No code found in callback');
-    }
-    return oauthCallbackPage(status: OAuthCallbackStatus.missingCode);
+    return OAuthPkceCore.handleOAuthCallback(
+      uri: uri,
+      expectedState: expectedState,
+      completer: completer,
+      allowedPaths: _allowedCallbackPaths,
+    );
   }
 
-  /// Generates a random string of a given length
-  static String _generateRandomString(int length) {
-    const charset =
-        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
-    final random = Random.secure();
-    return List.generate(length, (_) => charset[random.nextInt(charset.length)])
-        .join();
+  @visibleForTesting
+  static OpenAiTokenExchangeResult parseTokenExchangeResponse(
+    String responseBody, {
+    DateTime Function()? now,
+  }) {
+    final decoded = jsonDecode(responseBody);
+    if (decoded is! Map<String, dynamic>) {
+      throw Exception('Invalid OpenAI token response format');
+    }
+
+    final accessToken = decoded['access_token'];
+    final refreshToken = decoded['refresh_token'];
+    if (accessToken is! String || accessToken.isEmpty) {
+      throw Exception('Missing access_token in OpenAI token response');
+    }
+    if (refreshToken is! String || refreshToken.isEmpty) {
+      throw Exception('Missing refresh_token in OpenAI token response');
+    }
+
+    final rawIdToken = decoded['id_token'];
+    final idToken =
+        rawIdToken is String && rawIdToken.isNotEmpty ? rawIdToken : null;
+    final expiresAt = OAuthPkceCore.parseExpiresAt(
+      decoded['expires_in'],
+      now: now,
+    );
+
+    final accountId = _extractAccountId(
+      idToken: idToken,
+      accessToken: accessToken,
+    );
+
+    return OpenAiTokenExchangeResult(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      accountId: accountId,
+      expiresAt: expiresAt,
+      idToken: idToken,
+    );
   }
 
-  /// Generates the PKCE Code Challenge from the Verifier
-  static String _generateCodeChallenge(String verifier) {
-    final bytes = utf8.encode(verifier);
-    final digest = sha256.convert(bytes);
-    // Base64Url encode without padding as per PKCE spec
-    return base64UrlEncode(digest.bytes).replaceAll('=', '');
+  static String _extractAccountId({
+    required String? idToken,
+    required String accessToken,
+  }) {
+    String? accountId;
+
+    // Try parsing id_token first
+    if (idToken != null) {
+      try {
+        final jwt = JWT.decode(idToken);
+        final payload = jwt.payload as Map<String, dynamic>;
+
+        accountId = payload['chatgpt_account_id'] as String?;
+        if (accountId == null &&
+            payload['https://api.openai.com/auth'] is Map<String, dynamic>) {
+          accountId = (payload['https://api.openai.com/auth']
+              as Map<String, dynamic>)['chatgpt_account_id'] as String?;
+        }
+        if (accountId == null && payload['organizations'] is List) {
+          final orgs = payload['organizations'] as List;
+          if (orgs.isNotEmpty && orgs[0] is Map) {
+            accountId = (orgs[0] as Map)['id'] as String?;
+          }
+        }
+      } catch (e) {
+        _logger.warning('Failed to parse id_token: $e');
+      }
+    }
+
+    // Fallback: try parsing access_token
+    if (accountId == null) {
+      try {
+        final jwt = JWT.decode(accessToken);
+        final payload = jwt.payload as Map<String, dynamic>;
+        accountId = payload['chatgpt_account_id'] as String?;
+        if (accountId == null &&
+            payload['https://api.openai.com/auth'] is Map<String, dynamic>) {
+          accountId = (payload['https://api.openai.com/auth']
+              as Map<String, dynamic>)['chatgpt_account_id'] as String?;
+        }
+      } catch (e) {
+        _logger.warning('Failed to parse access_token: $e');
+      }
+    }
+
+    if (accountId == null) {
+      _logger.warning('Could not extract Account ID, using default');
+      accountId = 'default_account';
+    }
+
+    return accountId;
   }
 
   /// Starts the browser PKCE flow
@@ -87,224 +159,134 @@ class OpenAiAuthService {
     required Function(String accountId) onSuccess,
     required Function(String error) onError,
   }) async {
-    try {
-      onStart();
-
-      // 1. Generate State and PKCE Challenge
-      final state = _generateRandomString(32);
-      final codeVerifier = _generateRandomString(64);
-      final codeChallenge = _generateCodeChallenge(codeVerifier);
-
-      // 2. Prepare Authorization URL
-      final authUrl =
-          Uri.parse('$issuer/oauth/authorize').replace(queryParameters: {
-        'response_type': 'code',
-        'client_id': clientId,
-        'redirect_uri': redirectUri,
-        'scope': 'openid profile email offline_access',
-        'code_challenge': codeChallenge,
-        'code_challenge_method': 'S256',
-        'id_token_add_organizations': 'true',
-        'codex_cli_simplified_flow': 'true',
-        'originator': 'opencode', // Or memex
-        'state': state,
-      });
-
-      // 3. Setup Local Server Listener for Callback
-      final completer = Completer<Map<String, String>?>();
-      await LocalServerService.start();
-      LocalServerService.setAuthCallback(
-        (Uri uri) => handleOAuthCallback(
-          uri: uri,
-          expectedState: state,
-          completer: completer,
-        ),
-      );
-
-      // 4. Launch In-App Browser (prevents the app from going to the background and being killed by the OS)
-      if (!await launchUrl(authUrl, mode: LaunchMode.inAppBrowserView)) {
-        throw Exception(UserStorage.l10n.oauthCouldNotLaunchBrowser);
-      }
-
-      // 5. Wait for the Callback (with timeout)
-      final result = await completer.future.timeout(const Duration(minutes: 5),
-          onTimeout: () {
-        throw TimeoutException(UserStorage.l10n.authorizationTimedOut);
-      });
-
-      // Cleanup listener
-      LocalServerService.clearAuthCallback();
-
-      // Close the in-app web view (if supported/open)
-      try {
-        await closeInAppWebView();
-      } catch (_) {}
-
-      if (result == null) {
-        onError(UserStorage.l10n.authorizationCancelled);
-        return;
-      }
-
-      final code = result['code']!;
-
-      // 6. Exchange Code for Tokens
-      _logger.info('Exchanging code for tokens...');
-      final tokenResponse = await http.post(
-        Uri.parse('$issuer/oauth/token'),
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: {
-          'grant_type': 'authorization_code',
-          'code': code,
-          'redirect_uri': redirectUri,
+    await OAuthPkceCore.runAuthFlow(
+      onStart: onStart,
+      onSuccess: onSuccess,
+      onError: onError,
+      logger: _logger,
+      allowedCallbackPaths: _allowedCallbackPaths,
+      ensureServer: LocalServerService.ensureOAuthPort,
+      setCallback: LocalServerService.setAuthCallback,
+      clearCallback: LocalServerService.clearAuthCallback,
+      buildAuthUrl: (state, codeChallenge) =>
+          Uri.parse('$issuer/oauth/authorize').replace(
+        queryParameters: {
+          'response_type': 'code',
           'client_id': clientId,
-          'code_verifier': codeVerifier,
+          'redirect_uri': redirectUri,
+          'scope': 'openid profile email offline_access',
+          'code_challenge': codeChallenge,
+          'code_challenge_method': 'S256',
+          'id_token_add_organizations': 'true',
+          'codex_cli_simplified_flow': 'true',
+          'originator': 'opencode', // Or memex
+          'state': state,
         },
-      );
-
-      if (tokenResponse.statusCode != 200) {
-        _logger.severe(
-          'Token exchange failed: ${tokenResponse.statusCode}',
+      ),
+      exchangeCodeForAccountLabel: (code, codeVerifier, state) async {
+        _logger.info('Exchanging code for tokens...');
+        final tokenResponse = await http.post(
+          Uri.parse('$issuer/oauth/token'),
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: {
+            'grant_type': 'authorization_code',
+            'code': code,
+            'redirect_uri': redirectUri,
+            'client_id': clientId,
+            'code_verifier': codeVerifier,
+          },
         );
-        throw Exception('Failed to get token: ${tokenResponse.statusCode}');
-      }
 
-      _logger.info('Token exchange successful.');
-
-      final data = jsonDecode(tokenResponse.body);
-      final idToken = data['id_token'];
-      final accessToken = data['access_token'];
-      final refreshToken = data['refresh_token'];
-      // The expiry is usually returned, let's keep track:
-      final expiresInNum = data['expires_in'] ?? 3600;
-      final expiresIn = expiresInNum is num
-          ? expiresInNum.toInt()
-          : int.parse(expiresInNum.toString());
-      final expiresAt =
-          DateTime.now().millisecondsSinceEpoch + (expiresIn * 1000);
-
-      // 7. Extract Account ID
-      String? accountId;
-
-      // Try parsing id_token first
-      if (idToken != null) {
-        try {
-          final jwt = JWT.decode(idToken);
-          final payload = jwt.payload as Map<String, dynamic>;
-
-          accountId = payload['chatgpt_account_id'];
-          if (accountId == null &&
-              payload.containsKey('https://api.openai.com/auth')) {
-            accountId =
-                payload['https://api.openai.com/auth']['chatgpt_account_id'];
-          }
-          if (accountId == null && payload.containsKey('organizations')) {
-            final orgs = payload['organizations'] as List;
-            if (orgs.isNotEmpty) {
-              accountId = orgs[0]['id'];
-            }
-          }
-        } catch (e) {
-          _logger.warning('Failed to parse id_token: $e');
+        if (tokenResponse.statusCode != 200) {
+          _logger.severe(
+            'Token exchange failed: ${tokenResponse.statusCode}',
+          );
+          throw Exception('Failed to get token: ${tokenResponse.statusCode}');
         }
-      }
 
-      // Fallback: try parsing access_token
-      if (accountId == null && accessToken != null) {
-        try {
-          final jwt = JWT.decode(accessToken);
-          final payload = jwt.payload as Map<String, dynamic>;
-          accountId = payload['chatgpt_account_id'];
-          if (accountId == null &&
-              payload.containsKey('https://api.openai.com/auth')) {
-            accountId =
-                payload['https://api.openai.com/auth']['chatgpt_account_id'];
-          }
-        } catch (e) {
-          _logger.warning('Failed to parse access_token: $e');
-        }
-      }
+        _logger.info('Token exchange successful.');
 
-      if (accountId == null) {
-        _logger.warning('Could not extract Account ID, using default');
-        accountId = 'default_account'; // Don't crash, just use a placeholder
-      }
+        final parsed = parseTokenExchangeResponse(tokenResponse.body);
+        _logger.info('OpenAI auth tokens stored');
 
-      _logger.info('OpenAI auth tokens stored');
+        await _tokenStore.saveTokens(
+          accessToken: parsed.accessToken,
+          refreshToken: parsed.refreshToken,
+          accountValue: parsed.accountId,
+          expiresAt: parsed.expiresAt,
+        );
 
-      await _saveTokens(
-        accessToken: accessToken,
-        refreshToken: refreshToken,
-        idToken: idToken,
-        accountId: accountId,
-        expiresAt: expiresAt,
-      );
-
-      onSuccess(accountId);
-    } catch (e) {
-      // Close the in-app web view on error as well
-      try {
-        await closeInAppWebView();
-      } catch (_) {}
-
-      _logger.severe('OAuth error: $e');
-      LocalServerService.clearAuthCallback();
-      onError(e.toString());
-    }
-  }
-
-  static Future<void> _saveTokens({
-    required String accessToken,
-    required String refreshToken,
-    required String idToken,
-    required String accountId,
-    required int expiresAt,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    await SecretStorage.write('openai_access_token', accessToken);
-    await SecretStorage.write('openai_refresh_token', refreshToken);
-    await prefs.setString('openai_account_id', accountId);
-    await prefs.setInt('openai_expires_at', expiresAt);
+        return parsed.accountId;
+      },
+    );
   }
 
   /// Get the saved tokens as a Map
-  static Future<Map<String, dynamic>?> getSavedTokens() async {
-    final prefs = await SharedPreferences.getInstance();
-    final String? accessToken;
-    final String? refreshToken;
-    try {
-      accessToken =
-          await SecretStorage.readMigrating(prefs, 'openai_access_token');
-      refreshToken =
-          await SecretStorage.readMigrating(prefs, 'openai_refresh_token');
-    } catch (e) {
-      _logger.warning('Failed to read OpenAI tokens from keystore: $e');
+  static Future<Map<String, dynamic>?> getSavedTokens() =>
+      _tokenStore.getSavedTokens();
+
+  /// Returns a valid access token, refreshing against OpenAI when expired or
+  /// within the 60-second expiry margin.
+  static Future<String?> getValidAccessToken({
+    DateTime Function()? now,
+  }) {
+    return _tokenStore.getValidAccessToken(
+      now: now,
+      refreshAccessToken: (refreshToken) => _refreshAccessToken(
+        refreshToken,
+        now: now,
+      ),
+    );
+  }
+
+  static Future<OAuthRefreshedToken?> _refreshAccessToken(
+    String refreshToken, {
+    DateTime Function()? now,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$issuer/oauth/token'),
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: {
+        'grant_type': 'refresh_token',
+        'refresh_token': refreshToken,
+        'client_id': clientId,
+      },
+    );
+
+    if (response.statusCode != 200) {
+      _logger.warning('OpenAI token refresh failed: ${response.statusCode}');
       return null;
     }
-    final accountId = prefs.getString('openai_account_id');
-    final expiresAt = prefs.getInt('openai_expires_at');
 
-    if (accessToken == null || refreshToken == null || accountId == null) {
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      _logger.warning('OpenAI token refresh returned unexpected payload');
       return null;
     }
 
-    return {
-      'accountId': accountId,
-      'accessToken': accessToken,
-      'refreshToken': refreshToken,
-      'expiresAt': expiresAt,
-    };
+    final newAccessToken = decoded['access_token'];
+    if (newAccessToken is! String || newAccessToken.isEmpty) {
+      _logger.warning('OpenAI token refresh response missing access_token');
+      return null;
+    }
+
+    final newRefreshToken = decoded['refresh_token'];
+    final expiresAt = OAuthPkceCore.parseExpiresAt(
+      decoded['expires_in'],
+      now: now,
+    );
+
+    return OAuthRefreshedToken(
+      accessToken: newAccessToken,
+      expiresAt: expiresAt,
+      refreshToken: newRefreshToken is String && newRefreshToken.isNotEmpty
+          ? newRefreshToken
+          : null,
+    );
   }
 
   /// Clear the saved tokens
-  static Future<void> clearTokens() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('openai_access_token');
-    await prefs.remove('openai_refresh_token');
-    await SecretStorage.delete('openai_access_token');
-    await SecretStorage.delete('openai_refresh_token');
-    await prefs.remove('openai_account_id');
-    await prefs.remove('openai_expires_at');
-  }
+  static Future<void> clearTokens() => _tokenStore.clearTokens();
 
   /// Fetch available models using the models.dev API (matching opencode's approach)
   ///

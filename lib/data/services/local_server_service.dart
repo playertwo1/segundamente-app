@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 import 'package:memex/l10n/app_localizations_ext.dart';
 import 'package:memex/ui/core/themes/amoled_css_tokens.dart';
@@ -310,17 +311,28 @@ class LocalServerService {
     return false;
   }
 
-  static Future<HttpServer> _bindLoopback(int port) async {
+  @visibleForTesting
+  static Future<HttpServer> Function(int port) bindLoopback =
+      _defaultBindLoopback;
+
+  @visibleForTesting
+  static void resetBinderForTest() {
+    bindLoopback = _defaultBindLoopback;
+  }
+
+  static Future<HttpServer> _defaultBindLoopback(int port) async {
     return await HttpServer.bind(
       InternetAddress.loopbackIPv4,
       port,
     );
   }
 
-  static Future<void> start() async {
+  /// Ensures the local OAuth callback server on port 1455 is running.
+  /// Rethrows bind errors so OAuth login flows fail fast instead of hanging.
+  static Future<void> ensureOAuthPort() async {
     if (_server != null) return;
     try {
-      _server = await _bindLoopback(1455);
+      _server = await bindLoopback(1455);
       _logger.info('Local server running on localhost:1455');
 
       _server!.listen((HttpRequest request) {
@@ -347,6 +359,18 @@ class LocalServerService {
       });
     } catch (e) {
       _logger.severe('Failed to start local server: $e');
+      rethrow;
+    }
+  }
+
+  /// Best-effort startup for app boot so a busy port 1455 never crashes launch.
+  static Future<void> start() async {
+    try {
+      await ensureOAuthPort();
+    } catch (e) {
+      _logger.warning(
+        'Local server startup skipped (port 1455 unavailable): $e',
+      );
     }
   }
 
@@ -354,7 +378,7 @@ class LocalServerService {
   static Future<void> ensureGeminiPort() async {
     if (_server8085 != null) return;
     try {
-      _server8085 = await _bindLoopback(8085);
+      _server8085 = await bindLoopback(8085);
       _logger.info('Local server (Gemini OAuth) running on localhost:8085');
 
       _server8085!.listen((HttpRequest request) {
