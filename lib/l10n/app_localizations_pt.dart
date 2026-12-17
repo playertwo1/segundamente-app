@@ -2411,6 +2411,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get switchingStorage => 'Alternando armazenamento…';
 
   @override
+  String get storageSwitchFailed =>
+      'Não foi possível alterar o local de armazenamento. Seu armazenamento atual foi mantido.';
+
+  @override
   String get customFolderAccessDenied =>
       'Não é possível ler ou escrever nesta pasta. Conceda permissão de armazenamento ou escolha outro local.';
 
@@ -2615,6 +2619,21 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get skillsManagementEmpty => 'Ainda não há skills';
+
+  @override
+  String get skillsUnsavedLabel => 'Não salvo';
+
+  @override
+  String get skillsUserNotFound =>
+      'Nenhuma sessão de usuário ativa encontrada. Entre e tente novamente.';
+
+  @override
+  String get skillsDirectoryLoadFailed =>
+      'Não foi possível carregar esta pasta de skills.';
+
+  @override
+  String get skillsFileLoadFailed =>
+      'Não foi possível ler este arquivo de skill.';
 
   @override
   String get downloadSkill => 'Baixar skill';
@@ -6138,4 +6157,20 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get reportRevisionsLoadFailed =>
       'Não foi possível carregar o histórico de revisões.';
+
+  @override
+  String get locationSearchSemanticLabel => 'Buscar local';
+
+  @override
+  String get locationSearchLoading => 'Buscando locais...';
+
+  @override
+  String get locationSearchEmpty => 'Nenhum local encontrado para esta busca.';
+
+  @override
+  String get locationSearchError =>
+      'Não foi possível buscar locais. Verifique sua conexão e tente novamente.';
+
+  @override
+  String get clearSearchAction => 'Limpar';
 }

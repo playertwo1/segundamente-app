@@ -4293,6 +4293,12 @@ abstract class AppLocalizations {
   /// **'Switching storage…'**
   String get switchingStorage;
 
+  /// No description provided for @storageSwitchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not switch storage location. Your current storage was kept.'**
+  String get storageSwitchFailed;
+
   /// No description provided for @customFolderAccessDenied.
   ///
   /// In en, this message translates to:
@@ -4658,6 +4664,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No skills yet'**
   String get skillsManagementEmpty;
+
+  /// No description provided for @skillsUnsavedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved'**
+  String get skillsUnsavedLabel;
+
+  /// No description provided for @skillsUserNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No active user session found. Sign in and try again.'**
+  String get skillsUserNotFound;
+
+  /// No description provided for @skillsDirectoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this skills folder.'**
+  String get skillsDirectoryLoadFailed;
+
+  /// No description provided for @skillsFileLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read this skill file.'**
+  String get skillsFileLoadFailed;
 
   /// No description provided for @downloadSkill.
   ///
@@ -10694,6 +10724,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not load revision history.'**
   String get reportRevisionsLoadFailed;
+
+  /// No description provided for @locationSearchSemanticLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search location'**
+  String get locationSearchSemanticLabel;
+
+  /// No description provided for @locationSearchLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching places...'**
+  String get locationSearchLoading;
+
+  /// No description provided for @locationSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No places found for this search.'**
+  String get locationSearchEmpty;
+
+  /// No description provided for @locationSearchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not search places. Check your connection and try again.'**
+  String get locationSearchError;
+
+  /// No description provided for @clearSearchAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearSearchAction;
 }
 
 class _AppLocalizationsDelegate

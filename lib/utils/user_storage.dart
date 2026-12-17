@@ -874,13 +874,15 @@ class UserStorage {
         );
         break;
       case LLMConfig.typeOpenAiOauth:
-        final tokens = await OpenAiAuthService.getSavedTokens();
-        if (tokens == null) {
+        final accessToken = await OpenAiAuthService.getValidAccessToken();
+        if (accessToken == null) {
           throw InvalidModelConfigException('OpenAI OAuth not authorized.');
         }
+        final tokens = await OpenAiAuthService.getSavedTokens();
         client = CodexResponsesClient(
-          accessToken: tokens['accessToken'] as String,
-          accountId: tokens['accountId'] as String?,
+          accessToken: accessToken,
+          accessTokenProvider: OpenAiAuthService.getValidAccessToken,
+          accountId: tokens?['accountId'] as String?,
           baseUrl: llmConfig.baseUrl.isNotEmpty
               ? llmConfig.baseUrl
               : 'https://chatgpt.com/backend-api/codex',
@@ -972,7 +974,8 @@ class UserStorage {
     }
   }
 
-  static Future<void> setActiveAssistantDismissedBriefingKey(String? key) async {
+  static Future<void> setActiveAssistantDismissedBriefingKey(
+      String? key) async {
     final prefs = await SharedPreferences.getInstance();
     if (key == null) {
       await prefs.remove(_keyActiveAssistantDismissedBriefing);
@@ -981,7 +984,8 @@ class UserStorage {
     }
   }
 
-  static Future<Map<String, String>> getActiveAssistantStalledSnoozeMap() async {
+  static Future<Map<String, String>>
+      getActiveAssistantStalledSnoozeMap() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_keyActiveAssistantStalledSnooze);
@@ -1152,8 +1156,8 @@ class UserStorage {
     try {
       switch (config.type) {
         case LLMConfig.typeOpenAiOauth:
-          final tokens = await OpenAiAuthService.getSavedTokens();
-          return tokens != null;
+          final token = await OpenAiAuthService.getValidAccessToken();
+          return token != null;
         case LLMConfig.typeGeminiOauth:
           final token = await GeminiAuthService.getValidAccessToken();
           return token != null;

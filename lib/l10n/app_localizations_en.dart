@@ -2389,6 +2389,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get switchingStorage => 'Switching storage…';
 
   @override
+  String get storageSwitchFailed =>
+      'Could not switch storage location. Your current storage was kept.';
+
+  @override
   String get customFolderAccessDenied =>
       'Cannot read or write this folder. Please grant storage permission or choose another location.';
 
@@ -2591,6 +2595,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skillsManagementEmpty => 'No skills yet';
+
+  @override
+  String get skillsUnsavedLabel => 'Unsaved';
+
+  @override
+  String get skillsUserNotFound =>
+      'No active user session found. Sign in and try again.';
+
+  @override
+  String get skillsDirectoryLoadFailed => 'Could not load this skills folder.';
+
+  @override
+  String get skillsFileLoadFailed => 'Could not read this skill file.';
 
   @override
   String get downloadSkill => 'Download Skill';
@@ -6080,4 +6097,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reportRevisionsLoadFailed => 'Could not load revision history.';
+
+  @override
+  String get locationSearchSemanticLabel => 'Search location';
+
+  @override
+  String get locationSearchLoading => 'Searching places...';
+
+  @override
+  String get locationSearchEmpty => 'No places found for this search.';
+
+  @override
+  String get locationSearchError =>
+      'Could not search places. Check your connection and try again.';
+
+  @override
+  String get clearSearchAction => 'Clear';
 }

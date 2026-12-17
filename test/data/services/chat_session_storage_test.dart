@@ -574,6 +574,169 @@ void main() {
       expect(older.hasMoreMessages, isFalse);
     });
 
+    test(
+        'paginates multi-chunk (>64 KiB) turn groups and UTF-8 split across chunk boundaries',
+        () async {
+      const sessionId = 'memex_agent_large_chunk_turns';
+      final storage = ChatSessionStorage.instance;
+      const chunkSize = JsonlFileStore.backwardReadChunkSize;
+
+      // Build a multi-chunk payload with multi-byte UTF-8 positioned across
+      // the 64 KiB boundary so partial-byte buffering is exercised.
+      final hugeToolOutput = '${'a' * 40000}🚀中文边界${'b' * (chunkSize + 5000)}';
+      final olderHugeOutput = '${'c' * (chunkSize + 12000)}🎉结束';
+
+      await storage.createSession(
+        userId: userId,
+        sessionId: sessionId,
+        metadata: {
+          'session_id': sessionId,
+          'agent_name': 'memex_agent',
+          'title': 'Large Chunk Turns',
+          'created_at': '2026-06-22T12:00:00.000',
+          'updated_at': '2026-06-22T12:00:00.000',
+        },
+        messages: [
+          {
+            'role': 'user',
+            'turn_id': 'turn-1',
+            'content': [
+              {'type': 'text', 'text': 'first question'},
+            ],
+            'timestamp': '2026-06-22T12:00:00.000',
+          },
+          {
+            'role': 'ai',
+            'turn_id': 'turn-1',
+            'content': [
+              {'type': 'text', 'text': olderHugeOutput},
+            ],
+            'timestamp': '2026-06-22T12:00:01.000',
+          },
+          {
+            'role': 'user',
+            'turn_id': 'turn-2',
+            'content': [
+              {'type': 'text', 'text': 'second question'},
+            ],
+            'timestamp': '2026-06-22T12:01:00.000',
+          },
+          {
+            'role': 'ai',
+            'turn_id': 'turn-2',
+            'content': [
+              {'type': 'text', 'text': hugeToolOutput},
+            ],
+            'timestamp': '2026-06-22T12:01:01.000',
+          },
+          {
+            'role': 'ai',
+            'turn_id': 'turn-2',
+            'content': [
+              {'type': 'text', 'text': 'turn 2 summary'},
+            ],
+            'timestamp': '2026-06-22T12:01:02.000',
+          },
+        ],
+      );
+
+      final page1 = await storage.loadMessagePage(
+        userId,
+        sessionId,
+        limit: 1,
+      );
+      expect(page1.hasMoreMessages, isTrue);
+      expect(page1.messages.map((m) => m['turn_id']), [
+        'turn-2',
+        'turn-2',
+        'turn-2',
+      ]);
+      expect(_messageText(page1.messages[0]), 'second question');
+      expect(_messageText(page1.messages[1]), hugeToolOutput);
+      expect(_messageText(page1.messages[2]), 'turn 2 summary');
+
+      final page2 = await storage.loadMessagePage(
+        userId,
+        sessionId,
+        limit: 1,
+        beforeCursor: page1.olderCursor,
+      );
+      expect(page2.hasMoreMessages, isFalse);
+      expect(page2.olderCursor, isNull);
+      expect(page2.messages.map((m) => m['turn_id']), [
+        'turn-1',
+        'turn-1',
+      ]);
+      expect(_messageText(page2.messages[0]), 'first question');
+      expect(_messageText(page2.messages[1]), olderHugeOutput);
+    });
+
+    test(
+        'skips malformed JSON, invalid UTF-8, and blank/CRLF lines when paginating turns',
+        () async {
+      const sessionId = 'memex_agent_corrupt_paged_turns';
+      final storage = ChatSessionStorage.instance;
+      await storage.createSession(
+        userId: userId,
+        sessionId: sessionId,
+        metadata: {
+          'session_id': sessionId,
+          'agent_name': 'memex_agent',
+          'title': 'Corrupt Paged Turns',
+          'created_at': '2026-06-22T12:00:00.000',
+          'updated_at': '2026-06-22T12:00:00.000',
+        },
+      );
+
+      final messagesFile = File(storage.messagesPath(userId, sessionId));
+      final m1 = jsonEncode({
+        'role': 'user',
+        'turn_id': 'turn-1',
+        'content': [
+          {'type': 'text', 'text': 'hello 1'},
+        ],
+      });
+      final m2 = jsonEncode({
+        'role': 'ai',
+        'turn_id': 'turn-1',
+        'content': [
+          {'type': 'text', 'text': 'reply 1'},
+        ],
+      });
+      final m3 = jsonEncode({
+        'role': 'user',
+        'turn_id': 'turn-2',
+        'content': [
+          {'type': 'text', 'text': 'hello 2'},
+        ],
+      });
+      await messagesFile.writeAsBytes(
+        [
+          ...utf8.encode('$m1\r\n'),
+          ...utf8.encode('\r\n'),
+          ...utf8.encode('{corrupt json\n'),
+          ...utf8.encode('$m2\n'),
+          0xFF, 0xFE, 0x0A, // invalid UTF-8
+          ...utf8.encode('[1, 2, 3]\n'),
+          ...utf8.encode('$m3\r\n'),
+        ],
+        flush: true,
+      );
+
+      final page1 = await storage.loadMessagePage(userId, sessionId, limit: 1);
+      expect(page1.hasMoreMessages, isTrue);
+      expect(page1.messages.map(_messageText), ['hello 2']);
+
+      final page2 = await storage.loadMessagePage(
+        userId,
+        sessionId,
+        limit: 1,
+        beforeCursor: page1.olderCursor,
+      );
+      expect(page2.hasMoreMessages, isFalse);
+      expect(page2.messages.map(_messageText), ['hello 1', 'reply 1']);
+    });
+
     test('loads only the latest artifact revision for a recovered turn',
         () async {
       const sessionId = 'memex_agent_artifact_recovery';

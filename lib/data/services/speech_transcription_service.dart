@@ -271,12 +271,13 @@ Rules:
       'audio/ogg' => 'ogg',
       _ => 'mp3',
     };
+    final accessToken = await client.resolveAccessToken();
     final request = http.MultipartRequest(
       'POST',
       Uri.parse('https://chatgpt.com/backend-api/transcribe'),
     )
       ..headers.addAll({
-        'Authorization': 'Bearer ${client.accessToken}',
+        'Authorization': 'Bearer $accessToken',
         'originator': 'memex',
         'User-Agent': 'memex/0.0.1 (darwin 24.3.0; arm64)',
         if (client.accountId != null) 'ChatGPT-Account-Id': client.accountId!,

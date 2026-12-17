@@ -21,9 +21,12 @@ const _codexAllowedKeys = {
   'truncation',
 };
 
+typedef AccessTokenProvider = Future<String?> Function();
+
 class CodexResponsesClient extends LLMClient {
   final Logger _logger = Logger('CodexResponsesClient');
   final String accessToken;
+  final AccessTokenProvider? accessTokenProvider;
   final String? accountId;
   final String baseUrl;
   final Dio _client;
@@ -36,6 +39,7 @@ class CodexResponsesClient extends LLMClient {
 
   CodexResponsesClient({
     required this.accessToken,
+    this.accessTokenProvider,
     this.accountId,
     this.baseUrl = 'https://chatgpt.com/backend-api/codex',
     this.timeout = const Duration(seconds: 300),
@@ -50,10 +54,23 @@ class CodexResponsesClient extends LLMClient {
     _client.options.connectTimeout = connectTimeout;
   }
 
-  Map<String, String> _buildHeaders() {
+  /// Resolves a fresh access token when [accessTokenProvider] is configured,
+  /// falling back to the static [accessToken] otherwise.
+  Future<String> resolveAccessToken() async {
+    final provider = accessTokenProvider;
+    if (provider == null) return accessToken;
+    final token = await provider();
+    if (token == null || token.isEmpty) {
+      throw Exception('OpenAI OAuth not authorized.');
+    }
+    return token;
+  }
+
+  Future<Map<String, String>> _buildHeaders() async {
+    final token = await resolveAccessToken();
     final headers = {
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer $accessToken',
+      'Authorization': 'Bearer $token',
       'originator': 'memex',
       'User-Agent': 'memex/0.0.1 (darwin 24.3.0; arm64)',
     };
@@ -188,6 +205,7 @@ class CodexResponsesClient extends LLMClient {
           );
           final startTime = DateTime.now();
 
+          final headers = await _buildHeaders();
           final response = await _client.post(
             url,
             data: body,
@@ -195,7 +213,7 @@ class CodexResponsesClient extends LLMClient {
               responseType: ResponseType.stream,
               sendTimeout: timeout,
               receiveTimeout: timeout,
-              headers: _buildHeaders(),
+              headers: headers,
               validateStatus: (code) => true,
             ),
             cancelToken: cancelToken,

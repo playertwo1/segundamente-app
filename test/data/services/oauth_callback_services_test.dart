@@ -102,6 +102,40 @@ void main() {
       _expectAmoledOAuthDocument(successHtml, expectedStatus: 'success');
       expect(await successCompleter.future, {'code': 'abc'});
     });
+
+    test('ignores stray paths without completing or failing active completer',
+        () async {
+      final completer = Completer<Map<String, String>?>();
+
+      expect(
+        OpenAiAuthService.handleOAuthCallback(
+          uri: Uri.parse('http://localhost:1455/favicon.ico'),
+          expectedState: 'st1',
+          completer: completer,
+        ),
+        isNull,
+      );
+      expect(completer.isCompleted, isFalse);
+
+      expect(
+        OpenAiAuthService.handleOAuthCallback(
+          uri: Uri.parse('http://localhost:1455/unknown?state=wrong'),
+          expectedState: 'st1',
+          completer: completer,
+        ),
+        isNull,
+      );
+      expect(completer.isCompleted, isFalse);
+
+      final successHtml = OpenAiAuthService.handleOAuthCallback(
+        uri:
+            Uri.parse('http://localhost:1455/auth/callback?state=st1&code=ok1'),
+        expectedState: 'st1',
+        completer: completer,
+      );
+      _expectAmoledOAuthDocument(successHtml, expectedStatus: 'success');
+      expect(await completer.future, {'code': 'ok1'});
+    });
   });
 
   group('ClaudeAuthService.handleOAuthCallback', () {
@@ -245,6 +279,29 @@ void main() {
       _expectAmoledOAuthDocument(validHashStateHtml, expectedStatus: 'success');
       expect(await validHashStateCompleter.future, {'code': 'xyz'});
     });
+
+    test('ignores stray paths without completing or failing active completer',
+        () async {
+      final completer = Completer<Map<String, String>?>();
+
+      expect(
+        ClaudeAuthService.handleOAuthCallback(
+          uri: Uri.parse('http://localhost:1455/favicon.ico'),
+          expectedState: 'st2',
+          completer: completer,
+        ),
+        isNull,
+      );
+      expect(completer.isCompleted, isFalse);
+
+      final successHtml = ClaudeAuthService.handleOAuthCallback(
+        uri: Uri.parse('http://localhost:1455/callback?state=st2&code=ok2'),
+        expectedState: 'st2',
+        completer: completer,
+      );
+      _expectAmoledOAuthDocument(successHtml, expectedStatus: 'success');
+      expect(await completer.future, {'code': 'ok2'});
+    });
   });
 
   group('GeminiAuthService.handleOAuthCallback', () {
@@ -313,6 +370,31 @@ void main() {
       );
       _expectAmoledOAuthDocument(successHtml, expectedStatus: 'success');
       expect(await successCompleter.future, {'code': 'gem123'});
+    });
+
+    test('ignores stray paths without completing or failing active completer',
+        () async {
+      final completer = Completer<Map<String, String>?>();
+
+      expect(
+        GeminiAuthService.handleOAuthCallback(
+          uri: Uri.parse('http://localhost:8085/favicon.ico'),
+          expectedState: 'st3',
+          completer: completer,
+        ),
+        isNull,
+      );
+      expect(completer.isCompleted, isFalse);
+
+      final successHtml = GeminiAuthService.handleOAuthCallback(
+        uri: Uri.parse(
+          'http://localhost:8085/oauth2callback?state=st3&code=gem456',
+        ),
+        expectedState: 'st3',
+        completer: completer,
+      );
+      _expectAmoledOAuthDocument(successHtml, expectedStatus: 'success');
+      expect(await completer.future, {'code': 'gem456'});
     });
   });
 }

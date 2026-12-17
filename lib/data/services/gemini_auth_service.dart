@@ -1,17 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
-import 'package:memex/utils/secret_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'local_server_service.dart';
-import 'package:memex/utils/user_storage.dart';
+import 'oauth_pkce_core.dart';
 
 /// Google OAuth constants (from Gemini CLI)
 final _clientId = String.fromCharCodes(const [
@@ -135,6 +131,18 @@ const _scopes = [
 
 class GeminiAuthService {
   static final Logger _logger = Logger('GeminiAuthService');
+  static const Set<String> _allowedCallbackPaths = {'/oauth2callback'};
+
+  static final OAuthTokenStore _tokenStore = OAuthTokenStore(
+    providerName: 'Gemini',
+    accessTokenKey: 'gemini_access_token',
+    refreshTokenKey: 'gemini_refresh_token',
+    expiresAtKey: 'gemini_expires_at',
+    accountKey: 'gemini_email',
+    accountMapField: 'email',
+    extraPrefsKeysToClear: const ['gemini_project_id'],
+    logger: _logger,
+  );
 
   @visibleForTesting
   static String? handleOAuthCallback({
@@ -142,57 +150,14 @@ class GeminiAuthService {
     required String expectedState,
     required Completer<Map<String, String>?> completer,
   }) {
-    if (uri.path == '/cancel') {
-      if (!completer.isCompleted) completer.complete(null);
-      return oauthCallbackPage(status: OAuthCallbackStatus.cancelled);
-    }
-    if (uri.path != '/oauth2callback') return null;
-
-    if (uri.queryParameters.containsKey('error')) {
-      final errorDetail = uri.queryParameters['error_description'] ??
-          uri.queryParameters['error'];
-      if (!completer.isCompleted) {
-        completer.completeError(errorDetail ?? 'Unknown error');
-      }
-      return oauthCallbackPage(
-        status: OAuthCallbackStatus.error,
-        detail: errorDetail,
-      );
-    }
-
-    if (uri.queryParameters['state'] != expectedState) {
-      if (!completer.isCompleted) {
-        completer.completeError('State mismatch (possible CSRF attempt)');
-      }
-      return oauthCallbackPage(status: OAuthCallbackStatus.invalidState);
-    }
-
-    final code = uri.queryParameters['code'];
-    if (code != null && code.isNotEmpty) {
-      if (!completer.isCompleted) {
-        completer.complete({'code': code});
-      }
-      return oauthCallbackPage(status: OAuthCallbackStatus.success);
-    }
-
-    if (!completer.isCompleted) {
-      completer.completeError('No code in callback');
-    }
-    return oauthCallbackPage(status: OAuthCallbackStatus.missingCode);
-  }
-
-  static String _generateRandomString(int length) {
-    const charset =
-        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
-    final random = Random.secure();
-    return List.generate(length, (_) => charset[random.nextInt(charset.length)])
-        .join();
-  }
-
-  static String _generateCodeChallenge(String verifier) {
-    final bytes = utf8.encode(verifier);
-    final digest = sha256.convert(bytes);
-    return base64UrlEncode(digest.bytes).replaceAll('=', '');
+    return OAuthPkceCore.handleOAuthCallback(
+      uri: uri,
+      expectedState: expectedState,
+      completer: completer,
+      allowedPaths: _allowedCallbackPaths,
+      invalidStateError: 'State mismatch (possible CSRF attempt)',
+      missingCodeError: 'No code in callback',
+    );
   }
 
   static Future<void> startAuthFlow({
@@ -200,14 +165,19 @@ class GeminiAuthService {
     required void Function(String email) onSuccess,
     required void Function(String error) onError,
   }) async {
-    try {
-      onStart();
-
-      final state = _generateRandomString(32);
-      final codeVerifier = _generateRandomString(64);
-      final codeChallenge = _generateCodeChallenge(codeVerifier);
-
-      final authUrl =
+    await OAuthPkceCore.runAuthFlow(
+      onStart: onStart,
+      onSuccess: onSuccess,
+      onError: onError,
+      logger: _logger,
+      allowedCallbackPaths: _allowedCallbackPaths,
+      invalidStateError: 'State mismatch (possible CSRF attempt)',
+      missingCodeError: 'No code in callback',
+      // Redirect URI is localhost:8085; ensure that port is listening before opening browser.
+      ensureServer: LocalServerService.ensureGeminiPort,
+      setCallback: LocalServerService.setGeminiAuthCallback,
+      clearCallback: LocalServerService.clearGeminiAuthCallback,
+      buildAuthUrl: (state, codeChallenge) =>
           Uri.parse('https://accounts.google.com/o/oauth2/v2/auth').replace(
         queryParameters: {
           'client_id': _clientId,
@@ -220,215 +190,120 @@ class GeminiAuthService {
           'access_type': 'offline',
           'prompt': 'consent',
         },
-      );
-
-      final completer = Completer<Map<String, String>?>();
-
-      // Redirect URI is localhost:8085; ensure that port is listening before opening browser.
-      await LocalServerService.ensureGeminiPort();
-
-      LocalServerService.setGeminiAuthCallback(
-        (Uri uri) => handleOAuthCallback(
-          uri: uri,
-          expectedState: state,
-          completer: completer,
-        ),
-      );
-
-      if (!await launchUrl(authUrl, mode: LaunchMode.inAppBrowserView)) {
-        throw Exception(UserStorage.l10n.oauthCouldNotLaunchBrowser);
-      }
-
-      final result = await completer.future.timeout(
-        const Duration(minutes: 5),
-        onTimeout: () =>
-            throw TimeoutException(UserStorage.l10n.authorizationTimedOut),
-      );
-
-      LocalServerService.clearGeminiAuthCallback();
-      try {
-        await closeInAppWebView();
-      } catch (_) {}
-
-      if (result == null) {
-        onError(UserStorage.l10n.authorizationCancelled);
-        return;
-      }
-
-      // Exchange code for tokens
-      _logger.info('Exchanging code for tokens...');
-      final tokenResponse = await http.post(
-        Uri.parse('https://oauth2.googleapis.com/token'),
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: {
-          'client_id': _clientId,
-          'client_secret': _clientSecret,
-          'code': result['code']!,
-          'grant_type': 'authorization_code',
-          'redirect_uri': _redirectUri,
-          'code_verifier': codeVerifier,
-        },
-      );
-
-      if (tokenResponse.statusCode != 200) {
-        _logger.severe(
-          'Token exchange failed: ${tokenResponse.statusCode}',
+      ),
+      exchangeCodeForAccountLabel: (code, codeVerifier, state) async {
+        _logger.info('Exchanging code for tokens...');
+        final tokenResponse = await http.post(
+          Uri.parse('https://oauth2.googleapis.com/token'),
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: {
+            'client_id': _clientId,
+            'client_secret': _clientSecret,
+            'code': code,
+            'grant_type': 'authorization_code',
+            'redirect_uri': _redirectUri,
+            'code_verifier': codeVerifier,
+          },
         );
-        throw Exception('Failed to get token: ${tokenResponse.statusCode}');
-      }
 
-      final data = jsonDecode(tokenResponse.body) as Map<String, dynamic>;
-      final accessToken = data['access_token'] as String?;
-      final refreshToken = data['refresh_token'] as String?;
-      final expiresIn = (data['expires_in'] as num?)?.toInt() ?? 3600;
-      final expiresAt =
-          DateTime.now().millisecondsSinceEpoch + expiresIn * 1000;
-
-      if (accessToken == null || refreshToken == null) {
-        throw Exception('Missing tokens in response');
-      }
-
-      // Fetch user email
-      String? email;
-      try {
-        final userInfoResponse = await http.get(
-          Uri.parse('https://www.googleapis.com/oauth2/v1/userinfo?alt=json'),
-          headers: {'Authorization': 'Bearer $accessToken'},
-        );
-        if (userInfoResponse.statusCode == 200) {
-          final userInfo =
-              jsonDecode(userInfoResponse.body) as Map<String, dynamic>;
-          email = userInfo['email'] as String?;
+        if (tokenResponse.statusCode != 200) {
+          _logger.severe(
+            'Token exchange failed: ${tokenResponse.statusCode}',
+          );
+          throw Exception('Failed to get token: ${tokenResponse.statusCode}');
         }
-      } catch (e) {
-        _logger.warning('Failed to fetch user info: $e');
-      }
 
-      await _saveTokens(
-        accessToken: accessToken,
-        refreshToken: refreshToken,
-        email: email ?? '',
-        expiresAt: expiresAt,
-      );
+        final data = jsonDecode(tokenResponse.body) as Map<String, dynamic>;
+        final accessToken = data['access_token'] as String?;
+        final refreshToken = data['refresh_token'] as String?;
+        final expiresAt = OAuthPkceCore.parseExpiresAt(data['expires_in']);
 
-      onSuccess(email ?? 'Google Account');
-    } catch (e) {
-      try {
-        await closeInAppWebView();
-      } catch (_) {}
-      LocalServerService.clearGeminiAuthCallback();
-      _logger.severe('Google OAuth error: $e');
-      onError(e.toString());
-    }
+        if (accessToken == null || refreshToken == null) {
+          throw Exception('Missing tokens in response');
+        }
+
+        // Fetch user email
+        String? email;
+        try {
+          final userInfoResponse = await http.get(
+            Uri.parse('https://www.googleapis.com/oauth2/v1/userinfo?alt=json'),
+            headers: {'Authorization': 'Bearer $accessToken'},
+          );
+          if (userInfoResponse.statusCode == 200) {
+            final userInfo =
+                jsonDecode(userInfoResponse.body) as Map<String, dynamic>;
+            email = userInfo['email'] as String?;
+          }
+        } catch (e) {
+          _logger.warning('Failed to fetch user info: $e');
+        }
+
+        await _tokenStore.saveTokens(
+          accessToken: accessToken,
+          refreshToken: refreshToken,
+          accountValue: email ?? '',
+          expiresAt: expiresAt,
+        );
+
+        return email ?? 'Google Account';
+      },
+    );
   }
 
-  static Future<void> _saveTokens({
-    required String accessToken,
-    required String refreshToken,
-    required String email,
-    required int expiresAt,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    await SecretStorage.write('gemini_access_token', accessToken);
-    await SecretStorage.write('gemini_refresh_token', refreshToken);
-    await prefs.setString('gemini_email', email);
-    await prefs.setInt('gemini_expires_at', expiresAt);
-  }
-
-  static Future<Map<String, dynamic>?> getSavedTokens() async {
-    final prefs = await SharedPreferences.getInstance();
-    final String? accessToken;
-    final String? refreshToken;
-    try {
-      accessToken =
-          await SecretStorage.readMigrating(prefs, 'gemini_access_token');
-      refreshToken =
-          await SecretStorage.readMigrating(prefs, 'gemini_refresh_token');
-    } catch (e) {
-      _logger.warning('Failed to read Gemini tokens from keystore: $e');
-      return null;
-    }
-    final email = prefs.getString('gemini_email');
-    final expiresAt = prefs.getInt('gemini_expires_at');
-
-    if (accessToken == null || refreshToken == null) return null;
-
-    return {
-      'accessToken': accessToken,
-      'refreshToken': refreshToken,
-      'email': email ?? '',
-      'expiresAt': expiresAt,
-    };
-  }
+  static Future<Map<String, dynamic>?> getSavedTokens() =>
+      _tokenStore.getSavedTokens();
 
   /// Returns a valid access token, refreshing if expired.
-  static Future<String?> getValidAccessToken() async {
-    final tokens = await getSavedTokens();
-    if (tokens == null) return null;
-
-    final expiresAt = tokens['expiresAt'] as int?;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    // Refresh 60s before expiry
-    if (expiresAt != null && expiresAt > now + 60000) {
-      return tokens['accessToken'] as String;
-    }
-
-    // Refresh
-    return await _refreshAccessToken(tokens['refreshToken'] as String);
+  static Future<String?> getValidAccessToken({
+    DateTime Function()? now,
+  }) {
+    return _tokenStore.getValidAccessToken(
+      now: now,
+      refreshAccessToken: (refreshToken) => _refreshAccessToken(
+        refreshToken,
+        now: now,
+      ),
+    );
   }
 
-  static Future<String?> _refreshAccessToken(String refreshToken) async {
-    try {
-      final response = await http.post(
-        Uri.parse('https://oauth2.googleapis.com/token'),
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: {
-          'grant_type': 'refresh_token',
-          'refresh_token': refreshToken,
-          'client_id': _clientId,
-          'client_secret': _clientSecret,
-        },
-      );
+  static Future<OAuthRefreshedToken?> _refreshAccessToken(
+    String refreshToken, {
+    DateTime Function()? now,
+  }) async {
+    final response = await http.post(
+      Uri.parse('https://oauth2.googleapis.com/token'),
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: {
+        'grant_type': 'refresh_token',
+        'refresh_token': refreshToken,
+        'client_id': _clientId,
+        'client_secret': _clientSecret,
+      },
+    );
 
-      if (response.statusCode != 200) {
-        _logger.warning('Token refresh failed: ${response.statusCode}');
-        return null;
-      }
-
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final newAccessToken = data['access_token'] as String?;
-      final expiresIn = (data['expires_in'] as num?)?.toInt() ?? 3600;
-      final expiresAt =
-          DateTime.now().millisecondsSinceEpoch + expiresIn * 1000;
-
-      if (newAccessToken == null) return null;
-
-      final prefs = await SharedPreferences.getInstance();
-      await SecretStorage.write('gemini_access_token', newAccessToken);
-      await prefs.setInt('gemini_expires_at', expiresAt);
-      // Rotate refresh token if provided
-      if (data['refresh_token'] != null) {
-        await SecretStorage.write(
-            'gemini_refresh_token', data['refresh_token'] as String);
-      }
-
-      return newAccessToken;
-    } catch (e) {
-      _logger.severe('Failed to refresh token: $e');
+    if (response.statusCode != 200) {
+      _logger.warning('Token refresh failed: ${response.statusCode}');
       return null;
     }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final newAccessToken = data['access_token'] as String?;
+    if (newAccessToken == null || newAccessToken.isEmpty) return null;
+
+    final expiresAt = OAuthPkceCore.parseExpiresAt(
+      data['expires_in'],
+      now: now,
+    );
+    final newRefreshToken = data['refresh_token'] as String?;
+
+    return OAuthRefreshedToken(
+      accessToken: newAccessToken,
+      expiresAt: expiresAt,
+      refreshToken: newRefreshToken,
+    );
   }
 
-  static Future<void> clearTokens() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('gemini_access_token');
-    await prefs.remove('gemini_refresh_token');
-    await SecretStorage.delete('gemini_access_token');
-    await SecretStorage.delete('gemini_refresh_token');
-    await prefs.remove('gemini_email');
-    await prefs.remove('gemini_expires_at');
-    await prefs.remove('gemini_project_id');
-  }
+  static Future<void> clearTokens() => _tokenStore.clearTokens();
 
   /// Persist the resolved GCP project ID for Cloud Code Assist.
   static Future<void> saveProjectId(String projectId) async {

@@ -1089,6 +1089,7 @@
   "loadingFromICloud": "Restoring data from iCloud…",
   "switchingToICloud": "Switching to iCloud storage…",
   "switchingStorage": "Switching storage…",
+  "storageSwitchFailed": "Could not switch storage location. Your current storage was kept.",
   "customFolderAccessDenied": "Cannot read or write this folder. Please grant storage permission or choose another location.",
   "@storageLocationCurrent": {
     "placeholders": {
@@ -1175,6 +1176,10 @@
   "enabledLabel": "Enabled",
   "skillsManagement": "Skills Management",
   "skillsManagementEmpty": "No skills yet",
+  "skillsUnsavedLabel": "Unsaved",
+  "skillsUserNotFound": "No active user session found. Sign in and try again.",
+  "skillsDirectoryLoadFailed": "Could not load this skills folder.",
+  "skillsFileLoadFailed": "Could not read this skill file.",
   "downloadSkill": "Download Skill",
   "downloadFile": "Download file",
   "downloading": "Downloading...",
@@ -2456,5 +2461,10 @@
   "savedViewsLoadFailed": "Could not load saved views.",
   "topicsLoadFailed": "Could not load topics.",
   "glossaryLoadFailed": "Could not load the glossary.",
-  "reportRevisionsLoadFailed": "Could not load revision history."
+  "reportRevisionsLoadFailed": "Could not load revision history.",
+  "locationSearchSemanticLabel": "Search location",
+  "locationSearchLoading": "Searching places...",
+  "locationSearchEmpty": "No places found for this search.",
+  "locationSearchError": "Could not search places. Check your connection and try again.",
+  "clearSearchAction": "Clear"
 }
