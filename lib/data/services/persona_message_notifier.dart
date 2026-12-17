@@ -273,6 +273,7 @@ class PersonaMessageNotifier implements PersonaDailyNotificationBackend {
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
         visibility: NotificationVisibility.private,
+        showWhen: true,
         category: AndroidNotificationCategory.message,
         styleInformation: MessagingStyleInformation(
           person,
@@ -295,6 +296,15 @@ class PersonaMessageNotifier implements PersonaDailyNotificationBackend {
           payload: payload,
         );
       } else {
+        await _android?.createNotificationChannel(
+          AndroidNotificationChannel(
+            channelId,
+            channelName,
+            importance: Importance.defaultImportance,
+            enableVibration: true,
+            showBadge: true,
+          ),
+        );
         await _plugin.show(
           id: id,
           title: title,

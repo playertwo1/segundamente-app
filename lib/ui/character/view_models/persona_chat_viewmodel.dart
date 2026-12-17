@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/event_bus_service.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_chat.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/utils/result.dart';
 
 class PersonaChatViewModel extends ChangeNotifier {
@@ -97,6 +99,13 @@ class PersonaChatViewModel extends ChangeNotifier {
       },
     );
     if (sent && characterId == _currentCharacterId) {
+      unawaited(
+        PersonaMetricsService.instance.recordMeaningfulReturn(
+          userId: userId,
+          characterId: characterId,
+          action: PersonaReturnAction.reply,
+        ),
+      );
       _setReplyPending(true);
       await refreshLatest();
     } else {

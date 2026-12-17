@@ -7,9 +7,9 @@ import 'package:memex/ui/search/view_models/global_search_viewmodel.dart';
 import 'package:memex/utils/text_folding.dart';
 import 'package:memex/utils/user_storage.dart';
 
-/// "Buscar" (reference 16): recent searches, results grouped by type and the
-/// empty state. Opening a result is delegated so the screen stays free of
-/// routing details.
+/// "Buscar" (reference 16): recent searches, inline filters, results grouped
+/// by type and the empty state. Opening a result is delegated so the screen
+/// stays free of routing details.
 class GlobalSearchScreen extends StatefulWidget {
   const GlobalSearchScreen({
     super.key,
@@ -54,6 +54,114 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     _vm.onQueryChanged('');
   }
 
+  void _openTagPicker() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final l10n = UserStorage.l10n;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(sheetContext).size.height * 0.65,
+            ),
+            child: ListenableBuilder(
+              listenable: _vm,
+              builder: (context, _) {
+                final tags = _vm.availableTags;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l10n.globalSearchFilterTagSheetTitle,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          if (_vm.selectedTags.isNotEmpty)
+                            TextButton(
+                              key: const ValueKey('search-tag-sheet-clear'),
+                              onPressed: _vm.clearTags,
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                              ),
+                              child: Text(
+                                l10n.globalSearchFilterClearAll,
+                                style: const TextStyle(
+                                  color: AppColors.primary,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          IconButton(
+                            tooltip: l10n.close,
+                            onPressed: () => Navigator.of(sheetContext).pop(),
+                            icon: const Icon(
+                              Icons.close,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    if (tags.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          l10n.globalSearchFilterTagEmpty,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      )
+                    else
+                      Flexible(
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: tags.length,
+                          itemBuilder: (context, index) {
+                            final tag = tags[index];
+                            final selected = _vm.isTagSelected(tag.name);
+                            return EditorialRow(
+                              key: ValueKey('search-tag-option-${tag.name}'),
+                              leading: Icon(
+                                Icons.tag,
+                                size: 20,
+                                color: selected
+                                    ? AppColors.primary
+                                    : AppColors.textSecondary,
+                              ),
+                              title: tag.name,
+                              titleColor: selected
+                                  ? AppColors.primary
+                                  : AppColors.textPrimary,
+                              selected: selected,
+                              onTap: () => _vm.toggleTag(tag.name),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
@@ -65,7 +173,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           body: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: TextField(
                   controller: _controller,
                   autofocus: true,
@@ -99,11 +207,134 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                   ),
                 ),
               ),
+              _filterBar(),
+              const Divider(height: 1, color: AppColors.divider),
               Expanded(child: _content()),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _filterBar() {
+    final l10n = UserStorage.l10n;
+    final selectedTags = _vm.selectedTags;
+    final tagLabel = selectedTags.isEmpty
+        ? l10n.globalSearchFilterTags
+        : selectedTags.length == 1
+            ? '#${selectedTags.first}'
+            : l10n.globalSearchFilterTagsCount(selectedTags.length);
+
+    return Semantics(
+      container: true,
+      label: l10n.globalSearchFilterGroupSemantics,
+      child: SizedBox(
+        key: const ValueKey('global-search-filter-bar'),
+        height: 48,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            children: [
+              _SearchFilterChip(
+                key: const ValueKey('search-filter-scope-all'),
+                label: l10n.globalSearchFilterAll,
+                selected: _vm.sourceScope == SearchSourceScope.all,
+                onTap: () => _vm.setSourceScope(SearchSourceScope.all),
+              ),
+              const SizedBox(width: 8),
+              _SearchFilterChip(
+                key: const ValueKey('search-filter-scope-timeline'),
+                label: l10n.globalSearchFilterTimeline,
+                selected: _vm.sourceScope == SearchSourceScope.timeline,
+                onTap: () => _vm.setSourceScope(
+                  _vm.sourceScope == SearchSourceScope.timeline
+                      ? SearchSourceScope.all
+                      : SearchSourceScope.timeline,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _SearchFilterChip(
+                key: const ValueKey('search-filter-scope-knowledge'),
+                label: l10n.globalSearchFilterKnowledge,
+                selected: _vm.sourceScope == SearchSourceScope.knowledge,
+                onTap: () => _vm.setSourceScope(
+                  _vm.sourceScope == SearchSourceScope.knowledge
+                      ? SearchSourceScope.all
+                      : SearchSourceScope.knowledge,
+                ),
+              ),
+              _filterDivider(),
+              _SearchFilterChip(
+                key: const ValueKey('search-filter-media-photo'),
+                label: l10n.globalSearchFilterHasPhoto,
+                unselectedIcon: Icons.photo_outlined,
+                selected: _vm.hasPhoto,
+                onTap: _vm.toggleHasPhoto,
+              ),
+              const SizedBox(width: 8),
+              _SearchFilterChip(
+                key: const ValueKey('search-filter-media-audio'),
+                label: l10n.globalSearchFilterHasAudio,
+                unselectedIcon: Icons.mic_none_outlined,
+                selected: _vm.hasAudio,
+                onTap: _vm.toggleHasAudio,
+              ),
+              _filterDivider(),
+              _SearchFilterChip(
+                key: const ValueKey('search-filter-date-last7Days'),
+                label: l10n.globalSearchFilterLast7Days,
+                selected: _vm.datePreset == SearchDatePreset.last7Days,
+                onTap: () => _vm.toggleDatePreset(SearchDatePreset.last7Days),
+              ),
+              const SizedBox(width: 8),
+              _SearchFilterChip(
+                key: const ValueKey('search-filter-date-last30Days'),
+                label: l10n.globalSearchFilterLast30Days,
+                selected: _vm.datePreset == SearchDatePreset.last30Days,
+                onTap: () => _vm.toggleDatePreset(SearchDatePreset.last30Days),
+              ),
+              const SizedBox(width: 8),
+              _SearchFilterChip(
+                key: const ValueKey('search-filter-date-thisYear'),
+                label: l10n.globalSearchFilterThisYear,
+                selected: _vm.datePreset == SearchDatePreset.thisYear,
+                onTap: () => _vm.toggleDatePreset(SearchDatePreset.thisYear),
+              ),
+              _filterDivider(),
+              _SearchFilterChip(
+                key: const ValueKey('search-filter-tags'),
+                label: tagLabel,
+                unselectedIcon: Icons.label_outline,
+                trailingIcon: Icons.keyboard_arrow_down,
+                selected: selectedTags.isNotEmpty,
+                onTap: _openTagPicker,
+              ),
+              if (_vm.hasActiveFilters) ...[
+                const SizedBox(width: 8),
+                _SearchFilterChip(
+                  key: const ValueKey('search-filter-clear-all'),
+                  label: l10n.globalSearchFilterClearAll,
+                  unselectedIcon: Icons.close,
+                  selected: false,
+                  isAction: true,
+                  onTap: _vm.clearFilters,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _filterDivider() {
+    return Container(
+      width: 1,
+      height: 20,
+      margin: const EdgeInsets.symmetric(horizontal: 10),
+      color: AppColors.divider,
     );
   }
 
@@ -122,28 +353,47 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
 
     final q = _vm.query.trim();
     return ListView(
+      key: const ValueKey('global-search-results'),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  l10n.globalSearchResults,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.globalSearchResults,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    l10n.globalSearchCount(_vm.resultCount),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              if (_vm.hasActiveFilters)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    l10n.globalSearchFilterActiveCount(_vm.activeFilterCount),
+                    key: const ValueKey('global-search-active-filter-count'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.primary,
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                l10n.globalSearchCount(_vm.resultCount),
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                ),
-              ),
             ],
           ),
         ),
@@ -258,6 +508,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
 
   Widget _empty() {
     final l10n = UserStorage.l10n;
+    final filteredEmpty = _vm.hasActiveFilters;
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       children: [
@@ -275,21 +526,126 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
         ),
         const SizedBox(height: 12),
         Text(
-          l10n.globalSearchNoResultsHint,
+          filteredEmpty
+              ? l10n.globalSearchFilterNoResultsHint
+              : l10n.globalSearchNoResultsHint,
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 15, color: AppColors.textSecondary),
         ),
+        const SizedBox(height: 8),
         Center(
           child: TextButton(
-            onPressed: _clear,
+            key: filteredEmpty
+                ? const ValueKey('search-empty-clear-filters')
+                : null,
+            onPressed: filteredEmpty ? _vm.clearFilters : _clear,
             style: TextButton.styleFrom(minimumSize: const Size(160, 48)),
             child: Text(
-              l10n.globalSearchClearQuery,
+              filteredEmpty
+                  ? l10n.globalSearchFilterClearFilters
+                  : l10n.globalSearchClearQuery,
               style: const TextStyle(color: AppColors.primary, fontSize: 16),
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SearchFilterChip extends StatelessWidget {
+  const _SearchFilterChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.unselectedIcon,
+    this.trailingIcon,
+    this.isAction = false,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? unselectedIcon;
+  final IconData? trailingIcon;
+  final bool isAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = selected
+        ? AppColors.primary
+        : isAction
+            ? AppColors.divider
+            : AppColors.controlBorder;
+    final bgColor = selected
+        ? AppColors.tagActiveBg
+        : isAction
+            ? AppColors.background
+            : AppColors.surface;
+    final fgColor =
+        selected || isAction ? AppColors.primary : AppColors.textPrimary;
+    final leadingIcon = selected ? Icons.check : unselectedIcon;
+
+    return Semantics(
+      button: true,
+      selected: isAction ? null : selected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: ExcludeSemantics(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Center(
+              widthFactor: 1,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (leadingIcon != null) ...[
+                      Icon(
+                        leadingIcon,
+                        size: 16,
+                        color: selected || isAction
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        color: fgColor,
+                      ),
+                    ),
+                    if (trailingIcon != null) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        trailingIcon,
+                        size: 16,
+                        color: selected
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
