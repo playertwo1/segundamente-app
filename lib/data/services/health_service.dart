@@ -355,7 +355,7 @@ void callbackDispatcher() {
     if (task == activeAssistantNoticeTask) {
       return await ActiveAssistantNotifier.publishLoaded();
     }
-    if (task == personaDailyMessageTask) {
+    if (PersonaDailyMessageService.isDailyMessageTask(task)) {
       return await PersonaDailyMessageService.runBackgroundTask();
     }
 

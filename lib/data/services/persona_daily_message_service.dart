@@ -25,6 +25,9 @@ import 'package:workmanager/workmanager.dart';
 
 const personaDailyMessageTask = 'persona_daily_message';
 const personaDailyMessageUniqueName = 'persona_daily_message_schedule';
+const personaDailyMessagePeriodicTask = 'persona_daily_message_periodic';
+const personaDailyMessagePeriodicUniqueName =
+    'persona_daily_message_periodic_check';
 
 /// Persistence contract for daily persona message settings and delivery state.
 abstract class PersonaDailyPrefsStore {
@@ -159,26 +162,45 @@ class PersonaDailyMessageService {
     return 2000001000 + (profileDateKey.hashCode.abs() % 100000000);
   }
 
+  static bool isDailyMessageTask(String taskName) =>
+      taskName == personaDailyMessageTask ||
+      taskName == personaDailyMessageUniqueName ||
+      taskName == personaDailyMessagePeriodicTask ||
+      taskName == personaDailyMessagePeriodicUniqueName;
+
   /// Background WorkManager entrypoint.
-  static Future<bool> runBackgroundTask() async {
+  ///
+  /// Returns `false` for retryable initialization or check failures so Android
+  /// WorkManager schedules a backoff retry, and `true` for terminal or
+  /// non-retryable outcomes (including missing user profile).
+  static Future<bool> runBackgroundTask({
+    PersonaDailyMessageService? service,
+    Future<void> Function()? initL10n,
+    Future<void> Function()? ensureRouterInitialized,
+    Future<String?> Function()? getUserId,
+  }) async {
     try {
-      await UserStorage.initL10n();
-      final router = MemexRouter();
-      await router.ensureInitialized();
-      final userId = await UserStorage.getUserId();
+      await (initL10n ?? UserStorage.initL10n)();
+      if (ensureRouterInitialized != null) {
+        await ensureRouterInitialized();
+      } else {
+        final router = MemexRouter();
+        await router.ensureInitialized();
+      }
+      final userId = await (getUserId ?? UserStorage.getUserId)();
       if (userId == null || userId.isEmpty) return true;
-      await instance.runScheduledCheck(
+      final outcome = await (service ?? instance).runScheduledCheck(
         userId: userId,
         deliveryContext: PersonaDeliveryContext.androidBackground,
       );
-      return true;
+      return outcome != PersonaDailyRunOutcome.failed;
     } catch (error, stackTrace) {
       getLogger('PersonaDailyMessageService').warning(
         'Background daily persona message failed',
         error,
         stackTrace,
       );
-      return true;
+      return false;
     }
   }
 
@@ -288,8 +310,10 @@ class PersonaDailyMessageService {
     required String userId,
     required PersonaDeliveryContext deliveryContext,
   }) async {
+    PersonaDailyMessageSettings? loadedSettings;
     try {
       final settings = await _prefsStore.loadSettings(userId);
+      loadedSettings = settings;
       final now = _clock();
       if (!settings.enabled) {
         await _workScheduler.cancelScheduledRun();
@@ -492,6 +516,17 @@ class PersonaDailyMessageService {
           : PersonaDailyRunOutcome.deliveredWithFallback;
     } catch (error, stackTrace) {
       _logger.warning('Daily persona check failed', error, stackTrace);
+      if (loadedSettings != null && loadedSettings.enabled) {
+        try {
+          await _scheduleTomorrow(_clock(), loadedSettings);
+        } catch (scheduleError, scheduleStackTrace) {
+          _logger.warning(
+            'Best-effort schedule tomorrow fallback failed',
+            scheduleError,
+            scheduleStackTrace,
+          );
+        }
+      }
       return PersonaDailyRunOutcome.failed;
     }
   }
