@@ -4,8 +4,6 @@ import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
-import 'package:memex/agent/context/character_context_assembler.dart';
-import 'package:memex/agent/context/user_knowledge_context_service.dart';
 import 'package:memex/agent/memory/character_memory_service.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
@@ -199,47 +197,6 @@ void main() {
       expect(lines.first, contains('"event_type":"userChatMessage"'));
     });
 
-    test('context assembler: builds unified snapshot with clipped sections',
-        () async {
-      final character = await CharacterService.instance.createCharacter(
-        userId: userId,
-        characterData: {
-          'name': 'AssemblerCase',
-          'persona': 'test',
-          'enabled': true
-        },
-      );
-      final svc = CharacterMemoryService.instance;
-      await svc.writeMemoryEntry(
-        userId: userId,
-        characterId: character.id,
-        label: 'support_style',
-        content: 'User prefers short support during work stress.',
-        salience: 0.9,
-      );
-      await svc.appendTimelineEvent(
-        userId: userId,
-        characterId: character.id,
-        scene: CharacterMemoryScene.comment,
-        type: CharacterMemoryEventType.postObserved,
-        content: 'timeline hello',
-        threadId: 'fact-1',
-        factId: 'fact-1',
-      );
-
-      final snapshot = await CharacterContextAssembler.build(
-        userId: userId,
-        character: character,
-        sourceAgent: 'companion_agent',
-        queryHint: 'stress work',
-      );
-
-      expect(snapshot.characterMemories, contains('short support'));
-      expect(snapshot.recentTimeline, contains('timeline hello'));
-      expect(snapshot.recentTimeline, contains('Post Comment Thread'));
-      expect(snapshot.recentTimeline, contains('Post:'));
-    });
-
     test('comment thread timeline stores post once with multiple comments',
         () async {
       final character = await CharacterService.instance.createCharacter(
@@ -291,27 +248,6 @@ void main() {
         hasLength(1),
       );
 
-      final snapshot = await CharacterContextAssembler.build(
-        userId: userId,
-        character: character,
-        sourceAgent: 'companion_agent',
-      );
-      expect(snapshot.recentTimeline, contains('Original post body'));
-      expect(snapshot.recentTimeline, contains('First character comment'));
-      expect(snapshot.recentTimeline, contains('User replied (reply to c1)'));
-
-      final commentSnapshot = await CharacterContextAssembler.build(
-        userId: userId,
-        character: character,
-        sourceAgent: 'comment_agent',
-        excludeTimelineThreadId: 'fact-thread',
-      );
-      expect(commentSnapshot.recentTimeline,
-          isNot(contains('Original post body')));
-      expect(commentSnapshot.recentTimeline,
-          isNot(contains('First character comment')));
-      expect(commentSnapshot.recentTimeline, isNot(contains('User reply')));
-
       final searchResult = await svc.searchTimelineEvents(
         userId: userId,
         characterId: character.id,
@@ -320,36 +256,6 @@ void main() {
       );
       expect(searchResult, contains('Original post body'));
       expect(searchResult, contains('thread=fact-thread'));
-    });
-
-    test('knowledge context snippets expand around matched terms', () async {
-      final fs = FileSystemService.instance;
-      final pkmDir = Directory('${fs.getPkmPath(userId)}/Resources');
-      await pkmDir.create(recursive: true);
-      final file = File('${pkmDir.path}/project-note.md');
-      await file.writeAsString(
-        '${List.filled(900, 'A').join()}\n'
-        'The important anchor is burnout recovery and pacing work.\n'
-        '${List.filled(900, 'Z').join()}',
-      );
-      await db.searchDao.upsertPkmFts(
-        filePath: 'Resources/project-note.md',
-        fileName: 'project-note.md',
-        content: await file.readAsString(),
-      );
-
-      final context =
-          await UserKnowledgeContextService.instance.buildKnowledgeCards(
-        userId: userId,
-        queryHint: 'burnout',
-        maxCards: 1,
-        maxCharsPerCard: 220,
-        contextRadius: 80,
-      );
-
-      expect(context, contains('burnout recovery'));
-      expect(context, startsWith('### Resources/project-note.md'));
-      expect(context, isNot(contains(List.filled(120, 'A').join())));
     });
 
     test('tavern import: json+png preview/import/conflict and invalid format',

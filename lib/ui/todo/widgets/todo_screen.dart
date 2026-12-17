@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:memex/data/services/active_assistant_notifier.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
+import 'package:memex/domain/use_cases/persona_weekly_metrics_aggregator.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_item.dart';
@@ -145,10 +147,24 @@ class _TodoScreenState extends State<TodoScreen>
           unawaited(_openAssistantSheet(focus: focus));
         case TodoNotificationActionKind.openTask:
         case TodoNotificationActionKind.editTask:
+          final requestedTaskId = intent.taskId ?? '';
           final resolution = resolveTodoNotificationTask(
-            taskId: intent.taskId ?? '',
+            taskId: requestedTaskId,
             items: widget.viewModel.allItems,
             loadError: widget.viewModel.errorMessage,
+          );
+          final outcome =
+              PersonaWeeklyMetricsAggregator.verifyReminderTargetOpen(
+            requestedTaskId: requestedTaskId,
+            resolution: resolution,
+            openedTaskId: resolution.item?.id,
+          );
+          unawaited(
+            PersonaMetricsService.instance.recordReminderTargetOpen(
+              requestedTaskId: requestedTaskId,
+              openedTaskId: resolution.item?.id,
+              outcome: outcome,
+            ),
           );
           switch (resolution.status) {
             case TodoNotificationTaskStatus.loadFailed:
@@ -294,7 +310,8 @@ class _TodoScreenState extends State<TodoScreen>
               recurrence: null,
               priority: quick.priority,
               subtasks: const [],
-              alertMinutes: widget.viewModel.shortcutSettings.defaultAlertMinutes,
+              alertMinutes:
+                  widget.viewModel.shortcutSettings.defaultAlertMinutes,
               attachments: const [],
             ),
           );
@@ -1256,9 +1273,8 @@ class _TodoScreenState extends State<TodoScreen>
                   child: Icon(
                     Icons.expand_more,
                     size: 20,
-                    color: isOverdue
-                        ? AppColors.primary
-                        : AppColors.textSecondary,
+                    color:
+                        isOverdue ? AppColors.primary : AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -1475,8 +1491,7 @@ class _TodoScreenState extends State<TodoScreen>
                     ],
                   ),
                 ),
-                for (final item in group.items)
-                  _taskRow(item, l10n, viewModel),
+                for (final item in group.items) _taskRow(item, l10n, viewModel),
               ],
             ],
           ),
