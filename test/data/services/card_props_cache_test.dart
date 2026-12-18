@@ -84,4 +84,42 @@ void main() {
     );
     expect(await ask([propTag(propOpenTask)]), isEmpty);
   });
+
+  test(
+      'favoritesOnly queries indexed favorite cards and survives cache rebuild',
+      () async {
+    final files = FileSystemService.instance;
+    const favId = '2026/11/06.md#ts_1';
+    const plainId = '2026/11/06.md#ts_2';
+    await files.safeWriteCardFile(
+      userId,
+      favId,
+      card(favId, const []).copyWith(isFavorite: true),
+    );
+    await files.safeWriteCardFile(
+      userId,
+      plainId,
+      card(plainId, const []),
+    );
+
+    final favCards = await db.cardDao.getCards(favoritesOnly: true, limit: 50);
+    expect(favCards.map((c) => c.factId).toSet(), {favId});
+
+    // Simulate cache rebuild (as performed on backup restore).
+    await db.cardDao.clearCache();
+    await files.rebuildCardCache(userId);
+    final rebuiltFavs =
+        await db.cardDao.getCards(favoritesOnly: true, limit: 50);
+    expect(rebuiltFavs.map((c) => c.factId).toSet(), {favId});
+
+    // Unfavoriting removes the card from favoritesOnly query.
+    await files.updateCardFile(
+      userId,
+      favId,
+      (c) => c.copyWith(isFavorite: false),
+    );
+    final afterUnfav =
+        await db.cardDao.getCards(favoritesOnly: true, limit: 50);
+    expect(afterUnfav, isEmpty);
+  });
 }

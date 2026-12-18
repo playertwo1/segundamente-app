@@ -25,6 +25,7 @@ typedef TimelineCardsFetcher = Future<Result<List<TimelineCardModel>>>
   List<String>? tags,
   DateTime? dateFrom,
   DateTime? dateTo,
+  bool favoritesOnly,
 });
 
 typedef TimelineTagsFetcher = Future<Result<List<TagModel>>> Function();
@@ -35,6 +36,8 @@ typedef TimelineAttachmentsPageFetcher
         List<String> factIds);
 typedef PendingAttachmentsFetcher = Future<List<CardAttachmentData>> Function();
 typedef TimelineCardRetrier = Future<Result<void>> Function(String cardId);
+typedef TimelineCardFavoriteToggler = Future<Result<bool>> Function(
+    String cardId);
 
 /// Upserts a card into a timeline list by stable card id.
 ///
@@ -109,6 +112,7 @@ class TimelineViewModel extends ChangeNotifier {
     TimelineAttachmentsPageFetcher? fetchAttachmentsForCards,
     PendingAttachmentsFetcher? fetchPendingAttachments,
     TimelineCardRetrier? retryCard,
+    TimelineCardFavoriteToggler? toggleCardFavorite,
     Duration auxiliaryQueryTimeout = defaultAuxiliaryQueryTimeout,
     bool autoLoad = true,
   }) : this._(
@@ -119,6 +123,7 @@ class TimelineViewModel extends ChangeNotifier {
                 List<String>? tags,
                 DateTime? dateFrom,
                 DateTime? dateTo,
+                bool favoritesOnly = false,
               }) =>
                   router.fetchTimelineCards(
                     page: page,
@@ -126,6 +131,7 @@ class TimelineViewModel extends ChangeNotifier {
                     tags: tags,
                     dateFrom: dateFrom,
                     dateTo: dateTo,
+                    favoritesOnly: favoritesOnly,
                   )),
           fetchTags: fetchTags ?? router.fetchTags,
           fetchAttachmentForCard: fetchAttachmentForCard ??
@@ -135,6 +141,7 @@ class TimelineViewModel extends ChangeNotifier {
           fetchPendingAttachments: fetchPendingAttachments ??
               CardAttachmentService.instance.getPendingAttachments,
           retryCard: retryCard ?? router.retryCardProcessing,
+          toggleCardFavorite: toggleCardFavorite ?? router.toggleCardFavorite,
           auxiliaryQueryTimeout: auxiliaryQueryTimeout,
           autoLoad: autoLoad,
         );
@@ -147,6 +154,7 @@ class TimelineViewModel extends ChangeNotifier {
     TimelineAttachmentsPageFetcher? fetchAttachmentsForCards,
     PendingAttachmentsFetcher? fetchPendingAttachments,
     TimelineCardRetrier? retryCard,
+    TimelineCardFavoriteToggler? toggleCardFavorite,
     Duration auxiliaryQueryTimeout = defaultAuxiliaryQueryTimeout,
     bool autoLoad = false,
   }) {
@@ -160,6 +168,7 @@ class TimelineViewModel extends ChangeNotifier {
             List<String>? tags,
             DateTime? dateFrom,
             DateTime? dateTo,
+            bool favoritesOnly = false,
           }) async =>
               const Ok(<TimelineCardModel>[]),
       fetchTags: fetchTags ?? () async => const Ok(<TagModel>[]),
@@ -175,6 +184,7 @@ class TimelineViewModel extends ChangeNotifier {
       fetchPendingAttachments:
           fetchPendingAttachments ?? () async => const <CardAttachmentData>[],
       retryCard: retryCard ?? (_) async => const Ok.v(),
+      toggleCardFavorite: toggleCardFavorite ?? (_) async => const Ok(true),
       auxiliaryQueryTimeout: auxiliaryQueryTimeout,
       autoLoad: autoLoad,
     );
@@ -187,6 +197,7 @@ class TimelineViewModel extends ChangeNotifier {
     required TimelineAttachmentsPageFetcher fetchAttachmentsForCards,
     required PendingAttachmentsFetcher fetchPendingAttachments,
     required TimelineCardRetrier retryCard,
+    required TimelineCardFavoriteToggler toggleCardFavorite,
     required Duration auxiliaryQueryTimeout,
     required bool autoLoad,
   })  : _fetchTimelineCards = fetchTimelineCards,
@@ -195,6 +206,7 @@ class TimelineViewModel extends ChangeNotifier {
         _fetchAttachmentsForCards = fetchAttachmentsForCards,
         _fetchPendingAttachments = fetchPendingAttachments,
         _retryCard = retryCard,
+        _toggleCardFavorite = toggleCardFavorite,
         _auxiliaryQueryTimeout = auxiliaryQueryTimeout {
     load = Command0<void>(_loadInitial);
     if (autoLoad) {
@@ -209,6 +221,7 @@ class TimelineViewModel extends ChangeNotifier {
   final TimelineAttachmentsPageFetcher _fetchAttachmentsForCards;
   final PendingAttachmentsFetcher _fetchPendingAttachments;
   final TimelineCardRetrier _retryCard;
+  final TimelineCardFavoriteToggler _toggleCardFavorite;
   final Duration _auxiliaryQueryTimeout;
 
   static const int pageLimit = 20;
@@ -237,6 +250,7 @@ class TimelineViewModel extends ChangeNotifier {
   // View mode state
   TimelineViewMode viewMode = TimelineViewMode.timeline;
   String activeFilter = 'all';
+  bool favoritesOnly = false;
 
   /// Tags a saved view adds to [activeFilter]; a card must carry all of them.
   List<String> extraTags = const [];
@@ -252,6 +266,7 @@ class TimelineViewModel extends ChangeNotifier {
   Future<Result<void>> _loadInitial({bool notifyLoading = false}) async {
     final generation = ++_loadGeneration;
     final filter = activeFilter;
+    final favorites = favoritesOnly;
     if (notifyLoading) {
       _beginVisibleLoad(generation);
     }
@@ -259,17 +274,18 @@ class TimelineViewModel extends ChangeNotifier {
       page: 1,
       limit: pageLimit,
       tags: _tagsFor(filter),
+      favoritesOnly: favorites,
     );
     return cardsResult.when(
       onOk: (list) async {
-        if (_isStaleTimelineLoad(generation, filter)) {
+        if (_isStaleTimelineLoad(generation, filter, favorites)) {
           _finishVisibleLoadIfCurrent(generation);
           return const Ok.v();
         }
         _currentPage = 1;
         final loadedHasMore = list.length >= pageLimit;
         final nextCards = prepareTimelineCards(list);
-        if (_isStaleTimelineLoad(generation, filter)) {
+        if (_isStaleTimelineLoad(generation, filter, favorites)) {
           _finishVisibleLoadIfCurrent(generation);
           return const Ok.v();
         }
@@ -282,12 +298,13 @@ class TimelineViewModel extends ChangeNotifier {
         _refreshAuxiliaryTimelineState(
           generation: generation,
           filter: filter,
+          favorites: favorites,
           cardList: list,
         );
         return const Ok.v();
       },
       onError: (error, stackTrace) {
-        if (_isStaleTimelineLoad(generation, filter)) {
+        if (_isStaleTimelineLoad(generation, filter, favorites)) {
           _finishVisibleLoadIfCurrent(generation);
           return const Ok.v();
         }
@@ -339,6 +356,7 @@ class TimelineViewModel extends ChangeNotifier {
         assets: assets,
         rawText: message.rawText,
         address: message.address,
+        isFavorite: message.isFavorite,
       );
       addCard(newCard);
       _scheduleFetchTags();
@@ -366,6 +384,7 @@ class TimelineViewModel extends ChangeNotifier {
         rawText: message.rawText,
         address: message.address,
         failureReason: message.failureReason,
+        isFavorite: message.isFavorite,
       );
       updateCard(updatedCard);
       unawaited(_refreshPendingCount());
@@ -397,6 +416,7 @@ class TimelineViewModel extends ChangeNotifier {
     List<TimelineCardModel> cardList, {
     int? generation,
     String? filter,
+    bool? favorites,
     bool notify = false,
   }) async {
     if (cardList.isEmpty) return false;
@@ -407,7 +427,7 @@ class TimelineViewModel extends ChangeNotifier {
     );
     if (generation != null &&
         filter != null &&
-        _isStaleTimelineLoad(generation, filter)) {
+        _isStaleTimelineLoad(generation, filter, favorites ?? favoritesOnly)) {
       return false;
     }
     if (map == null || map.isEmpty) return false;
@@ -442,6 +462,7 @@ class TimelineViewModel extends ChangeNotifier {
   void _refreshAuxiliaryTimelineState({
     required int generation,
     required String filter,
+    required bool favorites,
     required List<TimelineCardModel> cardList,
   }) {
     unawaited(() async {
@@ -449,9 +470,10 @@ class TimelineViewModel extends ChangeNotifier {
         cardList,
         generation: generation,
         filter: filter,
+        favorites: favorites,
       );
       final pendingChanged = await _refreshPendingCount(notify: false);
-      if (_isStaleTimelineLoad(generation, filter)) return;
+      if (_isStaleTimelineLoad(generation, filter, favorites)) return;
       if (attachmentChanged || pendingChanged) {
         notifyListeners();
       }
@@ -528,7 +550,8 @@ class TimelineViewModel extends ChangeNotifier {
   }
 
   void updateCard(TimelineCardModel updatedCard) {
-    if (isRetiredTimelineCard(updatedCard)) {
+    if (isRetiredTimelineCard(updatedCard) ||
+        (favoritesOnly && !updatedCard.isFavorite)) {
       final previousLength = cards.length;
       cards = cards.where((card) => card.id != updatedCard.id).toList();
       _checkAndStopPollingIfNeeded();
@@ -555,11 +578,31 @@ class TimelineViewModel extends ChangeNotifier {
   }
 
   void setActiveFilter(String tag, {List<String> extra = const []}) {
-    if (activeFilter == tag && listEquals(extraTags, extra)) return;
+    if (activeFilter == tag && listEquals(extraTags, extra) && !favoritesOnly) {
+      return;
+    }
     extraTags = extra;
+    favoritesOnly = false;
     _loadGeneration++;
     _visibleLoadGeneration = null;
     activeFilter = tag;
+    cards = [];
+    attachments.clear();
+    hasMore = true;
+    _currentPage = 1;
+    isLoading = false;
+    notifyListeners();
+  }
+
+  void setFavoritesOnly(bool value) {
+    if (favoritesOnly == value && (!value || activeFilter == 'all')) return;
+    favoritesOnly = value;
+    if (value) {
+      activeFilter = 'all';
+      extraTags = const [];
+    }
+    _loadGeneration++;
+    _visibleLoadGeneration = null;
     cards = [];
     attachments.clear();
     hasMore = true;
@@ -582,15 +625,17 @@ class TimelineViewModel extends ChangeNotifier {
     if (isLoading || !hasMore) return;
     final generation = _loadGeneration;
     final filter = activeFilter;
+    final favorites = favoritesOnly;
     _beginVisibleLoad(generation);
     final result = await _fetchTimelineCards(
       page: _currentPage,
       limit: pageLimit,
       tags: _tagsFor(filter),
+      favoritesOnly: favorites,
     );
     switch (result) {
       case Ok(:final value):
-        if (_isStaleTimelineLoad(generation, filter)) {
+        if (_isStaleTimelineLoad(generation, filter, favorites)) {
           _finishVisibleLoadIfCurrent(generation);
           return;
         }
@@ -598,7 +643,7 @@ class TimelineViewModel extends ChangeNotifier {
         _currentPage++;
         final loadedHasMore = newCards.length >= pageLimit;
         final nextCards = prepareTimelineCards([...cards, ...newCards]);
-        if (_isStaleTimelineLoad(generation, filter)) {
+        if (_isStaleTimelineLoad(generation, filter, favorites)) {
           _finishVisibleLoadIfCurrent(generation);
           return;
         }
@@ -610,6 +655,7 @@ class TimelineViewModel extends ChangeNotifier {
         _refreshAuxiliaryTimelineState(
           generation: generation,
           filter: filter,
+          favorites: favorites,
           cardList: newCards,
         );
         return;
@@ -624,15 +670,17 @@ class TimelineViewModel extends ChangeNotifier {
     if (isLoading || !hasMore) return;
     final generation = _loadGeneration;
     final filter = activeFilter;
+    final favorites = favoritesOnly;
     _beginVisibleLoad(generation);
     final result = await _fetchTimelineCards(
       page: _currentPage + 1,
       limit: pageLimit,
       tags: _tagsFor(filter),
+      favoritesOnly: favorites,
     );
     switch (result) {
       case Ok(:final value):
-        if (_isStaleTimelineLoad(generation, filter)) {
+        if (_isStaleTimelineLoad(generation, filter, favorites)) {
           _finishVisibleLoadIfCurrent(generation);
           return;
         }
@@ -640,7 +688,7 @@ class TimelineViewModel extends ChangeNotifier {
         _currentPage++;
         final loadedHasMore = newCards.length >= pageLimit;
         final nextCards = prepareTimelineCards([...cards, ...newCards]);
-        if (_isStaleTimelineLoad(generation, filter)) {
+        if (_isStaleTimelineLoad(generation, filter, favorites)) {
           _finishVisibleLoadIfCurrent(generation);
           return;
         }
@@ -651,6 +699,7 @@ class TimelineViewModel extends ChangeNotifier {
         _refreshAuxiliaryTimelineState(
           generation: generation,
           filter: filter,
+          favorites: favorites,
           cardList: newCards,
         );
         return;
@@ -661,8 +710,10 @@ class TimelineViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool _isStaleTimelineLoad(int generation, String filter) {
-    return generation != _loadGeneration || filter != activeFilter;
+  bool _isStaleTimelineLoad(int generation, String filter, bool favorites) {
+    return generation != _loadGeneration ||
+        filter != activeFilter ||
+        favorites != favoritesOnly;
   }
 
   void _scheduleFetchTags() {
@@ -702,18 +753,10 @@ class TimelineViewModel extends ChangeNotifier {
                   : (previous.title ?? ''),
             )
           : previous.html;
-      final optimistic = TimelineCardModel(
-        id: previous.id,
+      final optimistic = previous.copyWith(
         html: processingHtml,
-        timestamp: previous.timestamp,
-        tags: previous.tags,
         status: 'processing',
-        title: previous.title,
-        uiConfigs: previous.uiConfigs,
-        assets: previous.assets,
-        rawText: previous.rawText,
-        address: previous.address,
-        failureReason: null,
+        clearFailureReason: true,
       );
       updateCard(optimistic);
     }
@@ -726,6 +769,53 @@ class TimelineViewModel extends ChangeNotifier {
         if (previous != null) {
           updateCard(previous);
         }
+      },
+    );
+    return result;
+  }
+
+  /// Optimistically toggles a card's favorite flag and persists via the router.
+  /// Rolls back the timeline list if persistence fails.
+  Future<Result<bool>> toggleFavorite(String cardId) async {
+    final index = cards.indexWhere((c) => c.id == cardId);
+    final previousCards = List<TimelineCardModel>.from(cards);
+    if (index >= 0) {
+      final previous = cards[index];
+      final optimistic = previous.copyWith(isFavorite: !previous.isFavorite);
+      if (favoritesOnly && !optimistic.isFavorite) {
+        cards = cards.where((c) => c.id != cardId).toList();
+      } else {
+        cards = replaceTimelineCardById(cards, optimistic);
+      }
+      notifyListeners();
+    }
+
+    final result = await _toggleCardFavorite(cardId);
+    result.when(
+      onOk: (isFavorite) {
+        final currentIndex = cards.indexWhere((c) => c.id == cardId);
+        if (currentIndex >= 0) {
+          final current = cards[currentIndex];
+          if (favoritesOnly && !isFavorite) {
+            cards = cards.where((c) => c.id != cardId).toList();
+            notifyListeners();
+          } else if (current.isFavorite != isFavorite) {
+            cards = replaceTimelineCardById(
+              cards,
+              current.copyWith(isFavorite: isFavorite),
+            );
+            notifyListeners();
+          }
+        }
+      },
+      onError: (e, st) {
+        _logger.warning(
+          'Failed to toggle favorite for card $cardId: $e',
+          e,
+          st,
+        );
+        cards = previousCards;
+        notifyListeners();
       },
     );
     return result;

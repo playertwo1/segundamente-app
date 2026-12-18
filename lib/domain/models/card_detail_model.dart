@@ -17,6 +17,7 @@ class CardDetailModel {
   final List<UiConfig> uiConfigs;
   final String status;
   final String? failureReason;
+  final bool isFavorite;
 
   CardDetailModel({
     required this.id,
@@ -33,6 +34,7 @@ class CardDetailModel {
     this.uiConfigs = const [],
     this.status = 'completed',
     this.failureReason,
+    this.isFavorite = false,
   });
 
   factory CardDetailModel.fromJson(Map<String, dynamic> json) {
@@ -83,6 +85,7 @@ class CardDetailModel {
       uiConfigs: configs,
       status: json['status'] as String? ?? 'completed',
       failureReason: json['failure_reason'] as String?,
+      isFavorite: json['is_favorite'] as bool? ?? false,
     );
   }
 
@@ -102,6 +105,7 @@ class CardDetailModel {
     String? status,
     String? failureReason,
     bool clearFailureReason = false,
+    bool? isFavorite,
   }) {
     return CardDetailModel(
       id: id ?? this.id,
@@ -119,6 +123,7 @@ class CardDetailModel {
       status: status ?? this.status,
       failureReason:
           clearFailureReason ? null : failureReason ?? this.failureReason,
+      isFavorite: isFavorite ?? this.isFavorite,
     );
   }
 }

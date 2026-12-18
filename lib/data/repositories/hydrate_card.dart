@@ -55,6 +55,7 @@ Future<TimelineCardModel?> hydrateCard(String userId, String factId) async {
     rawText: rawText,
     address: cardData.address,
     failureReason: cardData.failureReason,
+    isFavorite: cardData.isFavorite,
   );
   HydratedCardCache.instance.put(userId, factId, contentHash, card);
   return card;

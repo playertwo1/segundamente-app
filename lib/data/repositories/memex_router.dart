@@ -804,11 +804,12 @@ class MemexRouter {
     List<String>? tags,
     DateTime? dateFrom,
     DateTime? dateTo,
+    bool favoritesOnly = false,
   }) async {
     return runResult(() async {
       await _ensureInitialized();
       _logger.info(
-        'LocalMode: fetchTimelineCards called: page=$page, limit=$limit, tags=$tags, dateFrom=$dateFrom, dateTo=$dateTo',
+        'LocalMode: fetchTimelineCards called: page=$page, limit=$limit, tags=$tags, dateFrom=$dateFrom, dateTo=$dateTo, favoritesOnly=$favoritesOnly',
       );
       return getTimelineCards(
         page: page,
@@ -816,6 +817,7 @@ class MemexRouter {
         tags: tags,
         dateFrom: dateFrom,
         dateTo: dateTo,
+        favoritesOnly: favoritesOnly,
       );
     });
   }
@@ -1405,6 +1407,24 @@ class MemexRouter {
       _logger.severe('Failed to update card time for $cardId: $e');
       return false;
     }
+  }
+
+  Future<Result<bool>> setCardFavorite(String cardId, bool isFavorite) async {
+    return runResult(() async {
+      await _ensureInitialized();
+      _logger.info(
+        'LocalMode: setCardFavorite called: cardId=$cardId, isFavorite=$isFavorite',
+      );
+      return setCardFavoriteEndpoint(cardId, isFavorite);
+    });
+  }
+
+  Future<Result<bool>> toggleCardFavorite(String cardId) async {
+    return runResult(() async {
+      await _ensureInitialized();
+      _logger.info('LocalMode: toggleCardFavorite called: cardId=$cardId');
+      return toggleCardFavoriteEndpoint(cardId);
+    });
   }
 
   Future<bool> updateCardLocation(
