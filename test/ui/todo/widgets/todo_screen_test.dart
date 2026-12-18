@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -1664,9 +1665,9 @@ void main() {
       expect(find.text('Atrasada tarefa'), findsOneWidget);
       final semantics = tester.getSemantics(toggle).getSemanticsData();
       expect(semantics.label, '${UserStorage.l10n.todoTabToday} · 1');
-      expect(semantics.hasFlag(SemanticsFlag.isButton), isTrue);
-      expect(semantics.hasFlag(SemanticsFlag.hasExpandedState), isTrue);
-      expect(semantics.hasFlag(SemanticsFlag.isExpanded), isFalse);
+      expect(semantics.flagsCollection.isButton, isTrue);
+      expect(semantics.flagsCollection.isExpanded != ui.Tristate.none, isTrue);
+      expect(semantics.flagsCollection.isExpanded == ui.Tristate.isTrue, isFalse);
 
       await tester.tap(toggle);
       await tester.pumpAndSettle();

@@ -864,7 +864,9 @@ ${addLineNumbers(snippet, startLine: startLine)}''';
           if (_fnmatch(relPosix, pat)) return true;
           if (_fnmatch(basename, pat)) return true;
         }
-      } catch (e) {}
+      } catch (e) {
+        // Falha ao avaliar o padrão: o caminho não é tratado como ignorado.
+      }
     }
 
     return false;
