@@ -15,10 +15,10 @@ void main() {
   testWidgets('map without saved locations does not choose a default place',
       (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: MapCard(locations: const [])),
+        home: Scaffold(body: MapCard(locations: [])),
       ),
     );
 

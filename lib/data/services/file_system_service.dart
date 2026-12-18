@@ -287,8 +287,9 @@ class FileSystemService {
     required String relativePath,
   }) async {
     final absolute = _userImageAssetPath(userId, relativePath);
-    if (absolute == null)
+    if (absolute == null) {
       throw ArgumentError.value(relativePath, 'relativePath');
+    }
     return Uint8List.fromList(await File(absolute).readAsBytes());
   }
 

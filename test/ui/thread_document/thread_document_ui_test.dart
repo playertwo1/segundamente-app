@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/config/app_flavor.dart';
 import 'package:memex/data/repositories/memex_router.dart';
@@ -237,7 +236,8 @@ void main() {
     expect(
       tester
           .getSemantics(find.byKey(const ValueKey('thread_doc_stale')))
-          .hasFlag(SemanticsFlag.isLiveRegion),
+          .flagsCollection
+          .isLiveRegion,
       isTrue,
     );
     semantics.dispose();

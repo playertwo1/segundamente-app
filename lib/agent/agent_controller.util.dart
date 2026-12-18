@@ -107,7 +107,7 @@ void addAgentActivityCollector(AgentController controller) {
       if (info.userId == null) return;
 
       await AgentActivityService.instance.pushMessage(
-        type: AgentActivityType.tool_call_reqeust,
+        type: AgentActivityType.toolCallRequest,
         title: 'Calling Tool',
         icon: '🛠️',
         content:
@@ -144,7 +144,7 @@ void addAgentActivityCollector(AgentController controller) {
         }
       }
       await AgentActivityService.instance.pushMessage(
-        type: AgentActivityType.tool_call_response,
+        type: AgentActivityType.toolCallResponse,
         title: 'Tool called',
         icon: event.result.isError ? '❌' : '✅',
         content: content.toString(),
@@ -204,7 +204,7 @@ void addAgentActivityCollector(AgentController controller) {
       final chunk = event.response;
       if (chunk.thought != null && chunk.thought!.isNotEmpty) {
         await AgentActivityService.instance.pushMessage(
-          type: AgentActivityType.thought_chunk,
+          type: AgentActivityType.thoughtChunk,
           title: 'Thought',
           content: chunk.thought,
           icon: '🤔',
@@ -217,7 +217,7 @@ void addAgentActivityCollector(AgentController controller) {
       }
       if (chunk.textOutput != null && chunk.textOutput!.isNotEmpty) {
         await AgentActivityService.instance.pushMessage(
-          type: AgentActivityType.output_chunk,
+          type: AgentActivityType.outputChunk,
           title: 'Output',
           content: chunk.textOutput,
           icon: '💬',
@@ -238,7 +238,7 @@ void addAgentActivityCollector(AgentController controller) {
       if (info.userId == null) return;
 
       await AgentActivityService.instance.pushMessage(
-        type: AgentActivityType.agent_start,
+        type: AgentActivityType.agentStart,
         title: 'Agent Started',
         icon: '🚀',
         userId: info.userId,
@@ -271,7 +271,7 @@ void addAgentActivityCollector(AgentController controller) {
         }
       }
       await AgentActivityService.instance.pushMessage(
-        type: AgentActivityType.agent_stop,
+        type: AgentActivityType.agentStop,
         title: 'Agent Stopped',
         icon: event.error != null ? '❌' : '✅',
         content: content.toString(),

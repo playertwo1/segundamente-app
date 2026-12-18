@@ -15,10 +15,10 @@ const _minutes = '''
 void main() {
   testWidgets('headings step down in size and the body stays at 16sp',
       (tester) async {
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(const MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
-          child: ArticleCard(data: const {'title': 'Ata', 'body': _minutes}),
+          child: ArticleCard(data: {'title': 'Ata', 'body': _minutes}),
         ),
       ),
     ));
@@ -33,10 +33,10 @@ void main() {
   });
 
   testWidgets('a table and a list render without errors', (tester) async {
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(const MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
-          child: ArticleCard(data: const {'title': 'Ata', 'body': _minutes}),
+          child: ArticleCard(data: {'title': 'Ata', 'body': _minutes}),
         ),
       ),
     ));
@@ -49,10 +49,10 @@ void main() {
 
   testWidgets('without a title there is no placeholder heading',
       (tester) async {
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(const MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
-          child: ArticleCard(data: const {'body': _minutes}),
+          child: ArticleCard(data: {'body': _minutes}),
         ),
       ),
     ));

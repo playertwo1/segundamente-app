@@ -214,13 +214,16 @@ class CardData {
     if (address != null) m['address'] = address;
     if (fact != null) m['fact'] = fact;
     if (assets.isNotEmpty) m['assets'] = assets;
-    if (userFixedTimestamp != null)
+    if (userFixedTimestamp != null) {
       m['user_fixed_timestamp'] = userFixedTimestamp;
+    }
     if (userFixedAddress != null) m['user_fixed_address'] = userFixedAddress;
-    if (userFixedLocation != null)
+    if (userFixedLocation != null) {
       m['user_fixed_location'] = userFixedLocation!.toJson();
-    if (comments.isNotEmpty)
+    }
+    if (comments.isNotEmpty) {
       m['comments'] = comments.map((e) => e.toJson()).toList();
+    }
     if (insight != null) m['insight'] = insight!.toJson();
     if (deleted == true) m['deleted'] = deleted;
     if (failureReason != null) m['failure_reason'] = failureReason;

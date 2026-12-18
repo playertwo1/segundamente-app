@@ -116,7 +116,7 @@ class _CustomAgentConfigPageState extends State<CustomAgentConfigPage> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: const AgentLogoLoading())
+          ? const Center(child: AgentLogoLoading())
           : _configs.isEmpty
               ? Center(child: Text(l10n.noCustomAgents))
               : ListView.builder(
@@ -173,8 +173,8 @@ class _PrefixStyledController extends TextEditingController {
 
   _PrefixStyledController({
     required this.prefix,
-    String? text,
-  }) : super(text: text);
+    super.text,
+  });
 
   @override
   TextSpan buildTextSpan({
