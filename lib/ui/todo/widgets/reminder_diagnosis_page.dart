@@ -5,6 +5,7 @@ import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/reminder_diagnosis.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 
 class ReminderDiagnosisPage extends StatefulWidget {
@@ -29,7 +30,10 @@ class ReminderDiagnosisPage extends StatefulWidget {
   State<ReminderDiagnosisPage> createState() => _ReminderDiagnosisPageState();
 }
 
-class _ReminderDiagnosisPageState extends State<ReminderDiagnosisPage> {
+class _ReminderDiagnosisPageState extends State<ReminderDiagnosisPage>
+    with WidgetsBindingObserver {
+  static final _logger = getLogger('ReminderDiagnosisPage');
+
   ReminderDiagnosis? _diagnosis;
   ReminderTestResult? _testResult;
   var _busy = false;
@@ -39,10 +43,42 @@ class _ReminderDiagnosisPageState extends State<ReminderDiagnosisPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    WidgetsBinding.instance.addObserver(this);
+    _load(initial: true);
   }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_busy) {
+      _load();
+    }
+  }
+
+  Future<void> _load({bool initial = false}) async {
+    if (initial) {
+      _busy = true;
+    } else {
+      if (!mounted) return;
+      setState(() => _busy = true);
+    }
+    try {
+      await _inspect();
+    } catch (error, stackTrace) {
+      _logger.warning('Could not load reminder diagnosis', error, stackTrace);
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _inspect() async {
     final facts = await _alarms.inspect(widget.items.map((item) => item.id));
     if (!mounted) return;
     setState(() {
@@ -60,25 +96,48 @@ class _ReminderDiagnosisPageState extends State<ReminderDiagnosisPage> {
   Future<void> _test() async {
     final l10n = UserStorage.l10n;
     setState(() => _busy = true);
-    final result = await _alarms.postTestReminder(
-      title: l10n.reminderTestTitle,
-      body: l10n.reminderTestBody,
-    );
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _testResult = result;
-    });
+    try {
+      final result = await _alarms.postTestReminder(
+        title: l10n.reminderTestTitle,
+        body: l10n.reminderTestBody,
+      );
+      if (!mounted) return;
+      setState(() {
+        _testResult = result;
+      });
+      if (result == ReminderTestResult.blocked ||
+          result == ReminderTestResult.unverified) {
+        await _inspect();
+      }
+    } catch (error, stackTrace) {
+      _logger.warning('Could not post reminder test', error, stackTrace);
+      if (mounted) {
+        setState(() {
+          _testResult = ReminderTestResult.unverified;
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
   }
 
   Future<void> _cancelTest() async {
     setState(() => _busy = true);
-    await _alarms.cancelTestReminder();
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _testResult = null;
-    });
+    try {
+      await _alarms.cancelTestReminder();
+      if (!mounted) return;
+      setState(() {
+        _testResult = null;
+      });
+    } catch (error, stackTrace) {
+      _logger.warning('Could not cancel reminder test', error, stackTrace);
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
   }
 
   @override
@@ -86,7 +145,17 @@ class _ReminderDiagnosisPageState extends State<ReminderDiagnosisPage> {
     final l10n = UserStorage.l10n;
     final diagnosis = _diagnosis;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.reminderDiagnosisTitle)),
+      appBar: AppBar(
+        title: Text(l10n.reminderDiagnosisTitle),
+        actions: [
+          IconButton(
+            key: const ValueKey('reminder_refresh'),
+            tooltip: l10n.refresh,
+            onPressed: _busy ? null : _load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: diagnosis == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -154,18 +223,45 @@ class _ReminderDiagnosisPageState extends State<ReminderDiagnosisPage> {
                   onPressed: _busy || !diagnosis.canTest ? null : _test,
                   child: Text(l10n.reminderTestButton),
                 ),
-                if (_testResult == ReminderTestResult.posted) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.reminderTestPosted,
-                    key: const ValueKey('reminder_test_posted'),
-                  ),
-                  TextButton(
-                    key: const ValueKey('reminder_test_cancel'),
-                    onPressed: _busy ? null : _cancelTest,
-                    child: Text(l10n.reminderTestCancel),
-                  ),
-                ],
+                ...switch (_testResult) {
+                  ReminderTestResult.posted => [
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.reminderTestPosted,
+                        key: const ValueKey('reminder_test_posted'),
+                      ),
+                      TextButton(
+                        key: const ValueKey('reminder_test_cancel'),
+                        onPressed: _busy ? null : _cancelTest,
+                        child: Text(l10n.reminderTestCancel),
+                      ),
+                    ],
+                  ReminderTestResult.blocked => [
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.reminderTestBlocked,
+                        key: const ValueKey('reminder_test_blocked'),
+                        style: const TextStyle(color: AppColors.danger),
+                      ),
+                    ],
+                  ReminderTestResult.unverified => [
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.reminderTestUnverified,
+                        key: const ValueKey('reminder_test_unverified'),
+                        style: const TextStyle(color: AppColors.warning),
+                      ),
+                    ],
+                  ReminderTestResult.unsupported => [
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.reminderTestUnsupported,
+                        key: const ValueKey('reminder_test_unsupported'),
+                        style: const TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ],
+                  null => const <Widget>[],
+                },
               ],
             ),
     );
