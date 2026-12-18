@@ -55,8 +55,8 @@ class RouteMapCard extends StatelessWidget {
     return Container(
       height: height,
       width: double.infinity,
-      decoration: BoxDecoration(
-        border: const Border(
+      decoration: const BoxDecoration(
+        border: Border(
           bottom: BorderSide(color: AppColors.divider),
         ),
       ),

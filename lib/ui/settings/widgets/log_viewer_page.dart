@@ -250,7 +250,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
           _buildControlBar(filteredLines.length),
           Expanded(
             child: _isLoading && _logLines.isEmpty
-                ? const Center(child: const AgentLogoLoading())
+                ? const Center(child: AgentLogoLoading())
                 : SelectionArea(
                     child: Scrollbar(
                       controller: _scrollController,

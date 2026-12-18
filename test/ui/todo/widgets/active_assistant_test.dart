@@ -170,7 +170,7 @@ void main() {
   testWidgets(
       'Morning briefing displays overdue, timed commitments, and priorities accurately, and dismissing briefing preserves tasks in TodoScreen',
       (tester) async {
-    final overdueTask = const TodoItem(
+    const overdueTask = TodoItem(
       id: 'task-overdue',
       text: 'Tarefa atrasada importante',
       due: '2026-11-15',
@@ -178,7 +178,7 @@ void main() {
       done: false,
       createdAt: '2026-11-10T10:00:00.000Z',
     );
-    final commitmentTask = const TodoItem(
+    const commitmentTask = TodoItem(
       id: 'task-commitment',
       text: 'Reunião com equipe',
       due: '2026-11-16 10:00',
@@ -187,7 +187,7 @@ void main() {
       done: false,
       createdAt: '2026-11-15T10:00:00.000Z',
     );
-    final priorityTask = const TodoItem(
+    const priorityTask = TodoItem(
       id: 'task-priority',
       text: 'Planejamento Q4',
       due: '2026-11-16',
@@ -248,7 +248,7 @@ void main() {
       'Stalled task nudge displays stalled days and snooze hides the nudge while task remains visible in TodoScreen',
       (tester) async {
     // Created 5 days before fixedMorning -> 5 days stalled
-    final stalledTask = const TodoItem(
+    const stalledTask = TodoItem(
       id: 'task-stalled',
       text: 'Projeto antigo parado',
       due: '',

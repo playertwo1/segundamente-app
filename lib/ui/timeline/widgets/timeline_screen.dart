@@ -446,7 +446,7 @@ class TimelineScreenState extends State<TimelineScreen> {
                           gradient: const LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: const [
+                            colors: [
                               AppColors.surface,
                               AppColors.surface,
                             ],
@@ -772,10 +772,9 @@ class TimelineScreenState extends State<TimelineScreen> {
         widget.onRefreshAction?.call();
       },
       child: ListView.builder(
-        controller: _scrollController,
+        scrollCacheExtent: ScrollCacheExtent.pixels(400), controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 220),
-        cacheExtent: 400,
         itemCount: entries.length + (vm.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index >= entries.length) {

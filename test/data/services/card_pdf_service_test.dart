@@ -105,12 +105,12 @@ void main() {
       ..createSync(recursive: true)
       ..writeAsBytesSync(fixture('c36'));
     final pdf = p.relative(file.path, from: tempDir.path);
-    final card = CardData(
+    const card = CardData(
       factId: '2026/11/06.md#ts_1',
       timestamp: 0,
       status: 'completed',
-      tags: const [],
-      uiConfigs: const [],
+      tags: [],
+      uiConfigs: [],
       assets: ['[pdf](fs://marker.pdf)', '[pdf](fs://ausente.pdf)'],
     );
     expect(await service.pdfAssets(userId, card), [pdf]);

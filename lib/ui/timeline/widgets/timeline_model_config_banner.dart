@@ -85,7 +85,7 @@ class _TimelineModelConfigBannerState extends State<TimelineModelConfigBanner>
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: const [
+              colors: [
                 AppColors.surface,
                 AppColors.surface,
               ],

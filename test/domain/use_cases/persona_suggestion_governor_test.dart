@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
-import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/persona_suggestion_governor.dart';
 
 void main() {

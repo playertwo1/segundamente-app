@@ -1151,13 +1151,13 @@ void main() {
   });
 
   test('photos stay on this phone: the wire payload has no attachments', () {
-    final item = const TodoItem(
+    const item = TodoItem(
       id: 'photo-task-0',
       text: 'Conferir o recibo',
       due: reportDueUnknown,
       done: false,
       createdAt: '2026-11-15T09:00:00.000',
-      attachments: const ['fs://recibo_20261115.jpg'],
+      attachments: ['fs://recibo_20261115.jpg'],
     );
 
     final payload = SyncEnvelope.itemToWirePayload(item);

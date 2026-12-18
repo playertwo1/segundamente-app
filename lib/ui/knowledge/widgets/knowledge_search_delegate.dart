@@ -169,7 +169,7 @@ class _SearchResultsWidgetState extends State<_SearchResultsWidget> {
   @override
   Widget build(BuildContext context) {
     if (_isSearching && _results.isEmpty) {
-      return const Center(child: const AgentLogoLoading());
+      return const Center(child: AgentLogoLoading());
     }
 
     if (!_isSearching && _results.isEmpty && _lastQuery.isNotEmpty) {
@@ -207,7 +207,7 @@ class _SearchResultsWidgetState extends State<_SearchResultsWidget> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: AppColors.textSecondary.withOpacity(0.05),
+            color: AppColors.textSecondary.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),

@@ -146,7 +146,7 @@ const _pdfSignature = [0x25, 0x50, 0x44, 0x46];
 final _clock = RegExp(
   r'^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,]\d{1,3})?$',
 );
-final _clockToken = r'(?:\d{1,2}:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?';
+const _clockToken = r'(?:\d{1,2}:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?';
 final _range = RegExp(
   '^($_clockToken)\\s*(?:-->|->|—|–)\\s*$_clockToken\\s*\$',
 );

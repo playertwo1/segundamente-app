@@ -695,12 +695,12 @@ void main() {
     await pump(
       tester,
       [
-        TodoItem(
+        const TodoItem(
           id: 'narrow',
           text: 'Preparar a documentação para a reunião de planejamento',
           due: '2026-11-13',
           dueDate: '2026-11-13',
-          subtasks: const [TodoSubtask(id: 'step', text: 'Revisar anexos')],
+          subtasks: [TodoSubtask(id: 'step', text: 'Revisar anexos')],
           done: false,
           createdAt: '2026-11-01T00:00:00Z',
         ),
@@ -885,7 +885,7 @@ void main() {
     await pump(tester, [
       _item('t1', 'Revisar orçamento', due: '2026-11-12', done: true),
       _item('t2', 'Comprar café', minute: 1),
-      TodoItem(
+      const TodoItem(
         id: 'legacy-done',
         text: 'Legado concluído',
         due: reportDueUnknown,

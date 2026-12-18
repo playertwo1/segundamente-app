@@ -23,7 +23,7 @@ void main() {
   }
 
   testWidgets('warns when a probed capability is missing', (tester) async {
-    final matrix = ModelCapabilityMatrix({
+    const matrix = ModelCapabilityMatrix({
       ModelCapability.text: CapabilityVerdict.yes,
       ModelCapability.streaming: CapabilityVerdict.yes,
       ModelCapability.json: CapabilityVerdict.yes,

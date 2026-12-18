@@ -249,7 +249,7 @@ class ModelTestService {
     const channels = 1;
     const bitsPerSample = 16;
     const samples = 800;
-    final dataSize = samples * channels * (bitsPerSample ~/ 8);
+    const dataSize = samples * channels * (bitsPerSample ~/ 8);
     final bytes = BytesBuilder(copy: false);
 
     void addString(String value) => bytes.add(value.codeUnits);

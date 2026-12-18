@@ -10,15 +10,15 @@ Tool buildRelatedSessionsTool() {
   return Tool(
     name: 'find_related_sessions',
     description:
-        '''Find session reports (meetings, imported transcripts, chats \
+        '''Find session reports (meetings, imported transcripts, chats 
 with a report) about something the user asks.
 
-Pass a short query about a person, project or subject. The search checks text \
-first and may add meaning-based matches when semantic search is enabled. \
-Sessions that share a topic or project with a match come after them. When \
+Pass a short query about a person, project or subject. The search checks text 
+first and may add meaning-based matches when semantic search is enabled. 
+Sessions that share a topic or project with a match come after them. When 
 nothing matches it returns no session: say so, do not guess.
 
-Returns for each session: its id, title, whether it matched the query or \
+Returns for each session: its id, title, whether it matched the query or 
 came by topic, and its non-discarded report items.''',
     parameters: {
       'type': 'object',

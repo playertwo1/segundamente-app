@@ -16,7 +16,6 @@ import 'package:memex/ui/timeline/widgets/comment_chat_bubble.dart';
 import 'package:memex/ui/timeline/widgets/comment_thread_entries.dart';
 import 'package:memex/ui/calendar/view_models/calendar_viewmodel.dart';
 import 'package:provider/provider.dart';
-import 'package:memex/ui/core/themes/app_colors.dart';
 
 import 'package:flutter/gestures.dart';
 import 'package:memex/domain/models/card_detail_model.dart';
@@ -970,7 +969,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                   if (replyToName != null) ...[
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 6),
-                      child: const Icon(
+                      child: Icon(
                         Icons.subdirectory_arrow_right_rounded,
                         size: 14,
                         color: AppColors.textTertiary,
@@ -1045,7 +1044,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
-          body: const Center(child: const AgentLogoLoading()));
+          body: Center(child: AgentLogoLoading()));
     }
 
     if (_errorMessage != null) {
@@ -1377,7 +1376,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
               onTap: () => setState(() => _showDemoHint = false),
               child: const Padding(
                 padding: EdgeInsets.all(4),
-                child: const Icon(
+                child: Icon(
                   Icons.close,
                   size: 18,
                   color: AppColors.textTertiary,
@@ -1842,13 +1841,13 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
         ],
         border: Border.all(
-          color: TimelineTheme.colors.textTertiary.withOpacity(0.05),
+          color: TimelineTheme.colors.textTertiary.withValues(alpha: 0.05),
         ),
       ),
       clipBehavior: Clip.antiAlias,
