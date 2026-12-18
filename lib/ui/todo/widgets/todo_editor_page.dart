@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -191,12 +192,21 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
   ];
   final Map<String, Future<String?>> _photoPaths = {};
   bool _saving = false;
+  bool _confirmingDiscard = false;
   bool _togglingDone = false;
+  late final String _initialText;
+  late final String _initialDue;
+  late final String _initialTimeText;
+  late final TodoRecurrence? _initialRecurrence;
+  late final TodoPriority _initialPriority;
+  late final List<TodoSubtask> _initialSubtasks;
+  late final int _initialAlertMinutes;
+  late final List<String> _initialPhotos;
   late TodoPriority _priority = widget.item?.priority ??
       widget.initialDraft?.priority ??
       TodoPriority.normal;
-  late TodoRepeatFrequency? _frequency =
-      widget.item?.recurrence?.frequency ?? widget.initialDraft?.recurrence?.frequency;
+  late TodoRepeatFrequency? _frequency = widget.item?.recurrence?.frequency ??
+      widget.initialDraft?.recurrence?.frequency;
   late final Set<int> _weekdays = () {
     final rec = widget.item?.recurrence ?? widget.initialDraft?.recurrence;
     if (rec?.frequency == TodoRepeatFrequency.weekly) {
@@ -212,9 +222,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                 widget.initialDraft?.priority ??
                 TodoPriority.normal) !=
             TodoPriority.normal ||
-        (widget.item?.subtasks ??
-                widget.initialDraft?.subtasks ??
-                const [])
+        (widget.item?.subtasks ?? widget.initialDraft?.subtasks ?? const [])
             .isNotEmpty ||
         widget.item?.source != null)
       _EditorPanel.advanced,
@@ -225,6 +233,89 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
   String? _scheduleError;
   bool _confirmedNoDate = false;
   bool _confirmedNoTime = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialText = _text.text.trim();
+    _initialDue = _due.text.trim();
+    _initialTimeText = _time.text.trim();
+    _initialRecurrence = _recurrence();
+    _initialPriority = _priority;
+    _initialSubtasks = List<TodoSubtask>.unmodifiable(_subtasks);
+    _initialAlertMinutes = _alertMinutes;
+    _initialPhotos = List<String>.unmodifiable(_photos);
+  }
+
+  bool get _hasUnsavedChanges =>
+      _text.text.trim() != _initialText ||
+      _due.text.trim() != _initialDue ||
+      _time.text.trim() != _initialTimeText ||
+      !_sameRecurrence(_recurrence(), _initialRecurrence) ||
+      _priority != _initialPriority ||
+      !_sameSubtasks(_subtasks, _initialSubtasks) ||
+      _alertMinutes != _initialAlertMinutes ||
+      !listEquals(_photos, _initialPhotos);
+
+  static bool _sameRecurrence(TodoRecurrence? a, TodoRecurrence? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return false;
+    return a.frequency == b.frequency &&
+        a.dayOfMonth == b.dayOfMonth &&
+        listEquals(a.weekdays, b.weekdays);
+  }
+
+  static bool _sameSubtasks(List<TodoSubtask> a, List<TodoSubtask> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].text != b[i].text ||
+          a[i].done != b[i].done) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<void> _confirmDiscardAndPop() async {
+    if (_saving || _confirmingDiscard) return;
+    if (!_hasUnsavedChanges) {
+      Navigator.of(context).pop();
+      return;
+    }
+    _confirmingDiscard = true;
+    try {
+      final l10n = UserStorage.l10n;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.cardBackground,
+          title: Text(l10n.discardChangesTitle),
+          content: Text(l10n.discardChangesMessage),
+          actions: [
+            TextButton(
+              key: const ValueKey('todo_discard_keep'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              key: const ValueKey('todo_discard_confirm'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(
+                l10n.discardButton,
+                style: const TextStyle(color: AppColors.danger),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true && mounted) {
+        Navigator.of(context).pop();
+      }
+    } finally {
+      _confirmingDiscard = false;
+    }
+  }
 
   @override
   void dispose() {
@@ -260,93 +351,101 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
     final hasTime = _time.text.trim().isNotEmpty;
     final hasTitle = _text.text.trim().isNotEmpty;
     final itemState = _existingItemState();
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
+    return PopScope<TodoDraft>(
+      canPop: !_hasUnsavedChanges && !_saving,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _confirmDiscardAndPop();
+      },
+      child: Scaffold(
         backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          proposal != null
-              ? l10n.todoProposalReviewTitle
-              : widget.item == null
-                  ? l10n.todoNewTask
-                  : l10n.todoEdit,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        key: const ValueKey('todo_editor_scroll'),
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (itemState != null) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-                child: _detailHeaderRow(context, l10n, itemState),
-              ),
-            ] else
-              const SizedBox(height: 24),
-            _editorBlock(context, l10n, hasTime),
-            if (proposal?.dateState == TodoProposalDateState.ambiguous &&
-                !_hasValidDate) ...[
-              const SizedBox(height: 8),
-              Text(l10n.todoProposalDateUnclear),
-              CheckboxListTile(
-                key: const ValueKey('todo_proposal_no_date'),
-                contentPadding: EdgeInsets.zero,
-                value: _confirmedNoDate,
-                title: Text(l10n.todoProposalUseNoDate),
-                onChanged: (value) => setState(() {
-                  _confirmedNoDate = value ?? false;
-                  if (_confirmedNoDate) {
-                    _due.clear();
-                    _time.clear();
-                    _confirmedNoTime = true;
-                  }
-                  _scheduleError = null;
-                }),
-              ),
-            ],
-            if (proposal?.timeState == TodoProposalTimeState.ambiguous &&
-                !hasTime) ...[
-              const SizedBox(height: 8),
-              Text(l10n.todoProposalTimeUnclear),
-              CheckboxListTile(
-                key: const ValueKey('todo_proposal_no_time'),
-                contentPadding: EdgeInsets.zero,
-                value: _confirmedNoTime,
-                title: Text(l10n.todoProposalUseNoTime),
-                onChanged: (value) => setState(() {
-                  _confirmedNoTime = value ?? false;
-                  _scheduleError = null;
-                }),
-              ),
-            ],
-            if (_scheduleError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  _scheduleError!,
-                  key: const ValueKey('todo_schedule_error'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          backgroundColor: AppColors.background,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(
+            proposal != null
+                ? l10n.todoProposalReviewTitle
+                : widget.item == null
+                    ? l10n.todoNewTask
+                    : l10n.todoEdit,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
                 ),
-              ),
-            if (widget.notice != null) ...[
-              const SizedBox(height: 12),
-              widget.notice!,
-            ],
-          ],
+          ),
         ),
+        body: SingleChildScrollView(
+          key: const ValueKey('todo_editor_scroll'),
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (itemState != null) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+                  child: _detailHeaderRow(context, l10n, itemState),
+                ),
+              ] else
+                const SizedBox(height: 24),
+              _editorBlock(context, l10n, hasTime),
+              if (proposal?.dateState == TodoProposalDateState.ambiguous &&
+                  !_hasValidDate) ...[
+                const SizedBox(height: 8),
+                Text(l10n.todoProposalDateUnclear),
+                CheckboxListTile(
+                  key: const ValueKey('todo_proposal_no_date'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _confirmedNoDate,
+                  title: Text(l10n.todoProposalUseNoDate),
+                  onChanged: (value) => setState(() {
+                    _confirmedNoDate = value ?? false;
+                    if (_confirmedNoDate) {
+                      _due.clear();
+                      _time.clear();
+                      _confirmedNoTime = true;
+                    }
+                    _scheduleError = null;
+                  }),
+                ),
+              ],
+              if (proposal?.timeState == TodoProposalTimeState.ambiguous &&
+                  !hasTime) ...[
+                const SizedBox(height: 8),
+                Text(l10n.todoProposalTimeUnclear),
+                CheckboxListTile(
+                  key: const ValueKey('todo_proposal_no_time'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _confirmedNoTime,
+                  title: Text(l10n.todoProposalUseNoTime),
+                  onChanged: (value) => setState(() {
+                    _confirmedNoTime = value ?? false;
+                    _scheduleError = null;
+                  }),
+                ),
+              ],
+              if (_scheduleError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _scheduleError!,
+                    key: const ValueKey('todo_schedule_error'),
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ),
+              if (widget.notice != null) ...[
+                const SizedBox(height: 12),
+                widget.notice!,
+              ],
+            ],
+          ),
+        ),
+        bottomNavigationBar: _bottomPill(context, l10n, hasTitle),
       ),
-      bottomNavigationBar: _bottomPill(context, l10n, hasTitle),
     );
   }
 
@@ -688,7 +787,8 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                           value: priority,
                           child: Text(
                             todoPriorityLabel(l10n, priority),
-                            style: TextStyle(color: todoPriorityColor(priority)),
+                            style:
+                                TextStyle(color: todoPriorityColor(priority)),
                           ),
                         ),
                     ],
@@ -1184,7 +1284,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                       tapTargetSize: MaterialTapTargetSize.padded,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _saving ? null : _confirmDiscardAndPop,
                     child: Text(l10n.cancel),
                   ),
                   Container(
@@ -1201,10 +1301,17 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                       tapTargetSize: MaterialTapTargetSize.padded,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
-                    onPressed: _save,
-                    child: Text(widget.proposal == null
-                        ? l10n.todoSave
-                        : l10n.todoProposalConfirm),
+                    onPressed: _saving ? null : _save,
+                    child: _saving
+                        ? const SizedBox(
+                            key: ValueKey('todo_dialog_save_loading'),
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(widget.proposal == null
+                            ? l10n.todoSave
+                            : l10n.todoProposalConfirm),
                   ),
                 ],
               ),
@@ -1245,14 +1352,15 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
       setState(() => _scheduleError = l10n.todoRepeatRequiresDate);
       return;
     }
-    _saving = true;
+    setState(() => _saving = true);
     List<String> photos;
     try {
       photos = await _storedPhotos();
     } catch (_) {
-      _saving = false;
       if (mounted) ToastHelper.showError(context, l10n.todoPhotoSaveFailed);
       return;
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
     if (!mounted) return;
     Navigator.of(context).pop<TodoDraft>((
