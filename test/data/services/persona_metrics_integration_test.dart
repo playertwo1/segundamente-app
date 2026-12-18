@@ -23,6 +23,7 @@ class _FakePrefsStore implements PersonaDailyPrefsStore {
   final Map<String, PersonaDailyDeliveryRecord> records = {};
   final Map<String, PersonaDailyDeliveryRecord> latestByUser = {};
   final Map<String, int> tzByUser = {};
+  final Map<String, List<PersonaDailyNudgedEntry>> recentNudgesByUser = {};
   bool asked = false;
 
   @override
@@ -73,6 +74,20 @@ class _FakePrefsStore implements PersonaDailyPrefsStore {
     int offsetMinutes,
   ) async {
     tzByUser[userId] = offsetMinutes;
+  }
+
+  @override
+  Future<List<PersonaDailyNudgedEntry>> loadRecentNudgedEntries(
+    String userId,
+  ) async =>
+      List.unmodifiable(recentNudgesByUser[userId] ?? const []);
+
+  @override
+  Future<void> saveRecentNudgedEntries(
+    String userId,
+    List<PersonaDailyNudgedEntry> entries,
+  ) async {
+    recentNudgesByUser[userId] = List.unmodifiable(entries);
   }
 }
 

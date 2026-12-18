@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/timeline_card_model.dart';
+import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -118,6 +120,7 @@ class _InMemoryPrefsStore implements PersonaDailyPrefsStore {
   final Map<String, PersonaDailyDeliveryRecord> recordsByKey = {};
   final Map<String, PersonaDailyDeliveryRecord> latestByUser = {};
   final Map<String, int> tzOffsets = {};
+  final Map<String, List<PersonaDailyNudgedEntry>> recentNudgesByUser = {};
   bool askedPermission = false;
   bool throwOnLoadSettings = false;
 
@@ -173,6 +176,20 @@ class _InMemoryPrefsStore implements PersonaDailyPrefsStore {
     int offsetMinutes,
   ) async {
     tzOffsets[userId] = offsetMinutes;
+  }
+
+  @override
+  Future<List<PersonaDailyNudgedEntry>> loadRecentNudgedEntries(
+    String userId,
+  ) async =>
+      recentNudgesByUser[userId] ?? const [];
+
+  @override
+  Future<void> saveRecentNudgedEntries(
+    String userId,
+    List<PersonaDailyNudgedEntry> entries,
+  ) async {
+    recentNudgesByUser[userId] = List.unmodifiable(entries);
   }
 }
 
@@ -984,6 +1001,160 @@ void main() {
     expect(recoveredOutcome, PersonaDailyRunOutcome.deliveredWithFallback);
     expect(history.saved.length, 1);
     expect(notifications.posted.length, 1);
+  });
+
+  test(
+      'does not repeat unchanged card on consecutive days and falls back to greeting',
+      () async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final history = _FakeHistoryWriter();
+    final cardTime = DateTime(2026, 12, 6, 18, 0);
+    final capturedPrompts = <String>[];
+
+    final generator = PersonaDailyMessageService.createDefaultContentGenerator(
+      prefsStore: prefs,
+      clock: clock.call,
+      loadCards: (_) async => [
+        TimelineCardModel(
+          id: 'fact_repeat_guard',
+          title: 'Local-first design',
+          rawText: 'Should we keep all persona state in SharedPreferences?',
+          timestamp: cardTime,
+          tags: const [],
+          status: 'completed',
+          uiConfigs: const [],
+        ),
+      ],
+      loadTodos: (_) async => const [],
+      invokeLlm: ({required String userId, required String prompt}) async {
+        capturedPrompts.add(prompt);
+        return 'Como ficou a decisão sobre guardar o estado local?';
+      },
+    );
+
+    final service = PersonaDailyMessageService(
+      prefsStore: prefs,
+      notificationBackend: notifications,
+      workScheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+      characterResolver: _FakeCharacterResolver([aria, theo]),
+      clock: clock.call,
+      languageCodeProvider: () => 'pt',
+    );
+
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+
+    // Day 1: card is selected, whyNowSignal is in prompt, origin link preserved.
+    final day1 = await service.runScheduledCheck(userId: 'u1');
+    expect(day1, PersonaDailyRunOutcome.deliveredWithContext);
+    expect(capturedPrompts.length, 1);
+    expect(capturedPrompts.single, contains('whyNowSignal=open_question'));
+    expect(history.saved.length, 1);
+    expect(history.saved.first.factId, 'fact_repeat_guard');
+    expect(
+      history.saved.first.content,
+      contains('memex://card/fact_repeat_guard'),
+    );
+
+    // Day 2: same unchanged card is excluded -> falls back to local greeting with 0 LLM calls.
+    clock.now = DateTime(2026, 12, 8, 9, 5);
+    final day2 = await service.runScheduledCheck(userId: 'u1');
+    expect(day2, PersonaDailyRunOutcome.deliveredWithFallback);
+    expect(capturedPrompts.length, 1);
+    expect(history.saved.length, 2);
+    expect(history.saved[1].factId, isNull);
+    expect(
+      history.saved[1].content,
+      PersonaDailyScheduler.localFallbackGreeting(
+        characterName: 'Aria',
+        languageCode: 'pt',
+      ),
+    );
+  });
+
+  test(
+      'default generator selects open commitment when latest card is in cooldown and passes whyNowSignal in EN',
+      () async {
+    final clock = _FakeClock(DateTime(2026, 12, 8, 9, 5));
+    final fakePrefs = _StaleCacheSharedPreferences();
+    final store = PersonaDailyMessageService.createSharedPrefsStore(
+      getInstance: () async => fakePrefs,
+    );
+    final cardTime = DateTime(2026, 12, 6, 18, 0);
+
+    // Persist Day 1 nudge externally to verify reload() + cooldown persistence.
+    fakePrefs.writeExternal(
+      'persona_daily_recent_nudges_v1_u1',
+      jsonEncode([
+        PersonaDailyNudgedEntry(
+          factId: 'fact_seen',
+          updatedAt: cardTime,
+          nudgedAt: DateTime(2026, 12, 7, 9, 5),
+        ).toJson(),
+      ]),
+    );
+
+    final capturedPrompts = <String>[];
+    final generator = PersonaDailyMessageService.createDefaultContentGenerator(
+      prefsStore: store,
+      clock: clock.call,
+      loadCards: (_) async => [
+        TimelineCardModel(
+          id: 'fact_seen',
+          title: 'Seen card',
+          rawText: 'Already nudged yesterday and not updated since.',
+          timestamp: cardTime,
+          tags: const [],
+          status: 'completed',
+          uiConfigs: const [],
+        ),
+      ],
+      loadTodos: (_) async => [
+        TodoItem(
+          id: 'todo_due',
+          text: 'Confirm dentist appointment',
+          due: '2026-12-08',
+          dueDate: '2026-12-08',
+          done: false,
+          createdAt: DateTime(2026, 12, 5, 10, 0).toIso8601String(),
+        ),
+      ],
+      invokeLlm: ({required String userId, required String prompt}) async {
+        capturedPrompts.add(prompt);
+        return 'Your dentist appointment confirmation is due today — did you get a chance to call?';
+      },
+    );
+
+    final candidate = await generator.loadEligibleContext('u1');
+    expect(fakePrefs.reloadCount, 1);
+    expect(candidate, isNotNull);
+    expect(candidate!.factId, 'todo:todo_due');
+    expect(candidate.whyNowSignal, 'open_commitment_due_today');
+
+    final generated = await generator.generateFromContext(
+      userId: 'u1',
+      character: aria,
+      candidate: candidate,
+      languageCode: 'en',
+    );
+    expect(generated, isNotNull);
+    expect(
+      capturedPrompts.single,
+      contains('whyNowSignal=open_commitment_due_today'),
+    );
+    expect(capturedPrompts.single, contains('2 days ago'));
   });
 
   test('isDailyMessageTask matches one-off and periodic task names', () {

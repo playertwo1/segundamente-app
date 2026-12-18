@@ -59,6 +59,18 @@ class _TestPrefsStore implements PersonaDailyPrefsStore {
 
   @override
   Future<bool> wasPermissionAsked() async => asked;
+
+  @override
+  Future<List<PersonaDailyNudgedEntry>> loadRecentNudgedEntries(
+    String userId,
+  ) async =>
+      const [];
+
+  @override
+  Future<void> saveRecentNudgedEntries(
+    String userId,
+    List<PersonaDailyNudgedEntry> entries,
+  ) async {}
 }
 
 class _TestNotificationBackend implements PersonaDailyNotificationBackend {
@@ -240,7 +252,8 @@ void main() {
     expect(prefs.latest, isNull);
   });
 
-  test('persona notification routing stays isolated from todo_notification_route',
+  test(
+      'persona notification routing stays isolated from todo_notification_route',
       () {
     expect(
       parseTodoNotificationIntent(payload: 'persona:aria:100'),
