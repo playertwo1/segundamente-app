@@ -5866,6 +5866,18 @@ class AppLocalizationsPt extends AppLocalizations {
       'Aviso de teste publicado. Não é uma tarefa.';
 
   @override
+  String get reminderTestBlocked =>
+      'Aviso de teste bloqueado. Ligue as notificações e o canal Lembretes de tarefas.';
+
+  @override
+  String get reminderTestUnverified =>
+      'Não foi possível verificar se o aviso de teste foi publicado.';
+
+  @override
+  String get reminderTestUnsupported =>
+      'Este aparelho não oferece suporte a testes de lembrete.';
+
+  @override
   String get reminderTestTitle => 'Teste de lembrete';
 
   @override
