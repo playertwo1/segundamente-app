@@ -2,15 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/persona_chat_service.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/character_emoji.dart';
+import 'package:memex/domain/models/persona_chat.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
+import 'package:memex/ui/character/view_models/persona_chat_viewmodel.dart';
 import 'package:memex/ui/character/widgets/persona_chat_screen.dart';
+import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
+    await initializeDateFormatting('pt');
+    await initializeDateFormatting('en');
     SharedPreferences.setMockInitialValues({'language': 'pt'});
     await UserStorage.initL10n();
   });
@@ -382,4 +392,188 @@ void main() {
     expect(find.text('10:32'), findsOneWidget);
     expect(find.text('10:33'), findsOneWidget);
   });
+
+  testWidgets(
+      'initiative message shows inline relevance feedback, records sample in PersonaMetricsService, and collapses',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'language': 'en',
+      'user_id': 'u_chat_rel',
+    });
+    await UserStorage.initL10n();
+    final metricsService = PersonaMetricsService(
+      store: PersonaMetricsService.createSharedPrefsStore(),
+      clock: () => DateTime(2026, 12, 18, 10, 0),
+      userIdResolver: () async => 'u_chat_rel',
+    );
+    final router = _RelevanceTestRouter(metricsService: metricsService);
+    final viewModel = PersonaChatViewModel(
+      router: router,
+      initialCharacterId: 'luna',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PersonaChatScreen(viewModel: viewModel),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Only the initiative message renders the relevance bar (conversation reply does not).
+    expect(find.byType(PersonaRelevanceFeedbackBar), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('persona_relevance_relevant')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('persona_relevance_off_target')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('persona_relevance_clear_why_now')),
+      findsOneWidget,
+    );
+
+    // Toggle "Clear why-now" off, then tap "Relevant".
+    await tester
+        .tap(find.byKey(const ValueKey('persona_relevance_clear_why_now')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('persona_relevance_relevant')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Feedback bar collapses after rating.
+    expect(find.byType(PersonaRelevanceFeedbackBar), findsNothing);
+    expect(
+      find.text(UserStorage.l10n.personaRelevanceSavedSnackbar),
+      findsOneWidget,
+    );
+
+    // Immediately reflected in PersonaMetricsService weekly report.
+    final report = await metricsService.buildWeeklyReport(
+      userId: 'u_chat_rel',
+      now: DateTime(2026, 12, 18, 10, 5),
+    );
+    expect(report.baseline.relevanceSamples, 1);
+    expect(report.contextualNudges.relevanceSampleCount, 1);
+    expect(report.contextualNudges.rightTargetCount, 1);
+    expect(report.contextualNudges.clearWhyNowCount, 0);
+    expect(report.contextualNudges.contextRelevantCount, 0);
+  });
+
+  testWidgets('relevance feedback bar can be dismissed without recording',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'language': 'en',
+      'user_id': 'u_chat_dismiss',
+    });
+    await UserStorage.initL10n();
+    final metricsService = PersonaMetricsService(
+      store: PersonaMetricsService.createSharedPrefsStore(),
+      clock: () => DateTime(2026, 12, 18, 10, 0),
+      userIdResolver: () async => 'u_chat_dismiss',
+    );
+    final router = _RelevanceTestRouter(metricsService: metricsService);
+    final viewModel = PersonaChatViewModel(
+      router: router,
+      initialCharacterId: 'luna',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PersonaChatScreen(viewModel: viewModel),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(PersonaRelevanceFeedbackBar), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('persona_relevance_dismiss')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(PersonaRelevanceFeedbackBar), findsNothing);
+    final report = await metricsService.buildWeeklyReport(
+      userId: 'u_chat_dismiss',
+      now: DateTime(2026, 12, 18, 10, 5),
+    );
+    expect(report.baseline.relevanceSamples, 0);
+  });
+}
+
+class _RelevanceTestRouter implements MemexRouter {
+  _RelevanceTestRouter({required this.metricsService});
+
+  final PersonaMetricsService metricsService;
+
+  @override
+  Future<Result<PersonaChatThreadModel>> loadPersonaChatThread(
+    String characterId, {
+    int limit = 30,
+  }) async {
+    return Ok(
+      PersonaChatThreadModel(
+        character: CharacterModel(
+          id: 'luna',
+          name: 'Luna',
+          tags: const ['Companion'],
+          persona: 'Helpful companion',
+          enabled: true,
+        ),
+        userId: 'u_chat_rel',
+        messages: [
+          PersonaChatMessageModel(
+            id: 2,
+            characterId: 'luna',
+            isFromCharacter: true,
+            content: 'Regular conversation reply',
+            isRead: true,
+            timestamp: DateTime(2026, 12, 18, 9, 30),
+            messageType: 'chat',
+            origin: PersonaChatMessageOrigin.conversation,
+          ),
+          PersonaChatMessageModel(
+            id: 1,
+            characterId: 'luna',
+            isFromCharacter: true,
+            content: 'Want to revisit [your note](memex://card/fact_9)?',
+            factId: 'fact_9',
+            isRead: true,
+            timestamp: DateTime(2026, 12, 18, 9, 0),
+            messageType: 'chat',
+            origin: PersonaChatMessageOrigin.initiative,
+            turnId: 'daily_persona:u_chat_rel:2026-12-18',
+          ),
+        ],
+        olderCursor: null,
+        newestCursor: 2,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<int>> markPersonaChatRead(String characterId) async =>
+      const Ok(0);
+
+  @override
+  Future<Result<void>> recordPersonaContextRelevanceSample({
+    required String messageRefId,
+    required PersonaMessageKind messageKind,
+    required PersonaContextTargetKind targetKind,
+    required bool rightTarget,
+    required bool clearWhyNow,
+  }) async {
+    await metricsService.recordContextRelevanceSample(
+      messageRefId: messageRefId,
+      messageKind: messageKind,
+      targetKind: targetKind,
+      rightTarget: rightTarget,
+      clearWhyNow: clearWhyNow,
+    );
+    return const Ok.v();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
