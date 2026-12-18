@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_item.dart';
@@ -36,6 +39,7 @@ class _FakeTodoAlarmBackend implements TodoAlarmBackend {
   final List<_RecordedSchedule> scheduledCalls = [];
   final Map<int, PendingNotificationRequest> pending = {};
   final Map<int, ActiveNotification> active = {};
+  final List<ActiveNotification> extraActive = [];
 
   @override
   bool get isSupported => supported;
@@ -89,7 +93,7 @@ class _FakeTodoAlarmBackend implements TodoAlarmBackend {
     if (getActiveError != null) {
       throw getActiveError!;
     }
-    return active.values.toList(growable: false);
+    return [...active.values, ...extraActive];
   }
 
   @override
@@ -110,6 +114,7 @@ class _FakeTodoAlarmBackend implements TodoAlarmBackend {
     cancelledIds.add(id);
     pending.remove(id);
     active.remove(id);
+    extraActive.removeWhere((n) => n.id == id);
   }
 
   @override
@@ -668,5 +673,298 @@ void main() {
     expect(facts.pendingTaskIds, {task.id});
     expect(facts.activeReadable, isFalse);
     expect(facts.activeTaskIds, isEmpty);
+  });
+
+  group('persisted reminder delivery observations', () {
+    test(
+        'cold-start after process restart records on_time, late, missed, and duplicate without double-recording',
+        () async {
+      const userId = 'u_cold_start';
+      fakeNow = DateTime.utc(2026, 12, 17, 10, 0);
+      final metrics = PersonaMetricsService.forTesting(
+        clock: () => fakeNow,
+        userIdResolver: () async => userId,
+      );
+
+      final tOnTime = _makeTask(
+        id: 'task-cold-ontime',
+        text: 'Secret client note 1',
+        dueDate: '2026-12-17',
+        dueTime: '08:00', // 11:00 UTC in America/Sao_Paulo (UTC-3)
+        alertMinutes: 0,
+      );
+      final tLate = _makeTask(
+        id: 'task-cold-late',
+        text: 'Secret client note 2',
+        dueDate: '2026-12-17',
+        dueTime: '08:00',
+        alertMinutes: 0,
+      );
+      final tMissed = _makeTask(
+        id: 'task-cold-missed',
+        text: 'Secret client note 3',
+        dueDate: '2026-12-17',
+        dueTime: '08:00',
+        alertMinutes: 0,
+      );
+      final items = [tOnTime, tLate, tMissed];
+
+      // Process 1: schedule reminders.
+      final service1 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: TodoAlarmService.createSharedPrefsStore(),
+      );
+      await service1.synchronize(items);
+
+      // Privacy check: SharedPreferences stores no task text.
+      final prefs = await SharedPreferences.getInstance();
+      final rawPersisted =
+          prefs.getString(TodoAlarmService.observationStorageKey);
+      expect(rawPersisted, isNotNull);
+      expect(rawPersisted, isNot(contains('Secret client note')));
+      expect(rawPersisted, contains('task-cold-ontime'));
+
+      final ids = TodoAlarmService.notificationIdsForTaskIds(
+        items.map((item) => item.id),
+      );
+
+      // Process 2 (simulated Android process kill): 11:02 UTC -> tOnTime fires
+      // with a duplicate in tray.
+      fakeNow = DateTime.utc(2026, 12, 17, 11, 2);
+      backend.simulateFiredNotification(ids[tOnTime.id]!, keepInTray: true);
+      backend.extraActive.add(
+        ActiveNotification(
+          id: ids[tOnTime.id],
+          channelId: 'todo_reminders',
+        ),
+      );
+      final service2 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: TodoAlarmService.createSharedPrefsStore(),
+      );
+      await service2.synchronize(items);
+
+      // Process 3 (another restart): 11:20 UTC -> tLate fires late; tMissed
+      // disappeared without firing.
+      fakeNow = DateTime.utc(2026, 12, 17, 11, 20);
+      backend.active.clear();
+      backend.extraActive.clear();
+      backend.simulateFiredNotification(ids[tLate.id]!, keepInTray: true);
+      backend.simulateFiredNotification(ids[tMissed.id]!, keepInTray: false);
+      final service3 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: TodoAlarmService.createSharedPrefsStore(),
+      );
+      await service3.synchronize(items);
+
+      // Process 4 (subsequent sync after restart): must not double-record.
+      final service4 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: TodoAlarmService.createSharedPrefsStore(),
+      );
+      await service4.synchronize(items);
+
+      final report = await metrics.buildWeeklyReport(
+        userId: userId,
+        now: fakeNow,
+      );
+      expect(report.reminderReliability.onTimeCount, 1);
+      expect(report.reminderReliability.duplicateCount, 1);
+      expect(report.reminderReliability.lateCount, 1);
+      expect(report.reminderReliability.missedCount, 1);
+      expect(report.reminderReliability.totalTrackedDeliveries, 4);
+    });
+
+    test(
+        'persisted recordedOccurrenceKeys prevent double-recording across restarts',
+        () async {
+      const userId = 'u_dedup';
+      fakeNow = DateTime.utc(2026, 12, 17, 10, 0);
+      final metrics = PersonaMetricsService.forTesting(
+        clock: () => fakeNow,
+        userIdResolver: () async => userId,
+      );
+      final store = InMemoryTodoAlarmObservationStore();
+      final task = _makeTask(
+        id: 'task-dedup',
+        dueDate: '2026-12-17',
+        dueTime: '08:00', // 11:00 UTC
+        alertMinutes: 0,
+      );
+
+      final service1 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: store,
+      );
+      await service1.synchronize([task]);
+      final notifId = backend.scheduledCalls.single.id;
+
+      // Fire on time and observe.
+      fakeNow = DateTime.utc(2026, 12, 17, 11, 1);
+      backend.simulateFiredNotification(notifId, keepInTray: true);
+      await service1.synchronize([task]);
+
+      // Even if the same scheduledAt reappears as pending in storage, the
+      // persisted recorded occurrence key stops a fresh instance from
+      // double-recording it.
+      final persisted = await store.load();
+      expect(persisted.pendingObservationDates, isEmpty);
+      expect(persisted.recordedOccurrenceTimestamps, hasLength(1));
+      await store.save(
+        TodoAlarmObservationSnapshot(
+          pendingObservationDates: {
+            task.id: DateTime.utc(2026, 12, 17, 11, 0),
+          },
+          recordedOccurrenceTimestamps: persisted.recordedOccurrenceTimestamps,
+        ),
+      );
+
+      final service2 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: store,
+      );
+      await service2.synchronize([task]);
+
+      final report = await metrics.buildWeeklyReport(
+        userId: userId,
+        now: fakeNow,
+      );
+      expect(report.reminderReliability.onTimeCount, 1);
+      expect(report.reminderReliability.totalTrackedDeliveries, 1);
+    });
+
+    test(
+        'corrupted JSON in SharedPreferences degrades safely without blocking synchronize',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'language': 'pt',
+        TodoAlarmService.observationStorageKey: '{corrupted-json!!!',
+      });
+      await UserStorage.initL10n();
+
+      final task = _makeTask(id: 'task-after-corrupt');
+      final serviceWithPrefs = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        observationStore: TodoAlarmService.createSharedPrefsStore(),
+      );
+
+      final status = await serviceWithPrefs.synchronize([task]);
+
+      expect(status, TodoAlarmStatus.ready);
+      expect(backend.scheduledCalls, hasLength(1));
+      final prefs = await SharedPreferences.getInstance();
+      final repaired = prefs.getString(TodoAlarmService.observationStorageKey);
+      expect(repaired, isNotNull);
+      final decoded = jsonDecode(repaired!) as Map<String, dynamic>;
+      expect(
+        (decoded['pendingObservationDates'] as Map).containsKey(task.id),
+        isTrue,
+      );
+    });
+
+    test('prunes persisted observation entries older than 35-day retention',
+        () async {
+      fakeNow = DateTime.utc(2026, 12, 17, 12, 0);
+      final store = InMemoryTodoAlarmObservationStore();
+      await store.save(
+        TodoAlarmObservationSnapshot(
+          pendingObservationDates: {
+            'task-stale': fakeNow.subtract(const Duration(days: 36)),
+            'task-fresh': fakeNow.subtract(const Duration(days: 5)),
+          },
+          recordedOccurrenceTimestamps: {
+            'occ-stale': fakeNow.subtract(const Duration(days: 40)),
+            'occ-fresh': fakeNow.subtract(const Duration(days: 2)),
+          },
+        ),
+      );
+
+      final serviceWithStore = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        observationStore: store,
+      );
+      await serviceWithStore.initialize();
+
+      final pruned = await store.load();
+      expect(pruned.pendingObservationDates.keys, ['task-fresh']);
+      expect(pruned.recordedOccurrenceTimestamps.keys, ['occ-fresh']);
+    });
+
+    test(
+        'cancelNotificationsForTaskIds and done transitions persist observation removal across restarts',
+        () async {
+      const userId = 'u_cancel_persist';
+      fakeNow = DateTime.utc(2026, 12, 17, 10, 0);
+      final metrics = PersonaMetricsService.forTesting(
+        clock: () => fakeNow,
+        userIdResolver: () async => userId,
+      );
+      final store = InMemoryTodoAlarmObservationStore();
+
+      final cancelledTask = _makeTask(
+        id: 'task-cancelled',
+        dueDate: '2026-12-17',
+        dueTime: '08:00',
+        alertMinutes: 0,
+      );
+      final completedTask = _makeTask(
+        id: 'task-completed',
+        dueDate: '2026-12-17',
+        dueTime: '08:00',
+        alertMinutes: 0,
+      );
+
+      final service1 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: store,
+      );
+      await service1.synchronize([cancelledTask, completedTask]);
+      await service1.cancelNotificationsForTaskIds([cancelledTask.id]);
+      await service1.synchronize([
+        _makeTask(
+          id: completedTask.id,
+          dueDate: '2026-12-17',
+          dueTime: '08:00',
+          alertMinutes: 0,
+          done: true,
+          doneAt: '2026-12-17T10:05:00Z',
+        ),
+      ]);
+
+      final afterRemoval = await store.load();
+      expect(afterRemoval.pendingObservationDates, isEmpty);
+
+      // Process 2 after fire time + missed threshold: nothing recorded as missed.
+      fakeNow = DateTime.utc(2026, 12, 17, 11, 30);
+      final service2 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: store,
+      );
+      await service2.synchronize([cancelledTask, completedTask]);
+
+      final report = await metrics.buildWeeklyReport(
+        userId: userId,
+        now: fakeNow,
+      );
+      expect(report.reminderReliability.totalTrackedDeliveries, 0);
+    });
   });
 }
