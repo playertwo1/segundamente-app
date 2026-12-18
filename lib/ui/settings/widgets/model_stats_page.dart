@@ -3,11 +3,31 @@ import 'package:intl/intl.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/utils/token_usage_utils.dart';
 
+typedef ModelStatsUsagesLoader = Future<List<Map<String, dynamic>>> Function({
+  DateTime? startDate,
+  DateTime? endDate,
+});
+
+typedef ModelStatsDateRangePicker = Future<DateTimeRange?> Function(
+  BuildContext context,
+  DateTimeRange? initialDateRange,
+);
+
 class ModelStatsPage extends StatefulWidget {
-  const ModelStatsPage({super.key});
+  const ModelStatsPage({
+    super.key,
+    this.loadUsages,
+    this.initialDateRange,
+    this.pickDateRange,
+  });
+
+  final ModelStatsUsagesLoader? loadUsages;
+  final DateTimeRange? initialDateRange;
+  final ModelStatsDateRangePicker? pickDateRange;
 
   @override
   State<ModelStatsPage> createState() => _ModelStatsPageState();
@@ -17,6 +37,8 @@ class _ModelStatsPageState extends State<ModelStatsPage>
     with SingleTickerProviderStateMixin {
   final MemexRouter _memexRouter = MemexRouter();
   bool _isLoading = true;
+  String? _errorMessage;
+  int _loadRequestId = 0;
   // Raw records
   List<Map<String, dynamic>> _records = [];
 
@@ -33,10 +55,11 @@ class _ModelStatsPageState extends State<ModelStatsPage>
     _tabController = TabController(length: 4, vsync: this);
     // Default to last 30 days
     final now = DateTime.now();
-    _dateRange = DateTimeRange(
-      start: now.subtract(const Duration(days: 30)),
-      end: now,
-    );
+    _dateRange = widget.initialDateRange ??
+        DateTimeRange(
+          start: now.subtract(const Duration(days: 30)),
+          end: now,
+        );
     _loadData();
   }
 
@@ -47,13 +70,21 @@ class _ModelStatsPageState extends State<ModelStatsPage>
   }
 
   Future<void> _loadData() async {
+    final requestId = ++_loadRequestId;
     setState(() {
       _isLoading = true;
+      _errorMessage = null;
     });
 
     try {
       // 1. Fetch raw records with date filter
-      final records = await _memexRouter.getAgentUsages(
+      final loader = widget.loadUsages ??
+          ({DateTime? startDate, DateTime? endDate}) =>
+              _memexRouter.getAgentUsages(
+                startDate: startDate,
+                endDate: endDate,
+              );
+      final records = await loader(
         startDate: _dateRange?.start,
         endDate: _dateRange?.end,
       );
@@ -61,32 +92,33 @@ class _ModelStatsPageState extends State<ModelStatsPage>
       // 2. Perform aggregation locally
       final aggregated = _aggregateRecords(records);
 
-      if (mounted) {
+      if (mounted && requestId == _loadRequestId) {
         setState(() {
           _records = records;
           _stats = aggregated;
+          _errorMessage = null;
           _isLoading = false;
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && requestId == _loadRequestId) {
         setState(() {
+          _errorMessage = UserStorage.l10n.loadStatsFailed(e);
           _isLoading = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(UserStorage.l10n.loadStatsFailed(e))),
-        );
       }
     }
   }
 
   Future<void> _selectDateRange() async {
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2023),
-      lastDate: DateTime.now(),
-      initialDateRange: _dateRange,
-    );
+    final picked = widget.pickDateRange != null
+        ? await widget.pickDateRange!(context, _dateRange)
+        : await showDateRangePicker(
+            context: context,
+            firstDate: DateTime(2023),
+            lastDate: DateTime.now(),
+            initialDateRange: _dateRange,
+          );
 
     if (picked != null && picked != _dateRange) {
       setState(() {
@@ -241,9 +273,86 @@ class _ModelStatsPageState extends State<ModelStatsPage>
     };
   }
 
+  String _formatDateRangeLabel() {
+    final range = _dateRange;
+    if (range == null) return UserStorage.l10n.selectDateRange;
+    final formatter = DateFormat('yyyy-MM-dd');
+    return '${formatter.format(range.start)} – ${formatter.format(range.end)}';
+  }
+
+  Widget _buildDateRangeBar() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: const BoxDecoration(
+        color: AppColors.background,
+        border: Border(
+          bottom: BorderSide(color: AppColors.divider, width: 1),
+        ),
+      ),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Semantics(
+          button: true,
+          label: UserStorage.l10n.selectDateRange,
+          child: Material(
+            color: AppColors.cardBackground,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: const BorderSide(color: AppColors.divider, width: 1),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: const ValueKey('model-stats-date-range-chip'),
+              onTap: _selectDateRange,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          _formatDateRangeLabel(),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.keyboard_arrow_down,
+                        size: 18,
+                        color: AppColors.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(UserStorage.l10n.modelUsageStats),
         backgroundColor: AppColors.background,
@@ -266,17 +375,32 @@ class _ModelStatsPageState extends State<ModelStatsPage>
           ],
         ),
       ),
-      body: _isLoading
-          ? const Center(child: AgentLogoLoading())
-          : TabBarView(
-              controller: _tabController,
-              children: [
-                _buildOverviewTab(),
-                _buildListTab('by_day', UserStorage.l10n.date),
-                _buildAgentStatsTab(),
-                _buildDetailedTab(),
-              ],
-            ),
+      body: Column(
+        children: [
+          _buildDateRangeBar(),
+          Expanded(
+            child: _isLoading
+                ? const Center(child: AgentLogoLoading())
+                : _errorMessage != null
+                    ? EditorialStateView(
+                        message: _errorMessage!,
+                        actionLabel: UserStorage.l10n.retry,
+                        onAction: _loadData,
+                        messageKey: const ValueKey('model-stats-error-message'),
+                        actionKey: const ValueKey('model-stats-retry-button'),
+                      )
+                    : TabBarView(
+                        controller: _tabController,
+                        children: [
+                          _buildOverviewTab(),
+                          _buildListTab('by_day', UserStorage.l10n.date),
+                          _buildAgentStatsTab(),
+                          _buildDetailedTab(),
+                        ],
+                      ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -291,8 +415,8 @@ class _ModelStatsPageState extends State<ModelStatsPage>
 
   Widget _buildOverviewTab() {
     final total = _stats['total'] as Map<String, dynamic>? ?? {};
-    if (total.isEmpty) {
-      return Center(child: Text(UserStorage.l10n.noData));
+    if ((total['calls'] as int? ?? 0) == 0) {
+      return EditorialStateView(message: UserStorage.l10n.noData);
     }
 
     final cost = total['total_cost'] as double? ?? 0.0;
@@ -372,7 +496,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
   Widget _buildListTab(String key, String label) {
     final data = _stats[key] as Map<String, dynamic>? ?? {};
     if (data.isEmpty) {
-      return Center(child: Text(UserStorage.l10n.noData));
+      return EditorialStateView(message: UserStorage.l10n.noData);
     }
 
     // Sort keys reverse (newest first)
@@ -390,72 +514,74 @@ class _ModelStatsPageState extends State<ModelStatsPage>
         final cacheRate = _calculateCacheRate(cached, effPrompt);
         final cost = itemData['total_cost'] as double? ?? 0.0;
 
-        return Card(
-          elevation: 2,
+        return Container(
           margin: const EdgeInsets.only(bottom: 12),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '$label: $itemKey',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.cardBackground,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.divider, width: 1),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '$label: $itemKey',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
                     ),
-                    Row(
-                      children: [
-                        Text(
-                          _formatTotalCost(cost),
+                  ),
+                  Row(
+                    children: [
+                      Text(
+                        _formatTotalCost(cost),
+                        style: const TextStyle(
+                          color: AppColors.danger,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.iconBgLight,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          UserStorage.l10n.callsCount(itemData['calls']),
                           style: const TextStyle(
-                            color: AppColors.danger,
+                            color: AppColors.primary,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.iconBgLight,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            UserStorage.l10n.callsCount(itemData['calls']),
-                            style: const TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const Divider(),
-                _buildDetailRow(UserStorage.l10n.totalTokens,
-                    _formatTokenCount(itemData['total_tokens'] as int? ?? 0)),
-                _buildDetailRow(UserStorage.l10n.cacheRate, cacheRate),
-                const SizedBox(height: 4),
-                _buildDetailRow(UserStorage.l10n.prompt,
-                    _formatTokenCount(itemData['prompt_tokens'] as int? ?? 0)),
-                _buildDetailRow(
-                    UserStorage.l10n.completion,
-                    _formatTokenCount(
-                        itemData['completion_tokens'] as int? ?? 0)),
-                _buildDetailRow(UserStorage.l10n.cached,
-                    _formatTokenCount(itemData['cached_tokens'] as int? ?? 0)),
-                _buildDetailRow(UserStorage.l10n.thought,
-                    _formatTokenCount(itemData['thought_tokens'] as int? ?? 0)),
-              ],
-            ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const Divider(color: AppColors.divider),
+              _buildDetailRow(UserStorage.l10n.totalTokens,
+                  _formatTokenCount(itemData['total_tokens'] as int? ?? 0)),
+              _buildDetailRow(UserStorage.l10n.cacheRate, cacheRate),
+              const SizedBox(height: 4),
+              _buildDetailRow(UserStorage.l10n.prompt,
+                  _formatTokenCount(itemData['prompt_tokens'] as int? ?? 0)),
+              _buildDetailRow(
+                  UserStorage.l10n.completion,
+                  _formatTokenCount(
+                      itemData['completion_tokens'] as int? ?? 0)),
+              _buildDetailRow(UserStorage.l10n.cached,
+                  _formatTokenCount(itemData['cached_tokens'] as int? ?? 0)),
+              _buildDetailRow(UserStorage.l10n.thought,
+                  _formatTokenCount(itemData['thought_tokens'] as int? ?? 0)),
+            ],
           ),
         );
       },
@@ -465,7 +591,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
   Widget _buildAgentStatsTab() {
     final data = _stats['by_agent'] as Map<String, dynamic>? ?? {};
     if (data.isEmpty) {
-      return Center(child: Text(UserStorage.l10n.noData));
+      return EditorialStateView(message: UserStorage.l10n.noData);
     }
 
     final keys = data.keys.toList()
@@ -485,9 +611,9 @@ class _ModelStatsPageState extends State<ModelStatsPage>
       itemBuilder: (context, index) {
         final agentName = keys[index];
         final itemData = data[agentName] as Map<String, dynamic>;
-        final cached = itemData['cached_tokens'] as int? ?? 0;
-        final prompt = itemData['prompt_tokens'] as int? ?? 0;
-        final cacheRate = _calculateCacheRate(cached, prompt);
+        final cached = itemData['cached_tokens_for_rate'] as int? ?? 0;
+        final effPrompt = itemData['effective_prompt_tokens'] as int? ?? 0;
+        final cacheRate = _calculateCacheRate(cached, effPrompt);
         final cost = itemData['total_cost'] as double? ?? 0.0;
         final rawModels = itemData['models'] as Map? ?? {};
         final models = rawModels.map(
@@ -500,132 +626,134 @@ class _ModelStatsPageState extends State<ModelStatsPage>
           ..sort((a, b) => (models[b]?['total_tokens'] as int? ?? 0)
               .compareTo(models[a]?['total_tokens'] as int? ?? 0));
 
-        return Card(
-          elevation: 2,
+        return Container(
           margin: const EdgeInsets.only(bottom: 12),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${UserStorage.l10n.agent}: $agentName',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.cardBackground,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.divider, width: 1),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${UserStorage.l10n.agent}: $agentName',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        _formatTotalCost(cost),
+                        style: const TextStyle(
+                          color: AppColors.danger,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      _buildMiniStat(
+                        UserStorage.l10n.calls,
+                        '${itemData['calls']}',
+                        AppColors.primary,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const Divider(color: AppColors.divider),
+              _buildDetailRow(
+                UserStorage.l10n.totalTokens,
+                _formatTokenCount(itemData['total_tokens'] as int? ?? 0),
+              ),
+              _buildDetailRow(UserStorage.l10n.cacheRate, cacheRate),
+              const SizedBox(height: 4),
+              _buildDetailRow(
+                UserStorage.l10n.prompt,
+                _formatTokenCount(itemData['prompt_tokens'] as int? ?? 0),
+              ),
+              _buildDetailRow(
+                UserStorage.l10n.completion,
+                _formatTokenCount(
+                  itemData['completion_tokens'] as int? ?? 0,
+                ),
+              ),
+              _buildDetailRow(
+                UserStorage.l10n.cached,
+                _formatTokenCount(itemData['cached_tokens'] as int? ?? 0),
+              ),
+              _buildDetailRow(
+                UserStorage.l10n.thought,
+                _formatTokenCount(itemData['thought_tokens'] as int? ?? 0),
+              ),
+              if (modelKeys.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                const Divider(color: AppColors.divider),
+                Text(
+                  UserStorage.l10n.modelBreakdown,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                ...modelKeys.map((modelName) {
+                  final modelData = models[modelName]!;
+                  final modelCost = modelData['total_cost'] as double? ?? 0.0;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
                       children: [
-                        Text(
-                          _formatTotalCost(cost),
-                          style: const TextStyle(
-                            color: AppColors.danger,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                        Expanded(
+                          child: Text(
+                            modelName,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        _buildMiniStat(
-                          UserStorage.l10n.calls,
-                          '${itemData['calls']}',
-                          AppColors.primary,
+                        const SizedBox(width: 8),
+                        Text(
+                          UserStorage.l10n.callsCount(modelData['calls']),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _formatTokenCount(
+                            modelData['total_tokens'] as int? ?? 0,
+                          ),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _formatTotalCost(modelCost),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.danger,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
-                  ],
-                ),
-                const Divider(),
-                _buildDetailRow(
-                  UserStorage.l10n.totalTokens,
-                  _formatTokenCount(itemData['total_tokens'] as int? ?? 0),
-                ),
-                _buildDetailRow(UserStorage.l10n.cacheRate, cacheRate),
-                const SizedBox(height: 4),
-                _buildDetailRow(
-                  UserStorage.l10n.prompt,
-                  _formatTokenCount(itemData['prompt_tokens'] as int? ?? 0),
-                ),
-                _buildDetailRow(
-                  UserStorage.l10n.completion,
-                  _formatTokenCount(
-                    itemData['completion_tokens'] as int? ?? 0,
-                  ),
-                ),
-                _buildDetailRow(
-                  UserStorage.l10n.cached,
-                  _formatTokenCount(itemData['cached_tokens'] as int? ?? 0),
-                ),
-                _buildDetailRow(
-                  UserStorage.l10n.thought,
-                  _formatTokenCount(itemData['thought_tokens'] as int? ?? 0),
-                ),
-                if (modelKeys.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  const Divider(),
-                  Text(
-                    UserStorage.l10n.modelBreakdown,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 6),
-                  ...modelKeys.map((modelName) {
-                    final modelData = models[modelName]!;
-                    final modelCost = modelData['total_cost'] as double? ?? 0.0;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              modelName,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            UserStorage.l10n.callsCount(modelData['calls']),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _formatTokenCount(
-                              modelData['total_tokens'] as int? ?? 0,
-                            ),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _formatTotalCost(modelCost),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.danger,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                ],
+                  );
+                }),
               ],
-            ),
+            ],
           ),
         );
       },
@@ -633,12 +761,14 @@ class _ModelStatsPageState extends State<ModelStatsPage>
   }
 
   Widget _buildDetailedTab() {
-    if (_records.isEmpty) {
-      return Center(child: Text(UserStorage.l10n.noData));
+    final records = _records
+        .where((record) => (record['calls'] as List? ?? []).isNotEmpty)
+        .toList();
+    if (records.isEmpty) {
+      return EditorialStateView(message: UserStorage.l10n.noData);
     }
 
     // Sort records by updated_at desc
-    final records = List<Map<String, dynamic>>.from(_records);
     records.sort(
         (a, b) => (b['updated_at'] as int).compareTo(a['updated_at'] as int));
 
@@ -698,94 +828,107 @@ class _ModelStatsPageState extends State<ModelStatsPage>
         final cacheRate =
             _calculateCacheRate(recCachedForRate, recEffectivePrompt);
 
-        return Card(
-          elevation: 1,
-          margin: const EdgeInsets.only(bottom: 8),
-          child: InkWell(
-            onTap: () => _showRecordCalls(record, calls),
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${record['scene']} (${UserStorage.l10n.callsCount(calls.length)})',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                          overflow: TextOverflow.ellipsis,
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: AppColors.cardBackground,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: AppColors.divider, width: 1),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _showRecordCalls(record, calls),
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${record['scene']} (${UserStorage.l10n.callsCount(calls.length)})',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
+                        Text(timeStr,
+                            style: const TextStyle(
+                                fontSize: 12, color: AppColors.textSecondary)),
+                      ],
+                    ),
+                    if (record['scene_id'] != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'ID: ${record['scene_id']}',
+                        style: const TextStyle(
+                            fontSize: 10, color: AppColors.textSecondary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      Text(timeStr,
-                          style: const TextStyle(
-                              fontSize: 12, color: AppColors.textSecondary)),
                     ],
-                  ),
-                  if (record['scene_id'] != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      'ID: ${record['scene_id']}',
-                      style: const TextStyle(
-                          fontSize: 10, color: AppColors.textSecondary),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _buildMiniStat(
+                            UserStorage.l10n.totalTokens,
+                            _formatTokenCount(recTotal),
+                            AppColors.chatPersonaLight[2]),
+                        _buildMiniStat(UserStorage.l10n.cacheRate, cacheRate,
+                            AppColors.success),
+                        Text(
+                          _formatCost(recCost),
+                          style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.danger,
+                              fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                            child: Text(
+                                '${UserStorage.l10n.prompt}: ${_formatTokenCount(recPrompt)}',
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary),
+                                overflow: TextOverflow.ellipsis)),
+                        const SizedBox(width: 4),
+                        Expanded(
+                            child: Text(
+                                '${UserStorage.l10n.completion}: ${_formatTokenCount(recCompletion)}',
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary),
+                                overflow: TextOverflow.ellipsis)),
+                        const SizedBox(width: 4),
+                        Expanded(
+                            child: Text(
+                                '${UserStorage.l10n.cached}: ${_formatTokenCount(recCached)}',
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary),
+                                overflow: TextOverflow.ellipsis)),
+                        const SizedBox(width: 4),
+                        Expanded(
+                            child: Text(
+                                '${UserStorage.l10n.thought}: ${_formatTokenCount(recThought)}',
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary),
+                                overflow: TextOverflow.ellipsis)),
+                      ],
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      _buildMiniStat(UserStorage.l10n.totalTokens,
-                          _formatTokenCount(recTotal), AppColors.chatPersonaLight[2]),
-                      _buildMiniStat(
-                          UserStorage.l10n.cacheRate, cacheRate, AppColors.success),
-                      Text(
-                        _formatCost(recCost),
-                        style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.danger,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                          child: Text(
-                              '${UserStorage.l10n.prompt}: ${_formatTokenCount(recPrompt)}',
-                              style: const TextStyle(
-                                  fontSize: 11, color: AppColors.textSecondary),
-                              overflow: TextOverflow.ellipsis)),
-                      const SizedBox(width: 4),
-                      Expanded(
-                          child: Text(
-                              '${UserStorage.l10n.completion}: ${_formatTokenCount(recCompletion)}',
-                              style: const TextStyle(
-                                  fontSize: 11, color: AppColors.textSecondary),
-                              overflow: TextOverflow.ellipsis)),
-                      const SizedBox(width: 4),
-                      Expanded(
-                          child: Text(
-                              '${UserStorage.l10n.cached}: ${_formatTokenCount(recCached)}',
-                              style: const TextStyle(
-                                  fontSize: 11, color: AppColors.textSecondary),
-                              overflow: TextOverflow.ellipsis)),
-                      const SizedBox(width: 4),
-                      Expanded(
-                          child: Text(
-                              '${UserStorage.l10n.thought}: ${_formatTokenCount(recThought)}',
-                              style: const TextStyle(
-                                  fontSize: 11, color: AppColors.textSecondary),
-                              overflow: TextOverflow.ellipsis)),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -871,113 +1014,122 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                       final inputCost = costs['input']!;
                       final outputCost = costs['output']!;
 
-                      return Card(
-                        elevation: 0,
-                        color: AppColors.surface,
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: InkWell(
-                          onTap: () => _showCallDetails(call),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        call['agent_name'] ??
-                                            UserStorage.l10n.agent,
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 14),
-                                        overflow: TextOverflow.ellipsis,
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
+                          color: AppColors.surface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: const BorderSide(
+                              color: AppColors.divider,
+                              width: 1,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => _showCallDetails(call),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          call['agent_name'] ??
+                                              UserStorage.l10n.agent,
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 14),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(timeStr,
-                                        style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.textSecondary)),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                    '${UserStorage.l10n.model}: ${call['model']}',
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.textSecondary),
-                                    overflow: TextOverflow.ellipsis),
-                                const SizedBox(height: 8),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                        '${UserStorage.l10n.totalTokens}: ${_formatTokenCount(total)}',
-                                        style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold)),
-                                    Text(
-                                        '${UserStorage.l10n.cacheRate}: $cacheRate',
-                                        style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.success,
-                                            fontWeight: FontWeight.bold)),
-                                    Text(_formatCost(totalCost),
-                                        style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.danger,
-                                            fontWeight: FontWeight.bold)),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        '${UserStorage.l10n.prompt}: ${_formatTokenCount(prompt)}\n${_formatCost(inputCost)}',
-                                        style: const TextStyle(
-                                            fontSize: 11,
-                                            color: AppColors.textSecondary),
-                                        overflow: TextOverflow.ellipsis,
+                                      const SizedBox(width: 8),
+                                      Text(timeStr,
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textSecondary)),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                      '${UserStorage.l10n.model}: ${call['model']}',
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary),
+                                      overflow: TextOverflow.ellipsis),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                          '${UserStorage.l10n.totalTokens}: ${_formatTokenCount(total)}',
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold)),
+                                      Text(
+                                          '${UserStorage.l10n.cacheRate}: $cacheRate',
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.success,
+                                              fontWeight: FontWeight.bold)),
+                                      Text(_formatCost(totalCost),
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.danger,
+                                              fontWeight: FontWeight.bold)),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${UserStorage.l10n.prompt}: ${_formatTokenCount(prompt)}\n${_formatCost(inputCost)}',
+                                          style: const TextStyle(
+                                              fontSize: 11,
+                                              color: AppColors.textSecondary),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        '${UserStorage.l10n.completion}: ${_formatTokenCount(completion)}\n${_formatCost(outputCost)}',
-                                        style: const TextStyle(
-                                            fontSize: 11,
-                                            color: AppColors.textSecondary),
-                                        overflow: TextOverflow.ellipsis,
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          '${UserStorage.l10n.completion}: ${_formatTokenCount(completion)}\n${_formatCost(outputCost)}',
+                                          style: const TextStyle(
+                                              fontSize: 11,
+                                              color: AppColors.textSecondary),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        '${UserStorage.l10n.cached}: ${_formatTokenCount(cached)}',
-                                        style: const TextStyle(
-                                            fontSize: 11,
-                                            color: AppColors.textSecondary),
-                                        overflow: TextOverflow.ellipsis,
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          '${UserStorage.l10n.cached}: ${_formatTokenCount(cached)}',
+                                          style: const TextStyle(
+                                              fontSize: 11,
+                                              color: AppColors.textSecondary),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        '${UserStorage.l10n.thought}: ${_formatTokenCount(thought)}',
-                                        style: const TextStyle(
-                                            fontSize: 11,
-                                            color: AppColors.textSecondary),
-                                        overflow: TextOverflow.ellipsis,
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          '${UserStorage.l10n.thought}: ${_formatTokenCount(thought)}',
+                                          style: const TextStyle(
+                                              fontSize: 11,
+                                              color: AppColors.textSecondary),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -1076,14 +1228,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
       decoration: BoxDecoration(
         color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: AppColors.divider, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
