@@ -40,6 +40,7 @@ class _FakeRouter implements MemexRouter {
           if (!item.isTombstoned) item,
       ];
   TodoShortcutSettings shortcutSettings;
+
   /// Counts completions written, to prove a double tap writes once.
   int doneWrites = 0;
   TodoAlarmStatus alarmStatus = TodoAlarmStatus.ready;
@@ -90,7 +91,7 @@ class _FakeRouter implements MemexRouter {
     List<TodoSubtask> subtasks = const [],
     TodoRecurrence? recurrence,
     List<String> attachments = const [],
-    }) async {
+  }) async {
     final explicit = parseExplicitDue(due ?? '');
     final item = TodoItem(
       id: id ?? 'todo_${_next++}',
@@ -126,7 +127,7 @@ class _FakeRouter implements MemexRouter {
     TodoRecurrence? recurrence,
     bool clearRecurrence = false,
     List<String>? attachments,
-    }) async {
+  }) async {
     final explicit = parseExplicitDue(due);
     final date = explicit == null ? null : _dateOnly(explicit.date);
     final time = explicit?.hasTime == true ? _timeOnly(explicit!.date) : null;
@@ -470,7 +471,8 @@ void main() {
     expect(find.text('Pagar o seguro'), findsNothing);
     await tester.tap(find.widgetWithText(Tab, l10n.todoTabAll));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('todo_filter_status_completed')));
+    await tester
+        .tap(find.byKey(const ValueKey('todo_filter_status_completed')));
     await tester.pumpAndSettle();
     final completedBox = find.byKey(
       ValueKey('todo_done_${router.items.single.id}'),
@@ -875,7 +877,8 @@ void main() {
       find.widgetWithText(Tab, UserStorage.l10n.todoTabAll),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('todo_filter_status_completed')));
+    await tester
+        .tap(find.byKey(const ValueKey('todo_filter_status_completed')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('todo_actions_t2')));
     await tester.pumpAndSettle();
@@ -964,7 +967,8 @@ void main() {
     expect(find.text('Segundo'), findsOneWidget);
     await tester.tap(find.widgetWithText(Tab, UserStorage.l10n.todoTabAll));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('todo_filter_status_completed')));
+    await tester
+        .tap(find.byKey(const ValueKey('todo_filter_status_completed')));
     await tester.pumpAndSettle();
     expect(find.text('Primeiro'), findsOneWidget);
     expect(find.text('Segundo'), findsNothing);
@@ -1667,7 +1671,8 @@ void main() {
       expect(semantics.label, '${UserStorage.l10n.todoTabToday} · 1');
       expect(semantics.flagsCollection.isButton, isTrue);
       expect(semantics.flagsCollection.isExpanded != ui.Tristate.none, isTrue);
-      expect(semantics.flagsCollection.isExpanded == ui.Tristate.isTrue, isFalse);
+      expect(
+          semantics.flagsCollection.isExpanded == ui.Tristate.isTrue, isFalse);
 
       await tester.tap(toggle);
       await tester.pumpAndSettle();
@@ -2129,10 +2134,9 @@ void main() {
           matching: find.text(text),
         );
 
-    BoxDecoration cardDecoration(WidgetTester tester, String id) =>
-        tester
-            .widget<Container>(find.byKey(ValueKey('todo_card_$id')))
-            .decoration! as BoxDecoration;
+    BoxDecoration cardDecoration(WidgetTester tester, String id) => tester
+        .widget<Container>(find.byKey(ValueKey('todo_card_$id')))
+        .decoration! as BoxDecoration;
 
     testWidgets('priority cards tint a gradient; normal stays plain; no border',
         (tester) async {
@@ -2236,8 +2240,8 @@ void main() {
       final l10n = UserStorage.l10n;
       await pump(tester, [_item('t1', 'Ligar')]);
 
-      expect(find.bySemanticsLabel(l10n.todoOverdueTabSemantics(1)),
-          findsNothing);
+      expect(
+          find.bySemanticsLabel(l10n.todoOverdueTabSemantics(1)), findsNothing);
       expect(
         find.byKey(const ValueKey('todo_today_toggle_overdue')),
         findsNothing,
@@ -2467,7 +2471,8 @@ void main() {
       expect(find.byKey(const ValueKey('todo_section_today')), findsOneWidget);
 
       // Review undated shortcut jumps directly to Todas filtered to Sem data.
-      await tester.tap(find.byKey(const ValueKey('todo_review_undated_button')));
+      await tester
+          .tap(find.byKey(const ValueKey('todo_review_undated_button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('todo_section_all')), findsOneWidget);
       expect(
@@ -2478,7 +2483,8 @@ void main() {
       expect(find.text('Revisar orçamento'), findsNothing);
 
       // Clear filter restores all sections including Concluídas.
-      await tester.tap(find.byKey(const ValueKey('todo_clear_priority_filter')));
+      await tester
+          .tap(find.byKey(const ValueKey('todo_clear_priority_filter')));
       await tester.pumpAndSettle();
       expect(find.text('Pagar internet'), findsOneWidget);
 
@@ -2493,7 +2499,8 @@ void main() {
       // Global search still finds completed task even with active origin filter in Todas.
       await tester.tap(find.byKey(const ValueKey('todo_open_search')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('todo_search')), 'internet');
+      await tester.enterText(
+          find.byKey(const ValueKey('todo_search')), 'internet');
       await tester.pumpAndSettle();
       expect(find.text('Pagar internet'), findsOneWidget);
       expect(
@@ -2598,7 +2605,8 @@ void main() {
         find.byKey(const ValueKey('todo_alarm_permission_banner')),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('todo_sync_status_bar')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('todo_sync_status_bar')), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byKey(const ValueKey('todo_more_menu')));
@@ -2624,7 +2632,8 @@ void main() {
       // 1) Complete from list detail
       await tester.tap(find.byKey(const ValueKey('todo_t1')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
       expect(find.text(l10n.todoDetailCompleteAction), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('todo_detail_complete')));
@@ -2658,13 +2667,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Pagar boleto'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
 
       // Write failure stays open and does not complete
       router.failDone = true;
       await tester.tap(find.byKey(const ValueKey('todo_detail_complete')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('todo_detail_complete')), findsOneWidget);
       expect(router.items.singleWhere((i) => i.id == 't2').done, isFalse);
 
       router.failDone = false;

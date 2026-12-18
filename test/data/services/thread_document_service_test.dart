@@ -372,8 +372,7 @@ void main() {
     String block(String asset) =>
         '```image\n${jsonEncode({'asset': asset, 'caption': 'x'})}\n```';
 
-    test('only the record photo is drawn; the rest stays as written',
-        () async {
+    test('only the record photo is drawn; the rest stays as written', () async {
       final escape = '${p.dirname(own)}/../../glossary.json';
       final text = await docs.render(
         userId,

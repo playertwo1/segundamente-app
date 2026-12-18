@@ -10,9 +10,9 @@ import 'package:memex/utils/logger.dart';
 
 final _log = getLogger('ModelTestService');
 
-typedef ModelTestResourcesBuilder = Future<
-        ({LLMClient client, ModelConfig modelConfig})>
-    Function(LLMConfig config);
+typedef ModelTestResourcesBuilder
+    = Future<({LLMClient client, ModelConfig modelConfig})> Function(
+        LLMConfig config);
 
 /// Result of a model connectivity test.
 class ModelTestResult {
@@ -253,8 +253,7 @@ class ModelTestService {
     final bytes = BytesBuilder(copy: false);
 
     void addString(String value) => bytes.add(value.codeUnits);
-    void add16(int value) =>
-        bytes.add([value & 0xff, (value >> 8) & 0xff]);
+    void add16(int value) => bytes.add([value & 0xff, (value >> 8) & 0xff]);
     void add32(int value) => bytes.add([
           value & 0xff,
           (value >> 8) & 0xff,

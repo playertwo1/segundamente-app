@@ -244,9 +244,7 @@ class LocalAgentActivityService implements AgentActivityService {
       retryDelay: _databaseRetryDelay,
       action: () async {
         final db = AppDatabase.instance;
-        return await db
-            .into(db.agentActivityMessages)
-            .insert(
+        return await db.into(db.agentActivityMessages).insert(
               AgentActivityMessagesCompanion.insert(
                 type: type.wireName,
                 title: title,

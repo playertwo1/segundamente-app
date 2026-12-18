@@ -9,8 +9,7 @@ import 'package:memex/domain/models/session_report.dart';
 Tool buildRelatedSessionsTool() {
   return Tool(
     name: 'find_related_sessions',
-    description:
-        '''Find session reports (meetings, imported transcripts, chats 
+    description: '''Find session reports (meetings, imported transcripts, chats 
 with a report) about something the user asks.
 
 Pass a short query about a person, project or subject. The search checks text 

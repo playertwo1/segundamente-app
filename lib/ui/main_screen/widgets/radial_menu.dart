@@ -408,7 +408,8 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
       painter: _CurvedItemPainter(
         color: isHovered
             ? TimelineTheme.colors.danger // Red Active
-            : TimelineTheme.colors.danger.withValues(alpha: 0.1), // Soft Red Default
+            : TimelineTheme.colors.danger
+                .withValues(alpha: 0.1), // Soft Red Default
         isHovered: isHovered,
         curvatureRadius: radius,
         textColor:

@@ -29,7 +29,10 @@ class _FakeTodoRouter implements MemexRouter {
   @override
   Future<Result<List<TodoItem>>> loadTodos(
           {bool includeDeleted = false}) async =>
-      Ok([for (final i in items) if (includeDeleted || !i.isTombstoned) i]);
+      Ok([
+        for (final i in items)
+          if (includeDeleted || !i.isTombstoned) i
+      ]);
 
   @override
   Future<Result<TodoShortcutSettings>> loadTodoShortcutSettings() async =>
@@ -59,7 +62,7 @@ class _FakeTodoRouter implements MemexRouter {
     List<TodoSubtask> subtasks = const [],
     TodoRecurrence? recurrence,
     List<String> attachments = const [],
-    }) async {
+  }) async {
     addedTexts.add(text);
     final item = TodoItem(
       id: id ?? 'id-${items.length}',
@@ -93,7 +96,7 @@ class _FakeTodoRouter implements MemexRouter {
     TodoRecurrence? recurrence,
     bool clearRecurrence = false,
     List<String>? attachments,
-    }) async {
+  }) async {
     final index = items.indexWhere((i) => i.id == id);
     if (index == -1) return Error(StateError('not found'));
     final updated = items[index].copyWith(
@@ -213,8 +216,7 @@ void main() {
         findsOneWidget);
 
     // Open sheet via the single assistant entry below header
-    await tester
-        .tap(find.byKey(const ValueKey('todo_active_assistant_bar')));
+    await tester.tap(find.byKey(const ValueKey('todo_active_assistant_bar')));
     await tester.pumpAndSettle();
 
     // Check briefing card
@@ -224,8 +226,7 @@ void main() {
         find.descendant(
             of: card, matching: find.text('Tarefa atrasada importante')),
         findsOneWidget);
-    expect(
-        find.descendant(of: card, matching: find.text('Reunião com equipe')),
+    expect(find.descendant(of: card, matching: find.text('Reunião com equipe')),
         findsOneWidget);
     expect(find.descendant(of: card, matching: find.text('Planejamento Q4')),
         findsOneWidget);
@@ -236,7 +237,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Close bottom sheet
-    await tester.tap(find.byKey(const ValueKey('active_assistant_sheet_close')));
+    await tester
+        .tap(find.byKey(const ValueKey('active_assistant_sheet_close')));
     await tester.pumpAndSettle();
 
     // Tasks are still visible on TodoScreen
@@ -268,8 +270,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Open sheet via the single assistant entry below header
-    await tester
-        .tap(find.byKey(const ValueKey('todo_active_assistant_bar')));
+    await tester.tap(find.byKey(const ValueKey('todo_active_assistant_bar')));
     await tester.pumpAndSettle();
 
     // Nudge is shown with 5d parada
@@ -280,13 +281,11 @@ void main() {
         find.descendant(
             of: nudge, matching: find.text('Projeto antigo parado')),
         findsOneWidget);
-    expect(
-        find.descendant(of: nudge, matching: find.text('5d parada')),
+    expect(find.descendant(of: nudge, matching: find.text('5d parada')),
         findsOneWidget);
 
     // Tap Snooze
-    await tester
-        .tap(find.byKey(const ValueKey('stalled_snooze_task-stalled')));
+    await tester.tap(find.byKey(const ValueKey('stalled_snooze_task-stalled')));
     await tester.pumpAndSettle();
 
     // Nudge is now hidden from the sheet
@@ -294,7 +293,8 @@ void main() {
         findsNothing);
 
     // Close sheet
-    await tester.tap(find.byKey(const ValueKey('active_assistant_sheet_close')));
+    await tester
+        .tap(find.byKey(const ValueKey('active_assistant_sheet_close')));
     await tester.pumpAndSettle();
 
     // Task still exists in TodoScreen
@@ -332,8 +332,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Open sheet via the single assistant entry below header
-    await tester
-        .tap(find.byKey(const ValueKey('todo_active_assistant_bar')));
+    await tester.tap(find.byKey(const ValueKey('todo_active_assistant_bar')));
     await tester.pumpAndSettle();
 
     // Verify persona suggestion
@@ -567,7 +566,8 @@ void main() {
         findsOneWidget);
     expect(router.addedTexts, isEmpty);
 
-    await tester.tap(find.byKey(const ValueKey('suggestion_accept_sug-direct')));
+    await tester
+        .tap(find.byKey(const ValueKey('suggestion_accept_sug-direct')));
     await tester.pumpAndSettle();
 
     expect(router.addedTexts, ['Separar material']);

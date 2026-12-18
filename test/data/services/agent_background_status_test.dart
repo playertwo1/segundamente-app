@@ -248,7 +248,8 @@ void main() {
       expect(status.statusText, 'Executando 1, pendentes 2, nova tentativa 1');
       expect(
         status.toPlatformMap(),
-        containsPair('statusText', 'Executando 1, pendentes 2, nova tentativa 1'),
+        containsPair(
+            'statusText', 'Executando 1, pendentes 2, nova tentativa 1'),
       );
     });
 

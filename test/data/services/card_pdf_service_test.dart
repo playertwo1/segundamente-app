@@ -27,7 +27,8 @@ void main() {
       ..sort((a, b) => int.parse(a.key).compareTo(int.parse(b.key)));
     return jsonEncode({
       'pages': [
-        for (final e in pages) {'page': int.parse(e.key), 'text': e.value ?? ''},
+        for (final e in pages)
+          {'page': int.parse(e.key), 'text': e.value ?? ''},
       ],
     });
   }
@@ -124,7 +125,9 @@ void main() {
     expect(first.status, CardPdfStatus.ready);
     expect(first.pages!.toSegments().map((s) => s.clock), contains('p.2'));
     expect(modelCalls, 1);
-    expect(File(FileSystemService.instance.toAbsolutePath(asset)).readAsBytesSync(),
+    expect(
+        File(FileSystemService.instance.toAbsolutePath(asset))
+            .readAsBytesSync(),
         bytes);
   });
 

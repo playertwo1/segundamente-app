@@ -33,7 +33,8 @@ void main() {
 
     await tester.pumpWidget(host(matrix));
 
-    expect(find.byKey(const ValueKey('model_capability_warning')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('model_capability_warning')), findsOneWidget);
     expect(
       find.text(UserStorage.l10n.capabilityMissingWarning('Vision, Audio')),
       findsOneWidget,
@@ -45,7 +46,8 @@ void main() {
   ) async {
     await tester.pumpWidget(host(ModelCapabilityMatrix.unknown()));
 
-    expect(find.byKey(const ValueKey('model_capability_warning')), findsNothing);
+    expect(
+        find.byKey(const ValueKey('model_capability_warning')), findsNothing);
     expect(find.textContaining('Text · Not tested'), findsOneWidget);
   });
 }

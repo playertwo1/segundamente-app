@@ -59,7 +59,8 @@ void main() {
       expect(allowed, isFalse);
     });
 
-    test('counts all suggestions toward daily cap regardless of dismissed state',
+    test(
+        'counts all suggestions toward daily cap regardless of dismissed state',
         () {
       final settings = ActiveAssistantSettings(
         personaSuggestionsEnabled: true,

@@ -1043,8 +1043,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-          body: Center(child: AgentLogoLoading()));
+      return const Scaffold(body: Center(child: AgentLogoLoading()));
     }
 
     if (_errorMessage != null) {

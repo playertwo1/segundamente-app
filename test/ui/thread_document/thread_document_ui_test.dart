@@ -236,7 +236,8 @@ void main() {
     expect(
       tester
           .getSemantics(find.byKey(const ValueKey('thread_doc_stale')))
-          .flagsCollection.isLiveRegion,
+          .flagsCollection
+          .isLiveRegion,
       isTrue,
     );
     semantics.dispose();

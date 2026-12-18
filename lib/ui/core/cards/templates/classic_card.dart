@@ -527,7 +527,8 @@ class _ClassicCardState extends State<ClassicCard> {
           height: 100,
           child: Center(
               child: Icon(Icons.broken_image,
-                  color: TimelineTheme.colors.textTertiary.withValues(alpha: 0.5))),
+                  color: TimelineTheme.colors.textTertiary
+                      .withValues(alpha: 0.5))),
         ),
       ),
     );
