@@ -189,7 +189,6 @@ class InsightViewModel extends ChangeNotifier {
 
   void moveItem(int oldIndex, int newIndex) {
     if (insights == null) return;
-    if (oldIndex < newIndex) newIndex -= 1;
     final item = insights!.removeAt(oldIndex);
     insights!.insert(newIndex, item);
     notifyListeners();

@@ -32,7 +32,7 @@ Future<List<TagModel>> getTags() async {
       if (iconTypeStr == 'svg') {
         iconType = TagIconType.svg;
       } else if (iconTypeStr == 'flutter_icon') {
-        iconType = TagIconType.flutter_icon;
+        iconType = TagIconType.flutterIcon;
       } else {
         iconType = TagIconType.emoji;
       }

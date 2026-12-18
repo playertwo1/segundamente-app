@@ -107,7 +107,7 @@ class _FakeRouter implements MemexRouter {
     String sessionId,
     List<TextFix> fixes,
   ) async {
-    if (refuse) return Error(const CorrectionRefused('from not found'));
+    if (refuse) return const Error(CorrectionRefused('from not found'));
     saved = fixes;
     return const Ok.v();
   }

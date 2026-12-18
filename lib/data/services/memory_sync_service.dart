@@ -70,7 +70,7 @@ class MemorySyncService {
 
     try {
       AgentActivityService.instance.pushMessage(
-        type: AgentActivityType.agent_start,
+        type: AgentActivityType.agentStart,
         title: 'Syncing User Memories',
         icon: '🧠',
         agentName: 'memory_sync_service',
@@ -143,7 +143,7 @@ class MemorySyncService {
       // Next time enqueueFact triggers, it will retry.
     } finally {
       AgentActivityService.instance.pushMessage(
-        type: AgentActivityType.agent_stop,
+        type: AgentActivityType.agentStop,
         title: 'Memory Sync Completed',
         icon: '✅',
         agentName: 'memory_sync_service',

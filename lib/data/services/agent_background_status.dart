@@ -44,7 +44,7 @@ class AgentBackgroundStatus {
         : foregroundSnapshot.paused && hasTasks
             ? AgentBackgroundRunState.paused
             : switch (messageType) {
-                AgentActivityType.agent_stop when !hasTasks =>
+                AgentActivityType.agentStop when !hasTasks =>
                   AgentBackgroundRunState.completed,
                 _ when hasTasks => AgentBackgroundRunState.active,
                 _ => AgentBackgroundRunState.idle,

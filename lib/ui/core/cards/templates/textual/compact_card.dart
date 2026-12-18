@@ -56,7 +56,7 @@ class CompactCard extends StatelessWidget {
               child: icon != null
                   ? AdaptiveIcon(
                       icon: icon,
-                      iconType: TagIconType.flutter_icon,
+                      iconType: TagIconType.flutterIcon,
                       size: 14,
                       color: themeColor,
                     )

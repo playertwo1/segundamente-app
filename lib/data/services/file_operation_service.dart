@@ -721,7 +721,7 @@ ${addLineNumbers(snippet, startLine: startLine)}''';
     } else if (resultList.length < maxFiles) {
       return _maskResult(treeStr, workingDirectory);
     } else {
-      final truncationMsg =
+      const truncationMsg =
           '\nThere are more than $maxFiles files in the directory. '
           'Use the LS tool (passing a specific path), and other tools to explore nested directories. '
           'The first $maxFiles files and directories are included below:\n\n';
@@ -864,7 +864,9 @@ ${addLineNumbers(snippet, startLine: startLine)}''';
           if (_fnmatch(relPosix, pat)) return true;
           if (_fnmatch(basename, pat)) return true;
         }
-      } catch (e) {}
+      } catch (e) {
+        // Falha ao avaliar o padrão: o caminho não é tratado como ignorado.
+      }
     }
 
     return false;

@@ -322,11 +322,8 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                   Flexible(
                     child: ReorderableListView(
                       shrinkWrap: true,
-                      onReorder: (oldIndex, newIndex) async {
+                      onReorderItem: (oldIndex, newIndex) async {
                         setSheetState(() {
-                          if (oldIndex < newIndex) {
-                            newIndex -= 1;
-                          }
                           final item = validConfigs.removeAt(oldIndex);
                           validConfigs.insert(newIndex, item);
                         });
