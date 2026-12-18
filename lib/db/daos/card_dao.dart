@@ -165,8 +165,13 @@ class CardDao extends DatabaseAccessor<AppDatabase> with _$CardDaoMixin {
     List<String>? tags,
     DateTime? dateFrom,
     DateTime? dateTo,
+    bool favoritesOnly = false,
   }) async {
     final query = select(cardCache);
+
+    if (favoritesOnly) {
+      query.where((tbl) => tbl.props.like('%|$propFavorite|%'));
+    }
 
     // Date Filters
     if (dateFrom != null) {

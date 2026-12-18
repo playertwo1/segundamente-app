@@ -1592,6 +1592,25 @@ class AppLocalizationsPt extends AppLocalizations {
   String get timelineFilterAll => 'TODOS';
 
   @override
+  String get timelineFilterFavorites => 'Favoritos';
+
+  @override
+  String get addToFavorites => 'Adicionar aos favoritos';
+
+  @override
+  String get removeFromFavorites => 'Remover dos favoritos';
+
+  @override
+  String get favoriteEntry => 'Favorito';
+
+  @override
+  String get favoritesEmptyTitle => 'Nenhum registro favorito ainda';
+
+  @override
+  String get favoritesEmptyHint =>
+      'Marque registros como favoritos na tela de detalhes para encontrá-los aqui.';
+
+  @override
   String get insights => 'Insights gerados';
 
   @override

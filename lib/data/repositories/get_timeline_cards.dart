@@ -18,9 +18,10 @@ Future<List<TimelineCardModel>> getTimelineCards({
   List<String>? tags,
   DateTime? dateFrom,
   DateTime? dateTo,
+  bool favoritesOnly = false,
 }) async {
   _logger.info(
-      'getTimelineCards called: page=$page, limit=$limit, tags=$tags, dateFrom=$dateFrom, dateTo=$dateTo');
+      'getTimelineCards called: page=$page, limit=$limit, tags=$tags, dateFrom=$dateFrom, dateTo=$dateTo, favoritesOnly=$favoritesOnly');
 
   try {
     final userId = await UserStorage.getUserId();
@@ -46,6 +47,7 @@ Future<List<TimelineCardModel>> getTimelineCards({
       tags: tags,
       dateFrom: dateFrom,
       dateTo: dateTo,
+      favoritesOnly: favoritesOnly,
     );
 
     // 3. Hydrate cards with bounded parallelism. Sequential YAML + render

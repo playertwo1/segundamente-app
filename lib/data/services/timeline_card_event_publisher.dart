@@ -53,6 +53,7 @@ Future<CardAddedMessage> _buildCardAddedMessage({
     assets: payload.assets,
     rawText: payload.rawText,
     address: cardData.userFixedAddress ?? cardData.address,
+    isFavorite: cardData.isFavorite,
   );
 }
 
@@ -77,6 +78,7 @@ Future<CardUpdatedMessage> _buildCardUpdatedMessage({
     rawText: payload.rawText,
     address: cardData.userFixedAddress ?? cardData.address,
     failureReason: cardData.failureReason,
+    isFavorite: cardData.isFavorite,
   );
 }
 

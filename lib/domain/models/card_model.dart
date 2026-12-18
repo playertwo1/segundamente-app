@@ -105,6 +105,7 @@ class CardData {
   final CardInsight? insight;
   final bool? deleted;
   final String? failureReason;
+  final bool isFavorite;
 
   const CardData({
     required this.factId,
@@ -124,6 +125,7 @@ class CardData {
     this.insight,
     this.deleted,
     this.failureReason,
+    this.isFavorite = false,
   })  : assets = assets ?? const [],
         comments = comments ?? const [];
 
@@ -198,6 +200,7 @@ class CardData {
       insight: insightData,
       deleted: json['deleted'] as bool?,
       failureReason: json['failure_reason'] as String?,
+      isFavorite: json['is_favorite'] as bool? ?? false,
     );
   }
 
@@ -227,6 +230,7 @@ class CardData {
     if (insight != null) m['insight'] = insight!.toJson();
     if (deleted == true) m['deleted'] = deleted;
     if (failureReason != null) m['failure_reason'] = failureReason;
+    if (isFavorite) m['is_favorite'] = true;
     return m;
   }
 
@@ -249,6 +253,7 @@ class CardData {
     bool? deleted,
     String? failureReason,
     bool clearFailureReason = false,
+    bool? isFavorite,
   }) {
     return CardData(
       factId: factId ?? this.factId,
@@ -269,6 +274,7 @@ class CardData {
       deleted: deleted ?? this.deleted,
       failureReason:
           clearFailureReason ? null : failureReason ?? this.failureReason,
+      isFavorite: isFavorite ?? this.isFavorite,
     );
   }
 }

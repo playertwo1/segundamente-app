@@ -66,6 +66,7 @@ void main() {
           List<String>? tags,
           DateTime? dateFrom,
           DateTime? dateTo,
+          bool favoritesOnly = false,
         }) async =>
             Ok([
           _timelineCard('card-hanging-aux', 'Card before hung aux'),
@@ -115,6 +116,7 @@ void main() {
           List<String>? tags,
           DateTime? dateFrom,
           DateTime? dateTo,
+          bool favoritesOnly = false,
         }) {
           calls += 1;
           return calls == 1 ? firstRefresh.future : secondRefresh.future;
@@ -158,6 +160,7 @@ void main() {
           List<String>? tags,
           DateTime? dateFrom,
           DateTime? dateTo,
+          bool favoritesOnly = false,
         }) async =>
             Ok([_timelineCard('card-after-tags-fail', 'Card survives tags')]),
         fetchTags: () async => throw StateError('tags failed'),
@@ -221,6 +224,7 @@ TimelineViewModel _timelineViewModel({
           List<String>? tags,
           DateTime? dateFrom,
           DateTime? dateTo,
+          bool favoritesOnly = false,
         }) async =>
             const Ok([]),
     fetchTags: fetchTags ?? () async => const Ok(<TagModel>[]),

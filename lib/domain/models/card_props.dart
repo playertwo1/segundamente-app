@@ -8,6 +8,7 @@ const propLink = 'link';
 const propTask = 'task';
 const propOpenTask = 'open_task';
 const propCode = 'code';
+const propFavorite = 'favorite';
 
 const cardPropNames = [propLink, propTask, propOpenTask, propCode];
 
@@ -34,6 +35,7 @@ String encodeCardProps(Set<String> props) =>
 /// - `code`: a fenced code block in its text.
 Set<String> deriveCardProps(CardData card) {
   final props = <String>{};
+  if (card.isFavorite) props.add(propFavorite);
   final texts = <String>[
     if (card.fact != null) card.fact!,
     if (card.title != null) card.title!,

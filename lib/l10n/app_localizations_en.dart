@@ -1575,6 +1575,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelineFilterAll => 'ALL';
 
   @override
+  String get timelineFilterFavorites => 'Favorites';
+
+  @override
+  String get addToFavorites => 'Add to favorites';
+
+  @override
+  String get removeFromFavorites => 'Remove from favorites';
+
+  @override
+  String get favoriteEntry => 'Favorite';
+
+  @override
+  String get favoritesEmptyTitle => 'No favorite entries yet';
+
+  @override
+  String get favoritesEmptyHint =>
+      'Bookmark entries from their detail view to find them here.';
+
+  @override
   String get insights => 'Insights';
 
   @override
