@@ -125,8 +125,9 @@ class _NoopGenerator implements PersonaDailyContentGenerator {
 
   @override
   Future<PersonaDailyContextCandidate?> loadEligibleContext(
-    String userId,
-  ) async =>
+    String userId, {
+    Set<String> excludedIds = const {},
+  }) async =>
       null;
 }
 
@@ -240,7 +241,8 @@ void main() {
     expect(prefs.latest, isNull);
   });
 
-  test('persona notification routing stays isolated from todo_notification_route',
+  test(
+      'persona notification routing stays isolated from todo_notification_route',
       () {
     expect(
       parseTodoNotificationIntent(payload: 'persona:aria:100'),
