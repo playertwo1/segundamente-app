@@ -7,17 +7,21 @@ import 'package:memex/db/app_database.dart';
 
 /// Type of the agent activity message
 enum AgentActivityType {
-  agent_start,
-  agent_stop,
-  tool_call_reqeust,
-  tool_call_response,
-  thought,
-  info,
-  error,
-  warn,
-  plan,
-  thought_chunk,
-  output_chunk,
+  agentStart('agent_start'),
+  agentStop('agent_stop'),
+  toolCallRequest('tool_call_reqeust'),
+  toolCallResponse('tool_call_response'),
+  thought('thought'),
+  info('info'),
+  error('error'),
+  warn('warn'),
+  plan('plan'),
+  thoughtChunk('thought_chunk'),
+  outputChunk('output_chunk');
+
+  /// Valor gravado no banco e usado no formato antigo do enum (preservado).
+  const AgentActivityType(this.wireName);
+  final String wireName;
 }
 
 /// Model for UI consumption
@@ -52,7 +56,7 @@ class AgentActivityMessageModel {
     return AgentActivityMessageModel(
       id: row.id,
       type: AgentActivityType.values.firstWhere(
-        (e) => e.name == row.type,
+        (e) => e.wireName == row.type,
         orElse: () => AgentActivityType.info,
       ),
       title: row.title,
@@ -140,21 +144,21 @@ class LocalAgentActivityService implements AgentActivityService {
       String? finalContent = content;
 
       // Handle streaming chunks
-      if (type == AgentActivityType.thought_chunk ||
-          type == AgentActivityType.output_chunk) {
+      if (type == AgentActivityType.thoughtChunk ||
+          type == AgentActivityType.outputChunk) {
         final lastType = _lastChunkTypes[agentId];
         if (lastType != type) {
-          if (type == AgentActivityType.thought_chunk) {
+          if (type == AgentActivityType.thoughtChunk) {
             _thoughtBuffers[agentId] = StringBuffer();
           }
-          if (type == AgentActivityType.output_chunk) {
+          if (type == AgentActivityType.outputChunk) {
             _outputBuffers[agentId] = StringBuffer();
           }
         }
         _lastChunkTypes[agentId] = type;
 
         if (content != null) {
-          if (type == AgentActivityType.thought_chunk) {
+          if (type == AgentActivityType.thoughtChunk) {
             _thoughtBuffers[agentId]?.write(content);
             finalContent = _thoughtBuffers[agentId]?.toString();
           } else {
@@ -170,8 +174,8 @@ class LocalAgentActivityService implements AgentActivityService {
 
       // 1. Insert into DB (SKIP for chunks)
       int id = -1;
-      if (type != AgentActivityType.thought_chunk &&
-          type != AgentActivityType.output_chunk) {
+      if (type != AgentActivityType.thoughtChunk &&
+          type != AgentActivityType.outputChunk) {
         try {
           id = await _insertMessageWithRetry(
             type: type,
@@ -210,8 +214,8 @@ class LocalAgentActivityService implements AgentActivityService {
       );
 
       _messageController.add(message);
-      if (type != AgentActivityType.thought_chunk &&
-          type != AgentActivityType.output_chunk) {
+      if (type != AgentActivityType.thoughtChunk &&
+          type != AgentActivityType.outputChunk) {
         _logger.info(
           'Pushed agent activity: [$type] $title (Agent: $agentName, ID: $agentId)',
         );
@@ -244,7 +248,7 @@ class LocalAgentActivityService implements AgentActivityService {
             .into(db.agentActivityMessages)
             .insert(
               AgentActivityMessagesCompanion.insert(
-                type: type.name,
+                type: type.wireName,
                 title: title,
                 content: Value(content),
                 icon: Value(icon),

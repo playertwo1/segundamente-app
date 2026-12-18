@@ -95,7 +95,7 @@ void main() {
           ),
           latestMessage: AgentActivityMessageModel(
             id: 4,
-            type: AgentActivityType.tool_call_response,
+            type: AgentActivityType.toolCallResponse,
             title: 'Tool called',
             content: 'Updated the timeline card',
             agentName: 'Timeline Agent',
@@ -173,7 +173,7 @@ void main() {
     test('marks terminal stop as completed only after queue is empty', () {
       final message = AgentActivityMessageModel(
         id: 2,
-        type: AgentActivityType.agent_stop,
+        type: AgentActivityType.agentStop,
         title: 'Done',
         agentName: 'Card Agent',
         agentId: 'card',
