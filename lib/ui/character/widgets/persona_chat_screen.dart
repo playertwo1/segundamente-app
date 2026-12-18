@@ -402,8 +402,7 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
               _buildActionMessage(text: msg.content)
             else
               _buildBubble(
-                text: msg.content,
-                isCharacter: msg.isFromCharacter,
+                message: msg,
                 time: DateFormat('HH:mm', UserStorage.l10n.localeName)
                     .format(msg.timestamp),
                 showCharacterAvatar: showCharacterAvatar,
@@ -592,20 +591,53 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
     );
   }
 
+  Future<void> _handleRelevanceFeedback(
+    PersonaChatMessageModel message, {
+    required bool rightTarget,
+    required bool clearWhyNow,
+  }) async {
+    final saved = await _viewModel.submitRelevanceFeedback(
+      message: message,
+      rightTarget: rightTarget,
+      clearWhyNow: clearWhyNow,
+    );
+    if (saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(UserStorage.l10n.personaRelevanceSavedSnackbar),
+        ),
+      );
+    }
+  }
+
   Widget _buildBubble({
-    required String text,
-    required bool isCharacter,
+    required PersonaChatMessageModel message,
     required String time,
     required bool showCharacterAvatar,
   }) {
+    final showFeedback = _viewModel.shouldShowRelevanceFeedback(message);
     return PersonaChatMessageBubble(
-      text: text,
-      isCharacter: isCharacter,
+      text: message.content,
+      isCharacter: message.isFromCharacter,
       time: time,
       characterAvatar: _character?.avatar,
       characterName: _character?.name ?? '',
       characterId: _currentCharacterId,
       showCharacterAvatar: showCharacterAvatar,
+      showRelevanceFeedback: showFeedback,
+      isSubmittingRelevanceFeedback:
+          _viewModel.isSubmittingRelevanceFeedback(message.id),
+      onSubmitRelevanceFeedback: showFeedback
+          ? ({required bool rightTarget, required bool clearWhyNow}) =>
+              _handleRelevanceFeedback(
+                message,
+                rightTarget: rightTarget,
+                clearWhyNow: clearWhyNow,
+              )
+          : null,
+      onDismissRelevanceFeedback: showFeedback
+          ? () => _viewModel.dismissRelevanceFeedback(message.id)
+          : null,
     );
   }
 
@@ -757,6 +789,11 @@ class PersonaChatEmptyState extends StatelessWidget {
   }
 }
 
+typedef PersonaRelevanceFeedbackSubmitter = void Function({
+  required bool rightTarget,
+  required bool clearWhyNow,
+});
+
 @visibleForTesting
 class PersonaChatMessageBubble extends StatelessWidget {
   const PersonaChatMessageBubble({
@@ -768,6 +805,10 @@ class PersonaChatMessageBubble extends StatelessWidget {
     required this.characterName,
     this.characterId,
     required this.showCharacterAvatar,
+    this.showRelevanceFeedback = false,
+    this.isSubmittingRelevanceFeedback = false,
+    this.onSubmitRelevanceFeedback,
+    this.onDismissRelevanceFeedback,
   });
 
   final String text;
@@ -777,6 +818,10 @@ class PersonaChatMessageBubble extends StatelessWidget {
   final String characterName;
   final String? characterId;
   final bool showCharacterAvatar;
+  final bool showRelevanceFeedback;
+  final bool isSubmittingRelevanceFeedback;
+  final PersonaRelevanceFeedbackSubmitter? onSubmitRelevanceFeedback;
+  final VoidCallback? onDismissRelevanceFeedback;
 
   @override
   Widget build(BuildContext context) {
@@ -834,6 +879,16 @@ class PersonaChatMessageBubble extends StatelessWidget {
                         ),
                       ),
                       _MessageTime(time: time, alignment: Alignment.centerLeft),
+                      if (showRelevanceFeedback &&
+                          onSubmitRelevanceFeedback != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: PersonaRelevanceFeedbackBar(
+                            isSubmitting: isSubmittingRelevanceFeedback,
+                            onSubmit: onSubmitRelevanceFeedback!,
+                            onDismiss: onDismissRelevanceFeedback,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -883,6 +938,143 @@ class PersonaChatMessageBubble extends StatelessWidget {
                 ),
               ],
             ),
+    );
+  }
+}
+
+@visibleForTesting
+class PersonaRelevanceFeedbackBar extends StatefulWidget {
+  const PersonaRelevanceFeedbackBar({
+    super.key,
+    required this.onSubmit,
+    this.onDismiss,
+    this.isSubmitting = false,
+  });
+
+  final PersonaRelevanceFeedbackSubmitter onSubmit;
+  final VoidCallback? onDismiss;
+  final bool isSubmitting;
+
+  @override
+  State<PersonaRelevanceFeedbackBar> createState() =>
+      _PersonaRelevanceFeedbackBarState();
+}
+
+class _PersonaRelevanceFeedbackBarState
+    extends State<PersonaRelevanceFeedbackBar> {
+  bool _clearWhyNow = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = UserStorage.l10n;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        _RelevanceChip(
+          key: const ValueKey('persona_relevance_relevant'),
+          icon: Icons.thumb_up_alt_outlined,
+          label: l10n.personaRelevanceRelevant,
+          enabled: !widget.isSubmitting,
+          onTap: () => widget.onSubmit(
+            rightTarget: true,
+            clearWhyNow: _clearWhyNow,
+          ),
+        ),
+        _RelevanceChip(
+          key: const ValueKey('persona_relevance_off_target'),
+          icon: Icons.thumb_down_alt_outlined,
+          label: l10n.personaRelevanceOffTarget,
+          enabled: !widget.isSubmitting,
+          onTap: () => widget.onSubmit(
+            rightTarget: false,
+            clearWhyNow: _clearWhyNow,
+          ),
+        ),
+        _RelevanceChip(
+          key: const ValueKey('persona_relevance_clear_why_now'),
+          icon: _clearWhyNow
+              ? Icons.check_circle_outline
+              : Icons.radio_button_unchecked,
+          label: l10n.personaRelevanceClearWhyNow,
+          selected: _clearWhyNow,
+          enabled: !widget.isSubmitting,
+          onTap: () => setState(() => _clearWhyNow = !_clearWhyNow),
+        ),
+        if (widget.onDismiss != null)
+          Tooltip(
+            message: l10n.personaRelevanceDismissTooltip,
+            child: InkWell(
+              key: const ValueKey('persona_relevance_dismiss'),
+              onTap: widget.isSubmitting ? null : widget.onDismiss,
+              borderRadius: BorderRadius.circular(12),
+              child: const Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 14,
+                  color: _personaTextQuiet,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _RelevanceChip extends StatelessWidget {
+  const _RelevanceChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+    this.enabled = true,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool selected;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = selected ? AppColors.primary : _personaLine;
+    final backgroundColor = selected ? _personaAccentSoft : _personaPanelSoft;
+    final foregroundColor =
+        selected ? AppColors.primary : _personaTextSecondary;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: backgroundColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 12, color: foregroundColor),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: foregroundColor,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
