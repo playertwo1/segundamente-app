@@ -51,7 +51,8 @@ class PersonaDailyMessageSettings {
 /// Source used to produce a daily persona message.
 enum PersonaDailyMessageSource {
   contextAi('context_ai'),
-  localFallback('local_fallback');
+  localFallback('local_fallback'),
+  initiative('initiative');
 
   const PersonaDailyMessageSource(this.wireValue);
   final String wireValue;

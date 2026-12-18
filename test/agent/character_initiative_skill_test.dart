@@ -60,7 +60,10 @@ void main() {
     expect(skill.systemPrompt, contains('answer truthfully'));
     expect(skill.systemPrompt, contains('never from a score or field'));
     expect(skill.systemPrompt, contains('never gates imposed by the system'));
-    expect(skill.systemPrompt, contains('There is no system push'));
+    expect(skill.systemPrompt, isNot(contains('There is no system push')));
+    expect(skill.systemPrompt, contains('private system notification'));
+    expect(skill.systemPrompt, contains('shared'));
+    expect(skill.systemPrompt, contains('daily notification budget'));
     expect(skill.systemPrompt, contains('three to six sentences'));
     expect(skill.systemPrompt, contains('Do not pad'));
   });
