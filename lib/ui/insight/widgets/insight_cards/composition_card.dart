@@ -130,7 +130,7 @@ class CompositionCard extends StatelessWidget {
                       .map((item) {
                     return TextSpan(
                       text: item.text,
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),

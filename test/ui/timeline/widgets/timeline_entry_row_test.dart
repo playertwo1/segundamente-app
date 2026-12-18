@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
-import 'package:memex/domain/models/card_model.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/timeline/widgets/timeline_screen.dart';
@@ -33,9 +32,9 @@ void main() {
             tags: const [],
             status: 'completed',
             uiConfigs: [
-              UiConfig(
+              const UiConfig(
                 templateId: 'classic_card',
-                data: const {'content': 'Caminhada cedo'},
+                data: {'content': 'Caminhada cedo'},
               ),
             ],
           ),
@@ -78,9 +77,9 @@ void main() {
               tags: const [],
               status: 'completed',
               uiConfigs: [
-                UiConfig(
+                const UiConfig(
                   templateId: 'classic_card',
-                  data: const {'content': 'Caminhada cedo'},
+                  data: {'content': 'Caminhada cedo'},
                 ),
               ],
             ),

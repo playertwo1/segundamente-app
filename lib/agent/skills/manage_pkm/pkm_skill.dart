@@ -256,7 +256,7 @@ Future<String> buildPkmOverview({
       return _formatPkmOverviewError('/PKM is not a directory.');
     }
 
-    return _buildPkmOverviewTree(
+    return await _buildPkmOverviewTree(
       root: Directory(pkmRootPath),
       maxEntries: maxEntries,
     );

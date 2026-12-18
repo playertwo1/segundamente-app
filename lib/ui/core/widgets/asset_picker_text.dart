@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:photo_manager/photo_manager.dart';
 import 'package:wechat_assets_picker/wechat_assets_picker.dart';
 
 /// Portuguese strings for the photo picker; the package has none and falls

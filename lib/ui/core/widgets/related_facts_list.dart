@@ -56,7 +56,7 @@ class _RelatedFactsListState extends State<RelatedFactsList> {
     if (_isLoading) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 20),
-        child: const Center(child: const AgentLogoLoading()),
+        child: Center(child: AgentLogoLoading()),
       );
     }
 

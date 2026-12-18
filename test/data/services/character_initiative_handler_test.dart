@@ -10,7 +10,6 @@ import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/character_model.dart';
-import 'package:memex/domain/models/persona_task_suggestion.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 
 void main() {

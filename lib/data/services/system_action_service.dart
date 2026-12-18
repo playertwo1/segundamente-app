@@ -121,7 +121,7 @@ class SystemActionService {
       }
 
       if (!applied) return false;
-      return updateActionStatus(action.id, 'completed');
+      return await updateActionStatus(action.id, 'completed');
     } catch (error, stackTrace) {
       _logger.severe(
         'Failed to apply system action ${action.id}',

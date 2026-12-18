@@ -372,7 +372,7 @@ class _InsightScreenState extends State<InsightScreen> {
                     child: vm.isReordering
                         ? ReorderableListView(
                             padding: const EdgeInsets.fromLTRB(20, 16, 20, 72),
-                            onReorder: (oldIndex, newIndex) =>
+                            onReorderItem: (oldIndex, newIndex) =>
                                 vm.moveItem(oldIndex, newIndex),
                             header: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,

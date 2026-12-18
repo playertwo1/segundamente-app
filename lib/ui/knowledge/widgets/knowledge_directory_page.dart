@@ -171,7 +171,7 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-                color: AppColors.textSecondary.withOpacity(0.05),
+                color: AppColors.textSecondary.withValues(alpha: 0.05),
                 blurRadius: 10,
                 offset: const Offset(0, 4)),
           ],

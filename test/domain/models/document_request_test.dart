@@ -17,7 +17,7 @@ void main() {
       'o documento está na gaveta',
       'a proposta de ontem foi boa',
       '',
-      '${'faça um relatório ' * 20}',
+      ('faça um relatório ' * 20),
     ]) {
       expect(looksLikeDocumentRequest(no), isFalse, reason: no);
     }
