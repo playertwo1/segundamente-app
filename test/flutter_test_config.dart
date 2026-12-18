@@ -17,7 +17,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
 /// folder on the loader path, so on Linux pdfium_dart cannot find libpdfium.so
 /// and every PDF fails to open. Point pdfrx at the file the build produced.
 void _usePdfiumBuiltForTests() {
-  final osName = Platform.isMacOS ? 'macOS' : Platform.operatingSystem;
+  final osName = Platform.operatingSystem;
   final manifest = File('build/native_assets/$osName/native_assets.json');
   if (!manifest.existsSync()) return;
   final targets =
