@@ -33,7 +33,7 @@ LEGACY_COLOR_ALLOWLIST: dict[str, int] = {
     "lib/ui/character/widgets/persona_avatar_button.dart": 3,
     "lib/ui/character/widgets/persona_chat_screen.dart": 3,
     "lib/ui/character/widgets/persona_daily_message_settings_card.dart": 1,
-    "lib/ui/character/widgets/tavern_import_screen.dart": 9,
+    "lib/ui/character/widgets/tavern_import_screen.dart": 0,
     "lib/ui/chat/widgets/agent_chat_dialog.dart": 18,
     "lib/ui/chat/widgets/chat_history_screen.dart": 2,
     "lib/ui/chat/widgets/selected_photo_attachment.dart": 5,
