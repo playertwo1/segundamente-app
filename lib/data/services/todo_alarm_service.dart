@@ -4,11 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:logging/logging.dart';
-import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
-import 'package:memex/data/services/re_engagement_metrics_service.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
-import 'package:memex/domain/models/re_engagement_metrics.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/reminder_diagnosis.dart';
@@ -209,27 +206,19 @@ class TodoAlarmService {
     TodoAlarmBackend? backend,
     DateTime Function()? now,
     PersonaMetricsService? metricsService,
-    ReEngagementMetricsService? reEngagementMetricsService,
-    Future<String?> Function()? userIdProvider,
   })  : _backend = backend ?? _PluginTodoAlarmBackend(),
         _now = now ?? DateTime.now,
-        _metricsService = metricsService,
-        _reEngagementMetricsService = reEngagementMetricsService,
-        _userIdProvider = userIdProvider;
+        _metricsService = metricsService;
 
   @visibleForTesting
   TodoAlarmService.forTesting({
     required TodoAlarmBackend backend,
     DateTime Function()? now,
     PersonaMetricsService? metricsService,
-    ReEngagementMetricsService? reEngagementMetricsService,
-    Future<String?> Function()? userIdProvider,
   }) : this._(
           backend: backend,
           now: now,
           metricsService: metricsService,
-          reEngagementMetricsService: reEngagementMetricsService,
-          userIdProvider: userIdProvider,
         );
 
   static final TodoAlarmService instance = TodoAlarmService._(
@@ -241,15 +230,14 @@ class TodoAlarmService {
   static const _channelId = 'todo_reminders';
   static const _notificationIdBase = 1000000000;
   static const _notificationIdRange = 1000000000;
-  static const Duration reminderOnTimeWindow = Duration(minutes: 5);
+  static const Duration reminderOnTimeWindow =
+      PersonaMetricsService.defaultReminderOnTimeWindow;
   static const Duration reminderMissedThreshold = Duration(minutes: 15);
 
   final Logger _logger = getLogger('TodoAlarmService');
   final TodoAlarmBackend _backend;
   final DateTime Function() _now;
   final PersonaMetricsService? _metricsService;
-  final ReEngagementMetricsService? _reEngagementMetricsService;
-  final Future<String?> Function()? _userIdProvider;
   final Map<String, tz.TZDateTime> _lastScheduledDates = {};
   final Map<String, DateTime> _pendingObservationDates = {};
   final Set<String> _recordedOccurrenceKeys = {};
@@ -273,10 +261,6 @@ class TodoAlarmService {
         _lastScheduledDates.remove(taskId);
         _pendingObservationDates.remove(taskId);
         await _backend.cancel(id: notifId);
-        await _recordReminderMetricSafely(
-          taskId: taskId,
-          outcome: ReminderLifecycleOutcome.cancelled,
-        );
       }
     }
   }
@@ -509,12 +493,6 @@ class TodoAlarmService {
           ),
           androidScheduleMode: scheduleMode,
           payload: '$_payloadPrefix${item.id}',
-        );
-        await _recordReminderMetricSafely(
-          taskId: item.id,
-          outcome: ReminderLifecycleOutcome.scheduled,
-          scheduledAtUtc: scheduledDate.toUtc(),
-          timestamp: now,
         );
       }
       return status;
@@ -769,38 +747,6 @@ class TodoAlarmService {
               'Could not handle Todo alarm action', error, stackTrace);
         },
       ));
-    }
-  }
-
-  Future<void> _recordReminderMetricSafely({
-    required String taskId,
-    required ReminderLifecycleOutcome outcome,
-    DateTime? scheduledAtUtc,
-    DateTime? timestamp,
-  }) async {
-    final metrics = _reEngagementMetricsService ??
-        (FileSystemService.isInitialized
-            ? FileSystemService.instance.reEngagementMetricsService
-            : null);
-    if (metrics == null) return;
-    try {
-      final userId = _userIdProvider != null
-          ? await _userIdProvider()
-          : await UserStorage.getUserId();
-      if (userId == null || userId.isEmpty) return;
-      await metrics.recordReminderLifecycle(
-        userId: userId,
-        taskId: taskId,
-        outcome: outcome,
-        scheduledAtUtc: scheduledAtUtc,
-        timestamp: timestamp ?? _now(),
-      );
-    } catch (error, stackTrace) {
-      _logger.warning(
-        'Best-effort reminder lifecycle metric failed',
-        error,
-        stackTrace,
-      );
     }
   }
 

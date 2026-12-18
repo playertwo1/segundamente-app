@@ -10215,6 +10215,24 @@ abstract class AppLocalizations {
   /// **'Test notice posted. It is not a task.'**
   String get reminderTestPosted;
 
+  /// No description provided for @reminderTestBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Test notice blocked. Turn on notifications and the Task reminders channel.'**
+  String get reminderTestBlocked;
+
+  /// No description provided for @reminderTestUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not verify whether the test notice was posted.'**
+  String get reminderTestUnverified;
+
+  /// No description provided for @reminderTestUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not support reminder tests.'**
+  String get reminderTestUnsupported;
+
   /// No description provided for @reminderTestTitle.
   ///
   /// In en, this message translates to:

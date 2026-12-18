@@ -5815,6 +5815,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reminderTestPosted => 'Test notice posted. It is not a task.';
 
   @override
+  String get reminderTestBlocked =>
+      'Test notice blocked. Turn on notifications and the Task reminders channel.';
+
+  @override
+  String get reminderTestUnverified =>
+      'Could not verify whether the test notice was posted.';
+
+  @override
+  String get reminderTestUnsupported =>
+      'This device does not support reminder tests.';
+
+  @override
   String get reminderTestTitle => 'Reminder test';
 
   @override
