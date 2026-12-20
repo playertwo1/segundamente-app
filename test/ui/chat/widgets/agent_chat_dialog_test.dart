@@ -1618,7 +1618,8 @@ void main() {
       expect(find.byType(EditableText), findsOneWidget);
     });
 
-    testWidgets('typing while listening closes the microphone and sends nothing',
+    testWidgets(
+        'typing while listening closes the microphone and sends nothing',
         (tester) async {
       final l10n = UserStorage.l10n;
       final device = FakeAudioDevice();
@@ -1646,7 +1647,10 @@ void main() {
       expect(find.text(l10n.floatingListening), findsNothing);
       expect(find.text('oi, tudo bem'), findsNothing);
       expect(
-        tester.widget<EditableText>(find.byType(EditableText).last).controller.text,
+        tester
+            .widget<EditableText>(find.byType(EditableText).last)
+            .controller
+            .text,
         'digitando',
       );
     });
@@ -1715,10 +1719,238 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await settle(tester);
       expect(
-        tester.widget<EditableText>(find.byType(EditableText).last).controller.text,
+        tester
+            .widget<EditableText>(find.byType(EditableText).last)
+            .controller
+            .text,
         'comprar leite',
       );
     });
+  });
+
+  group('AMOLED user chat bubbles and flat surfaces', () {
+    testWidgets(
+      'user message bubble and reference chips use AMOLED surface tokens',
+      (tester) async {
+        await _pumpDialog(
+          tester,
+          dialog: AgentChatDialog(
+            initialItems: [
+              UserMessageItem(
+                'Check my quarterly notes',
+                refs: const [
+                  {'title': 'Q4 Planning'},
+                ],
+              ),
+            ],
+          ),
+        );
+
+        final messageFinder = find.text('Check my quarterly notes');
+        expect(messageFinder, findsOneWidget);
+
+        final selectableText = tester.widget<SelectableText>(
+          find.ancestor(
+            of: messageFinder,
+            matching: find.byType(SelectableText),
+          ),
+        );
+        expect(selectableText.style?.color, AppColors.textPrimary);
+
+        final bubbleContainers = tester
+            .widgetList<Container>(
+          find.ancestor(
+            of: find.byWidget(selectableText),
+            matching: find.byType(Container),
+          ),
+        )
+            .where((container) {
+          final decoration = container.decoration;
+          return decoration is BoxDecoration &&
+              decoration.color == AppColors.surface;
+        }).toList();
+        expect(bubbleContainers, hasLength(1));
+
+        final bubbleDecoration =
+            bubbleContainers.single.decoration! as BoxDecoration;
+        expect(bubbleDecoration.color, AppColors.surface);
+        expect(bubbleDecoration.border, Border.all(color: AppColors.divider));
+        expect(bubbleDecoration.boxShadow, isNull);
+
+        final bubbleRow = tester.widget<Row>(
+          find
+              .ancestor(
+                of: find.byWidget(bubbleContainers.single),
+                matching: find.byType(Row),
+              )
+              .first,
+        );
+        expect(bubbleRow.mainAxisAlignment, MainAxisAlignment.end);
+
+        final chipText = tester.widget<Text>(find.text('Q4 Planning'));
+        expect(chipText.style?.color, AppColors.textSecondary);
+
+        final linkIcon = tester.widget<Icon>(find.byIcon(Icons.link));
+        expect(linkIcon.color, AppColors.primary);
+
+        final chipContainer = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.text('Q4 Planning'),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final chipDecoration = chipContainer.decoration! as BoxDecoration;
+        expect(chipDecoration.color, AppColors.background);
+        expect(chipDecoration.border, Border.all(color: AppColors.divider));
+        expect(chipDecoration.boxShadow, isNull);
+      },
+    );
+
+    testWidgets(
+      'broken image fallback in user message uses bordered dark tile and secondary icon',
+      (tester) async {
+        await _pumpDialogFrame(
+          tester,
+          dialog: AgentChatDialog(
+            initialItems: [
+              UserMessageItem(
+                'Photo attached',
+                imagePaths: const ['https://example.com/missing_image.jpg'],
+              ),
+            ],
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 600));
+
+        final localImage = tester.widget<LocalImage>(find.byType(LocalImage));
+        expect(localImage.errorBuilder, isNotNull);
+
+        // Render the errorBuilder directly to assert its exact token styling
+        // independently of async image decoding in headless test bindings.
+        final fallbackWidget = localImage.errorBuilder!(
+          tester.element(find.byType(LocalImage)),
+          Exception('load failed'),
+          StackTrace.empty,
+        );
+        expect(fallbackWidget, isA<Container>());
+        final fallbackContainer = fallbackWidget as Container;
+        final fallbackDecoration =
+            fallbackContainer.decoration! as BoxDecoration;
+        expect(fallbackDecoration.color, AppColors.background);
+        expect(
+          fallbackDecoration.border,
+          Border.all(color: AppColors.divider),
+        );
+        expect(fallbackDecoration.boxShadow, isNull);
+
+        expect(fallbackContainer.child, isA<Icon>());
+        final fallbackIcon = fallbackContainer.child! as Icon;
+        expect(fallbackIcon.icon, Icons.broken_image_outlined);
+        expect(fallbackIcon.color, AppColors.textSecondary);
+      },
+    );
+
+    testWidgets(
+      'chat sheet, composer, process card, and artifact card render flat with zero shadows',
+      (tester) async {
+        final process = ProcessItem(isFinished: true)
+          ..children.add(
+            ToolCallItem('read-1', 'read', '{}', result: 'ok'),
+          );
+
+        await _pumpDialog(
+          tester,
+          viewportSize: const Size(390, 1200),
+          dialog: AgentChatDialog(
+            initialItems: [
+              UserMessageItem('Summarize my schedule'),
+              process,
+              AIMessageItem(
+                'Here is your updated schedule.',
+                artifacts: [
+                  ArtifactItem(
+                    ChatArtifact.schedule(
+                      title: 'Schedule presentation',
+                      summary: 'Pending schedule items: 3',
+                      updated: true,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+
+        final dialogFinder = find.byType(AgentChatDialog);
+        for (final container in tester.widgetList<Container>(
+          find.descendant(of: dialogFinder, matching: find.byType(Container)),
+        )) {
+          final decoration = container.decoration;
+          if (decoration is BoxDecoration) {
+            expect(decoration.boxShadow ?? const <BoxShadow>[], isEmpty);
+          }
+        }
+        for (final container in tester.widgetList<AnimatedContainer>(
+          find.descendant(
+            of: dialogFinder,
+            matching: find.byType(AnimatedContainer),
+          ),
+        )) {
+          final decoration = container.decoration;
+          if (decoration is BoxDecoration) {
+            expect(decoration.boxShadow ?? const <BoxShadow>[], isEmpty);
+          }
+          final foregroundDecoration = container.foregroundDecoration;
+          if (foregroundDecoration is BoxDecoration) {
+            expect(
+              foregroundDecoration.boxShadow ?? const <BoxShadow>[],
+              isEmpty,
+            );
+          }
+        }
+
+        final sheetContainer = tester.widget<AnimatedContainer>(
+          find.byKey(const ValueKey('agent_chat_dialog_container')),
+        );
+        final sheetForegroundDecoration =
+            sheetContainer.foregroundDecoration! as BoxDecoration;
+        expect(
+          sheetForegroundDecoration.border,
+          Border.all(color: AppColors.divider),
+        );
+
+        final processCard = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.byKey(const ValueKey('agent_chat_process_toggle')),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final processDecoration = processCard.decoration! as BoxDecoration;
+        expect(processDecoration.border, Border.all(color: AppColors.divider));
+
+        final artifactTitle = find.text('Schedule presentation');
+        expect(artifactTitle, findsOneWidget);
+        final artifactCard = tester
+            .widgetList<Container>(
+          find.ancestor(
+            of: artifactTitle,
+            matching: find.byType(Container),
+          ),
+        )
+            .firstWhere((container) {
+          final decoration = container.decoration;
+          return decoration is BoxDecoration &&
+              decoration.color == AppColors.cardBackground &&
+              decoration.border != null;
+        });
+        final artifactDecoration = artifactCard.decoration! as BoxDecoration;
+        expect(artifactDecoration.border, Border.all(color: AppColors.divider));
+      },
+    );
   });
 }
 
@@ -1796,7 +2028,7 @@ class _TodoProposalRouter implements MemexRouter {
     List<TodoSubtask> subtasks = const [],
     TodoRecurrence? recurrence,
     List<String> attachments = const [],
-    }) async {
+  }) async {
     addCalls++;
     return Error(StateError('Unexpected Todo proposal confirmation'));
   }

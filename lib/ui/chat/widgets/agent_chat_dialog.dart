@@ -2305,15 +2305,13 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   decoration: BoxDecoration(
                     color: AppColors.cardBackground,
                     borderRadius: borderRadius,
-                    boxShadow: [
-                      if (!fillsWindow)
-                        const BoxShadow(
-                          color: Colors.black26,
-                          blurRadius: 40,
-                          offset: Offset(0, -10),
-                        ),
-                    ],
                   ),
+                  foregroundDecoration: fillsWindow
+                      ? null
+                      : BoxDecoration(
+                          borderRadius: borderRadius,
+                          border: Border.all(color: AppColors.divider),
+                        ),
                   clipBehavior: Clip.antiAlias,
                   child: SafeArea(
                     top: _isFullScreen,
@@ -2713,13 +2711,6 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               color: AppColors.cardBackground,
               border: Border.all(color: AppColors.divider),
               borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -3448,10 +3439,14 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             errorBuilder: (_, __, ___) => Container(
               width: 88,
               height: 88,
-              color: Colors.white.withValues(alpha: 0.18),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                border: Border.all(color: AppColors.divider),
+                borderRadius: BorderRadius.circular(10),
+              ),
               child: const Icon(
                 Icons.broken_image_outlined,
-                color: Colors.white70,
+                color: AppColors.textSecondary,
                 size: 22,
               ),
             ),
@@ -3474,7 +3469,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               ),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                color: AppColors.surface,
+                border: Border.all(color: AppColors.divider),
                 borderRadius: BorderRadius.circular(
                   16,
                 ).copyWith(bottomRight: const Radius.circular(4)),
@@ -3495,7 +3491,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
+                              color: AppColors.background,
+                              border: Border.all(color: AppColors.divider),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Row(
@@ -3504,14 +3501,14 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                                 const Icon(
                                   Icons.link,
                                   size: 12,
-                                  color: Colors.white70,
+                                  color: AppColors.primary,
                                 ),
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
                                     ref['title'] ?? 'Reference',
                                     style: const TextStyle(
-                                      color: Colors.white,
+                                      color: AppColors.textSecondary,
                                       fontSize: 11,
                                     ),
                                     maxLines: 1,
@@ -3532,7 +3529,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                     item.text,
                     style: const TextStyle(
                       fontSize: 14,
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       height: 1.5,
                     ),
                   ),
@@ -3660,13 +3657,6 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   color: AppColors.cardBackground,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: AppColors.divider),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0A0F172A),
-                      blurRadius: 14,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -4353,14 +4343,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       decoration: BoxDecoration(
         color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accentColor.withValues(alpha: 0.22)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A0F172A),
-            blurRadius: 14,
-            offset: Offset(0, 6),
-          ),
-        ],
+        border: Border.all(color: AppColors.divider),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
