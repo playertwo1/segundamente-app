@@ -1,0 +1,449 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:memex/data/services/character_service.dart';
+import 'package:memex/data/services/persona_chat_service.dart';
+import 'package:memex/data/services/persona_message_notifier.dart';
+import 'package:memex/utils/logger.dart';
+import 'package:memex/utils/user_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+typedef PersonaNotificationSender = Future<PersonaNotificationOutcome> Function({
+  required String characterId,
+  required String characterName,
+  required String body,
+});
+
+typedef InitiativeCharacterNameLoader = Future<String?> Function(
+  String userId,
+  String characterId,
+);
+
+typedef InitiativeMessageLoader = Future<ResolvedInitiativeMessage> Function(
+  String userId,
+  String characterId,
+  String episodeId,
+);
+
+class ResolvedInitiativeMessage {
+  const ResolvedInitiativeMessage._({
+    required this.alreadyRead,
+    required this.body,
+  });
+
+  const ResolvedInitiativeMessage.alreadyRead()
+      : this._(alreadyRead: true, body: '');
+
+  const ResolvedInitiativeMessage.message(String body)
+      : this._(alreadyRead: false, body: body);
+
+  final bool alreadyRead;
+  final String body;
+}
+
+/// Minimal persisted marker for a blocked persona initiative notification.
+///
+/// Intentionally omits message body and persona name so no chat text is stored
+/// unencrypted in preferences.
+class PendingBlockedInitiativeMarker {
+  const PendingBlockedInitiativeMarker({
+    required this.characterId,
+    required this.episodeId,
+    required this.createdAt,
+  });
+
+  final String characterId;
+  final String episodeId;
+  final DateTime createdAt;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'episodeId': episodeId,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+      };
+
+  static PendingBlockedInitiativeMarker? fromJson(
+    String characterId,
+    Object? raw,
+  ) {
+    if (characterId.isEmpty || raw is! Map<String, dynamic>) return null;
+    final episodeId = raw['episodeId'];
+    final createdAtRaw = raw['createdAt'];
+    if (episodeId is! String || episodeId.isEmpty) return null;
+    if (createdAtRaw is! String) return null;
+    final createdAt = DateTime.tryParse(createdAtRaw);
+    if (createdAt == null) return null;
+    return PendingBlockedInitiativeMarker(
+      characterId: characterId,
+      episodeId: episodeId,
+      createdAt: createdAt.toUtc(),
+    );
+  }
+}
+
+class InitiativeRecoveryProfileState {
+  InitiativeRecoveryProfileState({
+    Map<String, PendingBlockedInitiativeMarker>? pending,
+    Set<String>? handledEpisodeIds,
+  })  : pending = pending ?? <String, PendingBlockedInitiativeMarker>{},
+        handledEpisodeIds = handledEpisodeIds ?? <String>{};
+
+  final Map<String, PendingBlockedInitiativeMarker> pending;
+  final Set<String> handledEpisodeIds;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'pending': pending.map(
+          (characterId, marker) => MapEntry(characterId, marker.toJson()),
+        ),
+        'handledEpisodeIds': handledEpisodeIds.toList(growable: false),
+      };
+
+  static InitiativeRecoveryProfileState fromJson(String? raw) {
+    if (raw == null || raw.isEmpty) {
+      return InitiativeRecoveryProfileState();
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) {
+        return InitiativeRecoveryProfileState();
+      }
+      final pending = <String, PendingBlockedInitiativeMarker>{};
+      final rawPending = decoded['pending'];
+      if (rawPending is Map<String, dynamic>) {
+        for (final entry in rawPending.entries) {
+          final marker = PendingBlockedInitiativeMarker.fromJson(
+            entry.key,
+            entry.value,
+          );
+          if (marker != null) {
+            pending[entry.key] = marker;
+          }
+        }
+      }
+      final handled = <String>{};
+      final rawHandled = decoded['handledEpisodeIds'];
+      if (rawHandled is List) {
+        for (final item in rawHandled) {
+          if (item is String && item.isNotEmpty) {
+            handled.add(item);
+          }
+        }
+      }
+      return InitiativeRecoveryProfileState(
+        pending: pending,
+        handledEpisodeIds: handled,
+      );
+    } catch (_) {
+      return InitiativeRecoveryProfileState();
+    }
+  }
+}
+
+abstract class InitiativeNotificationMarkerStore {
+  Future<InitiativeRecoveryProfileState> load(String userId);
+  Future<void> save(String userId, InitiativeRecoveryProfileState state);
+}
+
+/// SharedPreferences-backed per-profile marker store.
+///
+/// Reloads before reading so markers written in a WorkManager background isolate
+/// are visible to the main isolate and across process restarts.
+class SharedPrefsInitiativeNotificationMarkerStore
+    implements InitiativeNotificationMarkerStore {
+  SharedPrefsInitiativeNotificationMarkerStore({
+    Future<SharedPreferences> Function()? getInstance,
+  }) : _getInstance = getInstance ?? SharedPreferences.getInstance;
+
+  static const String keyPrefix = 'character_initiative_notification_recovery_v1:';
+
+  final Future<SharedPreferences> Function() _getInstance;
+
+  @override
+  Future<InitiativeRecoveryProfileState> load(String userId) async {
+    final prefs = await _getInstance();
+    await prefs.reload();
+    return InitiativeRecoveryProfileState.fromJson(
+      prefs.getString('$keyPrefix$userId'),
+    );
+  }
+
+  @override
+  Future<void> save(String userId, InitiativeRecoveryProfileState state) async {
+    final prefs = await _getInstance();
+    if (state.pending.isEmpty && state.handledEpisodeIds.isEmpty) {
+      await prefs.remove('$keyPrefix$userId');
+      return;
+    }
+    await prefs.setString('$keyPrefix$userId', jsonEncode(state.toJson()));
+  }
+}
+
+/// Recovers blocked persona initiative notifications across isolates/restarts.
+///
+/// Persists only minimal per-profile markers (`characterId`, `episodeId`,
+/// `createdAt`) without message body or persona name, enforces idempotency by
+/// `episodeId`, honors account isolation and expiration, and preserves markers
+/// when suppressed in foreground so they can be re-evaluated on backgrounding.
+class CharacterInitiativeNotificationRecovery {
+  CharacterInitiativeNotificationRecovery._({
+    PersonaNotificationSender? notify,
+    InitiativeNotificationMarkerStore? store,
+    InitiativeCharacterNameLoader? characterNameLoader,
+    InitiativeMessageLoader? messageLoader,
+    DateTime Function()? clock,
+    Duration maxAge = const Duration(hours: 24),
+  })  : _notify = notify ?? PersonaMessageNotifier.instance.notify,
+        _store = store ?? SharedPrefsInitiativeNotificationMarkerStore(),
+        _characterNameLoader = characterNameLoader ?? _defaultCharacterNameLoader,
+        _messageLoader = messageLoader ?? _defaultMessageLoader,
+        _clock = clock ?? DateTime.now,
+        _maxAge = maxAge;
+
+  static final CharacterInitiativeNotificationRecovery instance =
+      CharacterInitiativeNotificationRecovery._();
+
+  @visibleForTesting
+  factory CharacterInitiativeNotificationRecovery.forTesting({
+    required PersonaNotificationSender notify,
+    InitiativeNotificationMarkerStore? store,
+    InitiativeCharacterNameLoader? characterNameLoader,
+    InitiativeMessageLoader? messageLoader,
+    DateTime Function()? clock,
+    Duration maxAge = const Duration(hours: 24),
+  }) {
+    return CharacterInitiativeNotificationRecovery._(
+      notify: notify,
+      store: store,
+      characterNameLoader: characterNameLoader,
+      messageLoader: messageLoader,
+      clock: clock,
+      maxAge: maxAge,
+    );
+  }
+
+  static const int _maxTrackedEpisodes = 128;
+  static const String _fallbackCharacterName = 'Segunda Mente';
+  static const String _fallbackGenericBody = 'You have a new message';
+  static final _logger = getLogger('CharacterInitiativeNotificationRecovery');
+
+  final PersonaNotificationSender _notify;
+  final InitiativeNotificationMarkerStore _store;
+  final InitiativeCharacterNameLoader _characterNameLoader;
+  final InitiativeMessageLoader _messageLoader;
+  final DateTime Function() _clock;
+  final Duration _maxAge;
+  final Map<String, Future<void>> _userQueues = <String, Future<void>>{};
+
+  Future<void> recordBlocked({
+    required String userId,
+    required String characterId,
+    required String episodeId,
+  }) {
+    if (userId.isEmpty || characterId.isEmpty || episodeId.isEmpty) {
+      return Future<void>.value();
+    }
+    return _enqueue(userId, () async {
+      final state = await _store.load(userId);
+      if (state.handledEpisodeIds.contains(episodeId)) return;
+
+      state.pending[characterId] = PendingBlockedInitiativeMarker(
+        characterId: characterId,
+        episodeId: episodeId,
+        createdAt: _clock().toUtc(),
+      );
+      await _store.save(userId, state);
+    });
+  }
+
+  Future<void> recoverForUser(String userId) {
+    if (userId.isEmpty) return Future<void>.value();
+    return _enqueue(userId, () async {
+      final state = await _store.load(userId);
+      if (state.pending.isEmpty) return;
+
+      final now = _clock().toUtc();
+      var dirty = false;
+      final characterIds = state.pending.keys.toList(growable: false);
+
+      for (final characterId in characterIds) {
+        final marker = state.pending[characterId];
+        if (marker == null) continue;
+
+        if (now.difference(marker.createdAt) > _maxAge) {
+          state.pending.remove(characterId);
+          dirty = true;
+          continue;
+        }
+        if (state.handledEpisodeIds.contains(marker.episodeId)) {
+          state.pending.remove(characterId);
+          dirty = true;
+          continue;
+        }
+
+        final resolvedMessage = await _resolveMessageSafely(
+          userId,
+          characterId,
+          marker.episodeId,
+        );
+        if (resolvedMessage.alreadyRead) {
+          state.pending.remove(characterId);
+          _markHandled(state.handledEpisodeIds, marker.episodeId);
+          dirty = true;
+          continue;
+        }
+
+        final characterName = await _resolveCharacterNameSafely(
+          userId,
+          characterId,
+        );
+
+        final outcome = await _notify(
+          characterId: characterId,
+          characterName: characterName,
+          body: resolvedMessage.body,
+        );
+
+        switch (outcome) {
+          case PersonaNotificationOutcome.posted:
+          case PersonaNotificationOutcome.suppressedUnsupportedPlatform:
+            state.pending.remove(characterId);
+            _markHandled(state.handledEpisodeIds, marker.episodeId);
+            dirty = true;
+          case PersonaNotificationOutcome.suppressedForeground:
+            // Preserve the marker while in foreground so going to background
+            // can re-evaluate and post once without discarding.
+            break;
+          case PersonaNotificationOutcome.failed:
+            // Still blocked; keep for a future attempt while within maxAge.
+            break;
+        }
+      }
+
+      if (dirty) {
+        await _store.save(userId, state);
+      }
+    });
+  }
+
+  @visibleForTesting
+  Future<int> pendingCountForUser(String userId) async {
+    if (userId.isEmpty) return 0;
+    final state = await _store.load(userId);
+    return state.pending.length;
+  }
+
+  Future<void> _enqueue(String userId, Future<void> Function() action) {
+    final previous = _userQueues[userId] ?? Future<void>.value();
+    final next = previous.catchError((_) {}).then((_) => action());
+    _userQueues[userId] = next.whenComplete(() {
+      if (identical(_userQueues[userId], next)) {
+        _userQueues.remove(userId);
+      }
+    });
+    return next;
+  }
+
+  Future<String> _resolveCharacterNameSafely(
+    String userId,
+    String characterId,
+  ) async {
+    try {
+      final name = await _characterNameLoader(userId, characterId);
+      if (name != null && name.trim().isNotEmpty) {
+        return name.trim();
+      }
+    } catch (e, st) {
+      _logger.warning(
+        'Failed to resolve character name for $characterId',
+        e,
+        st,
+      );
+    }
+    return _fallbackCharacterName;
+  }
+
+  Future<ResolvedInitiativeMessage> _resolveMessageSafely(
+    String userId,
+    String characterId,
+    String episodeId,
+  ) async {
+    try {
+      final resolved = await _messageLoader(userId, characterId, episodeId);
+      if (resolved.alreadyRead || resolved.body.trim().isNotEmpty) {
+        return resolved;
+      }
+    } catch (e, st) {
+      _logger.warning(
+        'Failed to resolve initiative message for $characterId',
+        e,
+        st,
+      );
+    }
+    return ResolvedInitiativeMessage.message(_safeGenericBody());
+  }
+
+  static Future<String?> _defaultCharacterNameLoader(
+    String userId,
+    String characterId,
+  ) async {
+    final character = await CharacterService.instance.getCharacter(
+      userId,
+      characterId,
+      returnPlaceholder: false,
+    );
+    return character?.name;
+  }
+
+  static Future<ResolvedInitiativeMessage> _defaultMessageLoader(
+    String userId,
+    String characterId,
+    String episodeId,
+  ) async {
+    final messages = await PersonaChatService.instance.getMessages(
+      characterId,
+      limit: 24,
+      userId: userId,
+    );
+    final matching = messages
+        .where(
+          (m) => m.isFromCharacter && m.contactEpisodeId == episodeId,
+        )
+        .toList(growable: false);
+    if (matching.isNotEmpty) {
+      if (matching.every((m) => m.isRead)) {
+        return const ResolvedInitiativeMessage.alreadyRead();
+      }
+      for (final message in matching) {
+        if (!message.isRead && message.content.trim().isNotEmpty) {
+          return ResolvedInitiativeMessage.message(message.content.trim());
+        }
+      }
+      for (final message in matching) {
+        if (message.content.trim().isNotEmpty) {
+          return ResolvedInitiativeMessage.message(message.content.trim());
+        }
+      }
+    }
+    return ResolvedInitiativeMessage.message(_safeGenericBody());
+  }
+
+  static String _safeGenericBody() {
+    try {
+      final localized = UserStorage.l10n.personaDailyNotificationNeutralBody;
+      if (localized.trim().isNotEmpty) return localized;
+    } catch (_) {
+      // UserStorage.l10n may be uninitialized in isolated unit tests.
+    }
+    return _fallbackGenericBody;
+  }
+
+  static void _markHandled(
+    Set<String> handledEpisodeIds,
+    String episodeId,
+  ) {
+    handledEpisodeIds.add(episodeId);
+    while (handledEpisodeIds.length > _maxTrackedEpisodes) {
+      handledEpisodeIds.remove(handledEpisodeIds.first);
+    }
+  }
+}

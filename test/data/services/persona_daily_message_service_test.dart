@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/active_assistant_service.dart';
+import 'package:memex/data/services/persona_daily_diagnostic.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_outreach_feedback_logger.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
@@ -10,6 +12,7 @@ import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
 import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_task_suggestion.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -22,7 +25,10 @@ class _FakeClock {
 }
 
 class _StaleCacheSharedPreferences implements SharedPreferences {
-  final Map<String, Object> disk = {};
+  _StaleCacheSharedPreferences({Map<String, Object>? sharedDisk})
+      : disk = sharedDisk ?? {};
+
+  final Map<String, Object> disk;
   final Map<String, Object> _cache = {};
   int reloadCount = 0;
 
@@ -1302,20 +1308,21 @@ void main() {
     expect(routerFailed, isFalse);
   });
 
-  test('runBackgroundTask returns true when userId is null or empty', () async {
+  test('runBackgroundTask returns false when userId is null or empty',
+      () async {
     final nullUser = await PersonaDailyMessageService.runBackgroundTask(
       initL10n: () async {},
       ensureRouterInitialized: () async {},
       getUserId: () async => null,
     );
-    expect(nullUser, isTrue);
+    expect(nullUser, isFalse);
 
     final emptyUser = await PersonaDailyMessageService.runBackgroundTask(
       initL10n: () async {},
       ensureRouterInitialized: () async {},
       getUserId: () async => '',
     );
-    expect(emptyUser, isTrue);
+    expect(emptyUser, isFalse);
   });
 
   test(
@@ -1448,5 +1455,535 @@ void main() {
       getUserId: () async => 'u1',
     );
     expect(resultWhenSchedulerFails, isFalse);
+  });
+
+  test('noCharacter still schedules tomorrow so the daily loop survives',
+      () async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
+    final prefs = _InMemoryPrefsStore()
+      ..settingsByUser['u1'] = const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'missing_char',
+        hour: 9,
+        minute: 0,
+      );
+    final scheduler = _FakeWorkScheduler();
+    final service = PersonaDailyMessageService(
+      prefsStore: prefs,
+      notificationBackend: _FakeNotificationBackend(),
+      workScheduler: scheduler,
+      contentGenerator: _FakeContentGenerator(),
+      historyWriter: _FakeHistoryWriter(),
+      characterResolver: _FakeCharacterResolver(const []),
+      clock: clock.call,
+      languageCodeProvider: () => 'pt',
+    );
+
+    final outcome = await service.runScheduledCheck(userId: 'u1');
+    expect(outcome, PersonaDailyRunOutcome.noCharacter);
+    expect(scheduler.scheduledDelays.length, 1);
+    expect(
+      scheduler.scheduledDelays.single,
+      const Duration(hours: 23, minutes: 55),
+    );
+  });
+
+  ActiveAssistantService unsilencedAssistant() =>
+      ActiveAssistantService.forTesting(
+        loadSettings: () async => ActiveAssistantSettings(
+          quietHoursEnabled: false,
+        ),
+        saveSettings: (_) async {},
+        loadStalledSnoozeMap: () async => const {},
+        loadPersonaSuggestionsRaw: () async => null,
+      );
+
+  test('records sanitized diagnostics without personal IDs, names, or text',
+      () async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
+    final prefs = _InMemoryPrefsStore()
+      ..settingsByUser['secret-user-123'] = const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      );
+    final service = PersonaDailyMessageService(
+      prefsStore: prefs,
+      notificationBackend: _FakeNotificationBackend(),
+      workScheduler: _FakeWorkScheduler(),
+      contentGenerator: _FakeContentGenerator(),
+      historyWriter: _FakeHistoryWriter(),
+      characterResolver: _FakeCharacterResolver(
+        [
+          CharacterModel(
+            id: 'aria',
+            name: 'Aria',
+            tags: const [],
+            persona: 'Synthetic persona',
+            enabled: true,
+          ),
+        ],
+      ),
+      activeAssistantService: unsilencedAssistant(),
+      clock: clock.call,
+      languageCodeProvider: () => 'pt',
+    );
+
+    final outcome = await service.runScheduledCheck(
+      userId: 'secret-user-123',
+      deliveryContext: PersonaDeliveryContext.androidBackground,
+    );
+    expect(outcome, PersonaDailyRunOutcome.deliveredWithFallback);
+
+    final latest = await service.loadLatestDiagnostic('secret-user-123');
+    expect(latest, isNotNull);
+    expect(latest!.origin, PersonaDeliveryContext.androidBackground.wireValue);
+    expect(latest.decision, PersonaDailyRunOutcome.deliveredWithFallback.name);
+    expect(latest.historySaved, isTrue);
+    expect(latest.notificationAttempted, isTrue);
+    expect(latest.notificationPosted, isTrue);
+
+    final serialized = jsonEncode(latest.toJson());
+    expect(serialized, isNot(contains('secret-user-123')));
+    expect(serialized, isNot(contains('Aria')));
+  });
+
+  test(
+      'cross-isolate run lock prevents duplicate history or notification on concurrent runs',
+      () async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
+    final prefs = _InMemoryPrefsStore()
+      ..settingsByUser['u1'] = const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      );
+    final lockStore = InMemoryPersonaDailyRunLockStore();
+    final history = _FakeHistoryWriter();
+    final backend = _FakeNotificationBackend();
+
+    final workerService = PersonaDailyMessageService(
+      prefsStore: prefs,
+      notificationBackend: backend,
+      workScheduler: _FakeWorkScheduler(),
+      contentGenerator: _FakeContentGenerator(),
+      historyWriter: history,
+      characterResolver: _FakeCharacterResolver(
+        [
+          CharacterModel(
+            id: 'aria',
+            name: 'Aria',
+            tags: const [],
+            persona: 'Synthetic persona',
+            enabled: true,
+          ),
+        ],
+      ),
+      runLockStore: lockStore,
+      activeAssistantService: unsilencedAssistant(),
+      clock: clock.call,
+      languageCodeProvider: () => 'pt',
+    );
+
+    final foregroundService = PersonaDailyMessageService(
+      prefsStore: prefs,
+      notificationBackend: backend,
+      workScheduler: _FakeWorkScheduler(),
+      contentGenerator: _FakeContentGenerator(),
+      historyWriter: history,
+      characterResolver: _FakeCharacterResolver(
+        [
+          CharacterModel(
+            id: 'aria',
+            name: 'Aria',
+            tags: const [],
+            persona: 'Synthetic persona',
+            enabled: true,
+          ),
+        ],
+      ),
+      runLockStore: lockStore,
+      activeAssistantService: unsilencedAssistant(),
+      clock: clock.call,
+      languageCodeProvider: () => 'pt',
+    );
+
+    final results = await Future.wait([
+      workerService.runScheduledCheck(
+        userId: 'u1',
+        deliveryContext: PersonaDeliveryContext.androidBackground,
+      ),
+      foregroundService.reconcileOnAppOpen(userId: 'u1'),
+    ]);
+
+    expect(history.saved.length, 1);
+    expect(backend.posted.length, 1);
+    expect(results, contains(PersonaDailyRunOutcome.deliveredWithFallback));
+  });
+
+  group('SqlitePersonaDailyRunLockStore (real SQLite two-connection)', () {
+    late Directory tempDir;
+    late String dbPath;
+    late SqlitePersonaDailyRunLockStore connA;
+    late SqlitePersonaDailyRunLockStore connB;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('persona_lock_test_');
+      dbPath = '${tempDir.path}/persona_daily_locks.sqlite';
+      connA = SqlitePersonaDailyRunLockStore(databasePath: dbPath);
+      connB = SqlitePersonaDailyRunLockStore(databasePath: dbPath);
+    });
+
+    tearDown(() async {
+      await connA.close();
+      await connB.close();
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('enforces atomic mutual exclusion across two independent connections',
+        () async {
+      final baseTime = DateTime(2026, 12, 7, 9, 0);
+      for (var i = 0; i < 10; i++) {
+        final key = 'u1:2026-12-${(10 + i).toString().padLeft(2, '0')}';
+        final results = await Future.wait([
+          connA.tryAcquire(
+            key,
+            'owner_a_$i',
+            baseTime,
+            const Duration(minutes: 2),
+          ),
+          connB.tryAcquire(
+            key,
+            'owner_b_$i',
+            baseTime,
+            const Duration(minutes: 2),
+          ),
+        ]);
+        expect(results.where((won) => won).length, 1);
+        expect(results.where((won) => !won).length, 1);
+      }
+    });
+
+    test(
+        'enforces owner-only release and protects expired takeover from stale release',
+        () async {
+      final t0 = DateTime(2026, 12, 7, 9, 0);
+      const key = 'u1:2026-12-07';
+
+      expect(
+        await connA.tryAcquire(key, 'owner_a', t0, const Duration(minutes: 2)),
+        isTrue,
+      );
+
+      // Non-owner cannot release active lock.
+      await connB.release(key, 'owner_b');
+      expect(
+        await connB.tryAcquire(key, 'owner_b', t0, const Duration(minutes: 2)),
+        isFalse,
+      );
+
+      // Same owner can renew.
+      expect(
+        await connA.tryAcquire(
+          key,
+          'owner_a',
+          t0.add(const Duration(seconds: 45)),
+          const Duration(minutes: 2),
+        ),
+        isTrue,
+      );
+
+      // After TTL expires, connB can take over.
+      final afterExpiry = t0.add(const Duration(minutes: 3));
+      expect(
+        await connB.tryAcquire(
+          key,
+          'owner_b',
+          afterExpiry,
+          const Duration(minutes: 2),
+        ),
+        isTrue,
+      );
+
+      // Stale owner_a release must NOT delete owner_b's lock.
+      await connA.release(key, 'owner_a');
+      expect(
+        await connA.tryAcquire(
+          key,
+          'owner_a',
+          afterExpiry.add(const Duration(seconds: 10)),
+          const Duration(minutes: 2),
+        ),
+        isFalse,
+      );
+
+      // Owner_b release frees the key.
+      await connB.release(key, 'owner_b');
+      expect(
+        await connA.tryAcquire(
+          key,
+          'owner_a',
+          afterExpiry.add(const Duration(seconds: 11)),
+          const Duration(minutes: 2),
+        ),
+        isTrue,
+      );
+    });
+
+    test('isolates lock keys per profile', () async {
+      final t0 = DateTime(2026, 12, 7, 9, 0);
+      expect(
+        await connA.tryAcquire(
+          'u1:2026-12-07',
+          'owner_u1',
+          t0,
+          const Duration(minutes: 2),
+        ),
+        isTrue,
+      );
+      expect(
+        await connB.tryAcquire(
+          'u2:2026-12-07',
+          'owner_u2',
+          t0,
+          const Duration(minutes: 2),
+        ),
+        isTrue,
+      );
+    });
+
+    test(
+        'two services with real SQLite lock connections and stale SharedPrefs caches deliver at most once',
+        () async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
+      final sharedDisk = <String, Object>{};
+      final workerPrefsRaw =
+          _StaleCacheSharedPreferences(sharedDisk: sharedDisk);
+      final fgPrefsRaw = _StaleCacheSharedPreferences(sharedDisk: sharedDisk);
+
+      final workerPrefs = PersonaDailyMessageService.createSharedPrefsStore(
+        getInstance: () async => workerPrefsRaw,
+      );
+      final fgPrefs = PersonaDailyMessageService.createSharedPrefsStore(
+        getInstance: () async => fgPrefsRaw,
+      );
+
+      final gate = Completer<void>();
+      final started = Completer<void>();
+      final workerGen = _FakeContentGenerator()
+        ..candidate = PersonaDailyContextCandidate(
+          factId: 'fact_sqlite',
+          title: 'Note',
+          summary: 'Synthetic concurrent SQLite test.',
+          timestamp: DateTime(2026, 12, 6, 18, 0),
+        )
+        ..aiResponse = 'Bom dia!'
+        ..generateGate = gate
+        ..generateStarted = started;
+      final fgGen = _FakeContentGenerator()
+        ..candidate = workerGen.candidate
+        ..aiResponse = 'Bom dia!';
+
+      final history = _FakeHistoryWriter();
+      final backend = _FakeNotificationBackend();
+      final workerScheduler = _FakeWorkScheduler();
+      final fgScheduler = _FakeWorkScheduler();
+
+      final workerService = PersonaDailyMessageService(
+        prefsStore: workerPrefs,
+        notificationBackend: backend,
+        workScheduler: workerScheduler,
+        contentGenerator: workerGen,
+        historyWriter: history,
+        characterResolver: _FakeCharacterResolver([aria]),
+        runLockStore: connA,
+        activeAssistantService: unsilencedAssistant(),
+        clock: clock.call,
+        languageCodeProvider: () => 'pt',
+      );
+      final fgService = PersonaDailyMessageService(
+        prefsStore: fgPrefs,
+        notificationBackend: backend,
+        workScheduler: fgScheduler,
+        contentGenerator: fgGen,
+        historyWriter: history,
+        characterResolver: _FakeCharacterResolver([aria]),
+        runLockStore: connB,
+        activeAssistantService: unsilencedAssistant(),
+        clock: clock.call,
+        languageCodeProvider: () => 'pt',
+      );
+
+      await workerService.updateSettings(
+        'u1',
+        const PersonaDailyMessageSettings(
+          enabled: true,
+          characterId: 'aria',
+          hour: 9,
+          minute: 0,
+        ),
+      );
+      // Warm foreground prefs cache before worker runs.
+      expect(await fgService.loadTodayRecord('u1'), isNull);
+
+      final workerFuture = workerService.runScheduledCheck(
+        userId: 'u1',
+        deliveryContext: PersonaDeliveryContext.androidBackground,
+      );
+      await started.future;
+
+      // Foreground isolate tries to reconcile while worker holds SQLite lock.
+      final fgOutcome = await fgService.reconcileOnAppOpen(userId: 'u1');
+      expect(fgOutcome, PersonaDailyRunOutcome.alreadyDeliveredToday);
+      expect(fgGen.generateCalls, 0);
+
+      gate.complete();
+      final workerOutcome = await workerFuture;
+      expect(workerOutcome, PersonaDailyRunOutcome.deliveredWithContext);
+      expect(history.saved.length, 1);
+      expect(backend.posted.length, 1);
+      expect(workerScheduler.scheduledDelays.length, 2);
+
+      // Foreground sees refreshed delivery record after reload.
+      final postRecord = await fgService.loadTodayRecord('u1');
+      expect(postRecord?.historySaved, isTrue);
+      expect(postRecord?.notificationPosted, isTrue);
+    });
+
+    test(
+        'aborts without duplicating if lease expires after >2 min and another connection takes over',
+        () async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
+      final prefs = _InMemoryPrefsStore()
+        ..settingsByUser['u1'] = const PersonaDailyMessageSettings(
+          enabled: true,
+          characterId: 'aria',
+          hour: 9,
+          minute: 0,
+        );
+      final gate = Completer<void>();
+      final started = Completer<void>();
+      final slowGen = _FakeContentGenerator()
+        ..candidate = PersonaDailyContextCandidate(
+          factId: 'fact_slow',
+          title: 'Slow AI',
+          summary: 'Simulates >2m execution.',
+          timestamp: DateTime(2026, 12, 6, 18, 0),
+        )
+        ..aiResponse = 'Resposta tardia'
+        ..generateGate = gate
+        ..generateStarted = started;
+      final fastGen = _FakeContentGenerator();
+      final history = _FakeHistoryWriter();
+      final backend = _FakeNotificationBackend();
+
+      final slowService = PersonaDailyMessageService(
+        prefsStore: prefs,
+        notificationBackend: backend,
+        workScheduler: _FakeWorkScheduler(),
+        contentGenerator: slowGen,
+        historyWriter: history,
+        characterResolver: _FakeCharacterResolver([aria]),
+        runLockStore: connA,
+        activeAssistantService: unsilencedAssistant(),
+        clock: clock.call,
+        languageCodeProvider: () => 'pt',
+      );
+      final fastService = PersonaDailyMessageService(
+        prefsStore: prefs,
+        notificationBackend: backend,
+        workScheduler: _FakeWorkScheduler(),
+        contentGenerator: fastGen,
+        historyWriter: history,
+        characterResolver: _FakeCharacterResolver([aria]),
+        runLockStore: connB,
+        activeAssistantService: unsilencedAssistant(),
+        clock: clock.call,
+        languageCodeProvider: () => 'pt',
+      );
+
+      final slowFuture = slowService.runScheduledCheck(
+        userId: 'u1',
+        deliveryContext: PersonaDeliveryContext.androidBackground,
+      );
+      await started.future;
+
+      // Advance clock past the 2-minute TTL; second connection takes over.
+      clock.now = DateTime(2026, 12, 7, 9, 8);
+      final fastOutcome = await fastService.reconcileOnAppOpen(userId: 'u1');
+      expect(fastOutcome, PersonaDailyRunOutcome.deliveredWithFallback);
+      expect(history.saved.length, 1);
+      expect(backend.posted.length, 1);
+
+      // Slow isolate finishes AI call, detects lease_lost, and does NOT duplicate.
+      gate.complete();
+      final slowOutcome = await slowFuture;
+      expect(slowOutcome, PersonaDailyRunOutcome.alreadyDeliveredToday);
+      expect(history.saved.length, 1);
+      expect(backend.posted.length, 1);
+
+      final diagnostics = await slowService.loadDiagnostics('u1');
+      expect(diagnostics.map((d) => d.decision), contains('lease_lost'));
+    });
+
+    test(
+        'releases SQLite lock on failure/interruption so second connection can recover',
+        () async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
+      final prefs = _InMemoryPrefsStore()
+        ..settingsByUser['u1'] = const PersonaDailyMessageSettings(
+          enabled: true,
+          characterId: 'aria',
+          hour: 9,
+          minute: 0,
+        );
+      final history = _FakeHistoryWriter()..throwOnSave = true;
+      final backend = _FakeNotificationBackend();
+      final scheduler = _FakeWorkScheduler();
+
+      final failingService = PersonaDailyMessageService(
+        prefsStore: prefs,
+        notificationBackend: backend,
+        workScheduler: scheduler,
+        contentGenerator: _FakeContentGenerator(),
+        historyWriter: history,
+        characterResolver: _FakeCharacterResolver([aria]),
+        runLockStore: connA,
+        activeAssistantService: unsilencedAssistant(),
+        clock: clock.call,
+        languageCodeProvider: () => 'pt',
+      );
+      final recoveryService = PersonaDailyMessageService(
+        prefsStore: prefs,
+        notificationBackend: backend,
+        workScheduler: scheduler,
+        contentGenerator: _FakeContentGenerator(),
+        historyWriter: history,
+        characterResolver: _FakeCharacterResolver([aria]),
+        runLockStore: connB,
+        activeAssistantService: unsilencedAssistant(),
+        clock: clock.call,
+        languageCodeProvider: () => 'pt',
+      );
+
+      expect(
+        await failingService.runScheduledCheck(userId: 'u1'),
+        PersonaDailyRunOutcome.failed,
+      );
+      expect(scheduler.scheduledDelays.length, 1);
+
+      // Immediately after failure (same timestamp), connB can acquire and succeed.
+      history.throwOnSave = false;
+      expect(
+        await recoveryService.runScheduledCheck(userId: 'u1'),
+        PersonaDailyRunOutcome.deliveredWithFallback,
+      );
+      expect(history.saved.length, 1);
+      expect(backend.posted.length, 1);
+    });
   });
 }

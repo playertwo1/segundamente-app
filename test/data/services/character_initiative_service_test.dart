@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/character_initiative_service.dart';
+import 'package:memex/data/services/character_initiative_wake_scheduler.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/db/app_database.dart';
 
@@ -105,4 +106,57 @@ void main() {
       'Wait until the direct reply is complete.',
     );
   });
+
+  test('schedules and reprograms persistent wake via wakeScheduler', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final executor = LocalTaskExecutor.forTesting(db: db);
+    final scheduler = _FakeWakeScheduler();
+    final now = DateTime.parse('2026-07-25T16:00:00+08:00');
+    final service = CharacterInitiativeService.forTesting(
+      taskExecutor: executor,
+      wakeScheduler: scheduler,
+      clock: () => now,
+    );
+    addTearDown(db.close);
+
+    await service.ensureScheduled(userId: 'user-1');
+    expect(scheduler.scheduledWakes, [now]);
+
+    // Existing active task is preserved without rescheduling.
+    await service.ensureScheduled(userId: 'user-1');
+    expect(scheduler.scheduledWakes, [now]);
+
+    final nextWake = now.add(const Duration(hours: 2));
+    await service.scheduleNextWake(
+      userId: 'user-1',
+      wakeAt: nextWake,
+      reason: 'Check in later.',
+    );
+    expect(scheduler.scheduledWakes, [now, nextWake]);
+
+    final retryAt = now.add(const Duration(minutes: 5));
+    await service.scheduleConversationDeferredRetry(
+      userId: 'user-1',
+      characterId: 'auntie',
+      payload: const {'source_event_id': 'initiative-due'},
+      retryAt: retryAt,
+      reason: 'Deferred retry.',
+    );
+    expect(scheduler.scheduledWakes, [now, nextWake, retryAt]);
+  });
+}
+
+class _FakeWakeScheduler implements CharacterInitiativeWakeScheduler {
+  final List<DateTime> scheduledWakes = [];
+  int cancelCalls = 0;
+
+  @override
+  Future<void> schedule({required DateTime wakeAt}) async {
+    scheduledWakes.add(wakeAt);
+  }
+
+  @override
+  Future<void> cancel() async {
+    cancelCalls++;
+  }
 }

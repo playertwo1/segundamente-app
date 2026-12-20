@@ -87,6 +87,7 @@ import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
 import 'package:memex/domain/use_cases/complete_todo_task.dart';
 import 'package:memex/domain/use_cases/todo_notification_route.dart';
+import 'package:memex/data/services/character_initiative_notification_recovery.dart';
 import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_agent_alerts.dart';
 import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_bootstrap.dart';
 import 'package:memex/data/services/speech_transcription_service.dart';
@@ -118,6 +119,7 @@ Future<void> _handleTodoAlarmResponse(NotificationResponse response) async {
     final target = payload.substring('persona:'.length);
     final parts = target.split(':');
     final characterId = parts.first;
+    if (characterId.isEmpty) return;
     // Track notification open separately; never counted as a meaningful return.
     unawaited(
       PersonaMetricsService.instance.recordNotificationOpened(
@@ -137,6 +139,12 @@ Future<void> _handleTodoAlarmResponse(NotificationResponse response) async {
   if (intent == null) return;
   TodoNotificationLaunch.enqueue(intent);
 }
+
+@visibleForTesting
+Future<void> handleNotificationResponseForTesting(
+  NotificationResponse response,
+) =>
+    _handleTodoAlarmResponse(response);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1031,6 +1039,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       if (userId != null) {
         DemoService.instance.start(userId);
       }
+      unawaited(_recoverBlockedPersonaNotifications());
     });
 
     // Health reads compete with Timeline first paint. Wait until the
@@ -2086,6 +2095,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       // Reset consumed-action dedup so the same shortcut can be triggered
       // on the next foreground session.
       AppActionService.instance.resetConsumed();
+      // Re-evaluate blocked persona notifications when leaving foreground so
+      // markers preserved during resumed can be posted once.
+      unawaited(_recoverBlockedPersonaNotifications());
     }
     // when app enters foreground, ensure event bus is connected
     if (state == AppLifecycleState.resumed) {
@@ -2100,7 +2112,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       } else {
         unawaited(_checkHomeClipboardPreview());
       }
+      unawaited(_recoverBlockedPersonaNotifications());
     }
+  }
+
+  Future<void> _recoverBlockedPersonaNotifications() async {
+    final userId = await UserStorage.getUserId();
+    if (userId == null || userId.isEmpty) return;
+    await CharacterInitiativeNotificationRecovery.instance.recoverForUser(
+      userId,
+    );
   }
 
   Future<void> _checkHomeClipboardPreview() async {
