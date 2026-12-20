@@ -2305,10 +2305,13 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   decoration: BoxDecoration(
                     color: AppColors.cardBackground,
                     borderRadius: borderRadius,
-                    border: fillsWindow
-                        ? null
-                        : Border.all(color: AppColors.divider),
                   ),
+                  foregroundDecoration: fillsWindow
+                      ? null
+                      : BoxDecoration(
+                          borderRadius: borderRadius,
+                          border: Border.all(color: AppColors.divider),
+                        ),
                   clipBehavior: Clip.antiAlias,
                   child: SafeArea(
                     top: _isFullScreen,

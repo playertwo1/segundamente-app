@@ -1902,13 +1902,24 @@ void main() {
           if (decoration is BoxDecoration) {
             expect(decoration.boxShadow ?? const <BoxShadow>[], isEmpty);
           }
+          final foregroundDecoration = container.foregroundDecoration;
+          if (foregroundDecoration is BoxDecoration) {
+            expect(
+              foregroundDecoration.boxShadow ?? const <BoxShadow>[],
+              isEmpty,
+            );
+          }
         }
 
         final sheetContainer = tester.widget<AnimatedContainer>(
           find.byKey(const ValueKey('agent_chat_dialog_container')),
         );
-        final sheetDecoration = sheetContainer.decoration! as BoxDecoration;
-        expect(sheetDecoration.border, Border.all(color: AppColors.divider));
+        final sheetForegroundDecoration =
+            sheetContainer.foregroundDecoration! as BoxDecoration;
+        expect(
+          sheetForegroundDecoration.border,
+          Border.all(color: AppColors.divider),
+        );
 
         final processCard = tester.widget<Container>(
           find
