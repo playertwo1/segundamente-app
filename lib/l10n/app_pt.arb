@@ -1562,6 +1562,8 @@
   "dataImportDescription": "Escolha anotações antigas, registros exportados, documentos ou arquivos ZIP. A Segunda Mente salva uma cópia primeiro e não altera os arquivos originais. Depois você decide se quer ajuda da Segunda Mente para organizar tudo.",
   "dataImportSelectFiles": "Escolher arquivos para importar",
   "dataImportImporting": "Salvando arquivos...",
+  "dataImportQueueing": "Enfileirando processamento...",
+  "dataImportInProgressNotice": "Aguarde a conclusão da importação ou do enfileiramento em andamento.",
   "dataImportSuccess": "Arquivos salvos na Segunda Mente",
   "dataImportOnlyStored": "Arquivos salvos. Nenhuma organização iniciada.",
   "dataImportQueued": "A Segunda Mente organizará esta importação em segundo plano.",

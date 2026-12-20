@@ -3484,6 +3484,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get dataImportImporting => 'Salvando arquivos...';
 
   @override
+  String get dataImportQueueing => 'Enfileirando processamento...';
+
+  @override
+  String get dataImportInProgressNotice =>
+      'Aguarde a conclusão da importação ou do enfileiramento em andamento.';
+
+  @override
   String get dataImportSuccess => 'Arquivos salvos na Segunda Mente';
 
   @override

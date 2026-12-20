@@ -23,10 +23,6 @@ class _DataImportPageState extends State<DataImportPage> {
     if (!mounted) return;
 
     if (result == null) {
-      final error = widget.viewModel.errorMessage;
-      if (error != null) {
-        ToastHelper.showError(context, UserStorage.l10n.operationFailed(error));
-      }
       return;
     }
 
@@ -47,113 +43,252 @@ class _DataImportPageState extends State<DataImportPage> {
         await widget.viewModel.startSuperAgentProcessing(result, options);
     if (!mounted) return;
     if (queued) {
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
       ToastHelper.showSuccess(context, UserStorage.l10n.dataImportQueued);
-    } else {
-      ToastHelper.showError(
-        context,
-        UserStorage.l10n.operationFailed(
-          widget.viewModel.errorMessage ?? UserStorage.l10n.unknownError,
-        ),
-      );
     }
+  }
+
+  Future<void> _retryFailedOperation() async {
+    if (widget.viewModel.isBusy) return;
+    if (widget.viewModel.canRetryProcessing) {
+      final queued = await widget.viewModel.retrySuperAgentProcessing();
+      if (!mounted) return;
+      if (queued) {
+        ScaffoldMessenger.of(context).removeCurrentSnackBar();
+        ToastHelper.showSuccess(context, UserStorage.l10n.dataImportQueued);
+      }
+      return;
+    }
+    await _pickAndImport();
+  }
+
+  void _showBusyNotice() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    ToastHelper.showInfo(
+      context,
+      UserStorage.l10n.dataImportInProgressNotice,
+    );
+  }
+
+  void _handleBackPressed() {
+    if (widget.viewModel.isBusy) {
+      _showBusyNotice();
+      return;
+    }
+    Navigator.of(context).maybePop();
+  }
+
+  String _primaryButtonLabel() {
+    final l10n = UserStorage.l10n;
+    if (widget.viewModel.isQueueingProcessing) {
+      return l10n.dataImportQueueing;
+    }
+    if (widget.viewModel.isImporting) {
+      return widget.viewModel.statusText.isEmpty
+          ? l10n.dataImportImporting
+          : widget.viewModel.statusText;
+    }
+    return l10n.dataImportSelectFiles;
+  }
+
+  Widget _buildErrorBanner(String errorMessage, bool isBusy) {
+    final l10n = UserStorage.l10n;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        key: const ValueKey('data-import-error-banner'),
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.dangerSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.dangerBorder),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.error_outline,
+                    color: AppColors.danger,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l10n.operationFailed(errorMessage),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textPrimary,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('data-import-error-dismiss-button'),
+                  onPressed: widget.viewModel.clearError,
+                  tooltip: l10n.dismissBannerTooltip,
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  icon: const Icon(
+                    Icons.close,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const ValueKey('data-import-error-retry-button'),
+                onPressed: isBusy ? null : _retryFailedOperation,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.danger,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(l10n.retry),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(UserStorage.l10n.dataImportTitle),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-      ),
-      body: ListenableBuilder(
-        listenable: widget.viewModel,
-        builder: (context, _) {
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.cardBackground,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.textSecondary.withValues(alpha: 0.08),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.upload_file_outlined,
-                          color: AppColors.primary,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                UserStorage.l10n.dataImportTitle,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                UserStorage.l10n.dataImportDescription,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ],
+    final canPopRoute = Navigator.canPop(context);
+    return ListenableBuilder(
+      listenable: widget.viewModel,
+      builder: (context, _) {
+        final isBusy = widget.viewModel.isBusy;
+        final errorMessage = widget.viewModel.errorMessage;
+        return PopScope(
+          canPop: !isBusy,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && isBusy) {
+              _showBusyNotice();
+            }
+          },
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(UserStorage.l10n.dataImportTitle),
+              backgroundColor: AppColors.background,
+              surfaceTintColor: AppColors.background,
+              leading: canPopRoute
+                  ? IconButton(
+                      key: const ValueKey('data-import-back-button'),
+                      icon: Icon(
+                        Icons.arrow_back,
+                        color: isBusy ? AppColors.textTertiary : null,
+                      ),
+                      tooltip:
+                          MaterialLocalizations.of(context).backButtonTooltip,
+                      onPressed: _handleBackPressed,
+                    )
+                  : null,
+            ),
+            body: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (errorMessage != null)
+                  _buildErrorBanner(errorMessage, isBusy),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: AppColors.cardBackground,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.textSecondary.withValues(alpha: 0.08),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.upload_file_outlined,
+                            color: AppColors.primary,
+                            size: 24,
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: widget.viewModel.isImporting
-                            ? null
-                            : _pickAndImport,
-                        icon: widget.viewModel.isImporting
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  UserStorage.l10n.dataImportTitle,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
-                              )
-                            : const Icon(Icons.add),
-                        label: Text(
-                          widget.viewModel.isImporting
-                              ? (widget.viewModel.statusText.isEmpty
-                                  ? UserStorage.l10n.dataImportImporting
-                                  : widget.viewModel.statusText)
-                              : UserStorage.l10n.dataImportSelectFiles,
+                                const SizedBox(height: 4),
+                                Text(
+                                  UserStorage.l10n.dataImportDescription,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          key: const ValueKey(
+                            'data-import-select-files-button',
+                          ),
+                          onPressed: isBusy ? null : _pickAndImport,
+                          icon: isBusy
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.add),
+                          label: Text(_primaryButtonLabel()),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          );
-        },
-      ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

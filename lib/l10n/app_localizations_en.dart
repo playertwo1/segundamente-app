@@ -3450,6 +3450,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataImportImporting => 'Saving files...';
 
   @override
+  String get dataImportQueueing => 'Queueing processing...';
+
+  @override
+  String get dataImportInProgressNotice =>
+      'Please wait until the current import or queueing operation finishes.';
+
+  @override
   String get dataImportSuccess => 'Files saved in Segunda Mente';
 
   @override
