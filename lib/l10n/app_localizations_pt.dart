@@ -597,6 +597,20 @@ class AppLocalizationsPt extends AppLocalizations {
   String get calendarNextMonth => 'Próximo mês';
 
   @override
+  String get calendarOnThisDay => 'Neste dia';
+
+  @override
+  String calendarYearsAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Há $count anos',
+      one: 'Há 1 ano',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String noRecordsOnDate(Object date) {
     return 'Sem registros em $date';
   }

@@ -29,6 +29,7 @@ class CalendarViewModel extends ChangeNotifier {
   final MemexRouter _router;
   final GoogleAgendaService? _google;
   int _googleGeneration = 0;
+  int _onThisDayGeneration = 0;
 
   DateTime _selectedDate;
   DateTime _focusedMonth;
@@ -36,6 +37,8 @@ class CalendarViewModel extends ChangeNotifier {
   /// Cache: 'yyyy-MM' -> List<CalendarDay>
   final Map<String, List<CalendarDay>> monthDataCache = {};
   bool isLoading = false;
+  List<OnThisDayCard> onThisDayCards = const [];
+  bool isLoadingOnThisDay = false;
   GoogleAgendaSnapshot googleSnapshot = GoogleAgendaSnapshot.notConnected;
 
   DateTime get selectedDate => _selectedDate;
@@ -112,6 +115,24 @@ class CalendarViewModel extends ChangeNotifier {
       onError: (_, __) {},
     );
     isLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> fetchOnThisDay({DateTime? referenceDate}) async {
+    final target = (referenceDate ?? DateTime.now()).toLocal();
+    final generation = ++_onThisDayGeneration;
+    isLoadingOnThisDay = true;
+    final result = await _router.fetchOnThisDayCards(
+      target.month,
+      target.day,
+      target.year,
+    );
+    if (generation != _onThisDayGeneration) return;
+    result.when(
+      onOk: (cards) => onThisDayCards = cards,
+      onError: (_, __) => onThisDayCards = const [],
+    );
+    isLoadingOnThisDay = false;
     notifyListeners();
   }
 

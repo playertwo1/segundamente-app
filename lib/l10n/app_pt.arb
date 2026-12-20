@@ -292,6 +292,15 @@
   "calendarShortSat": "Sáb",
   "calendarPreviousMonth": "Mês anterior",
   "calendarNextMonth": "Próximo mês",
+  "calendarOnThisDay": "Neste dia",
+  "calendarYearsAgo": "{count, plural, =1{Há 1 ano} other{Há {count} anos}}",
+  "@calendarYearsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "noRecordsOnDate": "Sem registros em {date}",
   "@noRecordsOnDate": {
     "placeholders": {
