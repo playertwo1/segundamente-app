@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as path;
 import 'package:synchronized/synchronized.dart';
@@ -9,14 +10,314 @@ import 'package:uuid/uuid.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/token_usage_utils.dart';
 import 'file_system_service.dart';
-import 'base_file_service.dart';
+
+const int _defaultReadBatchSize = 32;
+
+typedef _ParsedRecordFile = ({
+  String baseName,
+  String scene,
+  String fallbackSceneId,
+  bool isJsonl,
+});
+
+typedef _CandidateRecordFile = ({
+  File file,
+  _ParsedRecordFile parsed,
+});
+
+_ParsedRecordFile? _parseRecordFileName(String fileName) {
+  final bool isJsonl;
+  final String baseName;
+  if (fileName.endsWith('.jsonl')) {
+    isJsonl = true;
+    baseName = fileName.substring(0, fileName.length - '.jsonl'.length);
+  } else if (fileName.endsWith('.json')) {
+    isJsonl = false;
+    baseName = fileName.substring(0, fileName.length - '.json'.length);
+  } else {
+    return null;
+  }
+
+  final underscoreIndex = baseName.indexOf('_');
+  if (underscoreIndex <= 0 || underscoreIndex >= baseName.length - 1) {
+    return null;
+  }
+
+  return (
+    baseName: baseName,
+    scene: baseName.substring(0, underscoreIndex),
+    fallbackSceneId: baseName.substring(underscoreIndex + 1),
+    isJsonl: isJsonl,
+  );
+}
+
+Future<Map<String, dynamic>?> _readLegacyJsonRecord(File file) async {
+  try {
+    final content = await file.readAsString(encoding: utf8);
+    final decoded = jsonDecode(content);
+    if (decoded is! Map) return null;
+    return Map<String, dynamic>.from(decoded);
+  } catch (_) {
+    return null;
+  }
+}
+
+Map<String, dynamic>? _parseJsonlContent(
+  String content, {
+  required String fallbackScene,
+  required String fallbackSceneId,
+}) {
+  if (content.trim().isEmpty) return null;
+
+  String? scene;
+  String? sceneId;
+  int? createdAt;
+  int? updatedAt;
+  final calls = <Map<String, dynamic>>[];
+
+  for (final rawLine in const LineSplitter().convert(content)) {
+    final line = rawLine.trim();
+    if (line.isEmpty) continue;
+    try {
+      final decoded = jsonDecode(line);
+      if (decoded is! Map) continue;
+      final map = Map<String, dynamic>.from(decoded);
+
+      scene ??= map['scene'] as String?;
+      sceneId ??= map['scene_id'] as String?;
+
+      final rawCall = map['call'];
+      final Map<String, dynamic> call;
+      if (rawCall is Map) {
+        call = Map<String, dynamic>.from(rawCall);
+      } else if (map.containsKey('usage') && map.containsKey('agent_name')) {
+        call = Map<String, dynamic>.from(map)
+          ..remove('scene')
+          ..remove('scene_id');
+      } else {
+        continue;
+      }
+
+      calls.add(call);
+      final ts = call['timestamp'] as int?;
+      if (ts != null) {
+        if (createdAt == null || ts < createdAt) createdAt = ts;
+        if (updatedAt == null || ts > updatedAt) updatedAt = ts;
+      }
+    } catch (_) {
+      // Skip malformed or truncated line.
+    }
+  }
+
+  if (calls.isEmpty) return null;
+
+  final nowMicros = DateTime.now().microsecondsSinceEpoch;
+  return {
+    'scene': scene ?? fallbackScene,
+    'scene_id': sceneId ?? fallbackSceneId,
+    'created_at': createdAt ?? nowMicros,
+    'updated_at': updatedAt ?? createdAt ?? nowMicros,
+    'calls': calls,
+  };
+}
+
+Future<Map<String, dynamic>?> _readJsonlRecord(
+  File file, {
+  required String fallbackScene,
+  required String fallbackSceneId,
+}) async {
+  try {
+    final content = await file.readAsString(encoding: utf8);
+    return _parseJsonlContent(
+      content,
+      fallbackScene: fallbackScene,
+      fallbackSceneId: fallbackSceneId,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+Map<String, dynamic> _mergeRecords(
+  Map<String, dynamic> first,
+  Map<String, dynamic> second,
+) {
+  final firstCalls = (first['calls'] as List? ?? const [])
+      .whereType<Map>()
+      .map((c) => Map<String, dynamic>.from(c))
+      .toList();
+  final secondCalls = (second['calls'] as List? ?? const [])
+      .whereType<Map>()
+      .map((c) => Map<String, dynamic>.from(c))
+      .toList();
+
+  final firstCreated = first['created_at'] as int?;
+  final secondCreated = second['created_at'] as int?;
+  final int createdAt;
+  if (firstCreated != null && secondCreated != null) {
+    createdAt = firstCreated < secondCreated ? firstCreated : secondCreated;
+  } else {
+    createdAt =
+        firstCreated ?? secondCreated ?? DateTime.now().microsecondsSinceEpoch;
+  }
+
+  final firstUpdated = first['updated_at'] as int?;
+  final secondUpdated = second['updated_at'] as int?;
+  final int updatedAt;
+  if (firstUpdated != null && secondUpdated != null) {
+    updatedAt = firstUpdated > secondUpdated ? firstUpdated : secondUpdated;
+  } else {
+    updatedAt = firstUpdated ?? secondUpdated ?? createdAt;
+  }
+
+  return {
+    'scene': first['scene'] ?? second['scene'],
+    'scene_id': first['scene_id'] ?? second['scene_id'],
+    'created_at': createdAt,
+    'updated_at': updatedAt,
+    'calls': [...firstCalls, ...secondCalls],
+  };
+}
+
+Future<List<Map<String, dynamic>>> _loadAllRecordsInWorker({
+  required String callsDir,
+  int? startDateMicros,
+  int? endDateMicros,
+  String? scene,
+  int batchSize = _defaultReadBatchSize,
+}) async {
+  final dir = Directory(callsDir);
+  if (!await dir.exists()) {
+    return [];
+  }
+
+  final rawCandidates = <_CandidateRecordFile>[];
+  await for (final entity in dir.list(recursive: false, followLinks: false)) {
+    final fileName = path.basename(entity.path);
+    if (fileName.startsWith('.')) continue;
+
+    final parsed = _parseRecordFileName(fileName);
+    if (parsed == null) continue;
+    if (scene != null && parsed.scene != scene) continue;
+
+    if (entity is File) {
+      rawCandidates.add((file: entity, parsed: parsed));
+    }
+  }
+
+  if (rawCandidates.isEmpty) {
+    return [];
+  }
+
+  final startDate = startDateMicros != null
+      ? DateTime.fromMicrosecondsSinceEpoch(startDateMicros)
+      : null;
+  final endDate = endDateMicros != null
+      ? DateTime.fromMicrosecondsSinceEpoch(endDateMicros)
+      : null;
+
+  final filteredCandidates = <_CandidateRecordFile>[];
+  if (startDate != null) {
+    for (var i = 0; i < rawCandidates.length; i += batchSize) {
+      final end = (i + batchSize < rawCandidates.length)
+          ? i + batchSize
+          : rawCandidates.length;
+      final batch = rawCandidates.sublist(i, end);
+      final stats = await Future.wait(
+        batch.map((candidate) async {
+          try {
+            return await candidate.file.stat();
+          } catch (_) {
+            return null;
+          }
+        }),
+      );
+      for (var j = 0; j < batch.length; j++) {
+        final stat = stats[j];
+        if (stat == null || stat.type != FileSystemEntityType.file) continue;
+        if (stat.modified.isBefore(startDate)) continue;
+        filteredCandidates.add(batch[j]);
+      }
+    }
+  } else {
+    filteredCandidates.addAll(rawCandidates);
+  }
+
+  if (filteredCandidates.isEmpty) {
+    return [];
+  }
+
+  final legacyByBaseName = <String, Map<String, dynamic>>{};
+  final jsonlByBaseName = <String, Map<String, dynamic>>{};
+
+  for (var i = 0; i < filteredCandidates.length; i += batchSize) {
+    final end = (i + batchSize < filteredCandidates.length)
+        ? i + batchSize
+        : filteredCandidates.length;
+    final batch = filteredCandidates.sublist(i, end);
+
+    final loaded = await Future.wait(
+      batch.map((candidate) async {
+        if (candidate.parsed.isJsonl) {
+          return _readJsonlRecord(
+            candidate.file,
+            fallbackScene: candidate.parsed.scene,
+            fallbackSceneId: candidate.parsed.fallbackSceneId,
+          );
+        } else {
+          return _readLegacyJsonRecord(candidate.file);
+        }
+      }),
+    );
+
+    for (var j = 0; j < batch.length; j++) {
+      final record = loaded[j];
+      if (record == null) continue;
+      final candidate = batch[j];
+      if (candidate.parsed.isJsonl) {
+        jsonlByBaseName[candidate.parsed.baseName] = record;
+      } else {
+        legacyByBaseName[candidate.parsed.baseName] = record;
+      }
+    }
+  }
+
+  final allBaseNames = <String>{
+    ...legacyByBaseName.keys,
+    ...jsonlByBaseName.keys,
+  };
+
+  final records = <Map<String, dynamic>>[];
+  for (final baseName in allBaseNames) {
+    final legacyRecord = legacyByBaseName[baseName];
+    final jsonlRecord = jsonlByBaseName[baseName];
+
+    final Map<String, dynamic> record;
+    if (legacyRecord != null && jsonlRecord != null) {
+      record = _mergeRecords(legacyRecord, jsonlRecord);
+    } else {
+      record = (jsonlRecord ?? legacyRecord)!;
+    }
+
+    if (startDate != null || endDate != null) {
+      final createdAtMicros = record['created_at'];
+      if (createdAtMicros is! int) continue;
+      final createdAt = DateTime.fromMicrosecondsSinceEpoch(createdAtMicros);
+      if (startDate != null && createdAt.isBefore(startDate)) continue;
+      if (endDate != null && createdAt.isAfter(endDate)) continue;
+    }
+
+    records.add(record);
+  }
+
+  return records;
+}
 
 /// LLM call record service.
 ///
 /// Records token usage and related info for all LLM calls.
 /// Supports storage by scene (raw input, insight generation, discovery generation, etc.).
 class LLMCallRecordService {
-  final BaseFileService _baseService = BaseFileService();
   final Logger _logger = getLogger('LLMCallRecordService');
   final _lock = Lock();
   final _uuid = const Uuid();
@@ -38,8 +339,8 @@ class LLMCallRecordService {
 
   /// Ensures the directory exists, creating it if necessary.
   Future<void> _ensureDirectory(String dirPath) async {
-    if (!await _baseService.exists(dirPath)) {
-      final dir = Directory(dirPath);
+    final dir = Directory(dirPath);
+    if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
   }
@@ -148,24 +449,10 @@ class LLMCallRecordService {
         final callsDir = _getLLMCallsPath(userId);
         await _ensureDirectory(callsDir);
 
-        // Generate a safe filename.
+        // Generate a safe filename for the append-only JSONL log.
         final safeSceneId = _fileSystem.makeFactIdSafe(sceneId);
-        final fileName = '${scene}_$safeSceneId.json';
+        final fileName = '${scene}_$safeSceneId.jsonl';
         final filePath = path.join(callsDir, fileName);
-
-        // Read existing record or create a new one.
-        Map<String, dynamic> record;
-        if (await _baseService.exists(filePath)) {
-          try {
-            final content = await _baseService.readFile(filePath);
-            record = jsonDecode(content) as Map<String, dynamic>;
-          } catch (e) {
-            _logger.warning('Failed to parse existing LLM call record: $e');
-            record = _createEmptyRecord(scene, sceneId);
-          }
-        } else {
-          record = _createEmptyRecord(scene, sceneId);
-        }
 
         // Resolve cache semantics from client + original usage.
         final cachedTokensIncludedInPrompt =
@@ -174,7 +461,7 @@ class LLMCallRecordService {
           originalUsage: usage.originalUsage,
         );
 
-        // Append the new call to the record.
+        // Append a single JSON line without reading prior calls from disk.
         final callId = _uuid.v4();
         final call = {
           'call_id': callId,
@@ -197,12 +484,18 @@ class LLMCallRecordService {
           if (metadata != null) 'metadata': metadata,
         };
 
-        (record['calls'] as List).add(call);
-        record['updated_at'] = DateTime.now().microsecondsSinceEpoch;
+        final entry = {
+          'scene': scene,
+          'scene_id': sceneId,
+          'call': call,
+        };
 
-        // Persist to file.
-        final jsonContent = jsonEncode(record);
-        await _baseService.writeFile(filePath, jsonContent);
+        await File(filePath).writeAsString(
+          '${jsonEncode(entry)}\n',
+          mode: FileMode.append,
+          encoding: utf8,
+          flush: true,
+        );
 
         _logger.fine('Recorded LLM call: $agentName for $scene/$sceneId');
       } catch (e, stack) {
@@ -212,18 +505,10 @@ class LLMCallRecordService {
     });
   }
 
-  /// Creates an empty record structure.
-  Map<String, dynamic> _createEmptyRecord(String scene, String sceneId) {
-    return {
-      'scene': scene,
-      'scene_id': sceneId,
-      'created_at': DateTime.now().microsecondsSinceEpoch,
-      'updated_at': DateTime.now().microsecondsSinceEpoch,
-      'calls': <Map<String, dynamic>>[],
-    };
-  }
-
   /// Returns the LLM call record for the given scene.
+  ///
+  /// Supports both legacy `.json` scene files and new `.jsonl` logs, merging
+  /// them transparently if both exist for the same scene.
   Future<Map<String, dynamic>?> getRecord({
     required String userId,
     required String scene,
@@ -232,15 +517,30 @@ class LLMCallRecordService {
     try {
       final callsDir = _getLLMCallsPath(userId);
       final safeSceneId = _fileSystem.makeFactIdSafe(sceneId);
-      final fileName = '${scene}_$safeSceneId.json';
-      final filePath = path.join(callsDir, fileName);
+      final basePath = path.join(callsDir, '${scene}_$safeSceneId');
+      final jsonFile = File('$basePath.json');
+      final jsonlFile = File('$basePath.jsonl');
 
-      if (!await _baseService.exists(filePath)) {
+      final hasJson = await jsonFile.exists();
+      final hasJsonl = await jsonlFile.exists();
+
+      if (!hasJson && !hasJsonl) {
         return null;
       }
 
-      final content = await _baseService.readFile(filePath);
-      return jsonDecode(content) as Map<String, dynamic>;
+      final jsonRecord = hasJson ? await _readLegacyJsonRecord(jsonFile) : null;
+      final jsonlRecord = hasJsonl
+          ? await _readJsonlRecord(
+              jsonlFile,
+              fallbackScene: scene,
+              fallbackSceneId: sceneId,
+            )
+          : null;
+
+      if (jsonRecord != null && jsonlRecord != null) {
+        return _mergeRecords(jsonRecord, jsonlRecord);
+      }
+      return jsonlRecord ?? jsonRecord;
     } catch (e) {
       _logger.warning('Failed to get LLM call record: $e');
       return null;
@@ -248,6 +548,9 @@ class LLMCallRecordService {
   }
 
   /// Returns all LLM call records for the user (for aggregated statistics).
+  ///
+  /// Executes directory scanning, modification-time pre-filtering, bounded
+  /// concurrent batched reads, and JSON/JSONL decoding on a background isolate.
   ///
   /// [startDate] Optional start date filter.
   /// [endDate] Optional end date filter.
@@ -260,44 +563,17 @@ class LLMCallRecordService {
   }) async {
     try {
       final callsDir = _getLLMCallsPath(userId);
-      if (!await _baseService.exists(callsDir)) {
-        return [];
-      }
+      final startDateMicros = startDate?.microsecondsSinceEpoch;
+      final endDateMicros = endDate?.microsecondsSinceEpoch;
 
-      final files = await _baseService.listDirectory(callsDir);
-      final records = <Map<String, dynamic>>[];
-
-      for (final file in files) {
-        if (!file.endsWith('.json')) continue;
-
-        // Parse filename: scene_sceneId.json
-        final parts = file.replaceAll('.json', '').split('_');
-        if (parts.length < 2) continue;
-
-        final fileScene = parts[0];
-        if (scene != null && fileScene != scene) continue;
-
-        final filePath = path.join(callsDir, file);
-        try {
-          final content = await _baseService.readFile(filePath);
-          final record = jsonDecode(content) as Map<String, dynamic>;
-
-          // Apply date filter.
-          if (startDate != null || endDate != null) {
-            final createdAt = DateTime.fromMicrosecondsSinceEpoch(
-              record['created_at'] as int,
-            );
-            if (startDate != null && createdAt.isBefore(startDate)) continue;
-            if (endDate != null && createdAt.isAfter(endDate)) continue;
-          }
-
-          records.add(record);
-        } catch (e) {
-          _logger.warning('Failed to parse record file $file: $e');
-        }
-      }
-
-      return records;
+      return await Isolate.run(
+        () => _loadAllRecordsInWorker(
+          callsDir: callsDir,
+          startDateMicros: startDateMicros,
+          endDateMicros: endDateMicros,
+          scene: scene,
+        ),
+      );
     } catch (e) {
       _logger.warning('Failed to get all LLM call records: $e');
       return [];
