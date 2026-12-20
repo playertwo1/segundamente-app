@@ -8,6 +8,7 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
+import 'package:memex/data/services/persona_daily_diagnostic.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/domain/models/agent_definitions.dart';
@@ -96,6 +97,8 @@ class PersonaDailyMessageService {
     PersonaDailyHistoryWriter? historyWriter,
     PersonaDailyCharacterResolver? characterResolver,
     PersonaMetricsService? metricsService,
+    PersonaDailyDiagnosticStore? diagnosticStore,
+    PersonaDailyRunLockStore? runLockStore,
     DateTime Function()? clock,
     String Function()? languageCodeProvider,
   })  : _prefsStore = prefsStore ?? _SharedPrefsDailyStore(),
@@ -114,6 +117,14 @@ class PersonaDailyMessageService {
                     store: InMemoryPersonaMetricsStore(),
                     clock: clock,
                   )),
+        _diagnosticStore = diagnosticStore ??
+            (prefsStore == null
+                ? SharedPrefsPersonaDailyDiagnosticStore()
+                : InMemoryPersonaDailyDiagnosticStore()),
+        _runLockStore = runLockStore ??
+            (prefsStore == null
+                ? SqlitePersonaDailyRunLockStore()
+                : InMemoryPersonaDailyRunLockStore()),
         _clock = clock ?? DateTime.now,
         _languageCodeProvider =
             languageCodeProvider ?? (() => UserStorage.l10n.localeName);
@@ -123,6 +134,8 @@ class PersonaDailyMessageService {
 
   static const String channelId = PersonaMessageNotifier.channelId;
   static const int testNotificationId = 2000000007;
+  static const Duration _runLockTtl = Duration(minutes: 2);
+  static const Duration _runLockRenewInterval = Duration(seconds: 45);
 
   final PersonaDailyPrefsStore _prefsStore;
   final PersonaDailyNotificationBackend _notificationBackend;
@@ -131,8 +144,11 @@ class PersonaDailyMessageService {
   final PersonaDailyHistoryWriter _historyWriter;
   final PersonaDailyCharacterResolver _characterResolver;
   final PersonaMetricsService _metricsService;
+  final PersonaDailyDiagnosticStore _diagnosticStore;
+  final PersonaDailyRunLockStore _runLockStore;
   final DateTime Function() _clock;
   final String Function() _languageCodeProvider;
+  int _diagCounter = 0;
   final _logger = getLogger('PersonaDailyMessageService');
   final Map<String, Future<PersonaDailyRunOutcome>> _inFlightChecks = {};
 
@@ -172,7 +188,12 @@ class PersonaDailyMessageService {
         await router.ensureInitialized();
       }
       final userId = await (getUserId ?? UserStorage.getUserId)();
-      if (userId == null || userId.isEmpty) return true;
+      if (userId == null || userId.isEmpty) {
+        getLogger('PersonaDailyMessageService').warning(
+          'Background daily persona message skipped: missing userId, retrying',
+        );
+        return false;
+      }
       final outcome = await (service ?? instance).runScheduledCheck(
         userId: userId,
         deliveryContext: PersonaDeliveryContext.androidBackground,
@@ -242,6 +263,19 @@ class PersonaDailyMessageService {
 
   Future<PersonaDailyDeliveryRecord?> loadLatestRecord(String userId) =>
       _prefsStore.loadLatestDeliveryRecord(userId);
+
+  /// Returns sanitized diagnostic entries for UI inspection (newest last).
+  Future<List<PersonaDailyDiagnosticEntry>> loadDiagnostics(String userId) =>
+      _diagnosticStore.loadAll(userId);
+
+  /// Returns the most recent sanitized diagnostic entry, if any.
+  Future<PersonaDailyDiagnosticEntry?> loadLatestDiagnostic(
+    String userId,
+  ) async {
+    final all = await _diagnosticStore.loadAll(userId);
+    if (all.isEmpty) return null;
+    return all.last;
+  }
 
   Future<PersonaDailyNotificationStatus> readNotificationStatus() =>
       _notificationBackend.readStatus();
@@ -358,6 +392,17 @@ class PersonaDailyMessageService {
 
       final character = await _resolveSenderCharacter(userId, settings);
       if (character == null || !character.enabled) {
+        await _scheduleTomorrow(now, settings);
+        await _recordDiagnostic(
+          userId: userId,
+          origin: deliveryContext.wireValue,
+          scheduledFor: _scheduledTimeForDate(now, settings),
+          executedAt: now,
+          decision: PersonaDailyRunOutcome.noCharacter.name,
+          historySaved: false,
+          notificationAttempted: false,
+          notificationPosted: false,
+        );
         return PersonaDailyRunOutcome.noCharacter;
       }
 
@@ -371,182 +416,334 @@ class PersonaDailyMessageService {
       final dateKey = PersonaDailyScheduler.formatLocalDateKey(now);
       final pKey = PersonaDailyScheduler.profileDateKey(userId, now);
       final episodeId = PersonaDailyScheduler.episodeId(userId, now);
-      final existing = await _prefsStore.loadDeliveryRecord(pKey);
+      final scheduledFor = _scheduledTimeForDate(now, settings);
 
-      if (existing != null &&
-          existing.historySaved &&
-          existing.notificationPosted) {
-        await _scheduleTomorrow(now, settings);
-        return PersonaDailyRunOutcome.alreadyDeliveredToday;
-      }
-
-      if (existing != null &&
-          existing.historySaved &&
-          !existing.notificationPosted) {
-        final targetCharacter = await _characterResolver.getCharacter(
-              userId,
-              existing.characterId,
-            ) ??
-            character;
-        final posted = await _tryPostDailyNotification(
-          profileDateKey: pKey,
-          character: targetCharacter,
-          messageId: existing.messageId,
-          timestamp: now,
-        );
-        final reconciledRecord = existing.copyWith(
-          notificationPosted: posted,
-          notificationBlocked: !posted,
-          timezoneOffsetMinutes: currentOffset,
-          updatedAt: now,
-          deliveryContext: deliveryContext,
-        );
-        await _prefsStore.saveDeliveryRecord(reconciledRecord);
-        await _metricsService.recordPersonaDelivery(
+      final lockOwner =
+          'run_${identityHashCode(this)}_${now.microsecondsSinceEpoch}_${_diagCounter++}';
+      final acquired = await _runLockStore.tryAcquire(
+        pKey,
+        lockOwner,
+        _clock(),
+        _runLockTtl,
+      );
+      if (!acquired) {
+        return await _handleLockNotAcquired(
           userId: userId,
-          messageRefId: existing.episodeId,
-          characterId: targetCharacter.id,
-          kind: reconciledRecord.kind,
-          deliveredOnAndroid: posted,
+          profileDateKey: pKey,
           deliveryContext: deliveryContext,
-          notificationBlocked: !posted,
-          localDateKey: existing.localDateKey,
-          timestamp: now,
+          scheduledFor: scheduledFor,
+          decision: 'concurrent_skip',
         );
-        await _scheduleTomorrow(now, settings);
-        return posted
-            ? PersonaDailyRunOutcome.reconciledNotification
-            : PersonaDailyRunOutcome.savedHistoryNotificationBlocked;
       }
 
-      if (!PersonaDailyScheduler.isDueToday(
-        now,
-        settings.hour,
-        settings.minute,
-      )) {
-        final delay = PersonaDailyScheduler.nextTriggerDelay(
+      var leaseLost = false;
+      Future<void>? activeRenew;
+      final renewTimer = Timer.periodic(_runLockRenewInterval, (_) {
+        if (leaseLost || activeRenew != null) return;
+        final future = () async {
+          try {
+            final renewed = await _runLockStore.tryAcquire(
+              pKey,
+              lockOwner,
+              _clock(),
+              _runLockTtl,
+            );
+            if (!renewed) {
+              leaseLost = true;
+            }
+          } catch (error, stackTrace) {
+            _logger.warning(
+              'Failed to renew daily persona run lock',
+              error,
+              stackTrace,
+            );
+          } finally {
+            activeRenew = null;
+          }
+        }();
+        activeRenew = future;
+      });
+
+      try {
+        final existing = await _prefsStore.loadDeliveryRecord(pKey);
+
+        if (existing != null &&
+            existing.historySaved &&
+            existing.notificationPosted) {
+          await _scheduleTomorrow(now, settings);
+          await _recordDiagnostic(
+            userId: userId,
+            origin: deliveryContext.wireValue,
+            scheduledFor: scheduledFor,
+            executedAt: now,
+            decision: PersonaDailyRunOutcome.alreadyDeliveredToday.name,
+            historySaved: true,
+            notificationAttempted: false,
+            notificationPosted: true,
+          );
+          return PersonaDailyRunOutcome.alreadyDeliveredToday;
+        }
+
+        if (existing != null &&
+            existing.historySaved &&
+            !existing.notificationPosted) {
+          final targetCharacter = await _characterResolver.getCharacter(
+                userId,
+                existing.characterId,
+              ) ??
+              character;
+          if (!await _confirmLockOwnership(
+            pKey: pKey,
+            lockOwner: lockOwner,
+            leaseLost: leaseLost,
+            activeRenew: activeRenew,
+            requireUnsavedHistory: false,
+          )) {
+            return await _handleLockNotAcquired(
+              userId: userId,
+              profileDateKey: pKey,
+              deliveryContext: deliveryContext,
+              scheduledFor: scheduledFor,
+              decision: 'lease_lost',
+            );
+          }
+          final posted = await _tryPostDailyNotification(
+            profileDateKey: pKey,
+            character: targetCharacter,
+            messageId: existing.messageId,
+            timestamp: now,
+          );
+          final reconciledRecord = existing.copyWith(
+            notificationPosted: posted,
+            notificationBlocked: !posted,
+            timezoneOffsetMinutes: currentOffset,
+            updatedAt: now,
+            deliveryContext: deliveryContext,
+          );
+          await _prefsStore.saveDeliveryRecord(reconciledRecord);
+          await _metricsService.recordPersonaDelivery(
+            userId: userId,
+            messageRefId: existing.episodeId,
+            characterId: targetCharacter.id,
+            kind: reconciledRecord.kind,
+            deliveredOnAndroid: posted,
+            deliveryContext: deliveryContext,
+            notificationBlocked: !posted,
+            localDateKey: existing.localDateKey,
+            timestamp: now,
+          );
+          await _scheduleTomorrow(now, settings);
+          final outcome = posted
+              ? PersonaDailyRunOutcome.reconciledNotification
+              : PersonaDailyRunOutcome.savedHistoryNotificationBlocked;
+          await _recordDiagnostic(
+            userId: userId,
+            origin: deliveryContext.wireValue,
+            scheduledFor: scheduledFor,
+            executedAt: now,
+            decision: outcome.name,
+            historySaved: true,
+            notificationAttempted: true,
+            notificationPosted: posted,
+          );
+          return outcome;
+        }
+
+        if (!PersonaDailyScheduler.isDueToday(
           now,
           settings.hour,
           settings.minute,
-          alreadyHandledToday: false,
-        );
-        await _workScheduler.scheduleNextRun(delay);
-        return PersonaDailyRunOutcome.beforeScheduledTime;
-      }
+        )) {
+          final delay = PersonaDailyScheduler.nextTriggerDelay(
+            now,
+            settings.hour,
+            settings.minute,
+            alreadyHandledToday: false,
+          );
+          await _workScheduler.scheduleNextRun(delay);
+          await _recordDiagnostic(
+            userId: userId,
+            origin: deliveryContext.wireValue,
+            scheduledFor: scheduledFor,
+            executedAt: now,
+            decision: PersonaDailyRunOutcome.beforeScheduledTime.name,
+            historySaved: false,
+            notificationAttempted: false,
+            notificationPosted: false,
+          );
+          return PersonaDailyRunOutcome.beforeScheduledTime;
+        }
 
-      final languageCode = _languageCodeProvider();
-      var source = PersonaDailyMessageSource.localFallback;
-      String? factId;
-      String content;
+        final languageCode = _languageCodeProvider();
+        var source = PersonaDailyMessageSource.localFallback;
+        String? factId;
+        String content;
 
-      final candidate = await _loadCandidateSafely(userId);
-      if (candidate != null) {
-        final aiText = await _generateWithAiSafely(
-          userId: userId,
-          character: character,
-          candidate: candidate,
-          languageCode: languageCode,
-        );
-        if (aiText != null && aiText.trim().isNotEmpty) {
-          content = _ensureOriginLink(
-            aiText.trim(),
-            factId: candidate.factId,
+        final candidate = await _loadCandidateSafely(userId);
+        if (candidate != null) {
+          final aiText = await _generateWithAiSafely(
+            userId: userId,
+            character: character,
+            candidate: candidate,
             languageCode: languageCode,
           );
-          factId = candidate.factId;
-          source = PersonaDailyMessageSource.contextAi;
+          if (aiText != null && aiText.trim().isNotEmpty) {
+            content = _ensureOriginLink(
+              aiText.trim(),
+              factId: candidate.factId,
+              languageCode: languageCode,
+            );
+            factId = candidate.factId;
+            source = PersonaDailyMessageSource.contextAi;
+          } else {
+            content = PersonaDailyScheduler.localFallbackGreeting(
+              characterName: character.name,
+              languageCode: languageCode,
+            );
+          }
         } else {
           content = PersonaDailyScheduler.localFallbackGreeting(
             characterName: character.name,
             languageCode: languageCode,
           );
         }
-      } else {
-        content = PersonaDailyScheduler.localFallbackGreeting(
-          characterName: character.name,
-          languageCode: languageCode,
+
+        if (!await _confirmLockOwnership(
+          pKey: pKey,
+          lockOwner: lockOwner,
+          leaseLost: leaseLost,
+          activeRenew: activeRenew,
+          requireUnsavedHistory: true,
+        )) {
+          return await _handleLockNotAcquired(
+            userId: userId,
+            profileDateKey: pKey,
+            deliveryContext: deliveryContext,
+            scheduledFor: scheduledFor,
+            decision: 'lease_lost',
+          );
+        }
+
+        // 1. Save to persona chat history FIRST with stable episodeId & unread.
+        final savedMessageId = await _historyWriter.saveDailyMessage(
+          userId: userId,
+          characterId: character.id,
+          content: content,
+          episodeId: episodeId,
+          timestamp: now,
+          factId: factId,
         );
+
+        final savedRecord = PersonaDailyDeliveryRecord(
+          profileDateKey: pKey,
+          userId: userId,
+          localDateKey: dateKey,
+          characterId: character.id,
+          episodeId: episodeId,
+          messageId: savedMessageId,
+          historySaved: true,
+          notificationPosted: false,
+          notificationBlocked: false,
+          source: source,
+          factId: factId,
+          timezoneOffsetMinutes: currentOffset,
+          updatedAt: now,
+          deliveryContext: deliveryContext,
+        );
+        await _prefsStore.saveDeliveryRecord(savedRecord);
+
+        // 2. Attempt native Android notification on separate persona channel.
+        final posted = await _tryPostDailyNotification(
+          profileDateKey: pKey,
+          character: character,
+          messageId: savedMessageId,
+          timestamp: now,
+        );
+        final finalRecord = savedRecord.copyWith(
+          notificationPosted: posted,
+          notificationBlocked: !posted,
+          updatedAt: now,
+        );
+        await _prefsStore.saveDeliveryRecord(finalRecord);
+
+        await _metricsService.recordPersonaDelivery(
+          userId: userId,
+          messageRefId: episodeId,
+          characterId: character.id,
+          kind: finalRecord.kind,
+          deliveredOnAndroid: posted,
+          deliveryContext: deliveryContext,
+          notificationBlocked: !posted,
+          localDateKey: dateKey,
+          timestamp: now,
+        );
+        await _metricsService.evaluateFeedbackDirectives(
+          userId: userId,
+          scopeKey: _preferenceScopeKey(userId),
+          type: FeedbackDirectiveType.preferenceChange,
+          timestamp: now,
+          wasHonored: (directive) => _didHonorDailyPreference(
+            directive: directive,
+            settings: settings,
+            deliveredCharacterId: character.id,
+            deliveredAt: now,
+          ),
+        );
+
+        await _scheduleTomorrow(now, settings);
+
+        final outcome = !posted
+            ? PersonaDailyRunOutcome.savedHistoryNotificationBlocked
+            : (source == PersonaDailyMessageSource.contextAi
+                ? PersonaDailyRunOutcome.deliveredWithContext
+                : PersonaDailyRunOutcome.deliveredWithFallback);
+        await _recordDiagnostic(
+          userId: userId,
+          origin: deliveryContext.wireValue,
+          scheduledFor: scheduledFor,
+          executedAt: now,
+          decision: outcome.name,
+          historySaved: true,
+          notificationAttempted: true,
+          notificationPosted: posted,
+        );
+        return outcome;
+      } finally {
+        renewTimer.cancel();
+        if (activeRenew != null) {
+          try {
+            await activeRenew;
+          } catch (_) {}
+        }
+        try {
+          await _runLockStore.release(pKey, lockOwner);
+        } catch (error, stackTrace) {
+          _logger.warning(
+            'Failed to release daily persona run lock',
+            error,
+            stackTrace,
+          );
+        }
       }
-
-      // 1. Save to persona chat history FIRST with stable episodeId & unread.
-      final savedMessageId = await _historyWriter.saveDailyMessage(
-        userId: userId,
-        characterId: character.id,
-        content: content,
-        episodeId: episodeId,
-        timestamp: now,
-        factId: factId,
-      );
-
-      final savedRecord = PersonaDailyDeliveryRecord(
-        profileDateKey: pKey,
-        userId: userId,
-        localDateKey: dateKey,
-        characterId: character.id,
-        episodeId: episodeId,
-        messageId: savedMessageId,
-        historySaved: true,
-        notificationPosted: false,
-        notificationBlocked: false,
-        source: source,
-        factId: factId,
-        timezoneOffsetMinutes: currentOffset,
-        updatedAt: now,
-        deliveryContext: deliveryContext,
-      );
-      await _prefsStore.saveDeliveryRecord(savedRecord);
-
-      // 2. Attempt native Android notification on separate persona channel.
-      final posted = await _tryPostDailyNotification(
-        profileDateKey: pKey,
-        character: character,
-        messageId: savedMessageId,
-        timestamp: now,
-      );
-      final finalRecord = savedRecord.copyWith(
-        notificationPosted: posted,
-        notificationBlocked: !posted,
-        updatedAt: now,
-      );
-      await _prefsStore.saveDeliveryRecord(finalRecord);
-
-      await _metricsService.recordPersonaDelivery(
-        userId: userId,
-        messageRefId: episodeId,
-        characterId: character.id,
-        kind: finalRecord.kind,
-        deliveredOnAndroid: posted,
-        deliveryContext: deliveryContext,
-        notificationBlocked: !posted,
-        localDateKey: dateKey,
-        timestamp: now,
-      );
-      await _metricsService.evaluateFeedbackDirectives(
-        userId: userId,
-        scopeKey: _preferenceScopeKey(userId),
-        type: FeedbackDirectiveType.preferenceChange,
-        timestamp: now,
-        wasHonored: (directive) => _didHonorDailyPreference(
-          directive: directive,
-          settings: settings,
-          deliveredCharacterId: character.id,
-          deliveredAt: now,
-        ),
-      );
-
-      await _scheduleTomorrow(now, settings);
-
-      if (!posted) {
-        return PersonaDailyRunOutcome.savedHistoryNotificationBlocked;
-      }
-      return source == PersonaDailyMessageSource.contextAi
-          ? PersonaDailyRunOutcome.deliveredWithContext
-          : PersonaDailyRunOutcome.deliveredWithFallback;
     } catch (error, stackTrace) {
       _logger.warning('Daily persona check failed', error, stackTrace);
+      final now = _clock();
+      await _recordDiagnostic(
+        userId: userId,
+        origin: deliveryContext.wireValue,
+        scheduledFor: loadedSettings != null
+            ? _scheduledTimeForDate(now, loadedSettings)
+            : null,
+        executedAt: now,
+        decision: PersonaDailyRunOutcome.failed.name,
+        historySaved: false,
+        notificationAttempted: false,
+        notificationPosted: false,
+        errorCategory: error.runtimeType.toString(),
+      );
       if (loadedSettings != null && loadedSettings.enabled) {
         try {
-          await _scheduleTomorrow(_clock(), loadedSettings);
+          await _scheduleTomorrow(now, loadedSettings);
         } catch (scheduleError, scheduleStackTrace) {
           _logger.warning(
             'Best-effort schedule tomorrow fallback failed',
@@ -557,6 +754,63 @@ class PersonaDailyMessageService {
       }
       return PersonaDailyRunOutcome.failed;
     }
+  }
+
+  Future<bool> _confirmLockOwnership({
+    required String pKey,
+    required String lockOwner,
+    required bool leaseLost,
+    required Future<void>? activeRenew,
+    required bool requireUnsavedHistory,
+  }) async {
+    if (leaseLost) return false;
+    if (activeRenew != null) {
+      try {
+        await activeRenew;
+      } catch (_) {}
+    }
+    final renewed = await _runLockStore.tryAcquire(
+      pKey,
+      lockOwner,
+      _clock(),
+      _runLockTtl,
+    );
+    if (!renewed) return false;
+    if (requireUnsavedHistory) {
+      final latestExisting = await _prefsStore.loadDeliveryRecord(pKey);
+      if (latestExisting != null && latestExisting.historySaved) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<PersonaDailyRunOutcome> _handleLockNotAcquired({
+    required String userId,
+    required String profileDateKey,
+    required PersonaDeliveryContext deliveryContext,
+    required DateTime scheduledFor,
+    required String decision,
+  }) async {
+    final now = _clock();
+    final concurrentExisting =
+        await _prefsStore.loadDeliveryRecord(profileDateKey);
+    await _recordDiagnostic(
+      userId: userId,
+      origin: deliveryContext.wireValue,
+      scheduledFor: scheduledFor,
+      executedAt: now,
+      decision: decision,
+      historySaved: concurrentExisting?.historySaved ?? false,
+      notificationAttempted: false,
+      notificationPosted: concurrentExisting?.notificationPosted ?? false,
+    );
+    if (concurrentExisting != null && concurrentExisting.historySaved) {
+      return concurrentExisting.notificationPosted
+          ? PersonaDailyRunOutcome.alreadyDeliveredToday
+          : PersonaDailyRunOutcome.savedHistoryNotificationBlocked;
+    }
+    return PersonaDailyRunOutcome.alreadyDeliveredToday;
   }
 
   /// Publishes a synthetic test notification on the persona channel without
@@ -678,6 +932,48 @@ class PersonaDailyMessageService {
       channelName: l10n.personaMessagesChannelName,
       timestamp: timestamp,
     );
+  }
+
+  DateTime _scheduledTimeForDate(
+    DateTime now,
+    PersonaDailyMessageSettings settings,
+  ) {
+    return DateTime(
+        now.year, now.month, now.day, settings.hour, settings.minute);
+  }
+
+  Future<void> _recordDiagnostic({
+    required String userId,
+    required String origin,
+    required DateTime? scheduledFor,
+    required DateTime executedAt,
+    required String decision,
+    required bool historySaved,
+    required bool notificationAttempted,
+    required bool notificationPosted,
+    String? errorCategory,
+  }) async {
+    try {
+      final entry = PersonaDailyDiagnosticEntry(
+        attemptId:
+            'diag_${executedAt.microsecondsSinceEpoch}_${_diagCounter++}',
+        origin: origin,
+        scheduledFor: scheduledFor,
+        executedAt: executedAt,
+        decision: decision,
+        historySaved: historySaved,
+        notificationAttempted: notificationAttempted,
+        notificationPosted: notificationPosted,
+        errorCategory: errorCategory,
+      );
+      await _diagnosticStore.append(userId, entry);
+    } catch (error, stackTrace) {
+      _logger.warning(
+        'Failed to append sanitized daily diagnostic',
+        error,
+        stackTrace,
+      );
+    }
   }
 
   Future<void> _scheduleTomorrow(

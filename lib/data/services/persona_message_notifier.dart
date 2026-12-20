@@ -25,6 +25,13 @@ abstract class PersonaDailyNotificationBackend {
   });
 }
 
+enum PersonaNotificationOutcome {
+  posted,
+  suppressedForeground,
+  suppressedUnsupportedPlatform,
+  failed,
+}
+
 typedef PersonaNotificationShowHandler = Future<void> Function({
   required int id,
   required String title,
@@ -32,6 +39,8 @@ typedef PersonaNotificationShowHandler = Future<void> Function({
   required NotificationDetails notificationDetails,
   required String payload,
 });
+
+typedef PersonaNotificationShower = PersonaNotificationShowHandler;
 
 /// Shared privacy-safe Android notifier for all persona outreach (initiative
 /// and daily messages). Always uses [NotificationVisibility.private] and
@@ -47,6 +56,9 @@ class PersonaMessageNotifier implements PersonaDailyNotificationBackend {
     DateTime Function()? clock,
     PersonaNotificationShowHandler? showHandler,
     Future<PersonaDailyNotificationStatus> Function()? statusReader,
+    Future<bool?> Function()? areNotificationsEnabled,
+    Future<List<AndroidNotificationChannel>?> Function()?
+        getNotificationChannels,
   })  : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
         _isAndroid = isAndroid ?? (() => Platform.isAndroid),
         _lifecycleStateProvider =
@@ -57,30 +69,39 @@ class PersonaMessageNotifier implements PersonaDailyNotificationBackend {
         _channelNameProvider = channelNameProvider ?? _defaultChannelName,
         _clock = clock ?? DateTime.now,
         _showHandler = showHandler,
-        _statusReader = statusReader;
+        _statusReader = statusReader,
+        _areNotificationsEnabled = areNotificationsEnabled,
+        _getNotificationChannels = getNotificationChannels;
 
   @visibleForTesting
   factory PersonaMessageNotifier.forTesting({
     FlutterLocalNotificationsPlugin? plugin,
     bool Function()? isAndroid,
     AppLifecycleState? Function()? lifecycleStateProvider,
+    AppLifecycleState? Function()? lifecycleState,
     bool Function()? isPluginInitialized,
     String Function()? neutralBodyProvider,
     String Function()? channelNameProvider,
     DateTime Function()? clock,
     PersonaNotificationShowHandler? showHandler,
+    PersonaNotificationShower? showNotification,
     Future<PersonaDailyNotificationStatus> Function()? statusReader,
+    Future<bool?> Function()? areNotificationsEnabled,
+    Future<List<AndroidNotificationChannel>?> Function()?
+        getNotificationChannels,
   }) =>
       PersonaMessageNotifier._(
         plugin: plugin,
         isAndroid: isAndroid,
-        lifecycleStateProvider: lifecycleStateProvider,
+        lifecycleStateProvider: lifecycleStateProvider ?? lifecycleState,
         isPluginInitialized: isPluginInitialized,
         neutralBodyProvider: neutralBodyProvider,
         channelNameProvider: channelNameProvider,
         clock: clock,
-        showHandler: showHandler,
+        showHandler: showHandler ?? showNotification,
         statusReader: statusReader,
+        areNotificationsEnabled: areNotificationsEnabled,
+        getNotificationChannels: getNotificationChannels,
       );
 
   static final PersonaMessageNotifier instance = PersonaMessageNotifier._();
@@ -96,6 +117,9 @@ class PersonaMessageNotifier implements PersonaDailyNotificationBackend {
   final DateTime Function() _clock;
   final PersonaNotificationShowHandler? _showHandler;
   final Future<PersonaDailyNotificationStatus> Function()? _statusReader;
+  final Future<bool?> Function()? _areNotificationsEnabled;
+  final Future<List<AndroidNotificationChannel>?> Function()?
+      _getNotificationChannels;
   final _logger = getLogger('PersonaMessageNotifier');
   var _ready = false;
 
@@ -163,6 +187,27 @@ class PersonaMessageNotifier implements PersonaDailyNotificationBackend {
         isSupported: false,
       );
     }
+    if (_showHandler != null) {
+      final appEnabled = _areNotificationsEnabled != null
+          ? (await _areNotificationsEnabled() ?? false)
+          : true;
+      final channels = _getNotificationChannels != null
+          ? await _getNotificationChannels()
+          : null;
+      var channelEnabled = true;
+      if (channels != null) {
+        for (final channel in channels) {
+          if (channel.id == channelId) {
+            channelEnabled = channel.importance != Importance.none;
+            break;
+          }
+        }
+      }
+      return PersonaDailyNotificationStatus(
+        notificationsEnabled: appEnabled,
+        channelEnabled: channelEnabled,
+      );
+    }
     await _ensureReady();
     final android = _android;
     if (android == null) {
@@ -172,8 +217,13 @@ class PersonaMessageNotifier implements PersonaDailyNotificationBackend {
         isSupported: false,
       );
     }
-    final appEnabled = await android.areNotificationsEnabled() ?? false;
-    final channels = await android.getNotificationChannels();
+    final appEnabled = await (_areNotificationsEnabled != null
+            ? _areNotificationsEnabled()
+            : android.areNotificationsEnabled()) ??
+        false;
+    final channels = await (_getNotificationChannels != null
+        ? _getNotificationChannels()
+        : android.getNotificationChannels());
     var channelEnabled = true;
     if (channels != null) {
       for (final channel in channels) {
@@ -206,34 +256,50 @@ class PersonaMessageNotifier implements PersonaDailyNotificationBackend {
   /// Shows a privacy-safe Android notification when a persona initiates
   /// contact while the app is not in the foreground.
   ///
-  /// Returns `true` if the notification was posted.
-  Future<bool> notify({
+  /// Any [body] argument is intentionally ignored so raw message text is never
+  /// shown on lock screens; neutral localized preview copy is always used.
+  Future<PersonaNotificationOutcome> notify({
     required String characterId,
     required String characterName,
+    String? body,
     int? messageId,
     String? avatarPath,
     DateTime? timestamp,
   }) async {
-    if (!_isAndroid()) return false;
+    if (!_isAndroid()) {
+      return PersonaNotificationOutcome.suppressedUnsupportedPlatform;
+    }
     // The chat already shows the message when the app is in front.
     if (_lifecycleStateProvider() == AppLifecycleState.resumed) {
-      return false;
+      return PersonaNotificationOutcome.suppressedForeground;
     }
-    final status = await readStatus();
-    if (!status.canPost) {
-      return false;
+    try {
+      final status = await readStatus();
+      if (!status.canPost) {
+        _logger.warning(
+          'Persona notification blocked: enabled=${status.notificationsEnabled} '
+          'channelEnabled=${status.channelEnabled}',
+        );
+        return PersonaNotificationOutcome.failed;
+      }
+      final posted = await showDailyNotification(
+        id: notificationIdForCharacter(characterId),
+        characterId: characterId,
+        characterName: characterName,
+        avatarPath: avatarPath,
+        title: characterName,
+        neutralBody: _neutralBodyProvider(),
+        payload: buildPayload(characterId: characterId, messageId: messageId),
+        channelName: _channelNameProvider(),
+        timestamp: timestamp ?? _clock(),
+      );
+      return posted
+          ? PersonaNotificationOutcome.posted
+          : PersonaNotificationOutcome.failed;
+    } catch (e, st) {
+      _logger.warning('Persona notification failed', e, st);
+      return PersonaNotificationOutcome.failed;
     }
-    return showDailyNotification(
-      id: notificationIdForCharacter(characterId),
-      characterId: characterId,
-      characterName: characterName,
-      avatarPath: avatarPath,
-      title: characterName,
-      neutralBody: _neutralBodyProvider(),
-      payload: buildPayload(characterId: characterId, messageId: messageId),
-      channelName: _channelNameProvider(),
-      timestamp: timestamp ?? _clock(),
-    );
   }
 
   @override

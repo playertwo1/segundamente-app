@@ -57,14 +57,15 @@ void main() {
       },
     );
 
-    final posted = await notifier.notify(
+    final outcome = await notifier.notify(
       characterId: 'yaoyao',
       characterName: '瑶瑶',
+      body: 'Private raw message text that must never leak',
       messageId: 42,
       timestamp: now,
     );
 
-    expect(posted, isTrue);
+    expect(outcome, PersonaNotificationOutcome.posted);
     expect(captured, hasLength(1));
     final call = captured.single;
     expect(call.title, '瑶瑶');
@@ -83,7 +84,38 @@ void main() {
     expect(style.messages!.single.text, 'You have a new message');
   });
 
-  test('notify skips when app is in foreground (resumed)', () async {
+  test('posts notification once when app is in background on Android',
+      () async {
+    var calls = 0;
+    String? capturedPayload;
+    final notifier = PersonaMessageNotifier.forTesting(
+      isAndroid: () => true,
+      lifecycleState: () => AppLifecycleState.paused,
+      showNotification: ({
+        required id,
+        required title,
+        required body,
+        required notificationDetails,
+        required payload,
+      }) async {
+        calls++;
+        capturedPayload = payload;
+      },
+    );
+
+    final outcome = await notifier.notify(
+      characterId: 'yaoyao',
+      characterName: 'Yaoyao',
+      body: 'Oi!',
+    );
+
+    expect(outcome, PersonaNotificationOutcome.posted);
+    expect(calls, 1);
+    expect(capturedPayload, 'persona:yaoyao');
+  });
+
+  test('suppresses notification intentionally when app is in foreground',
+      () async {
     var showCalls = 0;
     final notifier = PersonaMessageNotifier.forTesting(
       isAndroid: () => true,
@@ -103,17 +135,125 @@ void main() {
       },
     );
 
-    final posted = await notifier.notify(
+    final outcome = await notifier.notify(
       characterId: 'yaoyao',
       characterName: '瑶瑶',
       messageId: 42,
     );
 
-    expect(posted, isFalse);
+    expect(outcome, PersonaNotificationOutcome.suppressedForeground);
     expect(showCalls, 0);
   });
 
-  test('notify skips when notifications or channel are disabled', () async {
+  test('suppresses notification on non-Android platforms', () async {
+    var showCalls = 0;
+    final notifier = PersonaMessageNotifier.forTesting(
+      isAndroid: () => false,
+      lifecycleStateProvider: () => AppLifecycleState.paused,
+      showHandler: ({
+        required int id,
+        required String title,
+        required String body,
+        required NotificationDetails notificationDetails,
+        required String payload,
+      }) async {
+        showCalls++;
+      },
+    );
+
+    final outcome = await notifier.notify(
+      characterId: 'yaoyao',
+      characterName: '瑶瑶',
+      messageId: 42,
+    );
+
+    expect(outcome, PersonaNotificationOutcome.suppressedUnsupportedPlatform);
+    expect(showCalls, 0);
+  });
+
+  test('returns failed when notifications are disabled or plugin throws',
+      () async {
+    final disabledNotifier = PersonaMessageNotifier.forTesting(
+      isAndroid: () => true,
+      lifecycleState: () => AppLifecycleState.paused,
+      areNotificationsEnabled: () async => false,
+      showNotification: ({
+        required id,
+        required title,
+        required body,
+        required notificationDetails,
+        required payload,
+      }) async {},
+    );
+
+    expect(
+      await disabledNotifier.notify(
+        characterId: 'yaoyao',
+        characterName: 'Yaoyao',
+        body: 'Oi!',
+      ),
+      PersonaNotificationOutcome.failed,
+    );
+
+    final throwingNotifier = PersonaMessageNotifier.forTesting(
+      isAndroid: () => true,
+      lifecycleState: () => AppLifecycleState.paused,
+      showNotification: ({
+        required id,
+        required title,
+        required body,
+        required notificationDetails,
+        required payload,
+      }) async {
+        throw StateError('channel blocked');
+      },
+    );
+
+    expect(
+      await throwingNotifier.notify(
+        characterId: 'yaoyao',
+        characterName: 'Yaoyao',
+        body: 'Oi!',
+      ),
+      PersonaNotificationOutcome.failed,
+    );
+  });
+
+  test('returns failed when persona_messages channel is disabled', () async {
+    var calls = 0;
+    final channelBlockedNotifier = PersonaMessageNotifier.forTesting(
+      isAndroid: () => true,
+      lifecycleState: () => AppLifecycleState.paused,
+      areNotificationsEnabled: () async => true,
+      getNotificationChannels: () async => const [
+        AndroidNotificationChannel(
+          PersonaMessageNotifier.channelId,
+          'Persona messages',
+          importance: Importance.none,
+        ),
+      ],
+      showNotification: ({
+        required id,
+        required title,
+        required body,
+        required notificationDetails,
+        required payload,
+      }) async {
+        calls++;
+      },
+    );
+
+    final outcome = await channelBlockedNotifier.notify(
+      characterId: 'yaoyao',
+      characterName: 'Yaoyao',
+      body: 'Oi!',
+    );
+
+    expect(outcome, PersonaNotificationOutcome.failed);
+    expect(calls, 0);
+  });
+
+  test('notify fails when statusReader reports channel disabled', () async {
     var showCalls = 0;
     final notifier = PersonaMessageNotifier.forTesting(
       isAndroid: () => true,
@@ -133,39 +273,13 @@ void main() {
       },
     );
 
-    final posted = await notifier.notify(
+    final outcome = await notifier.notify(
       characterId: 'yaoyao',
       characterName: '瑶瑶',
       messageId: 42,
     );
 
-    expect(posted, isFalse);
-    expect(showCalls, 0);
-  });
-
-  test('notify skips on non-Android platforms', () async {
-    var showCalls = 0;
-    final notifier = PersonaMessageNotifier.forTesting(
-      isAndroid: () => false,
-      lifecycleStateProvider: () => AppLifecycleState.paused,
-      showHandler: ({
-        required int id,
-        required String title,
-        required String body,
-        required NotificationDetails notificationDetails,
-        required String payload,
-      }) async {
-        showCalls++;
-      },
-    );
-
-    final posted = await notifier.notify(
-      characterId: 'yaoyao',
-      characterName: '瑶瑶',
-      messageId: 42,
-    );
-
-    expect(posted, isFalse);
+    expect(outcome, PersonaNotificationOutcome.failed);
     expect(showCalls, 0);
   });
 

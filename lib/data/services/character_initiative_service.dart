@@ -1,26 +1,66 @@
 import 'package:flutter/foundation.dart';
+import 'package:memex/data/services/character_initiative_wake_scheduler.dart';
 import 'package:memex/data/services/local_task_executor.dart';
+import 'package:memex/data/services/persona_message_notifier.dart';
+
+enum CharacterInitiativeAttemptOutcome {
+  speak,
+  silence,
+  deferred,
+  skipped,
+  failed,
+}
+
+/// Privacy-safe diagnostic trace for a single initiative wake attempt.
+/// Contains no message text, persona name, or personal user identifier.
+class CharacterInitiativeAttemptTrace {
+  const CharacterInitiativeAttemptTrace({
+    required this.attemptId,
+    required this.origin,
+    required this.scheduledWakeAt,
+    required this.executedAt,
+    required this.outcome,
+    required this.historySaved,
+    this.notificationOutcome,
+    this.nextWakeAt,
+  });
+
+  final String attemptId;
+  final String origin;
+  final DateTime? scheduledWakeAt;
+  final DateTime executedAt;
+  final CharacterInitiativeAttemptOutcome outcome;
+  final bool historySaved;
+  final PersonaNotificationOutcome? notificationOutcome;
+  final DateTime? nextWakeAt;
+}
 
 class CharacterInitiativeService {
   CharacterInitiativeService._({
     required LocalTaskExecutor taskExecutor,
+    required CharacterInitiativeWakeScheduler wakeScheduler,
     required DateTime Function() clock,
   })  : _taskExecutor = taskExecutor,
+        _wakeScheduler = wakeScheduler,
         _clock = clock;
 
   static final CharacterInitiativeService instance =
       CharacterInitiativeService._(
     taskExecutor: LocalTaskExecutor.instance,
+    wakeScheduler: WorkmanagerCharacterInitiativeWakeScheduler(),
     clock: DateTime.now,
   );
 
   @visibleForTesting
   factory CharacterInitiativeService.forTesting({
     required LocalTaskExecutor taskExecutor,
+    CharacterInitiativeWakeScheduler? wakeScheduler,
     DateTime Function()? clock,
   }) {
     return CharacterInitiativeService._(
       taskExecutor: taskExecutor,
+      wakeScheduler:
+          wakeScheduler ?? const NoopCharacterInitiativeWakeScheduler(),
       clock: clock ?? DateTime.now,
     );
   }
@@ -31,8 +71,27 @@ class CharacterInitiativeService {
       'Restore your own ongoing rhythm of contact from recent interaction '
       'and memory.';
 
+  static const int _maxTraceHistory = 20;
+
   final LocalTaskExecutor _taskExecutor;
+  final CharacterInitiativeWakeScheduler _wakeScheduler;
   final DateTime Function() _clock;
+  final List<CharacterInitiativeAttemptTrace> _attemptTraces = [];
+
+  List<CharacterInitiativeAttemptTrace> get recentAttemptTraces =>
+      List.unmodifiable(_attemptTraces);
+
+  void recordAttemptTrace(CharacterInitiativeAttemptTrace trace) {
+    _attemptTraces.add(trace);
+    if (_attemptTraces.length > _maxTraceHistory) {
+      _attemptTraces.removeAt(0);
+    }
+  }
+
+  @visibleForTesting
+  void clearAttemptTracesForTesting() {
+    _attemptTraces.clear();
+  }
 
   /// Restores the primary companion's wake loop after an upgrade or restart.
   /// Existing pending or processing work is left at the time the character
@@ -79,11 +138,11 @@ class CharacterInitiativeService {
     required Map<String, dynamic> payload,
     required DateTime retryAt,
     required String reason,
-  }) {
+  }) async {
     final retryPayload = Map<String, dynamic>.from(payload)
       ..['character_id'] = characterId
       ..['wake_reason'] = reason;
-    return _taskExecutor.enqueueOrRescheduleTask(
+    await _taskExecutor.enqueueOrRescheduleTask(
       userId: userId,
       taskType: taskType,
       payload: retryPayload,
@@ -91,14 +150,15 @@ class CharacterInitiativeService {
       scheduledAt: retryAt.millisecondsSinceEpoch ~/ 1000,
       maxRetries: 3,
     );
+    await _wakeScheduler.schedule(wakeAt: retryAt);
   }
 
   Future<void> _enqueueWake({
     required String userId,
     required DateTime wakeAt,
     required String reason,
-  }) {
-    return _taskExecutor.enqueueOrRescheduleTask(
+  }) async {
+    await _taskExecutor.enqueueOrRescheduleTask(
       userId: userId,
       taskType: taskType,
       payload: {
@@ -110,5 +170,6 @@ class CharacterInitiativeService {
       scheduledAt: wakeAt.millisecondsSinceEpoch ~/ 1000,
       maxRetries: 3,
     );
+    await _wakeScheduler.schedule(wakeAt: wakeAt);
   }
 }

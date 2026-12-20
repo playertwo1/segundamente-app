@@ -34,6 +34,7 @@ A Segunda Mente ajuda a guardar pensamentos, conversas, imagens e documentos sem
 
 ## O que o aplicativo faz
 
+- Notificações das personas mais confiáveis (F14): despertar em segundo plano via WorkManager, trava atômica em SQLite contra envios duplicados, recuperação persistente de avisos bloqueados, diagnóstico sanitizado das tentativas, indicação de permissão/canal bloqueado e abertura direta da conversa da persona remetente. Validação física no Galaxy S25 Ultra segue pendente.
 - Aprimoramento da busca global com chips de filtro inline e otimização de desempenho em text folding com fast path ASCII (`text_folding.dart`).
 - Adição de métricas semanais privadas para personas e confiabilidade Android no agendamento de alarmes (`inexactAllowWhileIdle` e store local de reengajamento).
 - Exportação portátil do diário em Markdown (#65).

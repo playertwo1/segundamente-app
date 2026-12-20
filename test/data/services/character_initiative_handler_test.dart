@@ -1,11 +1,16 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:memex/data/services/active_assistant_service.dart';
+import 'package:memex/data/services/character_initiative_notification_recovery.dart';
+import 'package:memex/data/services/character_initiative_service.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
+import 'package:memex/data/services/persona_message_notifier.dart';
 import 'package:memex/data/services/task_handlers/character_initiative_handler.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/character_initiative.dart';
@@ -180,6 +185,7 @@ void main() {
   late CharacterWorkspaceService workspaceService;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     tempRoot = await Directory.systemTemp.createTemp('initiative_handler_');
     workspaceService = CharacterWorkspaceService(
       fileSystem: FileSystemService.detached(dataRoot: tempRoot.path),
@@ -1114,5 +1120,310 @@ void main() {
       ),
     );
     expect(notifiedIds, [70]);
+  });
+
+  test(
+      'records privacy-safe traces distinguishing posted, suppressedForeground, '
+      'failed, silence, and deferred without duplicating messages', () async {
+    final traces = <CharacterInitiativeAttemptTrace>[];
+
+    Future<void> runScenario({
+      required CharacterInitiativeDecision decision,
+      required PersonaNotificationOutcome notifierOutcome,
+      bool pendingUserMessage = false,
+    }) async {
+      var sendCount = 0;
+      var wakeCount = 0;
+      final dailyService = PersonaDailyMessageService(
+        prefsStore: _InMemoryDailyPrefsStore(),
+        notificationBackend: _FakeDailyNotificationBackend(),
+        workScheduler: _NoopWorkScheduler(),
+        contentGenerator: _NoopContentGenerator(),
+        historyWriter: _FakeHistoryWriter(),
+        characterResolver: _SingleCharacterResolver(character),
+        clock: () => now,
+        languageCodeProvider: () => 'en',
+      );
+      final handler = CharacterInitiativeTaskHandler(
+        workspaceService: workspaceService,
+        primaryCompanionLoader: (_) async => character,
+        dailyMessageService: dailyService,
+        clock: () => now,
+        traceRecorder: traces.add,
+        pendingUserMessagesLoader: (_) async => pendingUserMessage,
+        conversationReplyScheduler: ({
+          required userId,
+          required characterId,
+        }) async {},
+        initiativeRetryScheduler: ({
+          required userId,
+          required characterId,
+          required payload,
+          required retryAt,
+          required reason,
+        }) async {},
+        contextLoader: ({
+          required userId,
+          required character,
+          required sourceEventId,
+          required now,
+          factId,
+        }) async =>
+            CharacterInitiativeContext(
+          sourceEventId: sourceEventId,
+          factId: factId,
+          now: now,
+        ),
+        decider: ({
+          required userId,
+          required character,
+          required context,
+          CharacterWorkspaceService? workspaceService,
+        }) async =>
+            decision,
+        messageSender: ({
+          required characterId,
+          required messages,
+          required timestamp,
+          required contactEpisodeId,
+          required expectedGeneration,
+          factId,
+        }) async {
+          sendCount++;
+          return 1;
+        },
+        notifier: ({
+          required characterId,
+          required characterName,
+          required messageId,
+          avatarPath,
+          timestamp,
+        }) async =>
+            notifierOutcome,
+        wakeScheduler: ({
+          required userId,
+          required wakeAt,
+          required reason,
+        }) async {
+          wakeCount++;
+        },
+      );
+
+      await handler.call(
+        'user-1',
+        {
+          'source_event_id': 'character_wake:1',
+          'scheduled_wake_at': now.toIso8601String(),
+        },
+        TaskContext(
+          taskId: 'task-trace',
+          taskType: 'character_initiative_task',
+        ),
+      );
+
+      if (!pendingUserMessage &&
+          decision.action == CharacterInitiativeAction.speak) {
+        expect(sendCount, 1);
+        expect(wakeCount, 1);
+      } else if (!pendingUserMessage) {
+        expect(sendCount, 0);
+        expect(wakeCount, 1);
+      }
+    }
+
+    final speakDecision = CharacterInitiativeDecision.speak(
+      const ['Oi!'],
+      wakeAt: now.add(const Duration(hours: 2)),
+      reason: 'Check in later',
+    );
+    final silenceDecision = CharacterInitiativeDecision.sleepUntil(
+      wakeAt: now.add(const Duration(hours: 4)),
+      reason: 'User is busy',
+    );
+
+    await runScenario(
+      decision: speakDecision,
+      notifierOutcome: PersonaNotificationOutcome.posted,
+    );
+    await runScenario(
+      decision: speakDecision,
+      notifierOutcome: PersonaNotificationOutcome.suppressedForeground,
+    );
+    await runScenario(
+      decision: speakDecision,
+      notifierOutcome: PersonaNotificationOutcome.failed,
+    );
+    await runScenario(
+      decision: silenceDecision,
+      notifierOutcome: PersonaNotificationOutcome.posted,
+    );
+    await runScenario(
+      decision: speakDecision,
+      notifierOutcome: PersonaNotificationOutcome.posted,
+      pendingUserMessage: true,
+    );
+
+    expect(traces.length, 5);
+    expect(traces[0].outcome, CharacterInitiativeAttemptOutcome.speak);
+    expect(traces[0].historySaved, isTrue);
+    expect(traces[0].notificationOutcome, PersonaNotificationOutcome.posted);
+
+    expect(traces[1].outcome, CharacterInitiativeAttemptOutcome.speak);
+    expect(traces[1].historySaved, isTrue);
+    expect(
+      traces[1].notificationOutcome,
+      PersonaNotificationOutcome.suppressedForeground,
+    );
+
+    expect(traces[2].outcome, CharacterInitiativeAttemptOutcome.speak);
+    expect(traces[2].historySaved, isTrue);
+    expect(traces[2].notificationOutcome, PersonaNotificationOutcome.failed);
+
+    expect(traces[3].outcome, CharacterInitiativeAttemptOutcome.silence);
+    expect(traces[3].historySaved, isFalse);
+    expect(traces[3].notificationOutcome, isNull);
+
+    expect(traces[4].outcome, CharacterInitiativeAttemptOutcome.deferred);
+    expect(traces[4].historySaved, isFalse);
+    expect(traces[4].notificationOutcome, isNull);
+  });
+
+  test(
+      'blocked notification is recorded as failed (never posted) and recovered '
+      'once by an independent recovery instance after unblock', () async {
+    var lifecycle = AppLifecycleState.paused;
+    var notificationsEnabled = false;
+    final postedPayloads = <String>[];
+    final traces = <CharacterInitiativeAttemptTrace>[];
+
+    final notifier = PersonaMessageNotifier.forTesting(
+      isAndroid: () => true,
+      lifecycleState: () => lifecycle,
+      areNotificationsEnabled: () async => notificationsEnabled,
+      showNotification: ({
+        required id,
+        required title,
+        required body,
+        required notificationDetails,
+        required payload,
+      }) async {
+        postedPayloads.add(payload);
+      },
+    );
+
+    final workerRecovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      notify: notifier.notify,
+    );
+
+    final dailyService = PersonaDailyMessageService(
+      prefsStore: _InMemoryDailyPrefsStore(),
+      notificationBackend: _FakeDailyNotificationBackend(),
+      workScheduler: _NoopWorkScheduler(),
+      contentGenerator: _NoopContentGenerator(),
+      historyWriter: _FakeHistoryWriter(),
+      characterResolver: _SingleCharacterResolver(character),
+      clock: () => now,
+      languageCodeProvider: () => 'en',
+    );
+
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      dailyMessageService: dailyService,
+      clock: () => now,
+      traceRecorder: traces.add,
+      pendingUserMessagesLoader: (_) async => false,
+      conversationReplyScheduler: ({
+        required userId,
+        required characterId,
+      }) async {},
+      initiativeRetryScheduler: ({
+        required userId,
+        required characterId,
+        required payload,
+        required retryAt,
+        required reason,
+      }) async {},
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        factId: factId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        CharacterWorkspaceService? workspaceService,
+      }) async =>
+          CharacterInitiativeDecision.speak(
+        const ['Oi!'],
+        wakeAt: now.add(const Duration(hours: 2)),
+        reason: 'Check in later',
+      ),
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async =>
+          1,
+      notifier: notifier.notify,
+      notificationRecovery: workerRecovery,
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {},
+    );
+
+    await handler.call(
+      'user-1',
+      {
+        'source_event_id': 'character_wake:blocked-1',
+        'scheduled_wake_at': now.toIso8601String(),
+      },
+      TaskContext(
+        taskId: 'task-blocked',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    expect(
+        traces.single.notificationOutcome, PersonaNotificationOutcome.failed);
+    expect(postedPayloads, isEmpty);
+    expect(await workerRecovery.pendingCountForUser('user-1'), 1);
+
+    // Simulate new process / main isolate after user enables notifications.
+    notificationsEnabled = true;
+    lifecycle = AppLifecycleState.resumed;
+
+    final mainRecovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      characterNameLoader: (_, __) async => character.name,
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Oi!'),
+      notify: notifier.notify,
+    );
+
+    // Resumed foreground suppresses without discarding.
+    await mainRecovery.recoverForUser('user-1');
+    expect(postedPayloads, isEmpty);
+    expect(await mainRecovery.pendingCountForUser('user-1'), 1);
+
+    // Going to background posts once.
+    lifecycle = AppLifecycleState.paused;
+    await mainRecovery.recoverForUser('user-1');
+    expect(postedPayloads, ['persona:yaoyao']);
+    expect(await mainRecovery.pendingCountForUser('user-1'), 0);
   });
 }

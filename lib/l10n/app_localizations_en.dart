@@ -6085,6 +6085,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personaDailyNoDeliveryYet => 'No daily message recorded yet.';
 
   @override
+  String get personaDailyStateOffTitle => 'Routine off';
+
+  @override
+  String get personaDailyStateOffDesc =>
+      'Test works without turning on the routine.';
+
+  @override
+  String get personaDailyStateNoPersonaTitle => 'No persona available';
+
+  @override
+  String get personaDailyStatePermissionDeniedTitle => 'Permission denied';
+
+  @override
+  String get personaDailyStateChannelBlockedTitle => 'Channel blocked';
+
+  @override
+  String personaDailyStateChannelBlockedDesc(String persona) {
+    return 'Android blocked notices from $persona.';
+  }
+
+  @override
+  String personaDailyStateScheduledTitle(String time) {
+    return 'Next delivery at $time';
+  }
+
+  @override
+  String personaDailyStateScheduledTodayDesc(String persona) {
+    return '$persona will write today.';
+  }
+
+  @override
+  String personaDailyStateScheduledTomorrowDesc(String persona) {
+    return '$persona will write tomorrow.';
+  }
+
+  @override
+  String get personaDailyLastMessageLabel => 'Last message';
+
+  @override
+  String get personaDailyTestHint => 'The test sends a single notice.';
+
+  @override
+  String personaDailyViewChat(String persona) {
+    return 'View chat with $persona';
+  }
+
+  @override
+  String get personaDailyOpenAndroidSettings => 'Open Android settings';
+
+  @override
+  String personaDailyStateUpdatedAnnouncement(String status) {
+    return 'Delivery status updated: $status';
+  }
+
+  @override
   String get processingFailed => 'Processing failed';
 
   @override
