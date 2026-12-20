@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:memex/data/model/chat_artifact.dart';
 import 'package:memex/data/services/file_system_service.dart';
@@ -97,37 +98,49 @@ class ChatSessionStorage {
     final root = Directory(_sessionsPath(userId));
     if (!await root.exists()) return const [];
 
-    final result = <Map<String, dynamic>>[];
-    await for (final entity in root.list(followLinks: false)) {
-      if (entity is! Directory) continue;
-      final name = p.basename(entity.path);
-      if (name.startsWith('_')) continue;
-      if (!_isSafeSessionId(name)) continue;
-      final metadataFile = File(p.join(entity.path, metadataFileName));
-      if (!await metadataFile.exists()) continue;
-      try {
-        final metadata = await _readMetadataFile(metadataFile);
-        final sessionId = _stringOrNull(metadata['session_id']) ?? name;
-        if (sessionId != name) {
-          metadata['session_id'] = name;
-        }
-        metadata['last_message_preview'] ??=
-            await lastMessagePreview(userId, name);
-        result.add(metadata);
-      } catch (e, st) {
-        _logger.warning(
-          'Failed to load chat session metadata: ${metadataFile.path}',
-          e,
-          st,
+    final rootPath = root.path;
+    final scanResult = await _runSessionMetadataScanInIsolate(rootPath);
+
+    for (final (path, error, stackTrace) in scanResult.warnings) {
+      _logger.warning(
+        'Failed to load chat session metadata: $path',
+        error,
+        stackTrace.isEmpty ? null : StackTrace.fromString(stackTrace),
+      );
+    }
+
+    final result = scanResult.sessions;
+    if (scanResult.missingPreviewSessionIds.isNotEmpty) {
+      final sessionsById = {
+        for (final metadata in result)
+          metadata['session_id'] as String: metadata,
+      };
+      const maxPreviewConcurrency = 8;
+      final missingIds = scanResult.missingPreviewSessionIds;
+      for (var i = 0; i < missingIds.length; i += maxPreviewConcurrency) {
+        final end = i + maxPreviewConcurrency > missingIds.length
+            ? missingIds.length
+            : i + maxPreviewConcurrency;
+        final batch = missingIds.sublist(i, end);
+        await Future.wait(
+          batch.map((sessionId) async {
+            try {
+              final preview = await lastMessagePreview(userId, sessionId);
+              if (preview != null) {
+                sessionsById[sessionId]?['last_message_preview'] = preview;
+              }
+            } catch (e, st) {
+              _logger.warning(
+                'Failed to load last message preview for chat session: $sessionId',
+                e,
+                st,
+              );
+            }
+          }),
         );
       }
     }
 
-    result.sort((a, b) {
-      final bTime = _sortTime(b);
-      final aTime = _sortTime(a);
-      return bTime.compareTo(aTime);
-    });
     return result;
   }
 
@@ -848,7 +861,7 @@ class ChatSessionStorage {
     });
   }
 
-  int _sortTime(Map<String, dynamic> metadata) {
+  static int _sortTime(Map<String, dynamic> metadata) {
     final unix = metadata['updated_at_unix_seconds'];
     if (unix is num) return unix.toInt();
     final parsed = tryParseDateTime(metadata['updated_at']);
@@ -949,4 +962,90 @@ class _MessageLineRecord {
 
   final int startOffset;
   final Map<String, dynamic> message;
+}
+
+typedef _SessionMetadataScanResult = ({
+  List<Map<String, dynamic>> sessions,
+  List<String> missingPreviewSessionIds,
+  List<(String path, String error, String stackTrace)> warnings,
+});
+
+Future<_SessionMetadataScanResult> _runSessionMetadataScanInIsolate(
+  String rootPath,
+) {
+  return Isolate.run(() => _scanSessionMetadataInIsolate(rootPath));
+}
+
+_SessionMetadataScanResult _scanSessionMetadataInIsolate(String rootPath) {
+  final root = Directory(rootPath);
+  if (!root.existsSync()) {
+    return (
+      sessions: const <Map<String, dynamic>>[],
+      missingPreviewSessionIds: const <String>[],
+      warnings: const <(String, String, String)>[],
+    );
+  }
+
+  final sessions = <Map<String, dynamic>>[];
+  final missingPreviewSessionIds = <String>[];
+  final warnings = <(String, String, String)>[];
+
+  final List<FileSystemEntity> entities;
+  try {
+    entities = root.listSync(followLinks: false);
+  } on FileSystemException catch (e, st) {
+    warnings.add((rootPath, e.toString(), st.toString()));
+    return (
+      sessions: sessions,
+      missingPreviewSessionIds: missingPreviewSessionIds,
+      warnings: warnings,
+    );
+  }
+
+  for (final entity in entities) {
+    if (entity is! Directory) continue;
+    final name = p.basename(entity.path);
+    if (name.startsWith('_')) continue;
+    if (!ChatSessionStorage._isSafeSessionId(name)) continue;
+    final metadataFile =
+        File(p.join(entity.path, ChatSessionStorage.metadataFileName));
+    if (!metadataFile.existsSync()) continue;
+    try {
+      final decoded = jsonDecode(metadataFile.readAsStringSync());
+      if (decoded is! Map) {
+        throw FormatException(
+          'Chat session metadata is not a map: ${metadataFile.path}',
+        );
+      }
+      final metadata = Map<String, dynamic>.from(decoded);
+      final sessionId = ChatSessionStorage._stringOrNull(
+        metadata['session_id'],
+      );
+      if (sessionId != name) {
+        metadata['session_id'] = name;
+      }
+      if (metadata['last_message_preview'] == null) {
+        missingPreviewSessionIds.add(name);
+      }
+      sessions.add(metadata);
+    } on FormatException catch (e, st) {
+      warnings.add((metadataFile.path, e.toString(), st.toString()));
+    } on FileSystemException catch (e, st) {
+      warnings.add((metadataFile.path, e.toString(), st.toString()));
+    } catch (e, st) {
+      warnings.add((metadataFile.path, e.toString(), st.toString()));
+    }
+  }
+
+  sessions.sort((a, b) {
+    final bTime = ChatSessionStorage._sortTime(b);
+    final aTime = ChatSessionStorage._sortTime(a);
+    return bTime.compareTo(aTime);
+  });
+
+  return (
+    sessions: sessions,
+    missingPreviewSessionIds: missingPreviewSessionIds,
+    warnings: warnings,
+  );
 }

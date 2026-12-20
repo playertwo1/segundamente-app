@@ -897,6 +897,233 @@ void main() {
         hasLength(1),
       );
     });
+
+    test(
+        'listSessionMetadata orders sessions descending by updated time via isolate',
+        () async {
+      final storage = ChatSessionStorage.instance;
+      final sessionsRoot = FileSystemService.instance.getChatSessionsPath(
+        userId,
+      );
+
+      // Session using updated_at_unix_seconds (newest).
+      await storage.createSession(
+        userId: userId,
+        sessionId: 'session_newest',
+        metadata: {
+          'session_id': 'session_newest',
+          'agent_name': 'memex_agent',
+          'title': 'Newest',
+          'created_at': '2026-06-22T12:00:00.000Z',
+          'updated_at': '2026-06-22T14:00:00.000Z',
+        },
+      );
+
+      // Session using updated_at_unix_seconds (oldest).
+      await storage.createSession(
+        userId: userId,
+        sessionId: 'session_oldest',
+        metadata: {
+          'session_id': 'session_oldest',
+          'agent_name': 'memex_agent',
+          'title': 'Oldest',
+          'created_at': '2026-06-22T10:00:00.000Z',
+          'updated_at': '2026-06-22T10:00:00.000Z',
+        },
+      );
+
+      // Session with only ISO updated_at (no updated_at_unix_seconds) in the middle.
+      final middleDir = Directory(p.join(sessionsRoot, 'session_middle'));
+      await middleDir.create(recursive: true);
+      await File(p.join(middleDir.path, ChatSessionStorage.metadataFileName))
+          .writeAsString(
+        jsonEncode({
+          'session_id': 'session_middle',
+          'agent_name': 'memex_agent',
+          'title': 'Middle',
+          'updated_at': '2026-06-22T12:30:00.000Z',
+          'last_message_preview': 'cached preview',
+        }),
+      );
+
+      // Session with no timestamps at all (sorts last with 0).
+      final noTimeDir = Directory(p.join(sessionsRoot, 'session_no_time'));
+      await noTimeDir.create(recursive: true);
+      await File(p.join(noTimeDir.path, ChatSessionStorage.metadataFileName))
+          .writeAsString(
+        jsonEncode({
+          'session_id': 'session_no_time',
+          'title': 'No Time',
+          'last_message_preview': 'none',
+        }),
+      );
+
+      final listed = await storage.listSessionMetadata(userId);
+      expect(
+        listed.map((m) => m['session_id']).toList(),
+        [
+          'session_newest',
+          'session_middle',
+          'session_oldest',
+          'session_no_time',
+        ],
+      );
+    });
+
+    test(
+        'listSessionMetadata tolerates malformed JSON, non-map JSON, and skips internal or incomplete entries',
+        () async {
+      final storage = ChatSessionStorage.instance;
+      final sessionsRoot = FileSystemService.instance.getChatSessionsPath(
+        userId,
+      );
+
+      await storage.createSession(
+        userId: userId,
+        sessionId: 'valid_session',
+        metadata: {
+          'session_id': 'valid_session',
+          'agent_name': 'memex_agent',
+          'title': 'Valid',
+          'updated_at': '2026-06-22T12:00:00.000Z',
+        },
+      );
+
+      // Mismatched and missing session_id should be normalized to directory name.
+      final mismatchedDir =
+          Directory(p.join(sessionsRoot, 'normalized_session'));
+      await mismatchedDir.create(recursive: true);
+      await File(
+        p.join(mismatchedDir.path, ChatSessionStorage.metadataFileName),
+      ).writeAsString(
+        jsonEncode({
+          'session_id': 'wrong_id',
+          'title': 'Normalized',
+          'updated_at': '2026-06-22T11:00:00.000Z',
+          'last_message_preview': 'ok',
+        }),
+      );
+
+      final missingIdDir =
+          Directory(p.join(sessionsRoot, 'missing_id_session'));
+      await missingIdDir.create(recursive: true);
+      await File(
+        p.join(missingIdDir.path, ChatSessionStorage.metadataFileName),
+      ).writeAsString(
+        jsonEncode({
+          'title': 'Missing ID',
+          'updated_at': '2026-06-22T10:00:00.000Z',
+          'last_message_preview': 'ok',
+        }),
+      );
+
+      // Underscore-prefixed directory must be skipped.
+      final internalDir = Directory(p.join(sessionsRoot, '_internal_hidden'));
+      await internalDir.create(recursive: true);
+      await File(p.join(internalDir.path, ChatSessionStorage.metadataFileName))
+          .writeAsString(
+        jsonEncode({
+          'session_id': '_internal_hidden',
+          'title': 'Should not appear',
+          'updated_at': '2026-06-22T15:00:00.000Z',
+        }),
+      );
+
+      // Regular file in sessions root must be skipped.
+      await File(p.join(sessionsRoot, 'stray_file.json'))
+          .writeAsString('{"session_id": "stray"}');
+
+      // Directory without metadata.json must be skipped.
+      await Directory(p.join(sessionsRoot, 'empty_dir'))
+          .create(recursive: true);
+
+      // Corrupted JSON file must be skipped without aborting the listing.
+      final corruptDir = Directory(p.join(sessionsRoot, 'corrupt_json'));
+      await corruptDir.create(recursive: true);
+      await File(p.join(corruptDir.path, ChatSessionStorage.metadataFileName))
+          .writeAsString('{not valid json');
+
+      // Valid JSON that is not a map must be skipped without aborting.
+      final nonMapDir = Directory(p.join(sessionsRoot, 'non_map_json'));
+      await nonMapDir.create(recursive: true);
+      await File(p.join(nonMapDir.path, ChatSessionStorage.metadataFileName))
+          .writeAsString('[1, 2, 3]');
+
+      final listed = await storage.listSessionMetadata(userId);
+      expect(
+        listed.map((m) => m['session_id']).toList(),
+        ['valid_session', 'normalized_session', 'missing_id_session'],
+      );
+    });
+
+    test(
+        'listSessionMetadata backfills missing last_message_preview across batches while preserving existing previews',
+        () async {
+      final storage = ChatSessionStorage.instance;
+      final sessionsRoot = FileSystemService.instance.getChatSessionsPath(
+        userId,
+      );
+
+      // Create 10 sessions missing last_message_preview in metadata.json
+      // (exceeding batch size of 8) to exercise bounded Future.wait backfill.
+      for (var i = 1; i <= 10; i++) {
+        final id = 'backfill_session_${i.toString().padLeft(2, '0')}';
+        await storage.createSession(
+          userId: userId,
+          sessionId: id,
+          metadata: {
+            'session_id': id,
+            'agent_name': 'memex_agent',
+            'title': 'Session $i',
+            'updated_at':
+                '2026-06-22T12:${i.toString().padLeft(2, '0')}:00.000Z',
+          },
+          messages: [
+            {
+              'role': 'user',
+              'content': [
+                {'type': 'text', 'text': 'fallback preview $i'},
+              ],
+              'timestamp':
+                  '2026-06-22T12:${i.toString().padLeft(2, '0')}:00.000Z',
+            },
+          ],
+        );
+
+        // Remove last_message_preview from metadata.json to trigger fallback.
+        final metadataFile = File(storage.metadataPath(userId, id));
+        final decoded = jsonDecode(await metadataFile.readAsString())
+            as Map<String, dynamic>;
+        decoded.remove('last_message_preview');
+        await metadataFile.writeAsString(jsonEncode(decoded));
+      }
+
+      // Create one session with an existing last_message_preview that should not be overwritten.
+      final cachedDir = Directory(p.join(sessionsRoot, 'cached_preview'));
+      await cachedDir.create(recursive: true);
+      await File(p.join(cachedDir.path, ChatSessionStorage.metadataFileName))
+          .writeAsString(
+        jsonEncode({
+          'session_id': 'cached_preview',
+          'title': 'Cached',
+          'updated_at': '2026-06-22T13:00:00.000Z',
+          'last_message_preview': 'already cached preview',
+        }),
+      );
+
+      final listed = await storage.listSessionMetadata(userId);
+      expect(listed, hasLength(11));
+      expect(listed.first['session_id'], 'cached_preview');
+      expect(listed.first['last_message_preview'], 'already cached preview');
+
+      final byId = {
+        for (final item in listed) item['session_id'] as String: item,
+      };
+      for (var i = 1; i <= 10; i++) {
+        final id = 'backfill_session_${i.toString().padLeft(2, '0')}';
+        expect(byId[id]?['last_message_preview'], 'fallback preview $i');
+      }
+    });
   });
 }
 
