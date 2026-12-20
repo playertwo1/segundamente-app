@@ -62,6 +62,18 @@ class _TestPrefsStore implements PersonaDailyPrefsStore {
 
   @override
   Future<bool> wasPermissionAsked() async => asked;
+
+  @override
+  Future<List<PersonaDailyNudgedEntry>> loadRecentNudgedEntries(
+    String userId,
+  ) async =>
+      const [];
+
+  @override
+  Future<void> saveRecentNudgedEntries(
+    String userId,
+    List<PersonaDailyNudgedEntry> entries,
+  ) async {}
 }
 
 class _TestNotificationBackend implements PersonaDailyNotificationBackend {
