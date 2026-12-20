@@ -135,7 +135,8 @@ void main() {
         (userId, payload, context) async {
       initiativeRan++;
     });
-    executor.registerHandler('other_task_type', (userId, payload, context) async {
+    executor.registerHandler('other_task_type',
+        (userId, payload, context) async {
       otherTaskRan++;
     });
 
@@ -167,12 +168,14 @@ void main() {
     expect(scheduler.scheduledWakes, isEmpty);
     final remaining = await db.select(db.tasks).get();
     expect(
-      remaining.where((t) => t.type == 'other_task_type' && t.status == 'pending'),
+      remaining
+          .where((t) => t.type == 'other_task_type' && t.status == 'pending'),
       hasLength(1),
     );
   });
 
-  test('executes real CharacterInitiativeTaskHandler without draining other queues',
+  test(
+      'executes real CharacterInitiativeTaskHandler without draining other queues',
       () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final executor = LocalTaskExecutor.forTesting(
@@ -193,7 +196,7 @@ void main() {
       clock: () => now,
     );
     final sentMessages = <CharacterOutgoingMessage>[];
-    final notifiedBodies = <String>[];
+    final notifiedMessageIds = <int>[];
     var otherTaskRan = 0;
 
     final handler = CharacterInitiativeTaskHandler(
@@ -233,7 +236,7 @@ void main() {
         factId,
       }) async {
         sentMessages.addAll(messages);
-        return true;
+        return 1;
       },
       wakeScheduler: ({
         required userId,
@@ -248,7 +251,8 @@ void main() {
       },
       latestMessageIdLoader: (_) async => 0,
       pendingUserMessagesLoader: (_) async => false,
-      conversationReplyScheduler: ({required userId, required characterId}) async {},
+      conversationReplyScheduler: (
+          {required userId, required characterId}) async {},
       initiativeRetryScheduler: ({
         required userId,
         required characterId,
@@ -264,9 +268,11 @@ void main() {
       notifier: ({
         required characterId,
         required characterName,
-        required body,
+        required messageId,
+        avatarPath,
+        timestamp,
       }) async {
-        notifiedBodies.add(body);
+        notifiedMessageIds.add(messageId);
         return PersonaNotificationOutcome.posted;
       },
       notificationRecovery: CharacterInitiativeNotificationRecovery.forTesting(
@@ -311,7 +317,7 @@ void main() {
 
     expect(ok, isTrue);
     expect(sentMessages, hasLength(1));
-    expect(notifiedBodies, ['Good morning!']);
+    expect(notifiedMessageIds, [1]);
     expect(otherTaskRan, 0);
     expect(initiativeService.recentAttemptTraces, hasLength(1));
     expect(
@@ -327,7 +333,8 @@ void main() {
     );
   });
 
-  test('defers when normal foreground executor owns the queue and reschedules wake',
+  test(
+      'defers when normal foreground executor owns the queue and reschedules wake',
       () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final foregroundExecutor = LocalTaskExecutor.forTesting(
@@ -397,7 +404,8 @@ void main() {
     expect(scheduler.scheduledWakes.single.isAfter(now), isTrue);
   });
 
-  test('reschedules wake for future initiative task ignoring earlier unrelated tasks',
+  test(
+      'reschedules wake for future initiative task ignoring earlier unrelated tasks',
       () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final executor = LocalTaskExecutor.forTesting(
@@ -442,7 +450,8 @@ void main() {
     expect(scheduledDelay.inSeconds, greaterThanOrEqualTo(590));
   });
 
-  test('reschedules retry on handler failure and returns false on fatal worker error',
+  test(
+      'reschedules retry on handler failure and returns false on fatal worker error',
       () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final executor = LocalTaskExecutor.forTesting(

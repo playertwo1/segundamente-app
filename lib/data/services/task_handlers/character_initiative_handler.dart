@@ -10,6 +10,7 @@ import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
+import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
 import 'package:memex/data/services/task_handlers/llm_error_utils.dart';
 import 'package:memex/domain/models/character_initiative.dart';
@@ -36,7 +37,7 @@ typedef CharacterInitiativeDecider = Future<CharacterInitiativeDecision>
   CharacterWorkspaceService? workspaceService,
 });
 
-typedef CharacterInitiativeMessageSender = Future<bool> Function({
+typedef CharacterInitiativeMessageSender = Future<int?> Function({
   required String characterId,
   required List<CharacterOutgoingMessage> messages,
   required DateTime timestamp,
@@ -54,7 +55,9 @@ typedef CharacterInitiativeWakeScheduler = Future<void> Function({
 typedef CharacterInitiativeNotifier = Future<dynamic> Function({
   required String characterId,
   required String characterName,
-  required String body,
+  required int messageId,
+  String? avatarPath,
+  DateTime? timestamp,
 });
 
 typedef CharacterInitiativeTraceRecorder = void Function(
@@ -99,6 +102,7 @@ class CharacterInitiativeTaskHandler {
     CharacterExecutionCoordinator? executionCoordinator,
     ActiveAssistantService? activeAssistantService,
     CharacterInitiativeNotifier? notifier,
+    PersonaDailyMessageService? dailyMessageService,
     CharacterInitiativeNotificationRecovery? notificationRecovery,
     CharacterInitiativeTraceRecorder? traceRecorder,
     DateTime Function()? clock,
@@ -142,6 +146,8 @@ class CharacterInitiativeTaskHandler {
         _activeAssistantService =
             activeAssistantService ?? ActiveAssistantService.instance,
         _notifier = notifier ?? PersonaMessageNotifier.instance.notify,
+        _dailyMessageService =
+            dailyMessageService ?? PersonaDailyMessageService.instance,
         _notificationRecovery = notificationRecovery ??
             CharacterInitiativeNotificationRecovery.instance,
         _traceRecorder = traceRecorder ??
@@ -161,6 +167,7 @@ class CharacterInitiativeTaskHandler {
   final CharacterExecutionCoordinator _executionCoordinator;
   final ActiveAssistantService _activeAssistantService;
   final CharacterInitiativeNotifier _notifier;
+  final PersonaDailyMessageService _dailyMessageService;
   final CharacterInitiativeNotificationRecovery _notificationRecovery;
   final CharacterInitiativeTraceRecorder _traceRecorder;
   final DateTime Function() _clock;
@@ -239,7 +246,9 @@ class CharacterInitiativeTaskHandler {
         ? 'pending_thought'
         : (payload['character_id'] != null
             ? 'conversation_retry'
-            : ((payload['source_event_id'] as String?)?.startsWith('character_wake:') == true
+            : ((payload['source_event_id'] as String?)
+                        ?.startsWith('character_wake:') ==
+                    true
                 ? 'scheduled_wake'
                 : 'event_wake'));
     final scheduledWakeAt = resumedThought?.wakeAt ??
@@ -347,40 +356,31 @@ class CharacterInitiativeTaskHandler {
             );
           }
           if (shouldSend) {
-            final committed = await _messageSender(
+            final sentAt = _clock();
+            final contactEpisodeId = 'character_initiative:$sourceEventId';
+            final committedMessageId = await _messageSender(
               characterId: character.id,
               messages: messages,
               factId: factId,
-              timestamp: _clock(),
-              contactEpisodeId: 'character_initiative:$sourceEventId',
+              timestamp: sentAt,
+              contactEpisodeId: contactEpisodeId,
               expectedGeneration: context.conversationGeneration,
             );
-            if (committed) {
+            if (committedMessageId != null) {
               historySaved = true;
               attemptOutcome = CharacterInitiativeAttemptOutcome.speak;
               _logger.info(
                 'Character ${character.id} initiated private contact with '
                 '${messages.length} message(s)',
               );
-              final firstText = messages.firstWhere(
-                (m) => m.type == CharacterOutgoingMessageType.text,
-                orElse: () => messages.first,
+              notificationOutcome = await _notifyIfWithinDailyBudget(
+                userId: userId,
+                character: character,
+                messageId: committedMessageId,
+                contactEpisodeId: contactEpisodeId,
+                timestamp: sentAt,
+                factId: factId,
               );
-              final rawOutcome = await _notifier(
-                characterId: character.id,
-                characterName: character.name,
-                body: firstText.content,
-              );
-              notificationOutcome = rawOutcome is PersonaNotificationOutcome
-                  ? rawOutcome
-                  : PersonaNotificationOutcome.posted;
-              if (notificationOutcome == PersonaNotificationOutcome.failed) {
-                await _notificationRecovery.recordBlocked(
-                  userId: userId,
-                  characterId: character.id,
-                  episodeId: 'character_initiative:$sourceEventId',
-                );
-              }
             } else {
               deferredForConversation = true;
               attemptOutcome = CharacterInitiativeAttemptOutcome.deferred;
@@ -617,6 +617,75 @@ class CharacterInitiativeTaskHandler {
     };
   }
 
+  Future<PersonaNotificationOutcome?> _notifyIfWithinDailyBudget({
+    required String userId,
+    required CharacterModel character,
+    required int messageId,
+    required String contactEpisodeId,
+    required DateTime timestamp,
+    String? factId,
+  }) async {
+    var alreadyNotifiedToday = false;
+    try {
+      alreadyNotifiedToday = await _dailyMessageService.hasNotifiedToday(
+        userId: userId,
+        now: timestamp,
+      );
+    } catch (e, st) {
+      _logger.warning(
+        'Failed to check daily persona notification ledger',
+        e,
+        st,
+      );
+    }
+    if (alreadyNotifiedToday) {
+      _logger.info(
+        'Skipping initiative notification for ${character.id}: '
+        'daily persona notification budget already used today',
+      );
+      return null;
+    }
+
+    final rawOutcome = await _notifier(
+      characterId: character.id,
+      characterName: character.name,
+      messageId: messageId,
+      avatarPath: character.avatar,
+      timestamp: timestamp,
+    );
+    final outcome = rawOutcome is PersonaNotificationOutcome
+        ? rawOutcome
+        : (rawOutcome == false
+            ? PersonaNotificationOutcome.failed
+            : PersonaNotificationOutcome.posted);
+
+    if (outcome == PersonaNotificationOutcome.posted) {
+      try {
+        await _dailyMessageService.recordInitiativeNotification(
+          userId: userId,
+          characterId: character.id,
+          messageId: messageId,
+          episodeId: contactEpisodeId,
+          timestamp: timestamp,
+          factId: factId,
+        );
+      } catch (e, st) {
+        _logger.warning(
+          'Failed to record initiative notification in daily ledger',
+          e,
+          st,
+        );
+      }
+    } else if (outcome == PersonaNotificationOutcome.failed) {
+      await _notificationRecovery.recordBlocked(
+        userId: userId,
+        characterId: character.id,
+        episodeId: contactEpisodeId,
+      );
+    }
+    return outcome;
+  }
+
   static CharacterInitiativeMessageSender _buildMessageSender(
     PersonaChatService chatService,
     EventBusService eventBus,
@@ -629,7 +698,7 @@ class CharacterInitiativeTaskHandler {
       required int expectedGeneration,
       String? factId,
     }) async {
-      final committed = await chatService.tryAddInitiativeMessages(
+      final committedIds = await chatService.tryAddInitiativeMessageIds(
         characterId,
         messages,
         factId: factId,
@@ -638,11 +707,11 @@ class CharacterInitiativeTaskHandler {
         contactEpisodeId: contactEpisodeId,
         expectedGeneration: expectedGeneration,
       );
-      if (!committed) return false;
+      if (committedIds == null || committedIds.isEmpty) return null;
       eventBus.emitEvent(
         PersonaChatMessageAddedMessage(characterId: characterId),
       );
-      return true;
+      return committedIds.first;
     };
   }
 }
