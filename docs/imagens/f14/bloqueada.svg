@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="526" font-family="Inter, Arial, sans-serif" viewBox="0 0 360 526" role="img" aria-label="Canal bloqueado">
+<rect width="360" height="526" fill="black"/>
+<path d="M33 25l-9 9 9 9M24 34h19" stroke="#F3EEE6" fill="none" stroke-width="2"/>
+<text x="60" y="41" font-size="20" fill="#F3EEE6" font-weight="600">Mensagens das personas</text>
+<text x="22" y="92" font-size="16" fill="#F3EEE6" font-weight="600">Mensagem diária</text>
+<rect x="288" y="72" width="50" height="28" rx="14" fill="#E99A3D"/><circle cx="324" cy="86" r="10" fill="#141311"/>
+<text x="22" y="145" font-size="20" fill="#E99A3D" font-weight="600">Canal bloqueado</text><text x="22" y="170" font-size="14" fill="#AAA6A0" font-weight="400">O Android bloqueou os avisos de Lia.</text>
+<path d="M22 199H338M22 256H338M22 313H338" stroke="#33312E"/>
+<text x="22" y="233" font-size="15" fill="#F3EEE6" font-weight="400">Persona</text><circle cx="273" cy="228" r="16" fill="#503723"/><text x="269" y="233" font-size="14" fill="#FFD8AB" font-weight="600">L</text><text x="298" y="233" font-size="15" fill="#F3EEE6" font-weight="400">Lia</text><text x="22" y="290" font-size="15" fill="#F3EEE6" font-weight="400">Horário local</text><text x="292" y="290" font-size="15" fill="#F3EEE6" font-weight="400">09:00</text>
+<text x="22" y="350" font-size="13" fill="#AAA6A0" font-weight="400">Última mensagem</text><text x="22" y="375" font-size="15" fill="#F3EEE6" font-weight="400">Salva na conversa às 09:00</text>
+<rect x="22" y="404" width="316" height="50" rx="25" fill="#E99A3D"/><g text-anchor="middle"><text x="180" y="435" font-size="15" fill="#151310" font-weight="600">Abrir ajustes do Android</text><text x="180" y="493" font-size="15" fill="#E99A3D" font-weight="600">Ver conversa com Lia</text></g></svg>
