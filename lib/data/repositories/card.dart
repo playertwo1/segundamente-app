@@ -346,6 +346,7 @@ Future<CardDetailModel> getCardDetail(String cardId) async {
       uiConfigs: renderResult.uiConfigs,
       status: renderResult.status,
       failureReason: cardData.failureReason,
+      isFavorite: cardData.isFavorite,
     );
   } catch (e) {
     _logger.severe('Failed to get card detail $cardId: $e');
@@ -495,6 +496,74 @@ Future<bool> updateCardLocationEndpoint(
     _logger.severe('Failed to update card location for $cardId: $e');
     return false;
   }
+}
+
+/// Set favorite status for a timeline card.
+///
+/// Returns the persisted favorite state (`isFavorite`) on success.
+Future<bool> setCardFavoriteEndpoint(String cardId, bool isFavorite) async {
+  _logger.info(
+    'setCardFavorite called: cardId=$cardId, isFavorite=$isFavorite',
+  );
+
+  final userId = await UserStorage.getUserId();
+  if (userId == null) {
+    throw Exception('User not logged in, cannot update card favorite');
+  }
+
+  final updatedCardData = await _fileSystemService.updateCardFile(
+    userId,
+    cardId,
+    (card) => card.copyWith(isFavorite: isFavorite),
+  );
+
+  if (updatedCardData == null) {
+    throw Exception('Card not found: $cardId');
+  }
+
+  await emitTimelineCardUpdated(
+    userId: userId,
+    cardId: cardId,
+    cardData: updatedCardData,
+  );
+
+  _logger.info(
+    'Updated is_favorite for card $cardId to ${updatedCardData.isFavorite}',
+  );
+  return updatedCardData.isFavorite;
+}
+
+/// Toggle favorite status for a timeline card.
+///
+/// Returns the new persisted favorite state on success.
+Future<bool> toggleCardFavoriteEndpoint(String cardId) async {
+  _logger.info('toggleCardFavorite called: cardId=$cardId');
+
+  final userId = await UserStorage.getUserId();
+  if (userId == null) {
+    throw Exception('User not logged in, cannot toggle card favorite');
+  }
+
+  final updatedCardData = await _fileSystemService.updateCardFile(
+    userId,
+    cardId,
+    (card) => card.copyWith(isFavorite: !card.isFavorite),
+  );
+
+  if (updatedCardData == null) {
+    throw Exception('Card not found: $cardId');
+  }
+
+  await emitTimelineCardUpdated(
+    userId: userId,
+    cardId: cardId,
+    cardData: updatedCardData,
+  );
+
+  _logger.info(
+    'Toggled is_favorite for card $cardId to ${updatedCardData.isFavorite}',
+  );
+  return updatedCardData.isFavorite;
 }
 
 String replyDisplayNameFor(Comment c, String userDisplayName) => c.isAi

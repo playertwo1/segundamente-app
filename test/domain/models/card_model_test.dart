@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/domain/models/card_model.dart';
 import 'package:memex/domain/models/card_detail_model.dart';
+import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 
 void main() {
@@ -75,5 +76,61 @@ void main() {
 
     expect(comment.todoProposal?.id, 'proposal-2');
     expect(comment.todoProposal?.dateState, TodoProposalDateState.unspecified);
+  });
+
+  group('isFavorite serialization and backward compatibility', () {
+    test('CardData defaults isFavorite to false when omitted in legacy JSON',
+        () {
+      final legacy = CardData.fromJson({
+        'fact_id': '2026/11/05.md#ts_1',
+        'timestamp': 1762300000,
+        'status': 'completed',
+        'tags': ['diario'],
+        'ui_configs': const [],
+      });
+
+      expect(legacy.isFavorite, isFalse);
+      expect(legacy.toJson().containsKey('is_favorite'), isFalse);
+
+      final favorited = legacy.copyWith(isFavorite: true);
+      final encoded = favorited.toJson();
+      expect(encoded['is_favorite'], isTrue);
+      expect(CardData.fromJson(encoded).isFavorite, isTrue);
+    });
+
+    test('TimelineCardModel round-trips is_favorite and defaults to false', () {
+      final legacy = TimelineCardModel.fromJson({
+        'id': '2026/11/05.md#ts_2',
+        'timestamp': 1762300000,
+        'tags': ['diario'],
+        'status': 'completed',
+        'ui_configs': const [],
+      });
+      expect(legacy.isFavorite, isFalse);
+      expect(legacy.toJson()['is_favorite'], isFalse);
+
+      final fav = legacy.copyWith(isFavorite: true);
+      final json = fav.toJson();
+      expect(json['is_favorite'], isTrue);
+      expect(TimelineCardModel.fromJson(json).isFavorite, isTrue);
+    });
+
+    test('CardDetailModel defaults is_favorite to false and parses true', () {
+      final legacy = CardDetailModel.fromJson({
+        'id': '2026/11/05.md#ts_3',
+        'title': 'Nota antiga',
+        'timestamp': 1762300000,
+      });
+      expect(legacy.isFavorite, isFalse);
+
+      final fav = CardDetailModel.fromJson({
+        'id': '2026/11/05.md#ts_3',
+        'title': 'Nota favorita',
+        'timestamp': 1762300000,
+        'is_favorite': true,
+      });
+      expect(fav.isFavorite, isTrue);
+      expect(fav.copyWith(isFavorite: false).isFavorite, isFalse);
+    });
   });
 }

@@ -2847,6 +2847,42 @@ abstract class AppLocalizations {
   /// **'ALL'**
   String get timelineFilterAll;
 
+  /// No description provided for @timelineFilterFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get timelineFilterFavorites;
+
+  /// No description provided for @addToFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favorites'**
+  String get addToFavorites;
+
+  /// No description provided for @removeFromFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorites'**
+  String get removeFromFavorites;
+
+  /// No description provided for @favoriteEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite'**
+  String get favoriteEntry;
+
+  /// No description provided for @favoritesEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorite entries yet'**
+  String get favoritesEmptyTitle;
+
+  /// No description provided for @favoritesEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmark entries from their detail view to find them here.'**
+  String get favoritesEmptyHint;
+
   /// No description provided for @insights.
   ///
   /// In en, this message translates to:

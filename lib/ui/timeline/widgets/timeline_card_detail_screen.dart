@@ -231,6 +231,40 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
     }
   }
 
+  bool _isTogglingFavorite = false;
+
+  Future<void> _toggleFavorite() async {
+    final current = _detail;
+    if (current == null || _isTogglingFavorite) return;
+    final nextFavorite = !current.isFavorite;
+    setState(() {
+      _isTogglingFavorite = true;
+      _detail = current.copyWith(isFavorite: nextFavorite);
+    });
+
+    final result = await _memexRouter.setCardFavorite(current.id, nextFavorite);
+    if (!mounted) return;
+    result.when(
+      onOk: (persisted) {
+        setState(() {
+          _isTogglingFavorite = false;
+          if (_detail != null) {
+            _detail = _detail!.copyWith(isFavorite: persisted);
+          }
+        });
+      },
+      onError: (e, _) {
+        setState(() {
+          _isTogglingFavorite = false;
+          if (_detail != null) {
+            _detail = _detail!.copyWith(isFavorite: current.isFavorite);
+          }
+        });
+        ToastHelper.showError(context, e);
+      },
+    );
+  }
+
   void _showChatDialog() {
     if (_detail == null) return;
 
@@ -1103,6 +1137,10 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                     ),
                     Row(
                       children: [
+                        TimelineCardDetailFavoriteButton(
+                          isFavorite: detail.isFavorite,
+                          onPressed: _toggleFavorite,
+                        ),
                         IconButton(
                           tooltip: UserStorage.l10n.mediaLibraryShare,
                           onPressed: _shareCard,
@@ -2547,6 +2585,40 @@ class CardProcessingBanner extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class TimelineCardDetailFavoriteButton extends StatelessWidget {
+  const TimelineCardDetailFavoriteButton({
+    super.key,
+    required this.isFavorite,
+    required this.onPressed,
+  });
+
+  final bool isFavorite;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      selected: isFavorite,
+      child: IconButton(
+        key: const ValueKey('card-detail-favorite-button'),
+        tooltip: isFavorite
+            ? UserStorage.l10n.removeFromFavorites
+            : UserStorage.l10n.addToFavorites,
+        onPressed: onPressed,
+        constraints: const BoxConstraints(
+          minWidth: 48,
+          minHeight: 48,
+        ),
+        icon: Icon(
+          isFavorite ? Icons.bookmark : Icons.bookmark_border,
+          size: 24,
+          color: isFavorite ? AppColors.primary : AppColors.textPrimary,
+        ),
       ),
     );
   }

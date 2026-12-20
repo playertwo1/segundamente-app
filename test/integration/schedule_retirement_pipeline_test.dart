@@ -35,6 +35,7 @@ void main() {
             List<String>? tags,
             DateTime? dateFrom,
             DateTime? dateTo,
+            bool favoritesOnly = false,
           }) async {
             return Ok([
               _card(

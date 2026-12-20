@@ -102,4 +102,51 @@ void main() {
     // 60 * 2.0 = 120, capped at 96 so the content keeps room.
     expect(tester.getSize(column).width, 96);
   });
+
+  testWidgets(
+      'shows subtle amber favorite indicator only when card is favorite',
+      (tester) async {
+    final now = DateTime.now();
+    final at = DateTime(now.year, now.month, now.day, 10, 0);
+
+    Future<void> pumpCard(
+        {required String id, required bool isFavorite}) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: TimelineEntryItem(
+            card: TimelineCardModel(
+              id: id,
+              timestamp: at,
+              tags: const [],
+              status: 'completed',
+              isFavorite: isFavorite,
+              uiConfigs: [
+                const UiConfig(
+                  templateId: 'classic_card',
+                  data: {'content': 'Nota importante'},
+                ),
+              ],
+            ),
+            attachments: const [],
+            onTap: () {},
+          ),
+        ),
+      ));
+      await tester.pump();
+    }
+
+    await pumpCard(id: 'fav-1', isFavorite: true);
+    final favIconFinder =
+        find.byKey(const ValueKey('timeline-card-favorite-fav-1'));
+    expect(favIconFinder, findsOneWidget);
+    final favIcon = tester.widget<Icon>(favIconFinder);
+    expect(favIcon.icon, Icons.bookmark);
+    expect(favIcon.color, AppColors.primary);
+
+    await pumpCard(id: 'plain-1', isFavorite: false);
+    expect(
+      find.byKey(const ValueKey('timeline-card-favorite-plain-1')),
+      findsNothing,
+    );
+  });
 }
