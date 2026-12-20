@@ -28,5 +28,6 @@ object ChannelRegistrar {
         TtsChannelHandler.register(flutterEngine, activity)
         FloatingChatChannelHandler.register(flutterEngine, activity)
         Esp32NotificationChannelHandler.register(flutterEngine, activity)
+        OAuthWebAuthChannelHandler.register(flutterEngine, activity)
     }
 }

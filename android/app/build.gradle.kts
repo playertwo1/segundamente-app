@@ -137,6 +137,7 @@ flutter {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.browser:browser:1.9.0")
     implementation("androidx.work:work-runtime:2.10.2")
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")

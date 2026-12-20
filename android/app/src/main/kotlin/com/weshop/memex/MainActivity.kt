@@ -8,6 +8,7 @@ import com.memexlab.memex.channels.BackupStorageChannelHandler
 import com.memexlab.memex.channels.ChannelRegistrar
 import com.memexlab.memex.channels.ExternalFileImportChannelHandler
 import com.memexlab.memex.channels.FloatingChatChannelHandler
+import com.memexlab.memex.channels.OAuthWebAuthChannelHandler
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import java.lang.ref.WeakReference
@@ -29,12 +30,14 @@ class MainActivity : FlutterFragmentActivity() {
         val floatingHost = FloatingChatActivity.current?.get()
         SharedFlutterEngine.releaseHost(floatingHost)
         super.onCreate(savedInstanceState)
+        OAuthWebAuthChannelHandler.bindTo(this)
         current = WeakReference(this)
         if (floatingHost != null) FloatingChatChannelHandler.notifyMainOpened()
         AppActionChannelHandler.handleIntent(this, intent)
         BackupImportChannelHandler.handleIntent(this, intent)
         ExternalFileImportChannelHandler.handleIntent(this, intent)
         AgentBackgroundChannelHandler.handleIntent(intent)
+        OAuthWebAuthChannelHandler.handleIntent(intent)
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -44,6 +47,7 @@ class MainActivity : FlutterFragmentActivity() {
         BackupImportChannelHandler.handleIntent(this, intent)
         ExternalFileImportChannelHandler.handleIntent(this, intent)
         AgentBackgroundChannelHandler.handleIntent(intent)
+        OAuthWebAuthChannelHandler.handleIntent(intent)
     }
 
     override fun onResume() {

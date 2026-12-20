@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:memex/utils/secret_storage.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -10,6 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'local_server_service.dart';
+import 'oauth_web_auth_session.dart';
+
+export 'oauth_web_auth_session.dart';
 
 /// Generated PKCE parameters and CSRF state for an OAuth authorization flow.
 class OAuthPkcePair {
@@ -166,6 +170,13 @@ class OAuthPkceCore {
 
   static Future<void> _defaultCloseBrowser() => closeInAppWebView();
 
+  static final ValueNotifier<OAuthPkceFlowState> _currentFlowState =
+      ValueNotifier<OAuthPkceFlowState>(const OAuthPkceFlowState.notStarted());
+
+  /// Observable state of the latest OAuth PKCE flow across all providers.
+  static ValueListenable<OAuthPkceFlowState> get currentFlowState =>
+      _currentFlowState;
+
   static String _l10nOrFallback(String Function() getter, String fallback) {
     try {
       return getter();
@@ -174,10 +185,14 @@ class OAuthPkceCore {
     }
   }
 
-  /// Executes the full PKCE browser OAuth flow:
-  /// 1. Starts/verifies the local callback server (failing fast on bind error).
-  /// 2. Registers the callback handler and launches the in-app browser.
-  /// 3. Awaits the callback with a 5-minute timeout and cleans up listeners.
+  /// Executes the full PKCE browser OAuth flow using [OAuthPkceFlow]:
+  /// 1. Starts/verifies the local callback server (failing fast on bind error)
+  ///    when loopback callbacks are used.
+  /// 2. Registers both the native [WebAuthSession] callback (Chrome Auth Tab /
+  ///    Custom Tab on Android, `ASWebAuthenticationSession` on iOS) and the
+  ///    loopback server callback.
+  /// 3. Awaits the callback with a 5-minute timeout (or immediate cancellation
+  ///    reported by the native Auth Tab / `ASWebAuthenticationSession`).
   /// 4. Exchanges the authorization code via [exchangeCodeForAccountLabel].
   static Future<void> runAuthFlow({
     required Function() onStart,
@@ -200,22 +215,155 @@ class OAuthPkceCore {
     Duration timeout = const Duration(minutes: 5),
     Future<bool> Function(Uri url)? launchBrowser,
     Future<void> Function()? closeBrowser,
+    WebAuthSessionFactory? webAuthSessionFactory,
+    Uri? redirectUri,
   }) async {
-    var browserLaunched = false;
-    final launch = launchBrowser ?? _defaultLaunchBrowser;
-    final close = closeBrowser ?? _defaultCloseBrowser;
+    final WebAuthSessionFactory sessionFactory = webAuthSessionFactory ??
+        (launchBrowser != null || closeBrowser != null
+            ? (_) => _CallbackWebAuthSession(
+                  launchBrowser: launchBrowser ?? _defaultLaunchBrowser,
+                  closeBrowser: closeBrowser ?? _defaultCloseBrowser,
+                )
+            : (handler) => MethodChannelWebAuthSession(handler));
 
+    final flow = OAuthPkceFlow(
+      webAuthSessionFactory: sessionFactory,
+      buildAuthUrl: buildAuthUrl,
+      exchangeCodeForAccountLabel: exchangeCodeForAccountLabel,
+      logger: logger,
+      allowedCallbackPaths: allowedCallbackPaths,
+      allowHashStateInCode: allowHashStateInCode,
+      invalidStateError: invalidStateError,
+      missingCodeError: missingCodeError,
+      timeout: timeout,
+      ensureServer: ensureServer,
+      setCallback: setCallback,
+      clearCallback: clearCallback,
+      redirectUri: redirectUri,
+    );
+
+    void syncState() {
+      _currentFlowState.value = flow.authState.value;
+    }
+
+    flow.authState.addListener(syncState);
     try {
       onStart();
+      final finalState = await flow.startSignIn();
+      if (finalState.isSucceeded) {
+        onSuccess(finalState.accountLabel!);
+      } else {
+        onError(finalState.errorMessage ?? 'Authorization failed');
+      }
+    } finally {
+      flow.authState.removeListener(syncState);
+      flow.dispose();
+    }
+  }
+}
 
-      final pkce = generatePkcePair();
-      final authUrl = buildAuthUrl(pkce.state, pkce.codeChallenge);
-      final completer = Completer<Map<String, String>?>();
+/// Adapter that wraps legacy `launchBrowser`/`closeBrowser` closures as a
+/// [WebAuthSession] (used by unit tests that inject fake launchers).
+class _CallbackWebAuthSession implements WebAuthSession {
+  _CallbackWebAuthSession({
+    required this.launchBrowser,
+    required this.closeBrowser,
+  });
 
-      await ensureServer();
+  final Future<bool> Function(Uri url) launchBrowser;
+  final Future<void> Function() closeBrowser;
 
-      setCallback(
-        (Uri uri) => handleOAuthCallback(
+  @override
+  Future<void> startSignIn({
+    required Uri signInUrl,
+    required Uri redirectUrl,
+  }) async {
+    if (!await launchBrowser(signInUrl)) {
+      throw Exception(
+        OAuthPkceCore._l10nOrFallback(
+          () => UserStorage.l10n.oauthCouldNotLaunchBrowser,
+          'Could not launch browser',
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<void> close() => closeBrowser();
+}
+
+/// Stateful OAuth PKCE flow orchestrator modeled after `PKCEFlow` in
+/// `collectiveidea/oauth-kmp`.
+///
+/// Wires [continueSignInWithCallbackOrError] into the [WebAuthSession] at
+/// construction time, exposes progress through [authState], and supports both
+/// direct native redirect delivery (Chrome Auth Tab / `ASWebAuthenticationSession`
+/// / `onNewIntent`) and loopback HTTP callbacks (`http://localhost`).
+class OAuthPkceFlow {
+  OAuthPkceFlow({
+    required WebAuthSessionFactory webAuthSessionFactory,
+    required this.buildAuthUrl,
+    required this.exchangeCodeForAccountLabel,
+    required this.logger,
+    this.allowedCallbackPaths = const {'/callback', '/auth/callback'},
+    this.allowHashStateInCode = false,
+    this.invalidStateError = 'Invalid state received from callback',
+    this.missingCodeError = 'No code found in callback',
+    this.timeout = const Duration(minutes: 5),
+    this.ensureServer,
+    this.setCallback,
+    this.clearCallback,
+    this.redirectUri,
+  }) {
+    _webAuthSession = webAuthSessionFactory(continueSignInWithCallbackOrError);
+  }
+
+  final Uri Function(String state, String codeChallenge) buildAuthUrl;
+  final Future<String> Function(
+    String code,
+    String codeVerifier,
+    String state,
+  ) exchangeCodeForAccountLabel;
+  final Logger logger;
+  final Set<String> allowedCallbackPaths;
+  final bool allowHashStateInCode;
+  final String invalidStateError;
+  final String missingCodeError;
+  final Duration timeout;
+  final Future<void> Function()? ensureServer;
+  final void Function(String? Function(Uri) callback)? setCallback;
+  final void Function()? clearCallback;
+  final Uri? redirectUri;
+
+  late final WebAuthSession _webAuthSession;
+  final ValueNotifier<OAuthPkceFlowState> _authState =
+      ValueNotifier<OAuthPkceFlowState>(const OAuthPkceFlowState.notStarted());
+
+  ValueListenable<OAuthPkceFlowState> get authState => _authState;
+
+  OAuthPkcePair? _activePkce;
+  Completer<Map<String, String>?>? _activeCompleter;
+
+  /// Starts a new PKCE sign-in flow and returns the terminal [OAuthPkceFlowState].
+  Future<OAuthPkceFlowState> startSignIn() async {
+    var sessionLaunched = false;
+    final pkce = OAuthPkceCore.generatePkcePair();
+    final authUrl = buildAuthUrl(pkce.state, pkce.codeChallenge);
+    final effectiveRedirect = redirectUri ??
+        Uri.tryParse(authUrl.queryParameters['redirect_uri'] ?? '') ??
+        Uri.parse('http://localhost');
+    final completer = Completer<Map<String, String>?>();
+
+    _activePkce = pkce;
+    _activeCompleter = completer;
+
+    try {
+      if (ensureServer != null) {
+        await ensureServer!();
+      }
+
+      setCallback?.call(
+        (Uri uri) => OAuthPkceCore.handleOAuthCallback(
           uri: uri,
           expectedState: pkce.state,
           completer: completer,
@@ -226,41 +374,47 @@ class OAuthPkceCore {
         ),
       );
 
-      if (!await launch(authUrl)) {
-        throw Exception(
-          _l10nOrFallback(
-            () => UserStorage.l10n.oauthCouldNotLaunchBrowser,
-            'Could not launch browser',
-          ),
-        );
-      }
-      browserLaunched = true;
+      _authState.value = const OAuthPkceFlowState(
+        phase: OAuthPkcePhase.waitingForAuthorizationCode,
+      );
+
+      await _webAuthSession.startSignIn(
+        signInUrl: authUrl,
+        redirectUrl: effectiveRedirect,
+      );
+      sessionLaunched = true;
 
       final result = await completer.future.timeout(
         timeout,
         onTimeout: () => throw TimeoutException(
-          _l10nOrFallback(
+          OAuthPkceCore._l10nOrFallback(
             () => UserStorage.l10n.authorizationTimedOut,
             'Authorization timed out',
           ),
         ),
       );
 
-      clearCallback();
+      clearCallback?.call();
       try {
-        await close();
+        await _webAuthSession.close();
       } catch (_) {}
-      browserLaunched = false;
+      sessionLaunched = false;
 
       if (result == null) {
-        onError(
-          _l10nOrFallback(
+        final cancelled = OAuthPkceFlowState(
+          phase: OAuthPkcePhase.finished,
+          errorMessage: OAuthPkceCore._l10nOrFallback(
             () => UserStorage.l10n.authorizationCancelled,
             'Authorization cancelled',
           ),
         );
-        return;
+        _authState.value = cancelled;
+        return cancelled;
       }
+
+      _authState.value = const OAuthPkceFlowState(
+        phase: OAuthPkcePhase.exchangingAuthorizationCode,
+      );
 
       final code = result['code']!;
       final accountLabel = await exchangeCodeForAccountLabel(
@@ -268,17 +422,99 @@ class OAuthPkceCore {
         pkce.codeVerifier,
         pkce.state,
       );
-      onSuccess(accountLabel);
+
+      final succeeded = OAuthPkceFlowState(
+        phase: OAuthPkcePhase.finished,
+        accountLabel: accountLabel,
+      );
+      _authState.value = succeeded;
+      return succeeded;
     } catch (e) {
-      if (browserLaunched) {
+      if (sessionLaunched) {
         try {
-          await close();
+          await _webAuthSession.close();
         } catch (_) {}
       }
-      clearCallback();
+      clearCallback?.call();
       logger.severe('OAuth error: $e');
-      onError(e.toString());
+      final failed = OAuthPkceFlowState(
+        phase: OAuthPkcePhase.finished,
+        errorMessage: e.toString(),
+      );
+      _authState.value = failed;
+      return failed;
+    } finally {
+      _activePkce = null;
+      _activeCompleter = null;
     }
+  }
+
+  /// Continuation entry point invoked by [WebAuthSession] (Auth Tab,
+  /// `ASWebAuthenticationSession`, or Custom Tab `onNewIntent`).
+  void continueSignInWithCallbackOrError(
+    String? callbackUrl,
+    String? errorMessage,
+  ) {
+    final completer = _activeCompleter;
+    final pkce = _activePkce;
+
+    if (pkce == null || completer == null) {
+      // Mirrors oauth-kmp process-death / expired-verifier handling.
+      _authState.value = const OAuthPkceFlowState(
+        phase: OAuthPkcePhase.finished,
+        errorMessage:
+            'Sign in expired before it could be completed. Please try signing in again.',
+      );
+      return;
+    }
+
+    if (completer.isCompleted) return;
+
+    if (errorMessage != null && errorMessage.isNotEmpty) {
+      if (errorMessage == 'CANCELLED' ||
+          errorMessage.toLowerCase().contains('cancel')) {
+        completer.complete(null);
+      } else {
+        completer.completeError(errorMessage);
+      }
+      return;
+    }
+
+    if (callbackUrl == null || callbackUrl.isEmpty) {
+      completer.completeError(missingCodeError);
+      return;
+    }
+
+    final uri = Uri.tryParse(callbackUrl);
+    if (uri == null) {
+      completer.completeError('Invalid callback URL');
+      return;
+    }
+
+    // For custom-scheme redirects (e.g. memex://oauth?code=...&state=...),
+    // allow the callback path directly in addition to configured loopback paths.
+    final effectivePaths = <String>{
+      ...allowedCallbackPaths,
+      if (uri.scheme != 'http' && uri.scheme != 'https') uri.path,
+    };
+
+    OAuthPkceCore.handleOAuthCallback(
+      uri: uri,
+      expectedState: pkce.state,
+      completer: completer,
+      allowedPaths: effectivePaths,
+      allowHashStateInCode: allowHashStateInCode,
+      invalidStateError: invalidStateError,
+      missingCodeError: missingCodeError,
+    );
+  }
+
+  void resetState() {
+    _authState.value = const OAuthPkceFlowState.notStarted();
+  }
+
+  void dispose() {
+    _authState.dispose();
   }
 }
 

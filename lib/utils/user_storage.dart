@@ -1173,6 +1173,50 @@ class UserStorage {
     }
   }
 
+  /// Default fallback provider priority when the user has not saved a custom
+  /// order: OpenAI/ChatGPT → Claude/Anthropic → Gemini → other providers.
+  static int defaultFallbackPriority(String type) {
+    switch (type) {
+      case LLMConfig.typeOpenAiOauth:
+        return 0;
+      case LLMConfig.typeResponses:
+        return 1;
+      case LLMConfig.typeChatCompletion:
+        return 2;
+      case LLMConfig.typeClaudeOauth:
+        return 10;
+      case LLMConfig.typeClaude:
+        return 11;
+      case LLMConfig.typeBedrockClaude:
+        return 12;
+      case LLMConfig.typeGeminiOauth:
+        return 20;
+      case LLMConfig.typeGemini:
+        return 21;
+      default:
+        return 100;
+    }
+  }
+
+  /// Sorts fallback candidates honoring [preferredOrder] first, then falling
+  /// back to [defaultFallbackPriority] (OpenAI/ChatGPT → Claude → Gemini).
+  static List<LLMConfig> sortFallbackConfigs(
+    List<LLMConfig> configs,
+    List<String> preferredOrder,
+  ) {
+    final sorted = List<LLMConfig>.from(configs);
+    sorted.sort((a, b) {
+      final indexA = preferredOrder.indexOf(a.key);
+      final indexB = preferredOrder.indexOf(b.key);
+      if (indexA != -1 && indexB != -1) return indexA.compareTo(indexB);
+      if (indexA != -1) return -1;
+      if (indexB != -1) return 1;
+      return defaultFallbackPriority(a.type)
+          .compareTo(defaultFallbackPriority(b.type));
+    });
+    return sorted;
+  }
+
   /// Assembles the list of fallback candidates starting with [primaryConfig].
   static Future<List<FallbackCandidate>> getFallbackCandidates(
     LLMConfig primaryConfig,
@@ -1192,23 +1236,13 @@ class UserStorage {
       // Primary couldn't even be built, continue to fallbacks
     }
 
-    // 2. Remaining configs
+    // 2. Remaining configs sorted by custom order or default OpenAI → Claude → Gemini
     final allConfigs = await getLLMConfigs();
-    final remaining =
-        allConfigs.where((c) => c.key != primaryConfig.key).toList();
-
-    // Sort by custom order if set
     final preferredOrder = await getFallbackOrder();
-    if (preferredOrder.isNotEmpty) {
-      remaining.sort((a, b) {
-        final indexA = preferredOrder.indexOf(a.key);
-        final indexB = preferredOrder.indexOf(b.key);
-        if (indexA != -1 && indexB != -1) return indexA.compareTo(indexB);
-        if (indexA != -1) return -1;
-        if (indexB != -1) return 1;
-        return 0;
-      });
-    }
+    final remaining = sortFallbackConfigs(
+      allConfigs.where((c) => c.key != primaryConfig.key).toList(),
+      preferredOrder,
+    );
 
     for (final cfg in remaining) {
       if (await isConfigReady(cfg)) {
