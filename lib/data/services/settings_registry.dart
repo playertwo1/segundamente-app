@@ -28,6 +28,8 @@ import 'package:memex/ui/todo/view_models/todo_shortcut_settings_viewmodel.dart'
 import 'package:memex/ui/todo/widgets/active_assistant_settings_page.dart';
 import 'package:memex/ui/todo/widgets/todo_shortcut_settings_page.dart';
 import 'package:memex/ui/settings/view_models/data_import_viewmodel.dart';
+import 'package:memex/ui/settings/view_models/persona_weekly_metrics_viewmodel.dart';
+import 'package:memex/ui/settings/widgets/persona_weekly_metrics_page.dart';
 import 'package:memex/ui/memory/view_models/memory_viewmodel.dart';
 import 'package:memex/ui/memory/widgets/memory_screen.dart';
 import 'package:memex/ui/character/view_models/character_viewmodel.dart';
@@ -433,6 +435,36 @@ class SettingsRegistry {
           icon: Icons.assistant_outlined,
           navigationTarget: NavigationTarget(
             pageBuilder: (_) => const ActiveAssistantSettingsPage(),
+          ),
+          parentPathGetter: () => [
+            UserStorage.l10n.personalCenter,
+            UserStorage.l10n.settings,
+          ],
+        ),
+        SettingsItem(
+          id: 'settings.persona_weekly_metrics',
+          titleGetter: () => UserStorage.l10n.personaWeeklyMetricsTitle,
+          descriptionGetter: () =>
+              UserStorage.l10n.personaWeeklyMetricsSubtitle,
+          keywords: const [
+            'métricas',
+            'semanal',
+            'persona',
+            'relevância',
+            'lembretes',
+            'markdown',
+            'baseline',
+            'metrics',
+            'weekly',
+            'relevance',
+            'reminders',
+            'report',
+          ],
+          icon: Icons.analytics_outlined,
+          navigationTarget: NavigationTarget(
+            pageBuilder: (_) => PersonaWeeklyMetricsPage(
+              viewModel: PersonaWeeklyMetricsViewModel(router: MemexRouter()),
+            ),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,

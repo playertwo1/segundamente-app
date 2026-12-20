@@ -2502,5 +2502,122 @@
   "locationSearchLoading": "Buscando locais...",
   "locationSearchEmpty": "Nenhum local encontrado para esta busca.",
   "locationSearchError": "Não foi possível buscar locais. Verifique sua conexão e tente novamente.",
-  "clearSearchAction": "Limpar"
+  "clearSearchAction": "Limpar",
+  "personaWeeklyMetricsTitle": "Métricas semanais das personas",
+  "personaWeeklyMetricsSubtitle": "Base local de 7 dias para alcance, relevância e lembretes",
+  "personaWeeklyMetricsCopyMarkdown": "Copiar Markdown",
+  "personaWeeklyMetricsShareMarkdown": "Compartilhar",
+  "personaWeeklyMetricsCopiedSnackbar": "Resumo semanal em Markdown copiado.",
+  "personaWeeklyMetricsLoadError": "Não foi possível carregar as métricas semanais das personas.",
+  "personaWeeklyMetricsPrivacyNote": "Base 100% local. As exportações contêm apenas contagens agregadas — sem conteúdo de notas ou conversas.",
+  "personaWeeklyMetricsPeriod": "Período: {start} a {end} ({days} dias)",
+  "@personaWeeklyMetricsPeriod": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "personaWeeklyMetricsStatusLabel": "Status da base",
+  "personaWeeklyMetricsStatusInsufficient": "Dados insuficientes",
+  "personaWeeklyMetricsStatusEstablishing": "Estabelecendo base",
+  "personaWeeklyMetricsStatusEstablished": "Base estabelecida",
+  "personaWeeklyMetricsBaselineNote": "Coletando amostras locais para a base — ainda sem metas fixas.",
+  "personaWeeklyMetricsSamplesSummary": "Amostras: {deliveries} entregas ({nudges} contextuais, {greetings} saudações) · {relevance} relevância · {reminders} lembretes ({taps} toques) · {feedback} feedback",
+  "@personaWeeklyMetricsSamplesSummary": {
+    "placeholders": {
+      "deliveries": {
+        "type": "int"
+      },
+      "nudges": {
+        "type": "int"
+      },
+      "greetings": {
+        "type": "int"
+      },
+      "relevance": {
+        "type": "int"
+      },
+      "reminders": {
+        "type": "int"
+      },
+      "taps": {
+        "type": "int"
+      },
+      "feedback": {
+        "type": "int"
+      }
+    }
+  },
+  "personaWeeklyMetricsSectionDailyReach": "1. Alcance diário",
+  "personaWeeklyMetricsAndroidDeliveryDays": "Dias com entrega no Android",
+  "personaWeeklyMetricsBackgroundDeliveryDays": "Dias com entrega em segundo plano/tela bloqueada",
+  "personaWeeklyMetricsDaysWithContextualNudge": "Dias com lembrete contextual",
+  "personaWeeklyMetricsDaysWithDailyGreeting": "Dias com saudação diária",
+  "personaWeeklyMetricsSectionMeaningfulReturn": "2. Taxa de retorno relevante",
+  "personaWeeklyMetricsExcludesOpenOnly": "Exclui apenas abertura de notificação",
+  "personaWeeklyMetricsContextualNudge": "Lembrete contextual",
+  "personaWeeklyMetricsDailyGreeting": "Saudação diária",
+  "personaWeeklyMetricsOverall": "Geral",
+  "personaWeeklyMetricsOpensSummary": "aberturas: {opens} ({rate})",
+  "@personaWeeklyMetricsOpensSummary": {
+    "placeholders": {
+      "opens": {
+        "type": "int"
+      },
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "personaWeeklyMetricsSectionContextRelevance": "3. Relevância de contexto",
+  "personaWeeklyMetricsContextRelevanceBreakdown": "alvo certo: {rightTarget}/{total} · motivo claro: {clearWhyNow}/{total}",
+  "@personaWeeklyMetricsContextRelevanceBreakdown": {
+    "placeholders": {
+      "rightTarget": {
+        "type": "int"
+      },
+      "clearWhyNow": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "personaWeeklyMetricsNoRelevanceSamples": "Ainda sem amostras de relevância. Avalie mensagens proativas das personas no chat.",
+  "personaWeeklyMetricsSectionReminderReliability": "4. Confiabilidade de lembretes",
+  "personaWeeklyMetricsOnTime": "Entrega no horário",
+  "personaWeeklyMetricsReminderBreakdown": "Atrasados: {late} · Perdidos: {missed} · Duplicados: {duplicate}",
+  "@personaWeeklyMetricsReminderBreakdown": {
+    "placeholders": {
+      "late": {
+        "type": "int"
+      },
+      "missed": {
+        "type": "int"
+      },
+      "duplicate": {
+        "type": "int"
+      }
+    }
+  },
+  "personaWeeklyMetricsCorrectTargetOpen": "Abertura no alvo correto",
+  "personaWeeklyMetricsSectionFeedbackAdaptation": "5. Adaptação ao feedback",
+  "personaWeeklyMetricsOverallHonored": "Respeitados no geral",
+  "personaWeeklyMetricsDirectiveSnooze": "Adiamento",
+  "personaWeeklyMetricsDirectiveDismissal": "Descarte",
+  "personaWeeklyMetricsDirectivePreferenceChange": "Mudança de preferência",
+  "personaWeeklyMetricsNotAvailable": "n/d",
+  "personaRelevanceRelevant": "Relevante",
+  "personaRelevanceOffTarget": "Fora do alvo",
+  "personaRelevanceClearWhyNow": "Motivo claro",
+  "personaRelevanceDismissTooltip": "Ocultar avaliação de relevância",
+  "personaRelevanceSavedSnackbar": "Avaliação de relevância salva localmente."
 }

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/reminder_diagnosis.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/settings/view_models/persona_weekly_metrics_viewmodel.dart';
+import 'package:memex/ui/settings/widgets/persona_weekly_metrics_page.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -262,6 +265,26 @@ class _ReminderDiagnosisPageState extends State<ReminderDiagnosisPage>
                     ],
                   null => const <Widget>[],
                 },
+                const SizedBox(height: 16),
+                const Divider(color: AppColors.divider),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const ValueKey('reminder_weekly_metrics_link'),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PersonaWeeklyMetricsPage(
+                          viewModel: PersonaWeeklyMetricsViewModel(
+                            router: MemexRouter(),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.analytics_outlined, size: 18),
+                  label: Text(l10n.personaWeeklyMetricsTitle),
+                ),
               ],
             ),
     );

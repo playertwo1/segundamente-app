@@ -6259,4 +6259,163 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearSearchAction => 'Clear';
+
+  @override
+  String get personaWeeklyMetricsTitle => 'Weekly Persona Metrics';
+
+  @override
+  String get personaWeeklyMetricsSubtitle =>
+      '7-day local baseline for persona reach, relevance, and reminders';
+
+  @override
+  String get personaWeeklyMetricsCopyMarkdown => 'Copy Markdown';
+
+  @override
+  String get personaWeeklyMetricsShareMarkdown => 'Share';
+
+  @override
+  String get personaWeeklyMetricsCopiedSnackbar =>
+      'Weekly metrics Markdown copied to clipboard.';
+
+  @override
+  String get personaWeeklyMetricsLoadError =>
+      'Could not load weekly persona metrics.';
+
+  @override
+  String get personaWeeklyMetricsPrivacyNote =>
+      '100% local baseline. Exports contain aggregated counts only — zero note contents or chat text.';
+
+  @override
+  String personaWeeklyMetricsPeriod(String start, String end, int days) {
+    return 'Period: $start to $end ($days days)';
+  }
+
+  @override
+  String get personaWeeklyMetricsStatusLabel => 'Baseline status';
+
+  @override
+  String get personaWeeklyMetricsStatusInsufficient => 'Insufficient data';
+
+  @override
+  String get personaWeeklyMetricsStatusEstablishing => 'Establishing baseline';
+
+  @override
+  String get personaWeeklyMetricsStatusEstablished => 'Baseline established';
+
+  @override
+  String get personaWeeklyMetricsBaselineNote =>
+      'Collecting local baseline samples — no hardcoded targets yet.';
+
+  @override
+  String personaWeeklyMetricsSamplesSummary(int deliveries, int nudges,
+      int greetings, int relevance, int reminders, int taps, int feedback) {
+    return 'Samples: $deliveries deliveries ($nudges contextual, $greetings greetings) · $relevance relevance · $reminders reminders ($taps taps) · $feedback feedback';
+  }
+
+  @override
+  String get personaWeeklyMetricsSectionDailyReach => '1. Daily Reach';
+
+  @override
+  String get personaWeeklyMetricsAndroidDeliveryDays => 'Android delivery days';
+
+  @override
+  String get personaWeeklyMetricsBackgroundDeliveryDays =>
+      'Background/lock-screen delivery days';
+
+  @override
+  String get personaWeeklyMetricsDaysWithContextualNudge =>
+      'Days with contextual nudge';
+
+  @override
+  String get personaWeeklyMetricsDaysWithDailyGreeting =>
+      'Days with daily greeting';
+
+  @override
+  String get personaWeeklyMetricsSectionMeaningfulReturn =>
+      '2. Meaningful Return Rate';
+
+  @override
+  String get personaWeeklyMetricsExcludesOpenOnly =>
+      'Excludes notification open-only taps';
+
+  @override
+  String get personaWeeklyMetricsContextualNudge => 'Contextual nudge';
+
+  @override
+  String get personaWeeklyMetricsDailyGreeting => 'Daily greeting';
+
+  @override
+  String get personaWeeklyMetricsOverall => 'Overall';
+
+  @override
+  String personaWeeklyMetricsOpensSummary(int opens, String rate) {
+    return 'opens: $opens ($rate)';
+  }
+
+  @override
+  String get personaWeeklyMetricsSectionContextRelevance =>
+      '3. Context Relevance';
+
+  @override
+  String personaWeeklyMetricsContextRelevanceBreakdown(
+      int rightTarget, int clearWhyNow, int total) {
+    return 'right target: $rightTarget/$total · clear why-now: $clearWhyNow/$total';
+  }
+
+  @override
+  String get personaWeeklyMetricsNoRelevanceSamples =>
+      'No relevance samples yet. Rate proactive persona messages in chat.';
+
+  @override
+  String get personaWeeklyMetricsSectionReminderReliability =>
+      '4. Reminder Reliability';
+
+  @override
+  String get personaWeeklyMetricsOnTime => 'On-time delivery';
+
+  @override
+  String personaWeeklyMetricsReminderBreakdown(
+      int late, int missed, int duplicate) {
+    return 'Late: $late · Missed: $missed · Duplicate: $duplicate';
+  }
+
+  @override
+  String get personaWeeklyMetricsCorrectTargetOpen =>
+      'Correct target open rate';
+
+  @override
+  String get personaWeeklyMetricsSectionFeedbackAdaptation =>
+      '5. Feedback Adaptation';
+
+  @override
+  String get personaWeeklyMetricsOverallHonored => 'Overall honored';
+
+  @override
+  String get personaWeeklyMetricsDirectiveSnooze => 'Snooze';
+
+  @override
+  String get personaWeeklyMetricsDirectiveDismissal => 'Dismissal';
+
+  @override
+  String get personaWeeklyMetricsDirectivePreferenceChange =>
+      'Preference change';
+
+  @override
+  String get personaWeeklyMetricsNotAvailable => 'n/a';
+
+  @override
+  String get personaRelevanceRelevant => 'Relevant';
+
+  @override
+  String get personaRelevanceOffTarget => 'Off-target';
+
+  @override
+  String get personaRelevanceClearWhyNow => 'Clear why-now';
+
+  @override
+  String get personaRelevanceDismissTooltip => 'Dismiss feedback prompt';
+
+  @override
+  String get personaRelevanceSavedSnackbar =>
+      'Relevance feedback saved locally.';
 }
