@@ -153,5 +153,153 @@ void main() {
         expect(decoded['schemaVersion'], 1);
       },
     );
+
+    test(
+      'serializes concurrent mutations for the same user without losing events',
+      () async {
+        final fakeNow = DateTime(2026, 12, 17, 12, 0);
+        final store = _DelayedPersonaMetricsStore(
+          loadDelay: const Duration(milliseconds: 10),
+          saveDelay: const Duration(milliseconds: 10),
+        );
+        final service = PersonaMetricsService(
+          store: store,
+          clock: () => fakeNow,
+          userIdResolver: () async => userId,
+        );
+
+        await service.recordPersonaDelivery(
+          userId: userId,
+          messageRefId: 'daily_persona:$userId:2026-12-17',
+          characterId: 'char_luna',
+          kind: PersonaMessageKind.contextualNudge,
+          deliveredOnAndroid: true,
+          deliveryContext: PersonaDeliveryContext.androidBackground,
+          notificationBlocked: false,
+          timestamp: fakeNow.subtract(const Duration(minutes: 5)),
+        );
+
+        final scheduledAt = DateTime(2026, 12, 17, 11, 55);
+        await Future.wait([
+          service.recordNotificationOpened(
+            userId: userId,
+            characterId: 'char_luna',
+            timestamp: fakeNow,
+          ),
+          service.recordMeaningfulReturn(
+            userId: userId,
+            characterId: 'char_luna',
+            action: PersonaReturnAction.reply,
+            timestamp: fakeNow.add(const Duration(seconds: 1)),
+          ),
+          service.recordReminderTargetOpen(
+            userId: userId,
+            requestedTaskId: 'task-concurrent-1',
+            openedTaskId: 'task-concurrent-1',
+            outcome: ReminderTargetOpenOutcome.openedCorrectTarget,
+            scheduledAt: scheduledAt,
+            timestamp: fakeNow.add(const Duration(seconds: 2)),
+          ),
+        ]);
+
+        final snapshot = await service.loadSnapshot(userId);
+        expect(snapshot.deliveries, hasLength(1));
+        expect(snapshot.interactions, hasLength(2));
+        expect(
+          snapshot.interactions.where((item) => item.isNotificationOpenOnly),
+          hasLength(1),
+        );
+        expect(
+          snapshot.interactions.where(
+            (item) =>
+                !item.isNotificationOpenOnly &&
+                item.returnAction == PersonaReturnAction.reply,
+          ),
+          hasLength(1),
+        );
+        expect(snapshot.reminderOpens, hasLength(1));
+        expect(
+          snapshot.reminderOpens.single.outcome,
+          ReminderTargetOpenOutcome.openedCorrectTarget,
+        );
+
+        final report = await service.buildWeeklyReport(
+          userId: userId,
+          now: fakeNow.add(const Duration(minutes: 1)),
+        );
+        expect(report.contextualNudges.notificationOpenedCount, 1);
+        expect(report.contextualNudges.meaningfulReturnCount, 1);
+        expect(report.reminderReliability.correctTargetOpenRate, 1.0);
+      },
+    );
+
+    test(
+      'continues processing queued mutations after a storage failure',
+      () async {
+        final fakeNow = DateTime(2026, 12, 17, 13, 0);
+        final store = _DelayedPersonaMetricsStore(
+          loadDelay: const Duration(milliseconds: 5),
+          saveDelay: const Duration(milliseconds: 5),
+          failNextSaveCount: 1,
+        );
+        final service = PersonaMetricsService(
+          store: store,
+          clock: () => fakeNow,
+          userIdResolver: () async => userId,
+        );
+
+        await Future.wait([
+          service.recordNotificationOpened(
+            userId: userId,
+            messageRefId: 'msg-will-fail-save',
+            timestamp: fakeNow,
+          ),
+          service.recordReminderTargetOpen(
+            userId: userId,
+            requestedTaskId: 'task-after-error',
+            openedTaskId: 'task-after-error',
+            outcome: ReminderTargetOpenOutcome.openedCorrectTarget,
+            timestamp: fakeNow.add(const Duration(seconds: 1)),
+          ),
+        ]);
+
+        final snapshot = await service.loadSnapshot(userId);
+        expect(snapshot.interactions, isEmpty);
+        expect(snapshot.reminderOpens, hasLength(1));
+        expect(
+          snapshot.reminderOpens.single.outcome,
+          ReminderTargetOpenOutcome.openedCorrectTarget,
+        );
+      },
+    );
   });
+}
+
+class _DelayedPersonaMetricsStore implements PersonaMetricsStore {
+  _DelayedPersonaMetricsStore({
+    required this.loadDelay,
+    required this.saveDelay,
+    int failNextSaveCount = 0,
+  }) : _remainingSaveFailures = failNextSaveCount;
+
+  final Duration loadDelay;
+  final Duration saveDelay;
+  int _remainingSaveFailures;
+  final Map<String, PersonaMetricsSnapshot> _byUser = {};
+
+  @override
+  Future<PersonaMetricsSnapshot> load(String userId) async {
+    await Future<void>.delayed(loadDelay);
+    return _byUser[userId] ?? const PersonaMetricsSnapshot();
+  }
+
+  @override
+  Future<void> save(String userId, PersonaMetricsSnapshot snapshot) async {
+    await Future<void>.delayed(saveDelay);
+    if (_remainingSaveFailures > 0) {
+      _remainingSaveFailures--;
+      throw StateError('Simulated storage failure');
+    }
+    _byUser[userId] = snapshot;
+  }
 }
