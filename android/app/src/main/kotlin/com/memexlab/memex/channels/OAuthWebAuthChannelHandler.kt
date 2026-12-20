@@ -57,12 +57,23 @@ class AndroidWebAuthSession(
                 !redirectScheme.equals("http", ignoreCase = true) &&
                 !redirectScheme.equals("https", ignoreCase = true)
 
-        if (isCustomScheme && isAuthTabSupported()) {
-            val authTabIntent = AuthTabIntent.Builder().build()
-            authTabIntent.launch(authTabLauncher, parsedSignIn, redirectScheme)
+        if (isCustomScheme) {
+            if (isAuthTabSupported()) {
+                val authTabIntent = AuthTabIntent.Builder().build()
+                authTabIntent.launch(authTabLauncher, parsedSignIn, redirectScheme)
+            } else {
+                val customTabsIntent = CustomTabsIntent.Builder().build()
+                customTabsIntent.launchUrl(activity, parsedSignIn)
+            }
         } else {
-            val customTabsIntent = CustomTabsIntent.Builder().build()
-            customTabsIntent.launchUrl(activity, parsedSignIn)
+            // Loopback (`http://localhost`) OAuth flows (OpenAI, Claude, Gemini)
+            // often trigger Google social sign-in popups (`accounts.google.com`)
+            // that stall on a blank screen inside Chrome Custom Tabs. Launch the
+            // full external browser instead so existing sessions and popups work.
+            val browserIntent = Intent(Intent.ACTION_VIEW, parsedSignIn).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            activity.startActivity(browserIntent)
         }
     }
 

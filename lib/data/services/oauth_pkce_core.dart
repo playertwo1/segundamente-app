@@ -46,14 +46,16 @@ class OAuthRefreshedToken {
 class OAuthPkceCore {
   static const String _pkceCharset =
       'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+  static const String _stateCharset =
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
   /// Generates a cryptographically secure random string using RFC 7636
   /// unreserved characters.
-  static String generateRandomString(int length) {
+  static String generateRandomString(int length, {String charset = _pkceCharset}) {
     final random = Random.secure();
     return List.generate(
       length,
-      (_) => _pkceCharset[random.nextInt(_pkceCharset.length)],
+      (_) => charset[random.nextInt(charset.length)],
     ).join();
   }
 
@@ -64,12 +66,13 @@ class OAuthPkceCore {
     return base64UrlEncode(digest.bytes).replaceAll('=', '');
   }
 
-  /// Generates a fresh CSRF state, PKCE code verifier, and S256 challenge.
+  /// Generates a fresh CSRF state (alphanumeric for strict OAuth servers),
+  /// PKCE code verifier, and S256 challenge.
   static OAuthPkcePair generatePkcePair({
     int stateLength = 32,
     int verifierLength = 64,
   }) {
-    final state = generateRandomString(stateLength);
+    final state = generateRandomString(stateLength, charset: _stateCharset);
     final codeVerifier = generateRandomString(verifierLength);
     final codeChallenge = generateCodeChallenge(codeVerifier);
     return OAuthPkcePair(

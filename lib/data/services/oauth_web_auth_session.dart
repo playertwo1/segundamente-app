@@ -128,7 +128,7 @@ class MethodChannelWebAuthSession implements WebAuthSession {
   }
 
   static Future<bool> _defaultLaunchBrowser(Uri authUrl) =>
-      launchUrl(authUrl, mode: LaunchMode.inAppBrowserView);
+      launchUrl(authUrl, mode: LaunchMode.externalApplication);
 
   static Future<void> _defaultCloseBrowser() => closeInAppWebView();
 }

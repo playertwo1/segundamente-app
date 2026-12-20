@@ -12,7 +12,7 @@ import 'local_server_service.dart';
 import 'oauth_pkce_core.dart';
 
 const _clientId = '9d1c250a-e61b-44d9-88ed-5944d1962f5e';
-const _authorizeUrl = 'https://claude.com/cai/oauth/authorize';
+const _authorizeUrl = 'https://claude.ai/oauth/authorize';
 const _tokenUrl = 'https://platform.claude.com/v1/oauth/token';
 const _redirectUri = 'http://localhost:1455/callback';
 const _scopes =
