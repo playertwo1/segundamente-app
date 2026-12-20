@@ -292,6 +292,15 @@
   "calendarShortSat": "Sat",
   "calendarPreviousMonth": "Previous month",
   "calendarNextMonth": "Next month",
+  "calendarOnThisDay": "On this day",
+  "calendarYearsAgo": "{count, plural, =1{1 year ago} other{{count} years ago}}",
+  "@calendarYearsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "@noRecordsOnDate": {
     "placeholders": {
       "date": {}
@@ -731,6 +740,12 @@
   "timelineTemplateGalleryTitle": "Timeline card templates",
   "categoryTextual": "Textual",
   "timelineFilterAll": "ALL",
+  "timelineFilterFavorites": "Favorites",
+  "addToFavorites": "Add to favorites",
+  "removeFromFavorites": "Remove from favorites",
+  "favoriteEntry": "Favorite",
+  "favoritesEmptyTitle": "No favorite entries yet",
+  "favoritesEmptyHint": "Bookmark entries from their detail view to find them here.",
   "insights": "Insights",
   "memoryTitle": "Memory",
   "longTermProfile": "Long-term Profile",
@@ -1569,6 +1584,8 @@
   "dataImportDescription": "Choose old notes, exported records, documents, or ZIP archives. Segunda Mente saves a copy first and leaves the original files untouched. After import, you can decide whether Segunda Mente should help organize them.",
   "dataImportSelectFiles": "Choose files to import",
   "dataImportImporting": "Saving files...",
+  "dataImportQueueing": "Queueing processing...",
+  "dataImportInProgressNotice": "Please wait until the current import or queueing operation finishes.",
   "dataImportSuccess": "Files saved in Segunda Mente",
   "dataImportOnlyStored": "Files saved. No organization started.",
   "dataImportQueued": "Segunda Mente will organize this import in the background.",
@@ -2509,5 +2526,122 @@
   "locationSearchLoading": "Searching places...",
   "locationSearchEmpty": "No places found for this search.",
   "locationSearchError": "Could not search places. Check your connection and try again.",
-  "clearSearchAction": "Clear"
+  "clearSearchAction": "Clear",
+  "personaWeeklyMetricsTitle": "Weekly Persona Metrics",
+  "personaWeeklyMetricsSubtitle": "7-day local baseline for persona reach, relevance, and reminders",
+  "personaWeeklyMetricsCopyMarkdown": "Copy Markdown",
+  "personaWeeklyMetricsShareMarkdown": "Share",
+  "personaWeeklyMetricsCopiedSnackbar": "Weekly metrics Markdown copied to clipboard.",
+  "personaWeeklyMetricsLoadError": "Could not load weekly persona metrics.",
+  "personaWeeklyMetricsPrivacyNote": "100% local baseline. Exports contain aggregated counts only — zero note contents or chat text.",
+  "personaWeeklyMetricsPeriod": "Period: {start} to {end} ({days} days)",
+  "@personaWeeklyMetricsPeriod": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "personaWeeklyMetricsStatusLabel": "Baseline status",
+  "personaWeeklyMetricsStatusInsufficient": "Insufficient data",
+  "personaWeeklyMetricsStatusEstablishing": "Establishing baseline",
+  "personaWeeklyMetricsStatusEstablished": "Baseline established",
+  "personaWeeklyMetricsBaselineNote": "Collecting local baseline samples — no hardcoded targets yet.",
+  "personaWeeklyMetricsSamplesSummary": "Samples: {deliveries} deliveries ({nudges} contextual, {greetings} greetings) · {relevance} relevance · {reminders} reminders ({taps} taps) · {feedback} feedback",
+  "@personaWeeklyMetricsSamplesSummary": {
+    "placeholders": {
+      "deliveries": {
+        "type": "int"
+      },
+      "nudges": {
+        "type": "int"
+      },
+      "greetings": {
+        "type": "int"
+      },
+      "relevance": {
+        "type": "int"
+      },
+      "reminders": {
+        "type": "int"
+      },
+      "taps": {
+        "type": "int"
+      },
+      "feedback": {
+        "type": "int"
+      }
+    }
+  },
+  "personaWeeklyMetricsSectionDailyReach": "1. Daily Reach",
+  "personaWeeklyMetricsAndroidDeliveryDays": "Android delivery days",
+  "personaWeeklyMetricsBackgroundDeliveryDays": "Background/lock-screen delivery days",
+  "personaWeeklyMetricsDaysWithContextualNudge": "Days with contextual nudge",
+  "personaWeeklyMetricsDaysWithDailyGreeting": "Days with daily greeting",
+  "personaWeeklyMetricsSectionMeaningfulReturn": "2. Meaningful Return Rate",
+  "personaWeeklyMetricsExcludesOpenOnly": "Excludes notification open-only taps",
+  "personaWeeklyMetricsContextualNudge": "Contextual nudge",
+  "personaWeeklyMetricsDailyGreeting": "Daily greeting",
+  "personaWeeklyMetricsOverall": "Overall",
+  "personaWeeklyMetricsOpensSummary": "opens: {opens} ({rate})",
+  "@personaWeeklyMetricsOpensSummary": {
+    "placeholders": {
+      "opens": {
+        "type": "int"
+      },
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "personaWeeklyMetricsSectionContextRelevance": "3. Context Relevance",
+  "personaWeeklyMetricsContextRelevanceBreakdown": "right target: {rightTarget}/{total} · clear why-now: {clearWhyNow}/{total}",
+  "@personaWeeklyMetricsContextRelevanceBreakdown": {
+    "placeholders": {
+      "rightTarget": {
+        "type": "int"
+      },
+      "clearWhyNow": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "personaWeeklyMetricsNoRelevanceSamples": "No relevance samples yet. Rate proactive persona messages in chat.",
+  "personaWeeklyMetricsSectionReminderReliability": "4. Reminder Reliability",
+  "personaWeeklyMetricsOnTime": "On-time delivery",
+  "personaWeeklyMetricsReminderBreakdown": "Late: {late} · Missed: {missed} · Duplicate: {duplicate}",
+  "@personaWeeklyMetricsReminderBreakdown": {
+    "placeholders": {
+      "late": {
+        "type": "int"
+      },
+      "missed": {
+        "type": "int"
+      },
+      "duplicate": {
+        "type": "int"
+      }
+    }
+  },
+  "personaWeeklyMetricsCorrectTargetOpen": "Correct target open rate",
+  "personaWeeklyMetricsSectionFeedbackAdaptation": "5. Feedback Adaptation",
+  "personaWeeklyMetricsOverallHonored": "Overall honored",
+  "personaWeeklyMetricsDirectiveSnooze": "Snooze",
+  "personaWeeklyMetricsDirectiveDismissal": "Dismissal",
+  "personaWeeklyMetricsDirectivePreferenceChange": "Preference change",
+  "personaWeeklyMetricsNotAvailable": "n/a",
+  "personaRelevanceRelevant": "Relevant",
+  "personaRelevanceOffTarget": "Off-target",
+  "personaRelevanceClearWhyNow": "Clear why-now",
+  "personaRelevanceDismissTooltip": "Dismiss feedback prompt",
+  "personaRelevanceSavedSnackbar": "Relevance feedback saved locally."
 }

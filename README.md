@@ -34,7 +34,9 @@ A Segunda Mente ajuda a guardar pensamentos, conversas, imagens e documentos sem
 
 ## O que o aplicativo faz
 
-- Notificações das personas mais confiáveis (F14): despertar em segundo plano via WorkManager, trava atômica em SQLite contra envios duplicados, recuperação persistente de avisos bloqueados, diagnóstico sanitizado das tentativas, indicação de permissão/canal bloqueado e abertura direta da conversa da persona remetente. Validação física no Galaxy S25 Ultra segue pendente.
+- **Fallback inteligente de modelos com cooldown:** ordem padrão **OpenAI/ChatGPT → Claude → Gemini**, com detecção automática de limite/cota (`429`, `insufficient_quota`, `quota_exceeded`, `Retry-After`), cooldown temporário por provedor e cascata resiliente em `generate` e `stream`.
+- **Novo acesso OAuth nativo no Android (inspirado em `oauth-kmp`):** fluxo PKCE com máquina de estados explícita (`OAuthPkceFlow`), sessão nativa via **Chrome Auth Tab** (com fallback para Chrome Custom Tab e vínculo ao ciclo de vida da `Activity`), cancelamento imediato e suporte unificado a custom schemes e loopback.
+- Notificações das personas mais confiáveis (F14): despertar em segundo plano via WorkManager, trava atômica em SQLite contra envios duplicados, recuperação persistente de avisos bloqueados, diagnóstico sanitizado das tentativas, indicação de permissão/canal bloqueado e abertura direta da conversa da persona remetente.
 - Aprimoramento da busca global com chips de filtro inline e otimização de desempenho em text folding com fast path ASCII (`text_folding.dart`).
 - Adição de métricas semanais privadas para personas e confiabilidade Android no agendamento de alarmes (`inexactAllowWhileIdle` e store local de reengajamento).
 - Exportação portátil do diário em Markdown (#65).

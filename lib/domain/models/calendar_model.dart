@@ -53,3 +53,28 @@ class CalendarDay {
     );
   }
 }
+
+/// A prior-year journal entry surfaced in the Calendar "On This Day" strip.
+class OnThisDayCard {
+  final String id;
+  final int timestamp;
+  final int year;
+  final int yearsAgo;
+  final String title;
+  final String snippet;
+  final String? thumbnailPath;
+  final List<String> tags;
+  final String location;
+
+  const OnThisDayCard({
+    required this.id,
+    required this.timestamp,
+    required this.year,
+    required this.yearsAgo,
+    required this.title,
+    this.snippet = '',
+    this.thumbnailPath,
+    this.tags = const [],
+    this.location = '',
+  });
+}

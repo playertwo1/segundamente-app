@@ -62,6 +62,7 @@ void main() {
       persona: '她会在想说话时自然地来找用户。',
       enabled: true,
     );
+    final notifiedMessageIds = <int>[];
     final handler = CharacterInitiativeTaskHandler(
       workspaceService: CharacterWorkspaceService(
         fileSystem: FileSystemService.detached(dataRoot: tempRoot.path),
@@ -70,6 +71,16 @@ void main() {
       eventBus: eventBus,
       primaryCompanionLoader: (_) async => character,
       clock: () => now,
+      notifier: ({
+        required characterId,
+        required characterName,
+        required messageId,
+        avatarPath,
+        timestamp,
+      }) async {
+        notifiedMessageIds.add(messageId);
+        return true;
+      },
       contextLoader: ({
         required userId,
         required character,
@@ -149,6 +160,8 @@ void main() {
       isTrue,
     );
     expect(await chatService.getUnreadCount('yaoyao'), 2);
+    expect(notifiedMessageIds, isNotEmpty);
+    expect(notifiedMessageIds.first, messages.last.id);
     expect((await eventReceived.future).characterId, 'yaoyao');
   });
 }

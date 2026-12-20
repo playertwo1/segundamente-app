@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/event_bus_service.dart';
+import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_chat.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/ui/character/view_models/persona_chat_viewmodel.dart';
 import 'package:memex/utils/result.dart';
 
@@ -98,9 +100,88 @@ void main() {
     expect(router.lastAfterCursor, 200);
     expect(router.historyCalls, 1);
   });
+
+  test(
+      'submitRelevanceFeedback sends contactEpisodeId and collapses control on initiative messages only',
+      () async {
+    final router = _FakeMemexRouter();
+    final viewModel = PersonaChatViewModel(
+      router: router,
+      initialCharacterId: 'character-1',
+      eventBus: eventBus,
+    );
+    addTearDown(viewModel.dispose);
+
+    final contextualInitiative = PersonaChatMessageModel(
+      id: 42,
+      characterId: 'character-1',
+      isFromCharacter: true,
+      content: 'Revisit [your note](memex://card/fact_1)?',
+      factId: 'fact_1',
+      isRead: true,
+      timestamp: DateTime(2026, 12, 18, 9, 0),
+      messageType: 'chat',
+      origin: PersonaChatMessageOrigin.initiative,
+      turnId: 'daily_persona:u1:2026-12-18',
+    );
+    final greetingInitiative = PersonaChatMessageModel(
+      id: 43,
+      characterId: 'character-1',
+      isFromCharacter: true,
+      content: 'Good morning!',
+      isRead: true,
+      timestamp: DateTime(2026, 12, 18, 9, 5),
+      messageType: 'chat',
+      origin: PersonaChatMessageOrigin.initiative,
+      turnId: 'daily_persona:u1:2026-12-17',
+    );
+    final normalReply = _message(44);
+
+    expect(viewModel.shouldShowRelevanceFeedback(contextualInitiative), isTrue);
+    expect(viewModel.shouldShowRelevanceFeedback(greetingInitiative), isTrue);
+    expect(viewModel.shouldShowRelevanceFeedback(normalReply), isFalse);
+
+    final saved = await viewModel.submitRelevanceFeedback(
+      message: contextualInitiative,
+      rightTarget: true,
+      clearWhyNow: false,
+    );
+
+    expect(saved, isTrue);
+    expect(
+        viewModel.shouldShowRelevanceFeedback(contextualInitiative), isFalse);
+    expect(router.recordedSamples, hasLength(1));
+    expect(
+      router.recordedSamples.single['messageRefId'],
+      'daily_persona:u1:2026-12-18',
+    );
+    expect(
+      router.recordedSamples.single['messageKind'],
+      PersonaMessageKind.contextualNudge,
+    );
+    expect(
+      router.recordedSamples.single['targetKind'],
+      PersonaContextTargetKind.note,
+    );
+    expect(router.recordedSamples.single['rightTarget'], isTrue);
+    expect(router.recordedSamples.single['clearWhyNow'], isFalse);
+
+    viewModel.dismissRelevanceFeedback(greetingInitiative.id);
+    expect(viewModel.shouldShowRelevanceFeedback(greetingInitiative), isFalse);
+    expect(
+      inferPersonaMessageKind(greetingInitiative),
+      PersonaMessageKind.dailyGreeting,
+    );
+    expect(
+      inferPersonaContextTargetKind(greetingInitiative),
+      PersonaContextTargetKind.none,
+    );
+  });
 }
 
 class _FakeMemexRouter implements MemexRouter {
+  final List<Map<String, Object?>> recordedSamples = [];
+
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
 
@@ -112,6 +193,24 @@ class _FakeMemexRouter implements MemexRouter {
     String content,
   ) async {
     return Ok(_nextMessageId++);
+  }
+
+  @override
+  Future<Result<void>> recordPersonaContextRelevanceSample({
+    required String messageRefId,
+    required PersonaMessageKind messageKind,
+    required PersonaContextTargetKind targetKind,
+    required bool rightTarget,
+    required bool clearWhyNow,
+  }) async {
+    recordedSamples.add({
+      'messageRefId': messageRefId,
+      'messageKind': messageKind,
+      'targetKind': targetKind,
+      'rightTarget': rightTarget,
+      'clearWhyNow': clearWhyNow,
+    });
+    return const Ok.v();
   }
 
   @override

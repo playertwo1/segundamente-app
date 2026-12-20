@@ -194,22 +194,24 @@ class TimelineScreenState extends State<TimelineScreen> {
     }
   }
 
-  /// Get the total number of tab pages: All(0) + Insight(1) + user tags(2..)
-  int _totalPageCount(TimelineViewModel vm) => 2 + vm.tags.length;
+  /// Get the total number of tab pages: All(0) + Insight(1) + Favorites(2) + user tags(3..)
+  int _totalPageCount(TimelineViewModel vm) => 3 + vm.tags.length;
 
   /// Convert a page index to the corresponding filter string.
   String _pageIndexToFilter(int index, TimelineViewModel vm) {
     if (index == 0) return 'all';
     if (index == 1) return 'insight';
-    return vm.tags[index - 2].name;
+    if (index == 2) return 'favorites';
+    return vm.tags[index - 3].name;
   }
 
   /// Convert the current active filter to a page index.
   int _filterToPageIndex(TimelineViewModel vm) {
     if (vm.viewMode == TimelineViewMode.insight) return 1;
+    if (vm.favoritesOnly) return 2;
     if (vm.activeFilter == 'all') return 0;
     final idx = vm.tags.indexWhere((t) => t.name == vm.activeFilter);
-    return idx >= 0 ? idx + 2 : 0;
+    return idx >= 0 ? idx + 3 : 0;
   }
 
   /// Called when user swipes to a new page.
@@ -221,6 +223,10 @@ class TimelineScreenState extends State<TimelineScreen> {
       unawaited(widget.insightViewModel.ensureLoaded());
       vm.setViewMode(TimelineViewMode.insight);
       vm.setActiveFilter('insight');
+    } else if (index == 2) {
+      vm.setViewMode(TimelineViewMode.timeline);
+      vm.setFavoritesOnly(true);
+      vm.loadCards(refresh: true);
     } else {
       vm.setViewMode(TimelineViewMode.timeline);
       vm.setActiveFilter(filter);
@@ -735,13 +741,18 @@ class TimelineScreenState extends State<TimelineScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    '📝',
-                    style: TextStyle(fontSize: 48),
+                  Icon(
+                    vm.favoritesOnly
+                        ? Icons.bookmark_border
+                        : Icons.notes_outlined,
+                    size: 40,
+                    color: AppColors.textTertiary,
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    UserStorage.l10n.nothingHere,
+                    vm.favoritesOnly
+                        ? UserStorage.l10n.favoritesEmptyTitle
+                        : UserStorage.l10n.nothingHere,
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
@@ -751,11 +762,13 @@ class TimelineScreenState extends State<TimelineScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    UserStorage.l10n.nothingHereHint,
+                    vm.favoritesOnly
+                        ? UserStorage.l10n.favoritesEmptyHint
+                        : UserStorage.l10n.nothingHereHint,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 14,
-                      color: Color(0xFFADB5BD),
+                      color: AppColors.textTertiary,
                       height: 1.4,
                     ),
                   ),
@@ -902,10 +915,11 @@ class TimelineFilterBar extends StatelessWidget {
     // A filter set from the Tags screen or a saved view may not be one of the
     // chips; show it as its own selected chip so it can be seen and cleared.
     final showActive = viewModel.viewMode == TimelineViewMode.timeline &&
+        !viewModel.favoritesOnly &&
         viewModel.activeFilter != 'all' &&
         (viewModel.extraTags.isNotEmpty ||
             !userTags.any((t) => t.name == viewModel.activeFilter));
-    final lead = showActive ? 3 : 2;
+    final lead = showActive ? 4 : 3;
     final totalCount = lead + userTags.length;
 
     return ListView.separated(
@@ -919,7 +933,8 @@ class TimelineFilterBar extends StatelessWidget {
           return _buildTagChip(
             context,
             label: UserStorage.l10n.timelineFilterAll,
-            isSelected: viewModel.activeFilter == 'all' &&
+            isSelected: !viewModel.favoritesOnly &&
+                viewModel.activeFilter == 'all' &&
                 viewModel.viewMode == TimelineViewMode.timeline,
             onTap: () {
               viewModel.setViewMode(TimelineViewMode.timeline);
@@ -951,7 +966,23 @@ class TimelineFilterBar extends StatelessWidget {
           return chip;
         }
 
-        if (showActive && index == 2) {
+        if (index == 2) {
+          return _buildTagChip(
+            context,
+            key: const ValueKey('timeline-filter-favorites'),
+            label: UserStorage.l10n.timelineFilterFavorites,
+            isSelected: viewModel.favoritesOnly &&
+                viewModel.viewMode == TimelineViewMode.timeline,
+            onTap: () {
+              viewModel.setViewMode(TimelineViewMode.timeline);
+              viewModel.setFavoritesOnly(true);
+              viewModel.loadCards(refresh: true);
+              onPageSelected(2);
+            },
+          );
+        }
+
+        if (showActive && index == 3) {
           return _buildTagChip(
             context,
             key: const ValueKey('timeline-active-filter'),
@@ -969,13 +1000,14 @@ class TimelineFilterBar extends StatelessWidget {
         return _buildTagChip(
           context,
           label: tag.name,
-          isSelected: viewModel.activeFilter == tag.name &&
+          isSelected: !viewModel.favoritesOnly &&
+              viewModel.activeFilter == tag.name &&
               viewModel.viewMode == TimelineViewMode.timeline,
           onTap: () {
             viewModel.setViewMode(TimelineViewMode.timeline);
             viewModel.setActiveFilter(tag.name);
             viewModel.loadCards(refresh: true);
-            onPageSelected(index - lead + 2);
+            onPageSelected(index - lead + 3);
           },
         );
       },
@@ -1355,13 +1387,26 @@ class _TimelineEntryItemState extends State<TimelineEntryItem> {
     );
   }
 
-  /// Processing hint or address, shown above the content when present.
+  /// Processing hint, favorite indicator, or address shown above the content.
   Widget? _buildMeta() {
     final card = widget.card;
+    final hasProcessingHint = card.status == 'processing' &&
+        card.uiConfigs.isNotEmpty &&
+        card.uiConfigs.first.templateId != 'classic_card';
+    final hasAddress =
+        !hasProcessingHint && card.address != null && card.address!.isNotEmpty;
     final children = <Widget>[
-      if (card.status == 'processing' &&
-          card.uiConfigs.isNotEmpty &&
-          card.uiConfigs.first.templateId != 'classic_card') ...[
+      if (card.isFavorite) ...[
+        Icon(
+          Icons.bookmark,
+          key: ValueKey('timeline-card-favorite-${card.id}'),
+          size: 13,
+          color: AppColors.primary,
+          semanticLabel: UserStorage.l10n.favoriteEntry,
+        ),
+        if (hasProcessingHint || hasAddress) const SizedBox(width: 6),
+      ],
+      if (hasProcessingHint) ...[
         const Icon(Icons.auto_awesome_outlined,
             size: 11, color: AppColors.textTertiary),
         const SizedBox(width: 3),
@@ -1376,7 +1421,7 @@ class _TimelineEntryItemState extends State<TimelineEntryItem> {
             maxLines: 1,
           ),
         ),
-      ] else if (card.address != null && card.address!.isNotEmpty) ...[
+      ] else if (hasAddress) ...[
         const Icon(
           Icons.location_on_outlined,
           size: 14,

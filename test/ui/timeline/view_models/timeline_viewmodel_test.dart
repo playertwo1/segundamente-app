@@ -257,12 +257,130 @@ void main() {
       expect(notifications, 1);
     });
   });
+
+  group('favorites filter and optimistic toggle', () {
+    test(
+        'setFavoritesOnly passes favoritesOnly=true and setActiveFilter clears it',
+        () async {
+      final calls = <({List<String>? tags, bool favoritesOnly})>[];
+      final viewModel = TimelineViewModel.forTest(
+        fetchTimelineCards: ({
+          int page = 1,
+          int limit = TimelineViewModel.pageLimit,
+          List<String>? tags,
+          DateTime? dateFrom,
+          DateTime? dateTo,
+          bool favoritesOnly = false,
+        }) async {
+          calls.add((tags: tags, favoritesOnly: favoritesOnly));
+          return Ok([
+            _card('c1', title: 'Favorited', isFavorite: true),
+          ]);
+        },
+      );
+      addTearDown(viewModel.dispose);
+
+      viewModel.setFavoritesOnly(true);
+      expect(viewModel.favoritesOnly, isTrue);
+      expect(viewModel.activeFilter, 'all');
+
+      await viewModel.loadCards(refresh: true);
+      expect(calls.last.favoritesOnly, isTrue);
+      expect(calls.last.tags, isNull);
+      expect(viewModel.cards.single.isFavorite, isTrue);
+
+      viewModel.setActiveFilter('all');
+      expect(viewModel.favoritesOnly, isFalse);
+      await viewModel.loadCards(refresh: true);
+      expect(calls.last.favoritesOnly, isFalse);
+    });
+
+    test('toggleFavorite updates card optimistically and rolls back on error',
+        () async {
+      var shouldFail = false;
+      final viewModel = TimelineViewModel.forTest(
+        toggleCardFavorite: (cardId) async {
+          if (shouldFail) {
+            return Error(Exception('disk error'));
+          }
+          return const Ok(true);
+        },
+      );
+      addTearDown(viewModel.dispose);
+
+      viewModel.cards = [_card('c1', title: 'Entry', isFavorite: false)];
+
+      final okResult = await viewModel.toggleFavorite('c1');
+      expect(okResult.isOk, isTrue);
+      expect(viewModel.cards.single.isFavorite, isTrue);
+
+      shouldFail = true;
+      final errResult = await viewModel.toggleFavorite('c1');
+      expect(errResult.isError, isTrue);
+      expect(viewModel.cards.single.isFavorite, isTrue);
+    });
+
+    test(
+        'toggleFavorite removes card from Favorites view when unfavorited and restores on error',
+        () async {
+      var shouldFail = false;
+      final viewModel = TimelineViewModel.forTest(
+        toggleCardFavorite: (cardId) async {
+          if (shouldFail) {
+            return Error(Exception('write failed'));
+          }
+          return const Ok(false);
+        },
+      );
+      addTearDown(viewModel.dispose);
+
+      viewModel.setFavoritesOnly(true);
+      viewModel.cards = [_card('c1', title: 'Fav entry', isFavorite: true)];
+
+      shouldFail = true;
+      await viewModel.toggleFavorite('c1');
+      expect(viewModel.cards.map((c) => c.id), ['c1']);
+
+      shouldFail = false;
+      await viewModel.toggleFavorite('c1');
+      expect(viewModel.cards, isEmpty);
+    });
+
+    test(
+        'cardUpdated event with isFavorite=false removes card from Favorites view',
+        () async {
+      final viewModel = TimelineViewModel.forTest()..init();
+      addTearDown(viewModel.dispose);
+
+      viewModel.setFavoritesOnly(true);
+      viewModel.cards = [
+        _card('2026/05/18.md#ts_11', title: 'Fav', isFavorite: true),
+      ];
+
+      EventBusService.instance.emitEvent(
+        CardUpdatedMessage(
+          id: '2026/05/18.md#ts_11',
+          html: '',
+          timestamp: 1762300000,
+          tags: const [],
+          status: 'completed',
+          title: 'Fav',
+          uiConfigs: const [],
+          isFavorite: false,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(viewModel.cards, isEmpty);
+    });
+  });
 }
 
 TimelineCardModel _card(
   String id, {
   required String title,
   String status = 'completed',
+  bool isFavorite = false,
 }) {
   return TimelineCardModel(
     id: id,
@@ -270,6 +388,7 @@ TimelineCardModel _card(
     tags: const [],
     status: status,
     title: title,
+    isFavorite: isFavorite,
     uiConfigs: [
       UiConfig(templateId: 'classic_card', data: {'content': title}),
     ],

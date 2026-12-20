@@ -8,6 +8,7 @@ import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/reminder_diagnosis.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/settings/widgets/persona_weekly_metrics_page.dart';
 import 'package:memex/ui/todo/widgets/reminder_diagnosis_page.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -771,5 +772,38 @@ void main() {
           .onPressed,
       isNotNull,
     );
+  });
+
+  testWidgets('links to Weekly Persona Metrics page', (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'en'});
+    await UserStorage.initL10n();
+
+    final backend = _Backend();
+    final alarms = TodoAlarmService.forTesting(backend: backend);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ReminderDiagnosisPage(
+          items: const [],
+          syncKnown: true,
+          syncFailed: false,
+          isSynced: (_) => false,
+          alarms: alarms,
+          now: () => DateTime.utc(2026, 11, 15, 12),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final link = find.byKey(const ValueKey('reminder_weekly_metrics_link'));
+    expect(link, findsOneWidget);
+
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PersonaWeeklyMetricsPage), findsOneWidget);
   });
 }

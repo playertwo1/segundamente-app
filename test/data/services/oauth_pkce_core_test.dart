@@ -506,4 +506,136 @@ void main() {
       );
     });
   });
+
+  group('OAuthPkceFlow (oauth-kmp architecture)', () {
+    test(
+        'transitions through NOT_STARTED -> WAITING -> EXCHANGING -> FINISHED with custom scheme callback',
+        () async {
+      final observedPhases = <OAuthPkcePhase>[];
+      late WebAuthSessionCompletionHandler wiredHandler;
+      Uri? launchedRedirect;
+
+      final flow = OAuthPkceFlow(
+        webAuthSessionFactory: (handler) {
+          wiredHandler = handler;
+          return _FakeWebAuthSession(
+            onStartSignIn: (signInUrl, redirectUrl) async {
+              launchedRedirect = redirectUrl;
+              final state = signInUrl.queryParameters['state']!;
+              // Simulate Auth Tab / ASWebAuthenticationSession returning custom scheme callback.
+              scheduleMicrotask(() {
+                wiredHandler(
+                  'memex://oauth?code=auth-code-99&state=$state',
+                  null,
+                );
+              });
+            },
+          );
+        },
+        buildAuthUrl: (state, challenge) => Uri.parse(
+          'https://auth.example.com/authorize',
+        ).replace(
+          queryParameters: {
+            'state': state,
+            'code_challenge': challenge,
+            'redirect_uri': 'memex://oauth',
+          },
+        ),
+        exchangeCodeForAccountLabel: (code, verifier, state) async {
+          expect(code, 'auth-code-99');
+          expect(verifier, isNotEmpty);
+          return 'user@example.com';
+        },
+        logger: Logger('OAuthPkceFlowTest'),
+      );
+
+      observedPhases.add(flow.authState.value.phase);
+      flow.authState.addListener(() {
+        observedPhases.add(flow.authState.value.phase);
+      });
+
+      final finalState = await flow.startSignIn();
+
+      expect(launchedRedirect, Uri.parse('memex://oauth'));
+      expect(finalState.isSucceeded, isTrue);
+      expect(finalState.accountLabel, 'user@example.com');
+      expect(observedPhases, [
+        OAuthPkcePhase.notStarted,
+        OAuthPkcePhase.waitingForAuthorizationCode,
+        OAuthPkcePhase.exchangingAuthorizationCode,
+        OAuthPkcePhase.finished,
+      ]);
+
+      flow.resetState();
+      expect(flow.authState.value.phase, OAuthPkcePhase.notStarted);
+      flow.dispose();
+    });
+
+    test('reports immediate cancellation from native WebAuthSession without waiting for timeout',
+        () async {
+      late WebAuthSessionCompletionHandler wiredHandler;
+      final flow = OAuthPkceFlow(
+        webAuthSessionFactory: (handler) {
+          wiredHandler = handler;
+          return _FakeWebAuthSession(
+            onStartSignIn: (_, __) async {
+              scheduleMicrotask(() => wiredHandler(null, 'CANCELLED'));
+            },
+          );
+        },
+        buildAuthUrl: (state, challenge) => Uri.parse(
+          'https://auth.example.com/authorize?state=$state&redirect_uri=memex://oauth',
+        ),
+        exchangeCodeForAccountLabel: (_, __, ___) async => 'should-not-run',
+        logger: Logger('OAuthPkceFlowTest'),
+        timeout: const Duration(minutes: 5),
+      );
+
+      final finalState = await flow.startSignIn();
+      expect(finalState.isFailed, isTrue);
+      expect(finalState.errorMessage, isNotNull);
+      flow.dispose();
+    });
+
+    test('finishes with expired error when callback arrives without an active verifier',
+        () {
+      late WebAuthSessionCompletionHandler wiredHandler;
+      final flow = OAuthPkceFlow(
+        webAuthSessionFactory: (handler) {
+          wiredHandler = handler;
+          return _FakeWebAuthSession(onStartSignIn: (_, __) async {});
+        },
+        buildAuthUrl: (state, challenge) =>
+            Uri.parse('https://auth.example.com/authorize?state=$state'),
+        exchangeCodeForAccountLabel: (_, __, ___) async => 'unused',
+        logger: Logger('OAuthPkceFlowTest'),
+      );
+
+      // Simulate redelivery after process death (no active sign-in / verifier).
+      wiredHandler('memex://oauth?code=stale&state=lost', null);
+
+      expect(flow.authState.value.phase, OAuthPkcePhase.finished);
+      expect(
+        flow.authState.value.errorMessage,
+        contains('expired'),
+      );
+      flow.dispose();
+    });
+  });
+}
+
+class _FakeWebAuthSession implements WebAuthSession {
+  _FakeWebAuthSession({required this.onStartSignIn});
+
+  final Future<void> Function(Uri signInUrl, Uri redirectUrl) onStartSignIn;
+
+  @override
+  Future<void> startSignIn({
+    required Uri signInUrl,
+    required Uri redirectUrl,
+  }) =>
+      onStartSignIn(signInUrl, redirectUrl);
+
+  @override
+  Future<void> close() async {}
 }

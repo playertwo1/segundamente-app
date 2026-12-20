@@ -93,6 +93,7 @@ class CardUpdatedMessage extends EventBusMessage {
   final String? rawText; // Original user input text
   final String? address;
   final String? failureReason;
+  final bool isFavorite;
 
   CardUpdatedMessage({
     required this.id,
@@ -106,6 +107,7 @@ class CardUpdatedMessage extends EventBusMessage {
     this.rawText,
     this.address,
     this.failureReason,
+    this.isFavorite = false,
   }) : super(
           type: EventBusMessageType.cardUpdated,
           data: {
@@ -120,6 +122,7 @@ class CardUpdatedMessage extends EventBusMessage {
             if (rawText != null) 'raw_text': rawText,
             if (address != null) 'address': address,
             if (failureReason != null) 'failure_reason': failureReason,
+            'is_favorite': isFavorite,
           },
         );
 
@@ -149,6 +152,7 @@ class CardUpdatedMessage extends EventBusMessage {
       rawText: data['raw_text'] as String?,
       address: data['address'] as String?,
       failureReason: data['failure_reason'] as String?,
+      isFavorite: data['is_favorite'] as bool? ?? false,
     );
   }
 }
@@ -165,6 +169,7 @@ class CardAddedMessage extends EventBusMessage {
   final List<Map<String, dynamic>>? assets; // Extracted assets
   final String? rawText; // Original user input text
   final String? address;
+  final bool isFavorite;
 
   CardAddedMessage({
     required this.id,
@@ -177,6 +182,7 @@ class CardAddedMessage extends EventBusMessage {
     this.assets,
     this.rawText,
     this.address,
+    this.isFavorite = false,
   }) : super(
           type: EventBusMessageType.cardAdded,
           data: {
@@ -190,6 +196,7 @@ class CardAddedMessage extends EventBusMessage {
             if (assets != null && assets.isNotEmpty) 'assets': assets,
             if (rawText != null) 'raw_text': rawText,
             if (address != null) 'address': address,
+            'is_favorite': isFavorite,
           },
         );
 
@@ -218,6 +225,7 @@ class CardAddedMessage extends EventBusMessage {
           .toList(),
       rawText: data['raw_text'] as String?,
       address: data['address'] as String?,
+      isFavorite: data['is_favorite'] as bool? ?? false,
     );
   }
 }

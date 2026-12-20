@@ -16,6 +16,7 @@ import 'package:memex/data/services/search/pkm_file_scanner.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/file_import_service.dart';
 import 'package:memex/domain/models/calendar_model.dart';
+import 'package:memex/data/repositories/get_on_this_day_cards.dart';
 import 'package:memex/data/repositories/hydrate_card.dart';
 import 'package:memex/data/services/table_change_notifier.dart';
 import 'package:memex/data/services/card_attachment_service.dart';
@@ -804,11 +805,12 @@ class MemexRouter {
     List<String>? tags,
     DateTime? dateFrom,
     DateTime? dateTo,
+    bool favoritesOnly = false,
   }) async {
     return runResult(() async {
       await _ensureInitialized();
       _logger.info(
-        'LocalMode: fetchTimelineCards called: page=$page, limit=$limit, tags=$tags, dateFrom=$dateFrom, dateTo=$dateTo',
+        'LocalMode: fetchTimelineCards called: page=$page, limit=$limit, tags=$tags, dateFrom=$dateFrom, dateTo=$dateTo, favoritesOnly=$favoritesOnly',
       );
       return getTimelineCards(
         page: page,
@@ -816,6 +818,7 @@ class MemexRouter {
         tags: tags,
         dateFrom: dateFrom,
         dateTo: dateTo,
+        favoritesOnly: favoritesOnly,
       );
     });
   }
@@ -856,6 +859,20 @@ class MemexRouter {
         'LocalMode: fetchCalendarData called: fromTimestamp=$fromTimestamp, toTimestamp=$toTimestamp',
       );
       return getCalendarData(fromTimestamp, toTimestamp);
+    });
+  }
+
+  Future<Result<List<OnThisDayCard>>> fetchOnThisDayCards(
+    int month,
+    int day,
+    int currentYear,
+  ) async {
+    return runResult(() async {
+      await _ensureInitialized();
+      _logger.info(
+        'LocalMode: fetchOnThisDayCards called: month=$month, day=$day, currentYear=$currentYear',
+      );
+      return getOnThisDayCards(month, day, currentYear);
     });
   }
 
@@ -1405,6 +1422,24 @@ class MemexRouter {
       _logger.severe('Failed to update card time for $cardId: $e');
       return false;
     }
+  }
+
+  Future<Result<bool>> setCardFavorite(String cardId, bool isFavorite) async {
+    return runResult(() async {
+      await _ensureInitialized();
+      _logger.info(
+        'LocalMode: setCardFavorite called: cardId=$cardId, isFavorite=$isFavorite',
+      );
+      return setCardFavoriteEndpoint(cardId, isFavorite);
+    });
+  }
+
+  Future<Result<bool>> toggleCardFavorite(String cardId) async {
+    return runResult(() async {
+      await _ensureInitialized();
+      _logger.info('LocalMode: toggleCardFavorite called: cardId=$cardId');
+      return toggleCardFavoriteEndpoint(cardId);
+    });
   }
 
   Future<bool> updateCardLocation(

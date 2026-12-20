@@ -196,7 +196,7 @@ void main() {
       clock: () => now,
     );
     final sentMessages = <CharacterOutgoingMessage>[];
-    final notifiedBodies = <String>[];
+    final notifiedMessageIds = <int>[];
     var otherTaskRan = 0;
 
     final handler = CharacterInitiativeTaskHandler(
@@ -236,7 +236,7 @@ void main() {
         factId,
       }) async {
         sentMessages.addAll(messages);
-        return true;
+        return 1;
       },
       wakeScheduler: ({
         required userId,
@@ -272,9 +272,11 @@ void main() {
       notifier: ({
         required characterId,
         required characterName,
-        required body,
+        required messageId,
+        avatarPath,
+        timestamp,
       }) async {
-        notifiedBodies.add(body);
+        notifiedMessageIds.add(messageId);
         return PersonaNotificationOutcome.posted;
       },
       notificationRecovery: CharacterInitiativeNotificationRecovery.forTesting(
@@ -319,7 +321,7 @@ void main() {
 
     expect(ok, isTrue);
     expect(sentMessages, hasLength(1));
-    expect(notifiedBodies, ['Good morning!']);
+    expect(notifiedMessageIds, [1]);
     expect(otherTaskRan, 0);
     expect(initiativeService.recentAttemptTraces, hasLength(1));
     expect(

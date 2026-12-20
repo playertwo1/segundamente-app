@@ -21,6 +21,7 @@ class TimelineCardModel {
       rawText; // Original user input text (with asset markers removed)
   final String? address; // Location name
   final String? failureReason;
+  final bool isFavorite;
 
   TimelineCardModel({
     required this.id,
@@ -34,6 +35,7 @@ class TimelineCardModel {
     this.rawText,
     this.address,
     this.failureReason,
+    this.isFavorite = false,
   });
 
   factory TimelineCardModel.fromJson(Map<String, dynamic> json) {
@@ -67,6 +69,7 @@ class TimelineCardModel {
       rawText: json['raw_text'] as String?,
       address: json['address'] as String?,
       failureReason: json['failure_reason'] as String?,
+      isFavorite: json['is_favorite'] as bool? ?? false,
     );
   }
 
@@ -84,7 +87,40 @@ class TimelineCardModel {
       if (rawText != null) 'raw_text': rawText,
       if (address != null) 'address': address,
       if (failureReason != null) 'failure_reason': failureReason,
+      'is_favorite': isFavorite,
     };
+  }
+
+  TimelineCardModel copyWith({
+    String? id,
+    String? html,
+    DateTime? timestamp,
+    List<String>? tags,
+    String? status,
+    String? title,
+    List<UiConfig>? uiConfigs,
+    List<AssetData>? assets,
+    String? rawText,
+    String? address,
+    String? failureReason,
+    bool clearFailureReason = false,
+    bool? isFavorite,
+  }) {
+    return TimelineCardModel(
+      id: id ?? this.id,
+      html: html ?? this.html,
+      timestamp: timestamp ?? this.timestamp,
+      tags: tags ?? this.tags,
+      status: status ?? this.status,
+      title: title ?? this.title,
+      uiConfigs: uiConfigs ?? this.uiConfigs,
+      assets: assets ?? this.assets,
+      rawText: rawText ?? this.rawText,
+      address: address ?? this.address,
+      failureReason:
+          clearFailureReason ? null : failureReason ?? this.failureReason,
+      isFavorite: isFavorite ?? this.isFavorite,
+    );
   }
 
   String displayTime(AppLocalizationsExt l10n) {

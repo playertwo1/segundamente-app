@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -12,8 +13,126 @@ import 'package:memex/domain/use_cases/reminder_diagnosis.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+
+/// Privacy-safe persisted observation state for reminder delivery tracking.
+///
+/// Stores only `{taskId -> scheduledAtUtcIso}` and bounded opaque occurrence
+/// keys (`{occurrenceKey -> recordedAtUtcIso}`), never task text or note
+/// content.
+class TodoAlarmObservationSnapshot {
+  const TodoAlarmObservationSnapshot({
+    this.pendingObservationDates = const {},
+    this.recordedOccurrenceTimestamps = const {},
+  });
+
+  final Map<String, DateTime> pendingObservationDates;
+  final Map<String, DateTime> recordedOccurrenceTimestamps;
+
+  Map<String, dynamic> toJson() => {
+        'schemaVersion': 1,
+        'pendingObservationDates': {
+          for (final entry in pendingObservationDates.entries)
+            entry.key: entry.value.toUtc().toIso8601String(),
+        },
+        'recordedOccurrenceTimestamps': {
+          for (final entry in recordedOccurrenceTimestamps.entries)
+            entry.key: entry.value.toUtc().toIso8601String(),
+        },
+      };
+
+  factory TodoAlarmObservationSnapshot.fromJson(Map<String, dynamic> json) {
+    Map<String, DateTime> decodeDateMap(String key) {
+      final raw = json[key];
+      if (raw is! Map) return const {};
+      final out = <String, DateTime>{};
+      for (final entry in raw.entries) {
+        final mapKey = entry.key;
+        final mapValue = entry.value;
+        if (mapKey is String && mapKey.isNotEmpty && mapValue is String) {
+          final parsed = DateTime.tryParse(mapValue);
+          if (parsed != null) {
+            out[mapKey] = parsed.toUtc();
+          }
+        }
+      }
+      return out;
+    }
+
+    return TodoAlarmObservationSnapshot(
+      pendingObservationDates: decodeDateMap('pendingObservationDates'),
+      recordedOccurrenceTimestamps:
+          decodeDateMap('recordedOccurrenceTimestamps'),
+    );
+  }
+}
+
+/// Storage contract for persisting [TodoAlarmService] observation dates across
+/// Android process kills, restarts, and reboots.
+abstract interface class TodoAlarmObservationStore {
+  Future<TodoAlarmObservationSnapshot> load();
+  Future<void> save(TodoAlarmObservationSnapshot snapshot);
+}
+
+/// In-memory observation store for deterministic unit tests.
+class InMemoryTodoAlarmObservationStore implements TodoAlarmObservationStore {
+  TodoAlarmObservationSnapshot _snapshot = const TodoAlarmObservationSnapshot();
+
+  @override
+  Future<TodoAlarmObservationSnapshot> load() async {
+    return TodoAlarmObservationSnapshot(
+      pendingObservationDates: Map.of(_snapshot.pendingObservationDates),
+      recordedOccurrenceTimestamps:
+          Map.of(_snapshot.recordedOccurrenceTimestamps),
+    );
+  }
+
+  @override
+  Future<void> save(TodoAlarmObservationSnapshot snapshot) async {
+    _snapshot = TodoAlarmObservationSnapshot(
+      pendingObservationDates: Map.of(snapshot.pendingObservationDates),
+      recordedOccurrenceTimestamps:
+          Map.of(snapshot.recordedOccurrenceTimestamps),
+    );
+  }
+}
+
+class _SharedPrefsTodoAlarmObservationStore
+    implements TodoAlarmObservationStore {
+  _SharedPrefsTodoAlarmObservationStore({
+    Future<SharedPreferences> Function()? getInstance,
+  }) : _getInstance = getInstance ?? SharedPreferences.getInstance;
+
+  final Future<SharedPreferences> Function() _getInstance;
+  static const storageKey = 'todo_alarm_pending_observations_v1';
+
+  @override
+  Future<TodoAlarmObservationSnapshot> load() async {
+    final prefs = await _getInstance();
+    await prefs.reload();
+    final raw = prefs.getString(storageKey);
+    if (raw == null || raw.isEmpty) {
+      return const TodoAlarmObservationSnapshot();
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return TodoAlarmObservationSnapshot.fromJson(
+          Map<String, dynamic>.from(decoded),
+        );
+      }
+    } catch (_) {}
+    return const TodoAlarmObservationSnapshot();
+  }
+
+  @override
+  Future<void> save(TodoAlarmObservationSnapshot snapshot) async {
+    final prefs = await _getInstance();
+    await prefs.setString(storageKey, jsonEncode(snapshot.toJson()));
+  }
+}
 
 typedef TodoAlarmActionHandler = FutureOr<void> Function(
   NotificationResponse response,
@@ -206,20 +325,36 @@ class TodoAlarmService {
     TodoAlarmBackend? backend,
     DateTime Function()? now,
     PersonaMetricsService? metricsService,
+    TodoAlarmObservationStore? observationStore,
   })  : _backend = backend ?? _PluginTodoAlarmBackend(),
         _now = now ?? DateTime.now,
-        _metricsService = metricsService;
+        _metricsService = metricsService,
+        _observationStore =
+            observationStore ?? _SharedPrefsTodoAlarmObservationStore();
 
   @visibleForTesting
   TodoAlarmService.forTesting({
     required TodoAlarmBackend backend,
     DateTime Function()? now,
     PersonaMetricsService? metricsService,
+    TodoAlarmObservationStore? observationStore,
   }) : this._(
           backend: backend,
           now: now,
           metricsService: metricsService,
+          observationStore:
+              observationStore ?? InMemoryTodoAlarmObservationStore(),
         );
+
+  @visibleForTesting
+  static TodoAlarmObservationStore createSharedPrefsStore({
+    Future<SharedPreferences> Function()? getInstance,
+  }) =>
+      _SharedPrefsTodoAlarmObservationStore(getInstance: getInstance);
+
+  @visibleForTesting
+  static const String observationStorageKey =
+      _SharedPrefsTodoAlarmObservationStore.storageKey;
 
   static final TodoAlarmService instance = TodoAlarmService._(
     metricsService: PersonaMetricsService.instance,
@@ -230,6 +365,7 @@ class TodoAlarmService {
   static const _channelId = 'todo_reminders';
   static const _notificationIdBase = 1000000000;
   static const _notificationIdRange = 1000000000;
+  static const _maxRecordedOccurrenceKeys = 500;
   static const Duration reminderOnTimeWindow =
       PersonaMetricsService.defaultReminderOnTimeWindow;
   static const Duration reminderMissedThreshold = Duration(minutes: 15);
@@ -238,12 +374,14 @@ class TodoAlarmService {
   final TodoAlarmBackend _backend;
   final DateTime Function() _now;
   final PersonaMetricsService? _metricsService;
+  final TodoAlarmObservationStore _observationStore;
   final Map<String, tz.TZDateTime> _lastScheduledDates = {};
   final Map<String, DateTime> _pendingObservationDates = {};
-  final Set<String> _recordedOccurrenceKeys = {};
+  final Map<String, DateTime> _recordedOccurrenceTimestamps = {};
 
   bool _initialized = false;
   bool get isInitialized => _initialized;
+  bool _observationsLoaded = false;
   bool _requestedNotificationPermission = false;
   NotificationResponse? _launchResponse;
   TodoAlarmActionHandler? _actionHandler;
@@ -254,14 +392,21 @@ class TodoAlarmService {
     final ids = taskIds.toSet();
     if (ids.isEmpty) return;
     await initialize();
+    await _ensureObservationsLoaded();
     final allIds = notificationIdsForTaskIds(ids);
+    var observationsChanged = false;
     for (final taskId in ids) {
       final notifId = allIds[taskId];
       if (notifId != null) {
         _lastScheduledDates.remove(taskId);
-        _pendingObservationDates.remove(taskId);
+        if (_pendingObservationDates.remove(taskId) != null) {
+          observationsChanged = true;
+        }
         await _backend.cancel(id: notifId);
       }
+    }
+    if (observationsChanged) {
+      await _persistObservations();
     }
   }
 
@@ -279,6 +424,7 @@ class TodoAlarmService {
         throw StateError('Todo notifications failed to initialize');
       }
       _initialized = true;
+      await _ensureObservationsLoaded();
       final launch = await _backend.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp == true) {
         _launchResponse = launch?.notificationResponse;
@@ -387,14 +533,19 @@ class TodoAlarmService {
 
       // Observe reminder delivery reliability (on-time, late, missed,
       // duplicate) for previously scheduled occurrences whose fire time passed.
-      await _observeReminderDeliveries(
+      await _ensureObservationsLoaded();
+      final observedChanged = await _observeReminderDeliveries(
         items: items,
         allIds: allIds,
         pending: pending,
         activeNotifications: activeNotifications,
         now: now,
       );
+      if (observedChanged) {
+        await _persistObservations();
+      }
 
+      var observationsChanged = false;
       // Cancel by deterministic id even when the notification already fired
       // and left pendingNotificationRequests().
       for (final item in items) {
@@ -419,7 +570,9 @@ class TodoAlarmService {
           _lastScheduledDates.remove(item.id);
         }
         if (item.done || item.isTombstoned || isActiveSnoozed) {
-          _pendingObservationDates.remove(item.id);
+          if (_pendingObservationDates.remove(item.id) != null) {
+            observationsChanged = true;
+          }
         }
       }
 
@@ -443,7 +596,12 @@ class TodoAlarmService {
         }
       }
 
-      if (!canSchedule) return status;
+      if (!canSchedule) {
+        if (observationsChanged) {
+          await _persistObservations();
+        }
+        return status;
+      }
 
       final scheduleMode = status == TodoAlarmStatus.ready
           ? AndroidScheduleMode.exactAllowWhileIdle
@@ -453,7 +611,11 @@ class TodoAlarmService {
         final scheduledDate = scheduledDates[item.id];
         if (scheduledDate == null) continue;
         _lastScheduledDates[item.id] = scheduledDate;
-        _pendingObservationDates[item.id] = scheduledDate.toUtc();
+        final scheduledUtc = scheduledDate.toUtc();
+        if (_pendingObservationDates[item.id] != scheduledUtc) {
+          _pendingObservationDates[item.id] = scheduledUtc;
+          observationsChanged = true;
+        }
         await _backend.zonedSchedule(
           id: allIds[item.id]!,
           title: UserStorage.l10n.todoAlarmNotificationTitle,
@@ -495,6 +657,9 @@ class TodoAlarmService {
           payload: '$_payloadPrefix${item.id}',
         );
       }
+      if (observationsChanged) {
+        await _persistObservations();
+      }
       return status;
     } catch (error, stackTrace) {
       _logger.warning('Could not synchronize Todo alarms', error, stackTrace);
@@ -519,7 +684,66 @@ class TodoAlarmService {
     }
   }
 
-  Future<void> _observeReminderDeliveries({
+  Future<void> _ensureObservationsLoaded() async {
+    if (_observationsLoaded) return;
+    _observationsLoaded = true;
+    try {
+      final snapshot = await _observationStore.load();
+      _pendingObservationDates.addAll(snapshot.pendingObservationDates);
+      _recordedOccurrenceTimestamps
+          .addAll(snapshot.recordedOccurrenceTimestamps);
+      if (_pruneObservations(_now())) {
+        await _persistObservations();
+      }
+    } catch (error, stackTrace) {
+      _logger.fine(
+        'Could not load persisted Todo alarm observations',
+        error,
+        stackTrace,
+      );
+    }
+  }
+
+  bool _pruneObservations(DateTime now) {
+    final cutoff = now.toUtc().subtract(PersonaMetricsService.retentionWindow);
+    final pendingBefore = _pendingObservationDates.length;
+    final recordedBefore = _recordedOccurrenceTimestamps.length;
+    _pendingObservationDates.removeWhere(
+      (_, scheduledAt) => scheduledAt.toUtc().isBefore(cutoff),
+    );
+    _recordedOccurrenceTimestamps.removeWhere(
+      (_, recordedAt) => recordedAt.toUtc().isBefore(cutoff),
+    );
+    if (_recordedOccurrenceTimestamps.length > _maxRecordedOccurrenceKeys) {
+      final sorted = _recordedOccurrenceTimestamps.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      _recordedOccurrenceTimestamps
+        ..clear()
+        ..addEntries(sorted.take(_maxRecordedOccurrenceKeys));
+    }
+    return _pendingObservationDates.length != pendingBefore ||
+        _recordedOccurrenceTimestamps.length != recordedBefore;
+  }
+
+  Future<void> _persistObservations() async {
+    _pruneObservations(_now());
+    try {
+      await _observationStore.save(
+        TodoAlarmObservationSnapshot(
+          pendingObservationDates: Map.of(_pendingObservationDates),
+          recordedOccurrenceTimestamps: Map.of(_recordedOccurrenceTimestamps),
+        ),
+      );
+    } catch (error, stackTrace) {
+      _logger.fine(
+        'Could not persist Todo alarm observations',
+        error,
+        stackTrace,
+      );
+    }
+  }
+
+  Future<bool> _observeReminderDeliveries({
     required List<TodoItem> items,
     required Map<String, int> allIds,
     required List<PendingNotificationRequest> pending,
@@ -527,7 +751,7 @@ class TodoAlarmService {
     required DateTime now,
   }) async {
     final metrics = _metricsService;
-    if (metrics == null || _pendingObservationDates.isEmpty) return;
+    if (metrics == null || _pendingObservationDates.isEmpty) return false;
 
     final itemsById = <String, TodoItem>{
       for (final item in items) item.id: item,
@@ -545,15 +769,19 @@ class TodoAlarmService {
       }
     }
 
+    var changed = false;
+    final nowUtc = now.toUtc();
     for (final entry
         in _pendingObservationDates.entries.toList(growable: false)) {
       final taskId = entry.key;
       final scheduledAt = entry.value;
-      if (now.toUtc().isBefore(scheduledAt)) continue;
+      if (nowUtc.isBefore(scheduledAt)) continue;
 
       final item = itemsById[taskId];
       if (item == null || item.done || item.isTombstoned) {
-        _pendingObservationDates.remove(taskId);
+        if (_pendingObservationDates.remove(taskId) != null) {
+          changed = true;
+        }
         continue;
       }
 
@@ -564,7 +792,9 @@ class TodoAlarmService {
           PersonaMetricsService.reminderOccurrenceKey(taskId, scheduledAt);
 
       if (activeCount > 0) {
-        if (_recordedOccurrenceKeys.add(occurrenceKey)) {
+        if (!_recordedOccurrenceTimestamps.containsKey(occurrenceKey)) {
+          _recordedOccurrenceTimestamps[occurrenceKey] = nowUtc;
+          changed = true;
           await metrics.recordReminderDelivery(
             taskId: taskId,
             scheduledAt: scheduledAt,
@@ -582,11 +812,15 @@ class TodoAlarmService {
             );
           }
         }
-        _pendingObservationDates.remove(taskId);
+        if (_pendingObservationDates.remove(taskId) != null) {
+          changed = true;
+        }
       } else if (!pendingTaskIds.contains(taskId) &&
           item.snoozedUntil == null &&
-          now.toUtc().difference(scheduledAt) >= reminderMissedThreshold) {
-        if (_recordedOccurrenceKeys.add(occurrenceKey)) {
+          nowUtc.difference(scheduledAt) >= reminderMissedThreshold) {
+        if (!_recordedOccurrenceTimestamps.containsKey(occurrenceKey)) {
+          _recordedOccurrenceTimestamps[occurrenceKey] = nowUtc;
+          changed = true;
           await metrics.recordReminderDelivery(
             taskId: taskId,
             scheduledAt: scheduledAt,
@@ -594,9 +828,12 @@ class TodoAlarmService {
             explicitStatus: ReminderDeliveryStatus.missed,
           );
         }
-        _pendingObservationDates.remove(taskId);
+        if (_pendingObservationDates.remove(taskId) != null) {
+          changed = true;
+        }
       }
     }
+    return changed;
   }
 
   Future<ReminderPlatformFacts> inspect(Iterable<String> taskIds) async {

@@ -2092,6 +2092,10 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('todo_dialog_cancel')));
       await tester.pumpAndSettle();
+      expect(
+          find.byKey(const ValueKey('todo_discard_confirm')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('todo_discard_confirm')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('todo_text')), findsNothing);
       expect(router.items, isEmpty);
     });

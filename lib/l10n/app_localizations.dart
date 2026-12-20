@@ -1130,6 +1130,18 @@ abstract class AppLocalizations {
   /// **'Next month'**
   String get calendarNextMonth;
 
+  /// No description provided for @calendarOnThisDay.
+  ///
+  /// In en, this message translates to:
+  /// **'On this day'**
+  String get calendarOnThisDay;
+
+  /// No description provided for @calendarYearsAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 year ago} other{{count} years ago}}'**
+  String calendarYearsAgo(int count);
+
   /// No description provided for @noRecordsOnDate.
   ///
   /// In en, this message translates to:
@@ -2846,6 +2858,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'ALL'**
   String get timelineFilterAll;
+
+  /// No description provided for @timelineFilterFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get timelineFilterFavorites;
+
+  /// No description provided for @addToFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favorites'**
+  String get addToFavorites;
+
+  /// No description provided for @removeFromFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorites'**
+  String get removeFromFavorites;
+
+  /// No description provided for @favoriteEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite'**
+  String get favoriteEntry;
+
+  /// No description provided for @favoritesEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorite entries yet'**
+  String get favoritesEmptyTitle;
+
+  /// No description provided for @favoritesEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmark entries from their detail view to find them here.'**
+  String get favoritesEmptyHint;
 
   /// No description provided for @insights.
   ///
@@ -6140,6 +6188,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saving files...'**
   String get dataImportImporting;
+
+  /// No description provided for @dataImportQueueing.
+  ///
+  /// In en, this message translates to:
+  /// **'Queueing processing...'**
+  String get dataImportQueueing;
+
+  /// No description provided for @dataImportInProgressNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait until the current import or queueing operation finishes.'**
+  String get dataImportInProgressNotice;
 
   /// No description provided for @dataImportSuccess.
   ///
@@ -10964,6 +11024,267 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear'**
   String get clearSearchAction;
+
+  /// No description provided for @personaWeeklyMetricsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly Persona Metrics'**
+  String get personaWeeklyMetricsTitle;
+
+  /// No description provided for @personaWeeklyMetricsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'7-day local baseline for persona reach, relevance, and reminders'**
+  String get personaWeeklyMetricsSubtitle;
+
+  /// No description provided for @personaWeeklyMetricsCopyMarkdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Markdown'**
+  String get personaWeeklyMetricsCopyMarkdown;
+
+  /// No description provided for @personaWeeklyMetricsShareMarkdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get personaWeeklyMetricsShareMarkdown;
+
+  /// No description provided for @personaWeeklyMetricsCopiedSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly metrics Markdown copied to clipboard.'**
+  String get personaWeeklyMetricsCopiedSnackbar;
+
+  /// No description provided for @personaWeeklyMetricsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load weekly persona metrics.'**
+  String get personaWeeklyMetricsLoadError;
+
+  /// No description provided for @personaWeeklyMetricsPrivacyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'100% local baseline. Exports contain aggregated counts only — zero note contents or chat text.'**
+  String get personaWeeklyMetricsPrivacyNote;
+
+  /// No description provided for @personaWeeklyMetricsPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Period: {start} to {end} ({days} days)'**
+  String personaWeeklyMetricsPeriod(String start, String end, int days);
+
+  /// No description provided for @personaWeeklyMetricsStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Baseline status'**
+  String get personaWeeklyMetricsStatusLabel;
+
+  /// No description provided for @personaWeeklyMetricsStatusInsufficient.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient data'**
+  String get personaWeeklyMetricsStatusInsufficient;
+
+  /// No description provided for @personaWeeklyMetricsStatusEstablishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Establishing baseline'**
+  String get personaWeeklyMetricsStatusEstablishing;
+
+  /// No description provided for @personaWeeklyMetricsStatusEstablished.
+  ///
+  /// In en, this message translates to:
+  /// **'Baseline established'**
+  String get personaWeeklyMetricsStatusEstablished;
+
+  /// No description provided for @personaWeeklyMetricsBaselineNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Collecting local baseline samples — no hardcoded targets yet.'**
+  String get personaWeeklyMetricsBaselineNote;
+
+  /// No description provided for @personaWeeklyMetricsSamplesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Samples: {deliveries} deliveries ({nudges} contextual, {greetings} greetings) · {relevance} relevance · {reminders} reminders ({taps} taps) · {feedback} feedback'**
+  String personaWeeklyMetricsSamplesSummary(int deliveries, int nudges,
+      int greetings, int relevance, int reminders, int taps, int feedback);
+
+  /// No description provided for @personaWeeklyMetricsSectionDailyReach.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Daily Reach'**
+  String get personaWeeklyMetricsSectionDailyReach;
+
+  /// No description provided for @personaWeeklyMetricsAndroidDeliveryDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Android delivery days'**
+  String get personaWeeklyMetricsAndroidDeliveryDays;
+
+  /// No description provided for @personaWeeklyMetricsBackgroundDeliveryDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Background/lock-screen delivery days'**
+  String get personaWeeklyMetricsBackgroundDeliveryDays;
+
+  /// No description provided for @personaWeeklyMetricsDaysWithContextualNudge.
+  ///
+  /// In en, this message translates to:
+  /// **'Days with contextual nudge'**
+  String get personaWeeklyMetricsDaysWithContextualNudge;
+
+  /// No description provided for @personaWeeklyMetricsDaysWithDailyGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Days with daily greeting'**
+  String get personaWeeklyMetricsDaysWithDailyGreeting;
+
+  /// No description provided for @personaWeeklyMetricsSectionMeaningfulReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Meaningful Return Rate'**
+  String get personaWeeklyMetricsSectionMeaningfulReturn;
+
+  /// No description provided for @personaWeeklyMetricsExcludesOpenOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Excludes notification open-only taps'**
+  String get personaWeeklyMetricsExcludesOpenOnly;
+
+  /// No description provided for @personaWeeklyMetricsContextualNudge.
+  ///
+  /// In en, this message translates to:
+  /// **'Contextual nudge'**
+  String get personaWeeklyMetricsContextualNudge;
+
+  /// No description provided for @personaWeeklyMetricsDailyGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily greeting'**
+  String get personaWeeklyMetricsDailyGreeting;
+
+  /// No description provided for @personaWeeklyMetricsOverall.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall'**
+  String get personaWeeklyMetricsOverall;
+
+  /// No description provided for @personaWeeklyMetricsOpensSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'opens: {opens} ({rate})'**
+  String personaWeeklyMetricsOpensSummary(int opens, String rate);
+
+  /// No description provided for @personaWeeklyMetricsSectionContextRelevance.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Context Relevance'**
+  String get personaWeeklyMetricsSectionContextRelevance;
+
+  /// No description provided for @personaWeeklyMetricsContextRelevanceBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'right target: {rightTarget}/{total} · clear why-now: {clearWhyNow}/{total}'**
+  String personaWeeklyMetricsContextRelevanceBreakdown(
+      int rightTarget, int clearWhyNow, int total);
+
+  /// No description provided for @personaWeeklyMetricsNoRelevanceSamples.
+  ///
+  /// In en, this message translates to:
+  /// **'No relevance samples yet. Rate proactive persona messages in chat.'**
+  String get personaWeeklyMetricsNoRelevanceSamples;
+
+  /// No description provided for @personaWeeklyMetricsSectionReminderReliability.
+  ///
+  /// In en, this message translates to:
+  /// **'4. Reminder Reliability'**
+  String get personaWeeklyMetricsSectionReminderReliability;
+
+  /// No description provided for @personaWeeklyMetricsOnTime.
+  ///
+  /// In en, this message translates to:
+  /// **'On-time delivery'**
+  String get personaWeeklyMetricsOnTime;
+
+  /// No description provided for @personaWeeklyMetricsReminderBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Late: {late} · Missed: {missed} · Duplicate: {duplicate}'**
+  String personaWeeklyMetricsReminderBreakdown(
+      int late, int missed, int duplicate);
+
+  /// No description provided for @personaWeeklyMetricsCorrectTargetOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct target open rate'**
+  String get personaWeeklyMetricsCorrectTargetOpen;
+
+  /// No description provided for @personaWeeklyMetricsSectionFeedbackAdaptation.
+  ///
+  /// In en, this message translates to:
+  /// **'5. Feedback Adaptation'**
+  String get personaWeeklyMetricsSectionFeedbackAdaptation;
+
+  /// No description provided for @personaWeeklyMetricsOverallHonored.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall honored'**
+  String get personaWeeklyMetricsOverallHonored;
+
+  /// No description provided for @personaWeeklyMetricsDirectiveSnooze.
+  ///
+  /// In en, this message translates to:
+  /// **'Snooze'**
+  String get personaWeeklyMetricsDirectiveSnooze;
+
+  /// No description provided for @personaWeeklyMetricsDirectiveDismissal.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismissal'**
+  String get personaWeeklyMetricsDirectiveDismissal;
+
+  /// No description provided for @personaWeeklyMetricsDirectivePreferenceChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Preference change'**
+  String get personaWeeklyMetricsDirectivePreferenceChange;
+
+  /// No description provided for @personaWeeklyMetricsNotAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'n/a'**
+  String get personaWeeklyMetricsNotAvailable;
+
+  /// No description provided for @personaRelevanceRelevant.
+  ///
+  /// In en, this message translates to:
+  /// **'Relevant'**
+  String get personaRelevanceRelevant;
+
+  /// No description provided for @personaRelevanceOffTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Off-target'**
+  String get personaRelevanceOffTarget;
+
+  /// No description provided for @personaRelevanceClearWhyNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear why-now'**
+  String get personaRelevanceClearWhyNow;
+
+  /// No description provided for @personaRelevanceDismissTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss feedback prompt'**
+  String get personaRelevanceDismissTooltip;
+
+  /// No description provided for @personaRelevanceSavedSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Relevance feedback saved locally.'**
+  String get personaRelevanceSavedSnackbar;
 }
 
 class _AppLocalizationsDelegate

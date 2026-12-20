@@ -51,7 +51,8 @@ class PersonaDailyMessageSettings {
 /// Source used to produce a daily persona message.
 enum PersonaDailyMessageSource {
   contextAi('context_ai'),
-  localFallback('local_fallback');
+  localFallback('local_fallback'),
+  initiative('initiative');
 
   const PersonaDailyMessageSource(this.wireValue);
   final String wireValue;
@@ -192,7 +193,52 @@ class PersonaDailyNotificationStatus {
   bool get canPost => isSupported && notificationsEnabled && channelEnabled;
 }
 
-/// Authorized local memory/card candidate used to ground a daily persona question.
+/// Type of local context item selected for a daily persona message.
+enum PersonaDailyContextKind {
+  note('note'),
+  commitment('commitment');
+
+  const PersonaDailyContextKind(this.wireValue);
+  final String wireValue;
+
+  static PersonaDailyContextKind fromWire(String? value) {
+    return values.firstWhere(
+      (item) => item.wireValue == value,
+      orElse: () => PersonaDailyContextKind.note,
+    );
+  }
+}
+
+/// Persisted record of a recently nudged context item for cooldown filtering.
+class PersonaDailyNudgedEntry {
+  const PersonaDailyNudgedEntry({
+    required this.factId,
+    required this.updatedAt,
+    required this.nudgedAt,
+  });
+
+  final String factId;
+  final DateTime updatedAt;
+  final DateTime nudgedAt;
+
+  Map<String, dynamic> toJson() => {
+        'factId': factId,
+        'updatedAt': updatedAt.toIso8601String(),
+        'nudgedAt': nudgedAt.toIso8601String(),
+      };
+
+  factory PersonaDailyNudgedEntry.fromJson(Map<String, dynamic> json) {
+    return PersonaDailyNudgedEntry(
+      factId: json['factId'] as String? ?? '',
+      updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      nudgedAt: DateTime.tryParse(json['nudgedAt'] as String? ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+    );
+  }
+}
+
+/// Authorized local memory/card or commitment candidate used to ground a daily persona question.
 class PersonaDailyContextCandidate {
   const PersonaDailyContextCandidate({
     required this.factId,
@@ -200,6 +246,11 @@ class PersonaDailyContextCandidate {
     required this.timestamp,
     this.title,
     this.taskId,
+    this.updatedAt,
+    this.kind = PersonaDailyContextKind.note,
+    this.whyNowSignal,
+    this.score = 0,
+    this.hasCardOrigin = true,
   });
 
   final String factId;
@@ -207,6 +258,13 @@ class PersonaDailyContextCandidate {
   final String summary;
   final DateTime timestamp;
   final String? taskId;
+  final DateTime? updatedAt;
+  final PersonaDailyContextKind kind;
+  final String? whyNowSignal;
+  final int score;
+  final bool hasCardOrigin;
+
+  DateTime get effectiveUpdatedAt => updatedAt ?? timestamp;
 }
 
 /// Result of a single scheduled or reconciled daily persona evaluation.

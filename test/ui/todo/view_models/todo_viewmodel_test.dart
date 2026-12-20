@@ -739,6 +739,10 @@ void main() {
       viewModel.searchResults('urgente').map((i) => i.id).toList(),
       ['late-urg', 'timed-urg', 'up-urg', 'undated-urg'],
     );
+    expect(
+      viewModel.searchResults('').map((i) => i.id).toList(),
+      ['late-urg', 'timed-urg', 'up-urg', 'undated-urg'],
+    );
 
     viewModel.setPriorityFilter(TodoPriority.high);
     expect(

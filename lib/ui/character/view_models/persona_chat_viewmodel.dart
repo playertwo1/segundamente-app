@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/event_bus_service.dart';
+import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_chat.dart';
@@ -51,8 +52,63 @@ class PersonaChatViewModel extends ChangeNotifier {
   bool isReplying = false;
   String? errorMessage;
   bool _disposed = false;
+  final Set<int> _ratedRelevanceMessageIds = <int>{};
+  final Set<int> _dismissedRelevanceMessageIds = <int>{};
+  final Set<int> _submittingRelevanceMessageIds = <int>{};
 
   String get currentCharacterId => _currentCharacterId;
+
+  bool shouldShowRelevanceFeedback(PersonaChatMessageModel message) {
+    return message.isFromCharacter &&
+        message.origin == PersonaChatMessageOrigin.initiative &&
+        !_ratedRelevanceMessageIds.contains(message.id) &&
+        !_dismissedRelevanceMessageIds.contains(message.id);
+  }
+
+  bool isSubmittingRelevanceFeedback(int messageId) =>
+      _submittingRelevanceMessageIds.contains(messageId);
+
+  Future<bool> submitRelevanceFeedback({
+    required PersonaChatMessageModel message,
+    required bool rightTarget,
+    required bool clearWhyNow,
+  }) async {
+    if (_submittingRelevanceMessageIds.contains(message.id) ||
+        _ratedRelevanceMessageIds.contains(message.id)) {
+      return false;
+    }
+    _submittingRelevanceMessageIds.add(message.id);
+    errorMessage = null;
+    _notify();
+
+    var recorded = false;
+    final result = await _router.recordPersonaContextRelevanceSample(
+      messageRefId: resolvePersonaMessageRefId(message),
+      messageKind: inferPersonaMessageKind(message),
+      targetKind: inferPersonaContextTargetKind(message),
+      rightTarget: rightTarget,
+      clearWhyNow: clearWhyNow,
+    );
+
+    _submittingRelevanceMessageIds.remove(message.id);
+    result.when(
+      onOk: (_) {
+        _ratedRelevanceMessageIds.add(message.id);
+        recorded = true;
+      },
+      onError: (error, _) {
+        errorMessage = error.toString();
+      },
+    );
+    _notify();
+    return recorded;
+  }
+
+  void dismissRelevanceFeedback(int messageId) {
+    if (_dismissedRelevanceMessageIds.add(messageId)) {
+      _notify();
+    }
+  }
 
   Future<void> init() async {
     isLoading = true;
@@ -301,4 +357,44 @@ class PersonaChatViewModel extends ChangeNotifier {
     );
     super.dispose();
   }
+}
+
+/// Resolves a stable reference ID for privacy-safe metrics hashing, preferring
+/// the message's `contactEpisodeId` (`turnId`) with fallback to its message ID.
+String resolvePersonaMessageRefId(PersonaChatMessageModel message) {
+  final episodeId = message.turnId?.trim();
+  if (episodeId != null && episodeId.isNotEmpty) {
+    return episodeId;
+  }
+  return 'persona_msg:${message.id}';
+}
+
+/// Classifies a proactive persona message as [PersonaMessageKind.contextualNudge]
+/// or [PersonaMessageKind.dailyGreeting] without storing any raw text.
+PersonaMessageKind inferPersonaMessageKind(PersonaChatMessageModel message) {
+  final episodeId = message.turnId?.trim() ?? '';
+  if (episodeId == 'greeting:first_message') {
+    return PersonaMessageKind.dailyGreeting;
+  }
+  final hasFact = message.factId != null && message.factId!.trim().isNotEmpty;
+  final hasCardLink = message.content.contains('memex://card/');
+  if (hasFact || hasCardLink || episodeId.startsWith('character_initiative:')) {
+    return PersonaMessageKind.contextualNudge;
+  }
+  return PersonaMessageKind.dailyGreeting;
+}
+
+/// Infers the referenced target kind for a proactive persona message.
+PersonaContextTargetKind inferPersonaContextTargetKind(
+  PersonaChatMessageModel message,
+) {
+  final hasFact = message.factId != null && message.factId!.trim().isNotEmpty;
+  if (hasFact || message.content.contains('memex://card/')) {
+    return PersonaContextTargetKind.note;
+  }
+  final episodeId = message.turnId?.trim() ?? '';
+  if (episodeId.startsWith('character_initiative:')) {
+    return PersonaContextTargetKind.conversation;
+  }
+  return PersonaContextTargetKind.none;
 }

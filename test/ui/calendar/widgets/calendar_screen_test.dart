@@ -8,8 +8,10 @@ import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/calendar/view_models/calendar_viewmodel.dart';
 import 'package:memex/ui/calendar/widgets/calendar_screen.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/timeline/widgets/timeline_card_detail_screen.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -357,6 +359,141 @@ void main() {
       });
     }
   });
+
+  group('On This Day section', () {
+    testWidgets('hides On This Day section cleanly when results are empty',
+        (tester) async {
+      final initial = DateTime(2026, 8, 15);
+      final router = _FakeRouter(const []);
+      final vm = CalendarViewModel(router: router, initialDate: initial);
+      await vm.fetchMonthData(initial);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          locale: const Locale('en'),
+          child: CalendarScreen(initialDate: initial, viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('calendar_on_this_day_section')),
+        findsNothing,
+      );
+    });
+
+    testWidgets(
+        'renders horizontally scrollable On This Day strip with year-ago badges and navigates to TimelineCardDetailScreen on tap',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      SharedPreferences.setMockInitialValues({'language': 'en'});
+      await UserStorage.initL10n();
+      await initializeDateFormatting('en');
+
+      final initial = DateTime(2026, 8, 15);
+      final memories = [
+        OnThisDayCard(
+          id: '2025/08/15.md#ts_1',
+          timestamp: DateTime(2025, 8, 15, 9).millisecondsSinceEpoch ~/ 1000,
+          year: 2025,
+          yearsAgo: 1,
+          title: 'Trail run by the lake',
+          snippet: 'Cool breeze and clear skies all morning.',
+        ),
+        OnThisDayCard(
+          id: '2024/08/15.md#ts_1',
+          timestamp: DateTime(2024, 8, 15, 19).millisecondsSinceEpoch ~/ 1000,
+          year: 2024,
+          yearsAgo: 2,
+          title: 'Dinner in Lisbon',
+          snippet: 'Pastel de nata after walking through Alfama.',
+        ),
+      ];
+      final router = _FakeRouter(const [], onThisDayCards: memories);
+      final vm = CalendarViewModel(router: router, initialDate: initial);
+      await vm.fetchMonthData(initial);
+
+      await tester.pumpWidget(
+        Provider<MemexRouter>.value(
+          value: router,
+          child: _buildTestApp(
+            locale: const Locale('en'),
+            child: CalendarScreen(initialDate: initial, viewModel: vm),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('calendar_on_this_day_section')),
+        findsOneWidget,
+      );
+      expect(find.text('On this day'), findsOneWidget);
+      expect(find.text('1 year ago'), findsOneWidget);
+      expect(find.text('2 years ago'), findsOneWidget);
+      expect(find.text('Trail run by the lake'), findsOneWidget);
+      expect(
+        find.text('Cool breeze and clear skies all morning.'),
+        findsOneWidget,
+      );
+
+      final strip = tester.widget<SingleChildScrollView>(
+        find.byKey(const ValueKey('calendar_on_this_day_strip')),
+      );
+      expect(strip.scrollDirection, Axis.horizontal);
+
+      // Tapping an On This Day card navigates directly to TimelineCardDetailScreen.
+      await tester.tap(
+        find.byKey(const ValueKey('on_this_day_card_2025/08/15.md#ts_1')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final detailFinder = find.byType(TimelineCardDetailScreen);
+      expect(detailFinder, findsOneWidget);
+      final detailWidget =
+          tester.widget<TimelineCardDetailScreen>(detailFinder);
+      expect(detailWidget.cardId, '2025/08/15.md#ts_1');
+    });
+
+    testWidgets(
+        'renders localized Portuguese labels and handles 1.5x text scale without overflow',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final initial = DateTime(2026, 8, 15);
+      final memories = [
+        OnThisDayCard(
+          id: '2025/08/15.md#ts_1',
+          timestamp: DateTime(2025, 8, 15, 9).millisecondsSinceEpoch ~/ 1000,
+          year: 2025,
+          yearsAgo: 1,
+          title: 'Corrida matinal no parque',
+          snippet: 'Dia ensolarado com ótimo ritmo.',
+        ),
+      ];
+      final router = _FakeRouter(const [], onThisDayCards: memories);
+      final vm = CalendarViewModel(router: router, initialDate: initial);
+      await vm.fetchMonthData(initial);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          locale: const Locale('pt'),
+          textScaler: const TextScaler.linear(1.5),
+          child: CalendarScreen(initialDate: initial, viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Neste dia'), findsOneWidget);
+      expect(find.text('Há 1 ano'), findsOneWidget);
+      expect(find.text('Corrida matinal no parque'), findsOneWidget);
+    });
+  });
 }
 
 Widget _buildTestApp({
@@ -387,9 +524,10 @@ class _FakeRouter implements MemexRouter {
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
 
-  _FakeRouter(this.days);
+  _FakeRouter(this.days, {this.onThisDayCards = const []});
 
   final List<CalendarDay> days;
+  final List<OnThisDayCard> onThisDayCards;
   int fetchCount = 0;
 
   @override
@@ -399,6 +537,15 @@ class _FakeRouter implements MemexRouter {
   ) async {
     fetchCount++;
     return Ok(days);
+  }
+
+  @override
+  Future<Result<List<OnThisDayCard>>> fetchOnThisDayCards(
+    int month,
+    int day,
+    int currentYear,
+  ) async {
+    return Ok(onThisDayCards);
   }
 
   @override

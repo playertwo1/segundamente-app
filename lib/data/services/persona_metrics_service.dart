@@ -158,6 +158,7 @@ class PersonaMetricsService {
   final DateTime Function() _clock;
   final Future<String?> Function() _userIdResolver;
   final _logger = getLogger('PersonaMetricsService');
+  final Map<String, Future<void>> _pendingMutations = {};
 
   @visibleForTesting
   static PersonaMetricsStore createSharedPrefsStore({
@@ -182,19 +183,31 @@ class PersonaMetricsService {
       DateTime now,
     ) transform,
   ) async {
-    try {
-      final resolvedUserId = await _resolveUserId(userId);
-      if (resolvedUserId == null) return;
-      final now = _clock();
-      final current = await _store.load(resolvedUserId);
-      final updated = _prune(
-        transform(resolvedUserId, current, now),
-        now,
-      );
-      await _store.save(resolvedUserId, updated);
-    } catch (error, stackTrace) {
-      _logger.fine('Persona metrics write skipped', error, stackTrace);
-    }
+    final resolvedUserId = await _resolveUserId(userId);
+    if (resolvedUserId == null) return;
+
+    final previous = _pendingMutations[resolvedUserId] ?? Future<void>.value();
+    late final Future<void> currentTask;
+    currentTask = previous.catchError((_) {}).then((_) async {
+      try {
+        final now = _clock();
+        final current = await _store.load(resolvedUserId);
+        final updated = _prune(
+          transform(resolvedUserId, current, now),
+          now,
+        );
+        await _store.save(resolvedUserId, updated);
+      } catch (error, stackTrace) {
+        _logger.fine('Persona metrics write skipped', error, stackTrace);
+      }
+    }).whenComplete(() {
+      if (identical(_pendingMutations[resolvedUserId], currentTask)) {
+        _pendingMutations.remove(resolvedUserId);
+      }
+    });
+
+    _pendingMutations[resolvedUserId] = currentTask;
+    await currentTask;
   }
 
   /// Records a persona message delivery (contextual nudge or daily greeting).

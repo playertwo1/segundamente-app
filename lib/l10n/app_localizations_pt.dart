@@ -597,6 +597,20 @@ class AppLocalizationsPt extends AppLocalizations {
   String get calendarNextMonth => 'Próximo mês';
 
   @override
+  String get calendarOnThisDay => 'Neste dia';
+
+  @override
+  String calendarYearsAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Há $count anos',
+      one: 'Há 1 ano',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String noRecordsOnDate(Object date) {
     return 'Sem registros em $date';
   }
@@ -1590,6 +1604,25 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get timelineFilterAll => 'TODOS';
+
+  @override
+  String get timelineFilterFavorites => 'Favoritos';
+
+  @override
+  String get addToFavorites => 'Adicionar aos favoritos';
+
+  @override
+  String get removeFromFavorites => 'Remover dos favoritos';
+
+  @override
+  String get favoriteEntry => 'Favorito';
+
+  @override
+  String get favoritesEmptyTitle => 'Nenhum registro favorito ainda';
+
+  @override
+  String get favoritesEmptyHint =>
+      'Marque registros como favoritos na tela de detalhes para encontrá-los aqui.';
 
   @override
   String get insights => 'Insights gerados';
@@ -3482,6 +3515,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get dataImportImporting => 'Salvando arquivos...';
+
+  @override
+  String get dataImportQueueing => 'Enfileirando processamento...';
+
+  @override
+  String get dataImportInProgressNotice =>
+      'Aguarde a conclusão da importação ou do enfileiramento em andamento.';
 
   @override
   String get dataImportSuccess => 'Arquivos salvos na Segunda Mente';
@@ -6312,4 +6352,165 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get clearSearchAction => 'Limpar';
+
+  @override
+  String get personaWeeklyMetricsTitle => 'Métricas semanais das personas';
+
+  @override
+  String get personaWeeklyMetricsSubtitle =>
+      'Base local de 7 dias para alcance, relevância e lembretes';
+
+  @override
+  String get personaWeeklyMetricsCopyMarkdown => 'Copiar Markdown';
+
+  @override
+  String get personaWeeklyMetricsShareMarkdown => 'Compartilhar';
+
+  @override
+  String get personaWeeklyMetricsCopiedSnackbar =>
+      'Resumo semanal em Markdown copiado.';
+
+  @override
+  String get personaWeeklyMetricsLoadError =>
+      'Não foi possível carregar as métricas semanais das personas.';
+
+  @override
+  String get personaWeeklyMetricsPrivacyNote =>
+      'Base 100% local. As exportações contêm apenas contagens agregadas — sem conteúdo de notas ou conversas.';
+
+  @override
+  String personaWeeklyMetricsPeriod(String start, String end, int days) {
+    return 'Período: $start a $end ($days dias)';
+  }
+
+  @override
+  String get personaWeeklyMetricsStatusLabel => 'Status da base';
+
+  @override
+  String get personaWeeklyMetricsStatusInsufficient => 'Dados insuficientes';
+
+  @override
+  String get personaWeeklyMetricsStatusEstablishing => 'Estabelecendo base';
+
+  @override
+  String get personaWeeklyMetricsStatusEstablished => 'Base estabelecida';
+
+  @override
+  String get personaWeeklyMetricsBaselineNote =>
+      'Coletando amostras locais para a base — ainda sem metas fixas.';
+
+  @override
+  String personaWeeklyMetricsSamplesSummary(int deliveries, int nudges,
+      int greetings, int relevance, int reminders, int taps, int feedback) {
+    return 'Amostras: $deliveries entregas ($nudges contextuais, $greetings saudações) · $relevance relevância · $reminders lembretes ($taps toques) · $feedback feedback';
+  }
+
+  @override
+  String get personaWeeklyMetricsSectionDailyReach => '1. Alcance diário';
+
+  @override
+  String get personaWeeklyMetricsAndroidDeliveryDays =>
+      'Dias com entrega no Android';
+
+  @override
+  String get personaWeeklyMetricsBackgroundDeliveryDays =>
+      'Dias com entrega em segundo plano/tela bloqueada';
+
+  @override
+  String get personaWeeklyMetricsDaysWithContextualNudge =>
+      'Dias com lembrete contextual';
+
+  @override
+  String get personaWeeklyMetricsDaysWithDailyGreeting =>
+      'Dias com saudação diária';
+
+  @override
+  String get personaWeeklyMetricsSectionMeaningfulReturn =>
+      '2. Taxa de retorno relevante';
+
+  @override
+  String get personaWeeklyMetricsExcludesOpenOnly =>
+      'Exclui apenas abertura de notificação';
+
+  @override
+  String get personaWeeklyMetricsContextualNudge => 'Lembrete contextual';
+
+  @override
+  String get personaWeeklyMetricsDailyGreeting => 'Saudação diária';
+
+  @override
+  String get personaWeeklyMetricsOverall => 'Geral';
+
+  @override
+  String personaWeeklyMetricsOpensSummary(int opens, String rate) {
+    return 'aberturas: $opens ($rate)';
+  }
+
+  @override
+  String get personaWeeklyMetricsSectionContextRelevance =>
+      '3. Relevância de contexto';
+
+  @override
+  String personaWeeklyMetricsContextRelevanceBreakdown(
+      int rightTarget, int clearWhyNow, int total) {
+    return 'alvo certo: $rightTarget/$total · motivo claro: $clearWhyNow/$total';
+  }
+
+  @override
+  String get personaWeeklyMetricsNoRelevanceSamples =>
+      'Ainda sem amostras de relevância. Avalie mensagens proativas das personas no chat.';
+
+  @override
+  String get personaWeeklyMetricsSectionReminderReliability =>
+      '4. Confiabilidade de lembretes';
+
+  @override
+  String get personaWeeklyMetricsOnTime => 'Entrega no horário';
+
+  @override
+  String personaWeeklyMetricsReminderBreakdown(
+      int late, int missed, int duplicate) {
+    return 'Atrasados: $late · Perdidos: $missed · Duplicados: $duplicate';
+  }
+
+  @override
+  String get personaWeeklyMetricsCorrectTargetOpen =>
+      'Abertura no alvo correto';
+
+  @override
+  String get personaWeeklyMetricsSectionFeedbackAdaptation =>
+      '5. Adaptação ao feedback';
+
+  @override
+  String get personaWeeklyMetricsOverallHonored => 'Respeitados no geral';
+
+  @override
+  String get personaWeeklyMetricsDirectiveSnooze => 'Adiamento';
+
+  @override
+  String get personaWeeklyMetricsDirectiveDismissal => 'Descarte';
+
+  @override
+  String get personaWeeklyMetricsDirectivePreferenceChange =>
+      'Mudança de preferência';
+
+  @override
+  String get personaWeeklyMetricsNotAvailable => 'n/d';
+
+  @override
+  String get personaRelevanceRelevant => 'Relevante';
+
+  @override
+  String get personaRelevanceOffTarget => 'Fora do alvo';
+
+  @override
+  String get personaRelevanceClearWhyNow => 'Motivo claro';
+
+  @override
+  String get personaRelevanceDismissTooltip =>
+      'Ocultar avaliação de relevância';
+
+  @override
+  String get personaRelevanceSavedSnackbar =>
+      'Avaliação de relevância salva localmente.';
 }

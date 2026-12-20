@@ -128,7 +128,7 @@ void main() {
         required expectedGeneration,
         factId,
       }) async {
-        await chatService.addCharacterMessages(
+        final ids = await chatService.addCharacterMessages(
           characterId,
           messages,
           factId: factId,
@@ -136,7 +136,7 @@ void main() {
           origin: PersonaChatMessageOrigin.initiative,
           contactEpisodeId: contactEpisodeId,
         );
-        return true;
+        return ids.first;
       },
     );
 

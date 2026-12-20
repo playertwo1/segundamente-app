@@ -465,13 +465,33 @@ class PersonaChatConversationStorage {
     required String turnId,
     required int expectedRecordCount,
     int? expectedGeneration,
+  }) async {
+    final committed = await tryAppendInitiativeTurnRecords(
+      userId: userId,
+      characterId: characterId,
+      records: records,
+      turnId: turnId,
+      expectedRecordCount: expectedRecordCount,
+      expectedGeneration: expectedGeneration,
+    );
+    return committed != null;
+  }
+
+  Future<List<PersonaChatConversationRecord>?> tryAppendInitiativeTurnRecords({
+    required String userId,
+    required String characterId,
+    required List<PersonaChatConversationRecord> Function(int firstMessageId)
+        records,
+    required String turnId,
+    required int expectedRecordCount,
+    int? expectedGeneration,
   }) {
     _validateTurn(turnId, expectedRecordCount);
     return _synchronized(userId, characterId, () async {
       final metadata = await _prepareUnlocked(userId, characterId);
       if (expectedGeneration != null &&
           metadata.generation != expectedGeneration) {
-        return false;
+        return null;
       }
       final existing = await _loadCommittedTurn(
         userId,
@@ -484,11 +504,13 @@ class PersonaChatConversationStorage {
       );
       if (existing != null) {
         _verifyTurnCount(existing, expectedRecordCount);
-        return true;
+        return existing
+            .map((record) => _withEffectiveRead(record, metadata))
+            .toList(growable: false);
       }
       if (metadata.latestUserMessageId >
           metadata.agentProcessedThroughUserMessageId) {
-        return false;
+        return null;
       }
 
       final toWrite = records(metadata.nextMessageId);
@@ -514,7 +536,9 @@ class PersonaChatConversationStorage {
         records: toWrite,
         nextMetadata: next,
       );
-      return true;
+      return toWrite
+          .map((record) => _withEffectiveRead(record, next))
+          .toList(growable: false);
     });
   }
 

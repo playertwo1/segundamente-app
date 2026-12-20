@@ -1,6 +1,6 @@
 # Roteiro de teste no Galaxy S25 Ultra — F14-04 e F14-09 (Personas)
 
-> **Fase:** [F14 — Assistente ativo](../roadmap/F14-assistente-ativo.md#entrega-das-personas) · **Estado atual:** `NOT_RUN` (S25 desconectado; não simular `PASS`).
+> **Fase:** [F14 — Assistente ativo](../roadmap/F14-assistente-ativo.md#entrega-das-personas) · **Estado atual:** `F14-04-A` e `F14-04-B` **`PASS`** no S25 (2026-12-20, Artemis); cenários automáticos `F14-04-C/D` e `F14-09-A..G` seguem `NOT_RUN`.
 > **Autorização:** fila `F14-04` a `F14-09` priorizada e autorizada pelo dono em 2026-12-20 (`04 → 05 → 06 → 07 → 08 → 09`).
 
 Este roteiro cobre a investigação inicial (`F14-04`) e a comprovação física final (`F14-09`) dos dois fluxos no canal `persona_messages` (mensagem diária das personas e iniciativa espontânea).
@@ -20,12 +20,12 @@ Este roteiro cobre a investigação inicial (`F14-04`) e a comprovação física
 
 | Campo | Valor observado |
 |---|---|
-| Data / fuso horário | `NOT_RUN` |
-| Versão instalada (`versionName` + `versionCode`) | `NOT_RUN` |
-| Commit / revisão de referência | `NOT_RUN` |
-| Estado da bateria / otimização Android | `NOT_RUN` |
-| Permissão de notificações do app | `NOT_RUN` |
-| Estado do canal `persona_messages` | `NOT_RUN` |
+| Data / fuso horário | `2026-12-20 08:31–08:35 -03` / `America/Sao_Paulo` |
+| Versão instalada (`versionName` + `versionCode`) | Antes: `1.0.28+164` · Após instalação: `1.0.29+165` (`adb install -r` da release `v1.0.29`) |
+| Commit / revisão de referência | `8d60ab2b` (release `v1.0.29`) |
+| Estado da bateria / otimização Android | `not_whitelisted` no `dumpsys deviceidle whitelist` |
+| Permissão de notificações do app | `POST_NOTIFICATIONS: granted=true` |
+| Estado do canal `persona_messages` | Antes (1.0.28): inexistente (só `active_assistant`). Após "Testar aviso" (1.0.29): `mId='persona_messages'`, `mImportance=3`, `mVibrationEnabled=true`, `mShowBadge=true` |
 
 ---
 
@@ -75,10 +75,10 @@ Este roteiro cobre a investigação inicial (`F14-04`) e a comprovação física
 
 | ID | Cenário | Fluxo | Horário previsto | Horário observado | Origem / etapa | Resultado | Observação (sem dados pessoais) |
 |---|---|---|---|---|---|---|---|
-| F14-04-A | Comparação de versão instalada vs. revisão | Ambos | — | — | Versão / build | `NOT_RUN` | S25 desconectado |
-| F14-04-B | Controle manual ("Testar aviso") | Controle | — | — | Publicação / bandeja | `NOT_RUN` | S25 desconectado |
-| F14-04-C | Primeira falha na mensagem diária automática | Diária | — | — | Execução / gravação / bandeja | `NOT_RUN` | S25 desconectado |
-| F14-04-D | Primeira falha na iniciativa espontânea | Iniciativa | — | — | Wake / decisão / notificador | `NOT_RUN` | S25 desconectado |
+| F14-04-A | Comparação de versão instalada vs. revisão | Ambos | — | `2026-12-20 08:31` | Versão / build | `PASS` | S25 estava em `1.0.28+164` (canal `persona_messages` inexistente; rotina `Rotina desligada`). Atualizado para `1.0.29+165` preservando dados. |
+| F14-04-B | Controle manual ("Testar aviso") | Controle | — | `2026-12-20 08:34` | Publicação / bandeja / toque | `PASS` | Artemis `f14-04-personas-settings` e `f14-04-tap-notification`: notificação `id=2000000007` no canal `persona_messages` (`importance=3`, `vis=PRIVATE`); toque abriu conversa da persona correta sem crash (`no_crashes`). |
+| F14-04-C | Primeira falha na mensagem diária automática | Diária | `09:00` | — | Execução / gravação / bandeja | `NOT_RUN` | Causa de não recebimento até aqui identificada na UI: rotina estava desligada (`Rotina desligada`, nenhuma mensagem diária registrada). Aguarda ativar rotina e testar disparo automático. |
+| F14-04-D | Primeira falha na iniciativa espontânea | Iniciativa | — | — | Wake / decisão / notificador | `NOT_RUN` | Aguarda janela real em segundo plano no S25. |
 | F14-09-A | Diária com tela bloqueada e app em segundo plano | Diária | — | — | Bandeja / toque / histórico | `NOT_RUN` | Aguarda F14-05..08 e S25 |
 | F14-09-B | Diária após reinício sem abrir o app | Diária | — | — | Boot / worker / bandeja | `NOT_RUN` | Aguarda F14-05..08 e S25 |
 | F14-09-C | Diária no ciclo seguinte | Diária | — | — | Reagendamento / bandeja | `NOT_RUN` | Aguarda F14-05..08 e S25 |
