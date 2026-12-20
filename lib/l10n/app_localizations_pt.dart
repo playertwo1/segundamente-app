@@ -6140,6 +6140,61 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nenhuma mensagem diária registrada ainda.';
 
   @override
+  String get personaDailyStateOffTitle => 'Rotina desligada';
+
+  @override
+  String get personaDailyStateOffDesc =>
+      'O teste funciona sem ativar a rotina.';
+
+  @override
+  String get personaDailyStateNoPersonaTitle => 'Nenhuma persona disponível';
+
+  @override
+  String get personaDailyStatePermissionDeniedTitle => 'Permissão negada';
+
+  @override
+  String get personaDailyStateChannelBlockedTitle => 'Canal bloqueado';
+
+  @override
+  String personaDailyStateChannelBlockedDesc(String persona) {
+    return 'O Android bloqueou os avisos de $persona.';
+  }
+
+  @override
+  String personaDailyStateScheduledTitle(String time) {
+    return 'Próximo envio às $time';
+  }
+
+  @override
+  String personaDailyStateScheduledTodayDesc(String persona) {
+    return '$persona vai escrever hoje.';
+  }
+
+  @override
+  String personaDailyStateScheduledTomorrowDesc(String persona) {
+    return '$persona vai escrever amanhã.';
+  }
+
+  @override
+  String get personaDailyLastMessageLabel => 'Última mensagem';
+
+  @override
+  String get personaDailyTestHint => 'O teste envia um único aviso.';
+
+  @override
+  String personaDailyViewChat(String persona) {
+    return 'Ver conversa com $persona';
+  }
+
+  @override
+  String get personaDailyOpenAndroidSettings => 'Abrir ajustes do Android';
+
+  @override
+  String personaDailyStateUpdatedAnnouncement(String status) {
+    return 'Estado de entrega atualizado: $status';
+  }
+
+  @override
   String get processingFailed => 'Falha no processamento';
 
   @override

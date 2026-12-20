@@ -327,12 +327,12 @@ void main() {
     ))
       ..createSync(recursive: true)
       ..writeAsBytesSync(img.encodeJpg(img.Image(width: 8, height: 8)));
-    final card = CardData(
+    const card = CardData(
       factId: '2026/11/06.md#ts_1',
       timestamp: 0,
       status: 'completed',
-      tags: const [],
-      uiConfigs: const [],
+      tags: [],
+      uiConfigs: [],
       assets: [
         '![image](fs://foto.jpg)',
         '[pdf](fs://a.pdf)',
@@ -372,8 +372,7 @@ void main() {
     String block(String asset) =>
         '```image\n${jsonEncode({'asset': asset, 'caption': 'x'})}\n```';
 
-    test('only the record photo is drawn; the rest stays as written',
-        () async {
+    test('only the record photo is drawn; the rest stays as written', () async {
       final escape = '${p.dirname(own)}/../../glossary.json';
       final text = await docs.render(
         userId,

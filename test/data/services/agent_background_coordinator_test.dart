@@ -128,7 +128,7 @@ void main() {
       activityService.emit(
         AgentActivityMessageModel(
           id: 2,
-          type: AgentActivityType.agent_stop,
+          type: AgentActivityType.agentStop,
           title: 'Done',
           agentName: 'Card Agent',
           agentId: 'card',
@@ -247,7 +247,7 @@ void main() {
     activityService.emit(
       AgentActivityMessageModel(
         id: 5,
-        type: AgentActivityType.agent_stop,
+        type: AgentActivityType.agentStop,
         title: 'Done',
         agentName: 'Card Agent',
         agentId: 'card',

@@ -312,7 +312,7 @@ SessionReport sessionReportFromModelJson({
   final migrated = _migrate(json);
   final rawItems = migrated['items'];
   if (rawItems is! List) {
-    throw FormatException('items missing');
+    throw const FormatException('items missing');
   }
   final byId = {for (final segment in segments) segment.id: segment};
   final sections = sectionsFor(kind);
@@ -376,7 +376,7 @@ SessionReport sessionReportFromModelJson({
       ),
     );
   }
-  if (items.isEmpty) throw FormatException('items empty');
+  if (items.isEmpty) throw const FormatException('items empty');
   return SessionReport(
     schemaVersion: sessionReportSchemaVersion,
     sessionId: sessionId,
@@ -522,7 +522,7 @@ String reportExtractionUserPrompt(List<ReportSegment> segments) {
     buffer.writeln('[${segment.id}$clock] ${segment.text}');
   }
   if (buffer.length > reportModelInputLimit) {
-    throw FormatException('transcript too long for one request');
+    throw const FormatException('transcript too long for one request');
   }
   return buffer.toString();
 }
@@ -533,7 +533,7 @@ Map<String, dynamic> reportModelReplyJson(String reply) {
   final fence = RegExp(r'^```[a-zA-Z]*\s*([\s\S]*?)\s*```$').firstMatch(text);
   if (fence != null) text = fence.group(1)!;
   final decoded = jsonDecode(text);
-  if (decoded is! Map) throw FormatException('reply is not an object');
+  if (decoded is! Map) throw const FormatException('reply is not an object');
   // The schema version is ours, not the model's to state.
   return {
     ...decoded.cast<String, dynamic>(),
@@ -554,18 +554,18 @@ SessionReport sessionReportFromStorage(Map<String, dynamic> json) {
   final sections = _sections(migrated['sections']);
   final rawItems = migrated['items'];
   if (rawItems is! List || rawItems.isEmpty) {
-    throw FormatException('items missing');
+    throw const FormatException('items missing');
   }
   final items = <ReportItem>[];
   for (final raw in rawItems) {
-    if (raw is! Map) throw FormatException('item is not an object');
+    if (raw is! Map) throw const FormatException('item is not an object');
     final map = raw.cast<String, dynamic>();
     final itemKind = _itemKind(map['kind']);
     if (!sections.contains(itemKind)) {
       throw FormatException('${itemKind.name} is outside the report');
     }
     final source = map['source'];
-    if (source is! Map) throw FormatException('source missing');
+    if (source is! Map) throw const FormatException('source missing');
     final sourceMap = source.cast<String, dynamic>();
     items.add(
       ReportItem(
@@ -776,14 +776,14 @@ Map<String, dynamic> _migrate(Map<String, dynamic> json) {
             },
           }
         else
-          throw FormatException('legacy entry is not an object'),
+          throw const FormatException('legacy entry is not an object'),
     ],
   };
 }
 
 String _requiredText(Object? value) {
   final text = value?.toString().trim() ?? '';
-  if (text.isEmpty) throw FormatException('empty text');
+  if (text.isEmpty) throw const FormatException('empty text');
   return text;
 }
 
@@ -824,7 +824,7 @@ ReportItemStatus _status(Object? value) {
 
 List<ReportItemKind> _sections(Object? value) {
   if (value is! List || value.isEmpty) {
-    throw FormatException('sections missing');
+    throw const FormatException('sections missing');
   }
   return {for (final name in value) _itemKind(name)}.toList();
 }

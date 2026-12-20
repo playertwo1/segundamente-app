@@ -46,7 +46,7 @@ void main(List<String> args) {
   final pages = jsonDecode(
       File('test/fixtures/f9/paginas_esperadas.json').readAsStringSync()) as Map;
   if (args.first == 'prompts') {
-    print(jsonEncode([
+    stdout.writeln(jsonEncode([
       for (final c in cases)
         if (segmentsOf(c, pages).isNotEmpty)
           {
@@ -78,7 +78,7 @@ void main(List<String> args) {
         json: reportModelReplyJson(replies[c['id']] as String),
       );
     } catch (e) {
-      print('${c['id']} INVALIDO: $e');
+      stdout.writeln('${c['id']} INVALIDO: $e');
       continue;
     }
     valid++;
@@ -93,12 +93,12 @@ void main(List<String> args) {
         if (pagesOk.contains(i.source.clock)) pdfPageOk++;
       }
     }
-    print('${c['id']} ${c['categoria']}: esperado '
+    stdout.writeln('${c['id']} ${c['categoria']}: esperado '
         '${expected.map((e) => e['tipo']).join(',')} | veio '
         '${report.items.map((i) => i.kind.name).join(',')}');
   }
-  print('respostas validas: $valid/$asked');
-  print('tarefas esperadas encontradas: $tasksFound/$tasksExpected');
-  print('tarefas a mais (falsas): $falseTasks');
-  print('PDF itens com pagina certa: $pdfPageOk/$pdfItems');
+  stdout.writeln('respostas validas: $valid/$asked');
+  stdout.writeln('tarefas esperadas encontradas: $tasksFound/$tasksExpected');
+  stdout.writeln('tarefas a mais (falsas): $falseTasks');
+  stdout.writeln('PDF itens com pagina certa: $pdfPageOk/$pdfItems');
 }

@@ -27,7 +27,8 @@ void main() {
       ..sort((a, b) => int.parse(a.key).compareTo(int.parse(b.key)));
     return jsonEncode({
       'pages': [
-        for (final e in pages) {'page': int.parse(e.key), 'text': e.value ?? ''},
+        for (final e in pages)
+          {'page': int.parse(e.key), 'text': e.value ?? ''},
       ],
     });
   }
@@ -105,12 +106,12 @@ void main() {
       ..createSync(recursive: true)
       ..writeAsBytesSync(fixture('c36'));
     final pdf = p.relative(file.path, from: tempDir.path);
-    final card = CardData(
+    const card = CardData(
       factId: '2026/11/06.md#ts_1',
       timestamp: 0,
       status: 'completed',
-      tags: const [],
-      uiConfigs: const [],
+      tags: [],
+      uiConfigs: [],
       assets: ['[pdf](fs://marker.pdf)', '[pdf](fs://ausente.pdf)'],
     );
     expect(await service.pdfAssets(userId, card), [pdf]);
@@ -124,7 +125,9 @@ void main() {
     expect(first.status, CardPdfStatus.ready);
     expect(first.pages!.toSegments().map((s) => s.clock), contains('p.2'));
     expect(modelCalls, 1);
-    expect(File(FileSystemService.instance.toAbsolutePath(asset)).readAsBytesSync(),
+    expect(
+        File(FileSystemService.instance.toAbsolutePath(asset))
+            .readAsBytesSync(),
         bytes);
   });
 

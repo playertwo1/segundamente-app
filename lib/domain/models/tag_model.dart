@@ -1,8 +1,12 @@
 /// Icon type for tags
 enum TagIconType {
-  svg, // Remote SVG URL
-  emoji, // Emoji or character string
-  flutter_icon, // Flutter built-in icon
+  svg('svg'), // Remote SVG URL
+  emoji('emoji'), // Emoji or character string
+  flutterIcon('flutter_icon'); // Flutter built-in icon
+
+  /// Valor usado na API e no JSON (preservado).
+  const TagIconType(this.wireName);
+  final String wireName;
 }
 
 /// Represents a tag with name and optional icon
@@ -24,7 +28,7 @@ class TagModel {
     if (json['icon_type'] != null) {
       final typeStr = json['icon_type'] as String;
       iconType = TagIconType.values.firstWhere(
-        (e) => e.name == typeStr,
+        (e) => e.wireName == typeStr,
         orElse: () => TagIconType.emoji,
       );
     }
@@ -40,7 +44,7 @@ class TagModel {
     return {
       'name': name,
       if (icon != null) 'icon': icon,
-      if (iconType != null) 'icon_type': iconType!.name,
+      if (iconType != null) 'icon_type': iconType!.wireName,
     };
   }
 }

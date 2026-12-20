@@ -234,18 +234,29 @@ class LocalTaskExecutor {
 
   LocalTaskExecutor._()
       : _testDb = null,
-        _queueOwnerId = _newQueueOwnerId('foreground');
+        _queueOwnerId = _newQueueOwnerId('foreground'),
+        _taskTracker = null;
 
   @visibleForTesting
-  LocalTaskExecutor.forTesting({AppDatabase? db, String? queueOwnerId})
-      : _testDb = db,
-        _queueOwnerId = queueOwnerId ?? _newQueueOwnerId('test');
+  LocalTaskExecutor.forTesting({
+    AppDatabase? db,
+    String? queueOwnerId,
+    AgentForegroundTaskTracker? taskTracker,
+  })  : _testDb = db,
+        _queueOwnerId = queueOwnerId ?? _newQueueOwnerId('test'),
+        _taskTracker = taskTracker;
 
   final Logger _logger = getLogger('LocalTaskExecutor');
   final AppDatabase? _testDb;
   final String _queueOwnerId;
+  final AgentForegroundTaskTracker? _taskTracker;
   // Dynamic getter to ensure we always use the current active DB instance (handling user switches)
   AppDatabase get _db => _testDb ?? AppDatabase.instance;
+  AgentForegroundTaskTracker? get _tracker {
+    if (_taskTracker != null) return _taskTracker;
+    if (_testDb != null && !AppDatabase.isInitialized) return null;
+    return AgentForegroundTaskTracker.instance;
+  }
   String? _currentUserId; // Track current user ID for worker context
   String? get currentUserId => _currentUserId;
   bool get isRunning => _isRunning;
@@ -327,9 +338,17 @@ class LocalTaskExecutor {
         .distinct();
   }
 
-  Future<TaskActivitySnapshot> getTaskActivitySnapshot() async {
+  Future<TaskActivitySnapshot> getTaskActivitySnapshot({
+    Set<String>? taskTypes,
+  }) async {
+    if (taskTypes != null && taskTypes.isEmpty) {
+      return const TaskActivitySnapshot.empty();
+    }
     final query = _db.select(_db.tasks)
       ..where((t) => t.status.isIn(['pending', 'processing', 'retrying']));
+    if (taskTypes != null && taskTypes.isNotEmpty) {
+      query.where((t) => t.type.isIn(taskTypes));
+    }
     return _snapshotFromTasks(await query.get());
   }
 
@@ -428,6 +447,7 @@ class LocalTaskExecutor {
     bool stopWhenDone = false,
     Duration minimumStaleTaskAge = _backgroundStaleTaskAge,
     TaskQueueOwnerKind ownerKind = TaskQueueOwnerKind.background,
+    Set<String>? taskTypes,
   }) async {
     final wasRunning = _isRunning;
     if (!wasRunning) {
@@ -452,13 +472,15 @@ class LocalTaskExecutor {
         // Retry soon only while work is due; otherwise an open app would
         // wake a background drain every few seconds just to defer again.
         final workIsDue =
-            await _hasProcessingTasks() || await _hasRunnableTasks();
+            await _hasProcessingTasks(taskTypes: taskTypes) ||
+            await _hasRunnableTasks(taskTypes: taskTypes);
         return TaskQueueDrainResult(
-          snapshot: await getTaskActivitySnapshot(),
+          snapshot: await getTaskActivitySnapshot(taskTypes: taskTypes),
           timedOut: false,
           nextRunnableDelay: workIsDue
               ? _queueOwnershipRetryDelay
-              : await _nextRunnableDelay() ?? _queueOwnershipRetryDelay,
+              : await _nextRunnableDelay(taskTypes: taskTypes) ??
+                  _queueOwnershipRetryDelay,
           deferredToAnotherOwner: true,
         );
       }
@@ -469,9 +491,10 @@ class LocalTaskExecutor {
           scheduleNextPoll: false,
           rethrowErrors: true,
           awaitClaimedTasks: true,
+          taskTypes: taskTypes,
         );
-        final hasProcessing = await _hasProcessingTasks();
-        final hasRunnable = await _hasRunnableTasks();
+        final hasProcessing = await _hasProcessingTasks(taskTypes: taskTypes);
+        final hasRunnable = await _hasRunnableTasks(taskTypes: taskTypes);
         if (!hasProcessing && !hasRunnable) {
           break;
         }
@@ -484,9 +507,9 @@ class LocalTaskExecutor {
       }
 
       return TaskQueueDrainResult(
-        snapshot: await getTaskActivitySnapshot(),
+        snapshot: await getTaskActivitySnapshot(taskTypes: taskTypes),
         timedOut: timedOut,
-        nextRunnableDelay: await _nextRunnableDelay(),
+        nextRunnableDelay: await _nextRunnableDelay(taskTypes: taskTypes),
       );
     } finally {
       if (stopWhenDone || !wasRunning) {
@@ -1038,6 +1061,7 @@ class LocalTaskExecutor {
     bool scheduleNextPoll = true,
     bool rethrowErrors = false,
     bool awaitClaimedTasks = false,
+    Set<String>? taskTypes,
   }) async {
     if (_isProcessing) return;
     _isProcessing = true;
@@ -1074,6 +1098,7 @@ class LocalTaskExecutor {
       final tasksToRun = await _findRunnableTasks(
         slotsAvailable: slotsAvailable,
         now: now,
+        taskTypes: taskTypes,
       );
 
       if (tasksToRun.isEmpty) {
@@ -1178,7 +1203,11 @@ class LocalTaskExecutor {
   Future<List<Task>> _findRunnableTasks({
     required int slotsAvailable,
     required int now,
+    Set<String>? taskTypes,
   }) async {
+    if (taskTypes != null && taskTypes.isEmpty) {
+      return const [];
+    }
     final tasksToRun = <Task>[];
     final reservedConcurrencyKeys = <String>{};
     var offset = 0;
@@ -1195,7 +1224,11 @@ class LocalTaskExecutor {
         ..where(
           (t) =>
               t.scheduledAt.isNull() | t.scheduledAt.isSmallerOrEqualValue(now),
-        )
+        );
+      if (taskTypes != null && taskTypes.isNotEmpty) {
+        query.where((t) => t.type.isIn(taskTypes));
+      }
+      query
         ..orderBy([
           (t) => OrderingTerm(expression: t.priority, mode: OrderingMode.desc),
           (t) => OrderingTerm(expression: t.rowId, mode: OrderingMode.asc),
@@ -1234,24 +1267,42 @@ class LocalTaskExecutor {
     return tasksToRun;
   }
 
-  Future<bool> _hasProcessingTasks() async {
+  Future<bool> _hasProcessingTasks({Set<String>? taskTypes}) async {
+    if (taskTypes != null && taskTypes.isEmpty) {
+      return false;
+    }
     final query = _db.selectOnly(_db.tasks)
       ..addColumns([_db.tasks.id.count()])
       ..where(_db.tasks.status.equals('processing'));
+    if (taskTypes != null && taskTypes.isNotEmpty) {
+      query.where(_db.tasks.type.isIn(taskTypes));
+    }
     final row = await query.getSingle();
     return (row.read(_db.tasks.id.count()) ?? 0) > 0;
   }
 
-  Future<bool> _hasRunnableTasks() async {
+  Future<bool> _hasRunnableTasks({Set<String>? taskTypes}) async {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    return (await _findRunnableTasks(slotsAvailable: 1, now: now)).isNotEmpty;
+    return (await _findRunnableTasks(
+      slotsAvailable: 1,
+      now: now,
+      taskTypes: taskTypes,
+    ))
+        .isNotEmpty;
   }
 
-  Future<Duration?> _nextRunnableDelay() async {
+  Future<Duration?> _nextRunnableDelay({Set<String>? taskTypes}) async {
+    if (taskTypes != null && taskTypes.isEmpty) {
+      return null;
+    }
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final query = _db.select(_db.tasks)
       ..where((t) => t.status.isIn(['pending', 'retrying']))
-      ..where((t) => t.scheduledAt.isBiggerThanValue(now))
+      ..where((t) => t.scheduledAt.isBiggerThanValue(now));
+    if (taskTypes != null && taskTypes.isNotEmpty) {
+      query.where((t) => t.type.isIn(taskTypes));
+    }
+    query
       ..orderBy([
         (t) => OrderingTerm(expression: t.scheduledAt, mode: OrderingMode.asc),
       ])
@@ -1410,7 +1461,7 @@ class LocalTaskExecutor {
         );
       }
 
-      await AgentForegroundTaskTracker.instance.clearPause();
+      await _tracker?.clearPause();
 
       await handler(
         currentUserId,
@@ -1427,7 +1478,7 @@ class LocalTaskExecutor {
         ),
       );
 
-      await AgentForegroundTaskTracker.instance.markTaskCompleted(task.id);
+      await _tracker?.markTaskCompleted(task.id);
 
       _logger.info('Task ${task.id} completed');
     } catch (e, stack) {
@@ -1835,7 +1886,7 @@ class LocalTaskExecutor {
       ),
     );
 
-    await AgentForegroundTaskTracker.instance.markTaskFailed(task.id, error);
+    await _tracker?.markTaskFailed(task.id, error);
   }
 
   Map<String, dynamic> _safeDecodePayload(Task task) {

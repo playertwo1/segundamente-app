@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:memex/ui/core/themes/app_colors.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
@@ -446,7 +447,7 @@ class TimelineScreenState extends State<TimelineScreen> {
                           gradient: const LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: const [
+                            colors: [
                               AppColors.surface,
                               AppColors.surface,
                             ],
@@ -775,7 +776,7 @@ class TimelineScreenState extends State<TimelineScreen> {
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 220),
-        cacheExtent: 400,
+        scrollCacheExtent: const ScrollCacheExtent.pixels(400),
         itemCount: entries.length + (vm.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index >= entries.length) {

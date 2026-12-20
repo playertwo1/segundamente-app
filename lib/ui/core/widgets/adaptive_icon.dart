@@ -29,7 +29,7 @@ class AdaptiveIcon extends StatelessWidget {
         return _buildSvgIcon(icon!);
       case TagIconType.emoji:
         return _buildEmojiIcon(icon!);
-      case TagIconType.flutter_icon:
+      case TagIconType.flutterIcon:
         return _buildFlutterIcon(icon!);
     }
   }
