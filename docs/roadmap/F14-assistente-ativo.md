@@ -18,7 +18,7 @@ Avisos do Assistente Ativo também saem no canal Android `active_assistant` (res
 
 ## Entrega das personas
 
-Em 20/12/2026 o dono relatou que nunca recebeu um aviso das personas. Causa em aberto. Prioridade P1 para as seis fatias abaixo, todas em BACKLOG até entrarem na ordem de trabalho. A F14-03 continua em REVIEW. O aviso de sugestão em `active_assistant` não comprova entrega no canal `persona_messages`.
+Em 20/12/2026 o dono relatou que nunca recebeu um aviso das personas, priorizou e autorizou executar toda a fila `F14-04` a `F14-09` agora, em ordem sequencial (`04 → 05 → 06 → 07 → 08 → 09`). Prioridade P1 para as seis fatias abaixo: `F14-05` a `F14-08` estão em `REVIEW` com código e testes locais aprovados em 20/12/2026 (`flutter analyze --no-pub` com `No issues found!`; 130 testes F14 aprovados em 13 arquivos; `git diff --check` e `check_arb_key_parity.py` OK). `F14-04` (diagnóstico físico) e `F14-09` seguem `NOT_RUN` (apenas emuladores disponíveis, Galaxy S25 Ultra desconectado). A F14-03 continua em REVIEW. O aviso de sugestão em `active_assistant` não comprova entrega no canal `persona_messages`. Roteiro reproduzível de `F14-04` e `F14-09` para o Galaxy S25 Ultra em [docs/testes/F14-personas-s25.md](../testes/F14-personas-s25.md) (`NOT_RUN`, aparelho desconectado).
 
 ### Referências de interface · F14-05 e F14-08
 
@@ -43,25 +43,37 @@ Método nativo Android, revisão estática de [PersonaDailyMessageSettingsCard](
 
 ### F14-04 — Localizar a primeira etapa que falhou
 
+**Estado:** `NOT_RUN` (autorizada pelo dono em 2026-12-20; diagnóstico físico no S25 pendente, apenas emuladores disponíveis). Roteiro em [docs/testes/F14-personas-s25.md](../testes/F14-personas-s25.md).
+
 Comparar a versão instalada com a revisão investigada. Em perfil sintético, registrar por tentativa a origem, horário previsto, execução, decisão de falar, gravação, tentativa de publicação e presença na bandeja. Usar identificador temporário sem texto, nome ou ID pessoal. Rodar o aviso de teste como controle. Se ele chegar, continuar até uma mensagem automática. Aceite exige identificar a primeira divergência por fluxo ou marcar a etapa sem evidência como NOT_RUN.
 
 ### F14-05 — Mostrar se o envio está habilitado
+
+**Estado:** `REVIEW` (código e testes de widget PT/EN aprovados em 2026-12-20; S25 `NOT_RUN`).
 
 Após 04, conferir instalação nova e atualização. Em `persona_daily_message.dart` a rotina diária nasce desligada. Em `persona_daily_message_settings_card.dart`, distinguir rotina desligada, persona indisponível, permissão do app negada e canal bloqueado. Mostrar próxima tentativa quando habilitada e atualizar ao voltar dos ajustes. Cobrir cada estado em teste de widget PT/EN. Preservar escolhas e não ativar envios sem consentimento.
 
 ### F14-06 — Executar a mensagem diária sem reabrir o app
 
+**Estado:** `REVIEW` (código e testes locais aprovados em 2026-12-20; S25 `NOT_RUN`).
+
 Após 04, rastrear agendamento em `PersonaDailyMessageService`, despacho em `health_service.dart` e reconciliação em `main.dart`. Investigar o retorno de sucesso sem usuário no worker e verificar se sobra uma próxima execução. Simular relógio, troca de horário, reinício e contexto de IA ausente. Aceite exige uma mensagem por dia elegível, saudação alternativa quando cabível e próximo trabalho agendado. Registrar separadamente entregas recuperadas só na abertura.
 
 ### F14-07 — Rastrear a iniciativa espontânea
+
+**Estado:** `REVIEW` (código e testes locais aprovados em 2026-12-20; S25 `NOT_RUN`).
 
 Após 04, seguir `CharacterInitiativeService.scheduleNextWake` até `character_initiative_handler.dart` e `PersonaMessageNotifier.notify`. Com decisão simulada de falar e app em segundo plano, exigir um registro e uma chamada ao notificador. Testar também decisão de silêncio, adiamento e app em primeiro plano, onde o notificador hoje suprime o aviso. Verificar se o executor acorda sem interação e documentar os limites observados. Não forçar a persona a falar para passar no teste.
 
 ### F14-08 — Recuperar avisos bloqueados sem repetir mensagens
 
+**Estado:** `REVIEW` (código e testes locais aprovados em 2026-12-20; S25 `NOT_RUN`).
+
 Após 05–07, reproduzir com o canal compartilhado bloqueado e depois liberado. No fluxo diário cobrir `historySaved=true` com `notificationPosted=false` e a reconciliação concorrente com o worker. Na iniciativa distinguir supressão intencional de falha de publicação. Para cada defeito confirmado, registrar teste falhando antes e passando depois. Exigir histórico único, no máximo um aviso por mensagem, sem disparar mensagens antigas em lote, e toque abrindo a conversa correta.
 
 ### F14-09 — Comprovar a entrega no Galaxy S25 Ultra
+
+**Estado:** `NOT_RUN` (apenas emuladores disponíveis; Galaxy S25 Ultra desconectado).
 
 Após 08, usar dados sintéticos e registrar versão, estado da bateria, permissões, canal, horários previsto e observado e resultado PASS/FAIL/NOT_RUN por cenário. Testar a diária com tela bloqueada e app em segundo plano, repetir após reinício sem abrir o app e observar o ciclo seguinte. Para iniciativa, acompanhar uma decisão real de envio em segundo plano. Silêncio deliberado deixa a entrega NOT_RUN. Separar remoção dos recentes de parada forçada. Confirmar bandeja, toque, histórico e ausência de duplicatas com o dono. Aviso manual, retorno do plugin e histórico isolado não fecham o aceite.
 

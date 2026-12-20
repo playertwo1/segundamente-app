@@ -3,6 +3,7 @@ import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/character_conversation_service.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/character_execution_coordinator.dart';
+import 'package:memex/data/services/character_initiative_notification_recovery.dart';
 import 'package:memex/data/services/character_initiative_service.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
@@ -50,11 +51,15 @@ typedef CharacterInitiativeWakeScheduler = Future<void> Function({
   required String reason,
 });
 
-typedef CharacterInitiativeNotifier = Future<void> Function({
+typedef CharacterInitiativeNotifier = Future<dynamic> Function({
   required String characterId,
   required String characterName,
   required String body,
 });
+
+typedef CharacterInitiativeTraceRecorder = void Function(
+  CharacterInitiativeAttemptTrace trace,
+);
 
 typedef CharacterLatestMessageIdLoader = Future<int> Function(
   String characterId,
@@ -94,6 +99,8 @@ class CharacterInitiativeTaskHandler {
     CharacterExecutionCoordinator? executionCoordinator,
     ActiveAssistantService? activeAssistantService,
     CharacterInitiativeNotifier? notifier,
+    CharacterInitiativeNotificationRecovery? notificationRecovery,
+    CharacterInitiativeTraceRecorder? traceRecorder,
     DateTime Function()? clock,
   })  : _workspaceService =
             workspaceService ?? CharacterWorkspaceService.instance,
@@ -135,6 +142,10 @@ class CharacterInitiativeTaskHandler {
         _activeAssistantService =
             activeAssistantService ?? ActiveAssistantService.instance,
         _notifier = notifier ?? PersonaMessageNotifier.instance.notify,
+        _notificationRecovery = notificationRecovery ??
+            CharacterInitiativeNotificationRecovery.instance,
+        _traceRecorder = traceRecorder ??
+            CharacterInitiativeService.instance.recordAttemptTrace,
         _clock = clock ?? DateTime.now;
 
   final CharacterWorkspaceService _workspaceService;
@@ -150,6 +161,8 @@ class CharacterInitiativeTaskHandler {
   final CharacterExecutionCoordinator _executionCoordinator;
   final ActiveAssistantService _activeAssistantService;
   final CharacterInitiativeNotifier _notifier;
+  final CharacterInitiativeNotificationRecovery _notificationRecovery;
+  final CharacterInitiativeTraceRecorder _traceRecorder;
   final DateTime Function() _clock;
   final _logger = getLogger('CharacterInitiativeTaskHandler');
 
@@ -218,12 +231,37 @@ class CharacterInitiativeTaskHandler {
     }
 
     final now = _clock();
+    final attemptId =
+        (payload['source_event_id'] as String?)?.trim().isNotEmpty == true
+            ? payload['source_event_id'] as String
+            : (taskContext.bizId ?? taskContext.taskId);
+    final origin = pendingThoughtId != null
+        ? 'pending_thought'
+        : (payload['character_id'] != null
+            ? 'conversation_retry'
+            : ((payload['source_event_id'] as String?)?.startsWith('character_wake:') == true
+                ? 'scheduled_wake'
+                : 'event_wake'));
+    final scheduledWakeAt = resumedThought?.wakeAt ??
+        DateTime.tryParse(payload['scheduled_wake_at'] as String? ?? '');
+
     if (await _hasPendingUserMessages(character.id)) {
       await _deferUntilConversationCompletes(
         userId: userId,
         characterId: character.id,
         payload: payload,
         now: now,
+      );
+      _traceRecorder(
+        CharacterInitiativeAttemptTrace(
+          attemptId: attemptId,
+          origin: origin,
+          scheduledWakeAt: scheduledWakeAt,
+          executedAt: now,
+          outcome: CharacterInitiativeAttemptOutcome.deferred,
+          historySaved: false,
+          nextWakeAt: now.add(_conversationDeferralDelay),
+        ),
       );
       return;
     }
@@ -272,6 +310,9 @@ class CharacterInitiativeTaskHandler {
         throw StateError('The next wake requires a private reason.');
       }
       var deferredForConversation = false;
+      var historySaved = false;
+      PersonaNotificationOutcome? notificationOutcome;
+      var attemptOutcome = CharacterInitiativeAttemptOutcome.silence;
 
       switch (decision.action) {
         case CharacterInitiativeAction.speak:
@@ -285,6 +326,7 @@ class CharacterInitiativeTaskHandler {
             final currentRevision = await latestMessageIdLoader(character.id);
             if (currentRevision != context.latestPrivateMessageId) {
               shouldSend = false;
+              attemptOutcome = CharacterInitiativeAttemptOutcome.deferred;
               _logger.info(
                 'Discarded stale initiative for ${character.id}: chat changed '
                 'from ${context.latestPrivateMessageId} to $currentRevision',
@@ -294,6 +336,7 @@ class CharacterInitiativeTaskHandler {
           if (await _hasPendingUserMessages(character.id)) {
             shouldSend = false;
             deferredForConversation = true;
+            attemptOutcome = CharacterInitiativeAttemptOutcome.deferred;
             await _conversationReplyScheduler(
               userId: userId,
               characterId: character.id,
@@ -313,6 +356,8 @@ class CharacterInitiativeTaskHandler {
               expectedGeneration: context.conversationGeneration,
             );
             if (committed) {
+              historySaved = true;
+              attemptOutcome = CharacterInitiativeAttemptOutcome.speak;
               _logger.info(
                 'Character ${character.id} initiated private contact with '
                 '${messages.length} message(s)',
@@ -321,13 +366,24 @@ class CharacterInitiativeTaskHandler {
                 (m) => m.type == CharacterOutgoingMessageType.text,
                 orElse: () => messages.first,
               );
-              await _notifier(
+              final rawOutcome = await _notifier(
                 characterId: character.id,
                 characterName: character.name,
                 body: firstText.content,
               );
+              notificationOutcome = rawOutcome is PersonaNotificationOutcome
+                  ? rawOutcome
+                  : PersonaNotificationOutcome.posted;
+              if (notificationOutcome == PersonaNotificationOutcome.failed) {
+                await _notificationRecovery.recordBlocked(
+                  userId: userId,
+                  characterId: character.id,
+                  episodeId: 'character_initiative:$sourceEventId',
+                );
+              }
             } else {
               deferredForConversation = true;
+              attemptOutcome = CharacterInitiativeAttemptOutcome.deferred;
               await _conversationReplyScheduler(
                 userId: userId,
                 characterId: character.id,
@@ -370,12 +426,24 @@ class CharacterInitiativeTaskHandler {
       }
 
       if (deferredForConversation) {
+        final retryAt = _clock().add(_conversationDeferralDelay);
         await _initiativeRetryScheduler(
           userId: userId,
           characterId: character.id,
           payload: payload,
-          retryAt: _clock().add(_conversationDeferralDelay),
+          retryAt: retryAt,
           reason: _conversationDeferralReason,
+        );
+        _traceRecorder(
+          CharacterInitiativeAttemptTrace(
+            attemptId: attemptId,
+            origin: origin,
+            scheduledWakeAt: scheduledWakeAt,
+            executedAt: now,
+            outcome: CharacterInitiativeAttemptOutcome.deferred,
+            historySaved: false,
+            nextWakeAt: retryAt,
+          ),
         );
         return;
       }
@@ -391,10 +459,34 @@ class CharacterInitiativeTaskHandler {
         wakeAt: wakeAt,
         reason: wakeReason,
       );
+      _traceRecorder(
+        CharacterInitiativeAttemptTrace(
+          attemptId: attemptId,
+          origin: origin,
+          scheduledWakeAt: scheduledWakeAt,
+          executedAt: now,
+          outcome: attemptOutcome,
+          historySaved: historySaved,
+          notificationOutcome: notificationOutcome,
+          nextWakeAt: wakeAt,
+        ),
+      );
       _logger.info(
-        'Character ${character.id} will wake again at $wakeAt',
+        'Character ${character.id} initiative attempt=$attemptId origin=$origin '
+        'outcome=${attemptOutcome.name} historySaved=$historySaved '
+        'notification=${notificationOutcome?.name ?? 'none'} nextWake=$wakeAt',
       );
     } catch (error, stackTrace) {
+      _traceRecorder(
+        CharacterInitiativeAttemptTrace(
+          attemptId: attemptId,
+          origin: origin,
+          scheduledWakeAt: scheduledWakeAt,
+          executedAt: now,
+          outcome: CharacterInitiativeAttemptOutcome.failed,
+          historySaved: false,
+        ),
+      );
       _logger.severe(
         'Character initiative failed for ${character.id}',
         error,

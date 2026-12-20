@@ -10659,6 +10659,90 @@ abstract class AppLocalizations {
   /// **'No daily message recorded yet.'**
   String get personaDailyNoDeliveryYet;
 
+  /// No description provided for @personaDailyStateOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Routine off'**
+  String get personaDailyStateOffTitle;
+
+  /// No description provided for @personaDailyStateOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Test works without turning on the routine.'**
+  String get personaDailyStateOffDesc;
+
+  /// No description provided for @personaDailyStateNoPersonaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No persona available'**
+  String get personaDailyStateNoPersonaTitle;
+
+  /// No description provided for @personaDailyStatePermissionDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission denied'**
+  String get personaDailyStatePermissionDeniedTitle;
+
+  /// No description provided for @personaDailyStateChannelBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel blocked'**
+  String get personaDailyStateChannelBlockedTitle;
+
+  /// No description provided for @personaDailyStateChannelBlockedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Android blocked notices from {persona}.'**
+  String personaDailyStateChannelBlockedDesc(String persona);
+
+  /// No description provided for @personaDailyStateScheduledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Next delivery at {time}'**
+  String personaDailyStateScheduledTitle(String time);
+
+  /// No description provided for @personaDailyStateScheduledTodayDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'{persona} will write today.'**
+  String personaDailyStateScheduledTodayDesc(String persona);
+
+  /// No description provided for @personaDailyStateScheduledTomorrowDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'{persona} will write tomorrow.'**
+  String personaDailyStateScheduledTomorrowDesc(String persona);
+
+  /// No description provided for @personaDailyLastMessageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last message'**
+  String get personaDailyLastMessageLabel;
+
+  /// No description provided for @personaDailyTestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The test sends a single notice.'**
+  String get personaDailyTestHint;
+
+  /// No description provided for @personaDailyViewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'View chat with {persona}'**
+  String personaDailyViewChat(String persona);
+
+  /// No description provided for @personaDailyOpenAndroidSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Android settings'**
+  String get personaDailyOpenAndroidSettings;
+
+  /// No description provided for @personaDailyStateUpdatedAnnouncement.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery status updated: {status}'**
+  String personaDailyStateUpdatedAnnouncement(String status);
+
   /// No description provided for @processingFailed.
   ///
   /// In en, this message translates to:
