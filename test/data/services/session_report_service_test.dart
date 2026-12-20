@@ -618,8 +618,7 @@ void main() {
     );
   });
 
-  test('text search and revisions stay beside the report',
-      () async {
+  test('text search and revisions stay beside the report', () async {
     final original = await storeTranscript();
     const otherId = 'txt_other';
     await TranscriptImportService().saveIfConfirmed(
@@ -830,5 +829,66 @@ void main() {
       ),
       throwsStateError,
     );
+  });
+
+  test(
+      'loadAll preserves sorted order, skips image checks when verifyImages is '
+      'false, and search accepts preloaded reports', () async {
+    final reportsRoot =
+        FileSystemService.instance.getSessionReportsPath(userId);
+    for (final id in ['session_c', 'session_a', 'session_b']) {
+      final report = SessionReport(
+        schemaVersion: sessionReportSchemaVersion,
+        sessionId: id,
+        kind: ReportKind.reuniao,
+        title: 'Reunião $id',
+        sections: const [ReportItemKind.summary],
+        items: [
+          ReportItem(
+            id: 'item_$id',
+            kind: ReportItemKind.summary,
+            text: 'nota sobre $id',
+            status: ReportItemStatus.approved,
+            assignee: reportAssigneeUnknown,
+            due: reportDueUnknown,
+            source: ReportSource(segmentId: 'seg_0', excerpt: id),
+          ),
+        ],
+        images: const [
+          ReportImage(
+            relativePath: 'Facts/assets/missing.png',
+            name: 'missing.png',
+            messageIndex: 1,
+          ),
+        ],
+      );
+      final dir = Directory(p.join(reportsRoot, id));
+      await dir.create(recursive: true);
+      await File(p.join(dir.path, 'report.json'))
+          .writeAsString(jsonEncode(sessionReportToJson(report)));
+    }
+
+    final unverified = await service.loadAll(userId, verifyImages: false);
+    expect(
+      unverified.map((r) => r.sessionId).toList(),
+      ['session_a', 'session_b', 'session_c'],
+    );
+    expect(unverified.every((r) => r.images.length == 1), isTrue);
+
+    final verified = await service.loadAll(userId);
+    expect(
+      verified.map((r) => r.sessionId).toList(),
+      ['session_a', 'session_b', 'session_c'],
+    );
+    expect(verified.every((r) => r.images.isEmpty), isTrue);
+
+    // Deleting on-disk files proves search uses the preloaded list directly.
+    await Directory(reportsRoot).delete(recursive: true);
+    final hits = await service.search(
+      userId: userId,
+      query: 'session_b',
+      reports: unverified,
+    );
+    expect(hits.map((h) => h.sessionId).toList(), ['session_b']);
   });
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:memex/data/services/chat_session_storage.dart';
 import 'package:memex/data/services/file_system_service.dart';
@@ -42,6 +43,7 @@ class SessionReportService {
   Future<SessionReport?> load({
     required String userId,
     required String sessionId,
+    bool verifyImages = true,
   }) async {
     checkSessionId(sessionId);
     final file = _reportFile(userId, sessionId);
@@ -49,17 +51,19 @@ class SessionReportService {
     final raw = jsonDecode(await file.readAsString());
     if (raw is! Map) throw const FormatException('report is not an object');
     var report = sessionReportFromStorage(raw.cast<String, dynamic>());
-    final safeImages = <ReportImage>[];
-    for (final image in report.images) {
-      if (await _files.isUserImageAsset(
-        userId: userId,
-        relativePath: image.relativePath,
-      )) {
-        safeImages.add(image);
+    if (verifyImages && report.images.isNotEmpty) {
+      final safeImages = <ReportImage>[];
+      for (final image in report.images) {
+        if (await _files.isUserImageAsset(
+          userId: userId,
+          relativePath: image.relativePath,
+        )) {
+          safeImages.add(image);
+        }
       }
-    }
-    if (safeImages.length != report.images.length) {
-      report = report.copyWith(images: safeImages);
+      if (safeImages.length != report.images.length) {
+        report = report.copyWith(images: safeImages);
+      }
     }
     if (report.schemaVersion != raw['schema_version']) {
       await _write(file, report);
@@ -227,9 +231,10 @@ class SessionReportService {
   Future<List<ReportHit>> search({
     required String userId,
     required String query,
+    List<SessionReport>? reports,
   }) async {
-    final reports = await loadAll(userId);
-    final textHits = searchReports(reports, query);
+    final loadedReports = reports ?? await loadAll(userId, verifyImages: false);
+    final textHits = searchReports(loadedReports, query);
     if (textHits.length >= sessionReportSemanticLimit || query.trim().isEmpty) {
       return textHits;
     }
@@ -243,7 +248,7 @@ class SessionReportService {
         for (final hit in textHits) reportHitKey(hit.sessionId, hit.item.id),
       };
       final candidates = <({ReportHit item, List<num> vector})>[];
-      for (final report in reports) {
+      for (final report in loadedReports) {
         for (final item in report.items) {
           if (item.status == ReportItemStatus.discarded) continue;
           final hitKey = reportHitKey(report.sessionId, item.id);
@@ -401,23 +406,34 @@ class SessionReportService {
     return history.where((rev) => rev.itemId == itemId).toList();
   }
 
-  Future<List<SessionReport>> loadAll(String userId) async {
-    final root = Directory(_files.getSessionReportsPath(userId));
-    if (!await root.exists()) return const [];
-    final dirs = <Directory>[];
-    await for (final entity in root.list()) {
-      if (entity is Directory) dirs.add(entity);
-    }
-    dirs.sort(
-      (a, b) => p.basename(a.path).compareTo(p.basename(b.path)),
-    );
+  Future<List<SessionReport>> loadAll(
+    String userId, {
+    bool verifyImages = true,
+  }) async {
+    final rootPath = _files.getSessionReportsPath(userId);
+    final loaded = await _loadReportsInBackground(rootPath);
+    if (loaded.isEmpty) return const [];
     final reports = <SessionReport>[];
-    for (final dir in dirs) {
-      final report = await load(
-        userId: userId,
-        sessionId: p.basename(dir.path),
-      );
-      if (report != null) reports.add(report);
+    for (final entry in loaded) {
+      var report = entry.report;
+      if (verifyImages && report.images.isNotEmpty) {
+        final safeImages = <ReportImage>[];
+        for (final image in report.images) {
+          if (await _files.isUserImageAsset(
+            userId: userId,
+            relativePath: image.relativePath,
+          )) {
+            safeImages.add(image);
+          }
+        }
+        if (safeImages.length != report.images.length) {
+          report = report.copyWith(images: safeImages);
+        }
+      }
+      if (entry.needsMigration) {
+        await _write(_reportFile(userId, entry.sessionId), report);
+      }
+      reports.add(report);
     }
     return reports;
   }
@@ -554,6 +570,46 @@ class SessionReportService {
     }
     return images;
   }
+}
+
+typedef _RawLoadedReport = ({
+  String sessionId,
+  SessionReport report,
+  bool needsMigration,
+});
+
+Future<List<_RawLoadedReport>> _loadReportsInBackground(
+  String reportsRootPath,
+) =>
+    Isolate.run(() => _readReportsInIsolate(reportsRootPath));
+
+List<_RawLoadedReport> _readReportsInIsolate(String reportsRootPath) {
+  final root = Directory(reportsRootPath);
+  if (!root.existsSync()) return const [];
+  final dirs = <Directory>[];
+  for (final entity in root.listSync()) {
+    if (entity is Directory) dirs.add(entity);
+  }
+  if (dirs.isEmpty) return const [];
+  dirs.sort(
+    (a, b) => p.basename(a.path).compareTo(p.basename(b.path)),
+  );
+  final loaded = <_RawLoadedReport>[];
+  for (final dir in dirs) {
+    final sessionId = p.basename(dir.path);
+    checkSessionId(sessionId);
+    final file = File(p.join(dir.path, 'report.json'));
+    if (!file.existsSync()) continue;
+    final raw = jsonDecode(file.readAsStringSync());
+    if (raw is! Map) throw const FormatException('report is not an object');
+    final report = sessionReportFromStorage(raw.cast<String, dynamic>());
+    loaded.add((
+      sessionId: sessionId,
+      report: report,
+      needsMigration: report.schemaVersion != raw['schema_version'],
+    ));
+  }
+  return loaded;
 }
 
 bool _isArchivedReport(String name) =>

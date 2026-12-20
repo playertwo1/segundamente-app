@@ -75,7 +75,11 @@ class _MemoryReports extends SessionReportService {
   final List<SessionReport> reports;
 
   @override
-  Future<List<SessionReport>> loadAll(String userId) async => reports;
+  Future<List<SessionReport>> loadAll(
+    String userId, {
+    bool verifyImages = true,
+  }) async =>
+      reports;
 }
 
 class _EmptyTopics extends Fake implements TopicService {
