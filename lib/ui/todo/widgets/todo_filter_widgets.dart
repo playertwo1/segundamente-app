@@ -26,28 +26,75 @@ class TodoPriorityFilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final activeSummary =
+        selected != null ? todoPriorityFilterSummary(l10n, selected!) : null;
+    final isFiltered = selected != null;
+    final tooltip = activeSummary == null
+        ? l10n.todoPriorityFilterTitle
+        : '${l10n.todoPriorityFilterTitle} ($activeSummary)';
     return PopupMenuButton<String>(
-      tooltip: l10n.todoPriorityFilterTitle,
-      icon: Icon(
-        Icons.filter_list,
-        color: selected == null ? null : AppColors.primary,
+      tooltip: tooltip,
+      icon: Badge(
+        isLabelVisible: isFiltered,
+        backgroundColor: AppColors.primary,
+        smallSize: 8,
+        child: Icon(
+          isFiltered ? Icons.filter_alt : Icons.filter_list,
+          color: isFiltered ? AppColors.primary : null,
+        ),
       ),
       onSelected: (value) => onSelected(
         value == 'all'
             ? null
-            : TodoPriority.values.firstWhere((priority) => priority.name == value),
+            : TodoPriority.values
+                .firstWhere((priority) => priority.name == value),
       ),
       itemBuilder: (_) => [
-        PopupMenuItem(value: 'all', child: Text(l10n.todoFilterAll)),
+        _buildMenuItem(
+          value: 'all',
+          label: l10n.todoFilterAll,
+          isSelected: selected == null,
+        ),
         for (final priority in TodoPriority.values)
-          PopupMenuItem(
+          _buildMenuItem(
             value: priority.name,
-            child: Text(
-              todoPriorityLabel(l10n, priority),
-              style: TextStyle(color: todoPriorityColor(priority)),
-            ),
+            label: todoPriorityLabel(l10n, priority),
+            isSelected: selected == priority,
+            color: todoPriorityColor(priority),
           ),
       ],
+    );
+  }
+
+  PopupMenuItem<String> _buildMenuItem({
+    required String value,
+    required String label,
+    required bool isSelected,
+    Color? color,
+  }) {
+    return PopupMenuItem<String>(
+      value: value,
+      child: Semantics(
+        selected: isSelected,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: color == null ? null : TextStyle(color: color),
+              ),
+            ),
+            if (isSelected) ...[
+              const SizedBox(width: 12),
+              Icon(
+                Icons.check,
+                size: 18,
+                color: color ?? AppColors.primary,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -77,22 +124,32 @@ class TodoActiveFilterBar extends StatelessWidget {
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.divider)),
       ),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
         children: [
-          Icon(
-            Icons.filter_list,
-            size: 16,
-            color:
-                priority != null ? todoPriorityColor(priority!) : AppColors.primary,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              summary,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textPrimary,
-                  ),
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.filter_list,
+                size: 16,
+                color: priority != null
+                    ? todoPriorityColor(priority!)
+                    : AppColors.primary,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  summary,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textPrimary,
+                      ),
+                ),
+              ),
+            ],
           ),
           TextButton(
             key: clearButtonKey,

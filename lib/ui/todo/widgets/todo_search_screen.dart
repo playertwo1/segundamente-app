@@ -48,13 +48,28 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
     }
   }
 
+  void _clearQuery() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
+    const searchBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(12)),
+      borderSide: BorderSide(color: AppColors.controlBorder),
+    );
+    const focusedSearchBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(12)),
+      borderSide: BorderSide(color: AppColors.primary, width: 1.5),
+    );
     return ListenableBuilder(
       listenable: widget.viewModel,
       builder: (context, _) {
         final priority = widget.viewModel.priorityFilter;
+        final hasQuery = _query.trim().isNotEmpty;
+        final hasActiveSearch = hasQuery || priority != null;
         final results = widget.viewModel.searchResults(_query);
         final filterSummary =
             priority != null ? todoPriorityFilterSummary(l10n, priority) : null;
@@ -80,17 +95,19 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
                   autofocus: true,
                   decoration: InputDecoration(
                     hintText: l10n.todoSearchHint,
+                    filled: true,
+                    fillColor: AppColors.surface,
+                    border: searchBorder,
+                    enabledBorder: searchBorder,
+                    focusedBorder: focusedSearchBorder,
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: _query.isEmpty
                         ? null
                         : IconButton(
                             key: const ValueKey('todo_search_clear'),
-                            tooltip: l10n.todoFilterClear,
+                            tooltip: l10n.clearSearchTooltip,
                             icon: const Icon(Icons.close),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _query = '');
-                            },
+                            onPressed: _clearQuery,
                           ),
                   ),
                   onChanged: (value) => setState(() => _query = value),
@@ -106,21 +123,30 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
                   priority: priority,
                   onClear: () => widget.viewModel.setPriorityFilter(null),
                 ),
-              if (_query.trim().isNotEmpty)
+              if (hasActiveSearch)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(l10n.todoSearchResultsCount(results.length)),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(l10n.todoSearchResultsCount(results.length)),
+                    ),
                   ),
                 ),
               Expanded(
-                child: _query.trim().isEmpty
-                    ? Center(child: Text(l10n.todoSearchStart))
+                child: !hasActiveSearch
+                    ? _emptySearchStart(l10n)
                     : results.isEmpty
-                        ? _emptySearchResults(l10n, filterSummary)
+                        ? _emptySearchResults(
+                            l10n,
+                            filterSummary,
+                            hasQuery: hasQuery,
+                          )
                         : ListView(
                             key: const ValueKey('todo_search_results'),
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
                             children: [
                               for (final item in results)
                                 TodoTaskRow(
@@ -147,39 +173,78 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
     );
   }
 
-  Widget _emptySearchResults(AppLocalizations l10n, String? filterSummary) {
-    if (filterSummary == null) {
-      return Center(
-        child: Text(
-          l10n.todoNoResults,
-          key: const ValueKey('todo_search_empty'),
-        ),
-      );
-    }
-    return Center(
-      child: Padding(
+  Widget _scrollableEmptyState({required Widget child}) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              l10n.todoFilterEmptyDetail(filterSummary),
-              key: const ValueKey('todo_search_empty'),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            TextButton.icon(
-              key: const ValueKey('todo_search_empty_clear_filter'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                minimumSize: const Size(48, 48),
-              ),
-              onPressed: () => widget.viewModel.setPriorityFilter(null),
-              icon: const Icon(Icons.filter_list_off),
-              label: Text(l10n.todoFilterClear),
-            ),
-          ],
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - 48).clamp(0.0, double.infinity),
+          ),
+          child: Center(child: child),
         ),
+      ),
+    );
+  }
+
+  Widget _emptySearchStart(AppLocalizations l10n) {
+    return _scrollableEmptyState(
+      child: Text(
+        l10n.todoSearchStart,
+        textAlign: TextAlign.center,
+      ),
+    );
+  }
+
+  Widget _emptySearchResults(
+    AppLocalizations l10n,
+    String? filterSummary, {
+    required bool hasQuery,
+  }) {
+    final message = filterSummary == null
+        ? l10n.todoNoResults
+        : l10n.todoFilterEmptyDetail(filterSummary);
+    return _scrollableEmptyState(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            message,
+            key: const ValueKey('todo_search_empty'),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (filterSummary != null)
+                TextButton.icon(
+                  key: const ValueKey('todo_search_empty_clear_filter'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: () => widget.viewModel.setPriorityFilter(null),
+                  icon: const Icon(Icons.filter_list_off),
+                  label: Text(l10n.todoFilterClear),
+                ),
+              if (hasQuery)
+                TextButton.icon(
+                  key: const ValueKey('todo_search_empty_clear_query'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: _clearQuery,
+                  icon: const Icon(Icons.close),
+                  label: Text(l10n.clearSearchTooltip),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
