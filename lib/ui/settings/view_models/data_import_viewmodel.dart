@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:memex/data/model/chat_events.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/file_import_service.dart';
 import 'package:memex/utils/result.dart';
@@ -46,10 +47,47 @@ class DataImportViewModel extends ChangeNotifier {
   String? errorMessage;
   FileImportResult? lastImportResult;
 
-  Future<FileImportResult?> pickAndImport() async {
-    if (isImporting) return null;
+  StreamSubscription<ChatEvent>? _activeProcessingSubscription;
+  FileImportResult? _pendingRetryResult;
+  ImportProcessingOptions? _pendingRetryOptions;
+  bool _isDisposed = false;
 
-    final paths = await _pickFiles();
+  bool get isBusy => isImporting || isQueueingProcessing;
+
+  bool get canRetryProcessing =>
+      _pendingRetryResult != null && _pendingRetryOptions != null;
+
+  void clearError() {
+    if (errorMessage == null && !canRetryProcessing) return;
+    errorMessage = null;
+    _pendingRetryResult = null;
+    _pendingRetryOptions = null;
+    _notifySafely();
+  }
+
+  Future<bool> retrySuperAgentProcessing() {
+    final result = _pendingRetryResult;
+    final options = _pendingRetryOptions;
+    if (result == null || options == null) {
+      return Future<bool>.value(false);
+    }
+    return startSuperAgentProcessing(result, options);
+  }
+
+  Future<FileImportResult?> pickAndImport() async {
+    if (isBusy) return null;
+
+    final List<String>? paths;
+    try {
+      paths = await _pickFiles();
+    } catch (e) {
+      errorMessage = e.toString();
+      _pendingRetryResult = null;
+      _pendingRetryOptions = null;
+      _notifySafely();
+      return null;
+    }
+
     if (paths == null || paths.isEmpty) {
       return null;
     }
@@ -57,77 +95,160 @@ class DataImportViewModel extends ChangeNotifier {
     isImporting = true;
     statusText = '';
     errorMessage = null;
-    notifyListeners();
+    _pendingRetryResult = null;
+    _pendingRetryOptions = null;
+    _notifySafely();
 
-    final result = await _router.importFilesToUserSettingsImported(
-      paths,
-      onProgress: (status) {
-        statusText = status;
-        notifyListeners();
-      },
-    );
+    try {
+      final result = await _router.importFilesToUserSettingsImported(
+        paths,
+        onProgress: (status) {
+          statusText = status;
+          _notifySafely();
+        },
+      );
 
-    return result.when(
-      onOk: (value) {
-        isImporting = false;
-        statusText = '';
-        lastImportResult = value;
-        notifyListeners();
-        return value;
-      },
-      onError: (error, _) {
-        isImporting = false;
-        statusText = '';
-        errorMessage = error.toString();
-        notifyListeners();
-        return null;
-      },
-    );
+      return result.when<FileImportResult?>(
+        onOk: (value) {
+          isImporting = false;
+          statusText = '';
+          lastImportResult = value;
+          _notifySafely();
+          return value;
+        },
+        onError: (error, _) {
+          isImporting = false;
+          statusText = '';
+          errorMessage = error.toString();
+          _notifySafely();
+          return null;
+        },
+      );
+    } catch (e) {
+      isImporting = false;
+      statusText = '';
+      errorMessage = e.toString();
+      _notifySafely();
+      return null;
+    }
   }
 
   Future<bool> startSuperAgentProcessing(
     FileImportResult result,
     ImportProcessingOptions options,
   ) async {
-    if (!options.hasProcessing || isQueueingProcessing) {
+    if (!options.hasProcessing || isBusy) {
       return false;
     }
 
     isQueueingProcessing = true;
     errorMessage = null;
-    notifyListeners();
+    _pendingRetryResult = null;
+    _pendingRetryOptions = null;
+    _notifySafely();
+
+    final previousSubscription = _activeProcessingSubscription;
+    _activeProcessingSubscription = null;
+    if (previousSubscription != null) {
+      unawaited(previousSubscription.cancel());
+    }
 
     try {
       final sessionId = await _latestSuperAgentSessionId();
-      unawaited(
-        _router
-            .sendMessage(
-              buildSuperAgentImportMessage(result, options),
-              sessionId: sessionId,
-              agentName: 'memex_agent',
-              scene: 'super_agent_home',
-              sceneId: 'import_files',
-              refs: [
-                {
-                  'type': 'imported_files',
-                  'title': 'Imported files: ${result.sourceName}',
-                  'content': buildSuperAgentImportReference(result, options),
-                },
-              ],
-              runMode: 'auto',
-            )
-            .drain<void>()
-            .catchError((_) {}),
+      final stream = _router.sendMessage(
+        buildSuperAgentImportMessage(result, options),
+        sessionId: sessionId,
+        agentName: 'memex_agent',
+        scene: 'super_agent_home',
+        sceneId: 'import_files',
+        refs: [
+          {
+            'type': 'imported_files',
+            'title': 'Imported files: ${result.sourceName}',
+            'content': buildSuperAgentImportReference(result, options),
+          },
+        ],
+        runMode: 'auto',
       );
-      await Future<void>.delayed(Duration.zero);
-      return true;
+
+      final dispatchCompleter = Completer<bool>();
+      late final StreamSubscription<ChatEvent> subscription;
+      subscription = stream.listen(
+        (event) {
+          if (event is ChatErrorEvent) {
+            final message =
+                event.userMessage.isNotEmpty ? event.userMessage : event.error;
+            _recordProcessingError(message, result, options);
+            if (!dispatchCompleter.isCompleted) {
+              dispatchCompleter.complete(false);
+            }
+            if (identical(_activeProcessingSubscription, subscription)) {
+              _activeProcessingSubscription = null;
+            }
+            unawaited(subscription.cancel());
+            return;
+          }
+          if (!dispatchCompleter.isCompleted) {
+            dispatchCompleter.complete(true);
+          }
+        },
+        onError: (Object error, StackTrace _) {
+          _recordProcessingError(error.toString(), result, options);
+          if (!dispatchCompleter.isCompleted) {
+            dispatchCompleter.complete(false);
+          }
+          if (identical(_activeProcessingSubscription, subscription)) {
+            _activeProcessingSubscription = null;
+          }
+        },
+        onDone: () {
+          if (!dispatchCompleter.isCompleted) {
+            dispatchCompleter.complete(true);
+          }
+          if (identical(_activeProcessingSubscription, subscription)) {
+            _activeProcessingSubscription = null;
+          }
+        },
+        cancelOnError: true,
+      );
+      _activeProcessingSubscription = subscription;
+
+      return await dispatchCompleter.future;
     } catch (e) {
-      errorMessage = e.toString();
+      _recordProcessingError(e.toString(), result, options);
       return false;
     } finally {
       isQueueingProcessing = false;
+      _notifySafely();
+    }
+  }
+
+  void _recordProcessingError(
+    String message,
+    FileImportResult result,
+    ImportProcessingOptions options,
+  ) {
+    errorMessage = message;
+    _pendingRetryResult = result;
+    _pendingRetryOptions = options;
+    _notifySafely();
+  }
+
+  void _notifySafely() {
+    if (!_isDisposed) {
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    final sub = _activeProcessingSubscription;
+    _activeProcessingSubscription = null;
+    if (sub != null) {
+      unawaited(sub.cancel());
+    }
+    super.dispose();
   }
 
   Future<String?> _latestSuperAgentSessionId() async {

@@ -6141,6 +6141,18 @@ abstract class AppLocalizations {
   /// **'Saving files...'**
   String get dataImportImporting;
 
+  /// No description provided for @dataImportQueueing.
+  ///
+  /// In en, this message translates to:
+  /// **'Queueing processing...'**
+  String get dataImportQueueing;
+
+  /// No description provided for @dataImportInProgressNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait until the current import or queueing operation finishes.'**
+  String get dataImportInProgressNotice;
+
   /// No description provided for @dataImportSuccess.
   ///
   /// In en, this message translates to:

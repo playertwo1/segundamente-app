@@ -1569,6 +1569,8 @@
   "dataImportDescription": "Choose old notes, exported records, documents, or ZIP archives. Segunda Mente saves a copy first and leaves the original files untouched. After import, you can decide whether Segunda Mente should help organize them.",
   "dataImportSelectFiles": "Choose files to import",
   "dataImportImporting": "Saving files...",
+  "dataImportQueueing": "Queueing processing...",
+  "dataImportInProgressNotice": "Please wait until the current import or queueing operation finishes.",
   "dataImportSuccess": "Files saved in Segunda Mente",
   "dataImportOnlyStored": "Files saved. No organization started.",
   "dataImportQueued": "Segunda Mente will organize this import in the background.",
