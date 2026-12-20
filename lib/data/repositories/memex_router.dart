@@ -16,6 +16,7 @@ import 'package:memex/data/services/search/pkm_file_scanner.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/file_import_service.dart';
 import 'package:memex/domain/models/calendar_model.dart';
+import 'package:memex/data/repositories/get_on_this_day_cards.dart';
 import 'package:memex/data/repositories/hydrate_card.dart';
 import 'package:memex/data/services/table_change_notifier.dart';
 import 'package:memex/data/services/card_attachment_service.dart';
@@ -858,6 +859,20 @@ class MemexRouter {
         'LocalMode: fetchCalendarData called: fromTimestamp=$fromTimestamp, toTimestamp=$toTimestamp',
       );
       return getCalendarData(fromTimestamp, toTimestamp);
+    });
+  }
+
+  Future<Result<List<OnThisDayCard>>> fetchOnThisDayCards(
+    int month,
+    int day,
+    int currentYear,
+  ) async {
+    return runResult(() async {
+      await _ensureInitialized();
+      _logger.info(
+        'LocalMode: fetchOnThisDayCards called: month=$month, day=$day, currentYear=$currentYear',
+      );
+      return getOnThisDayCards(month, day, currentYear);
     });
   }
 

@@ -363,6 +363,35 @@ class FileSystemService {
     return path.join(cardsPath, year, month, '${day}_$tsPart.yaml');
   }
 
+  /// Returns all 4-digit year directory names under `Cards/`, sorted descending.
+  Future<List<int>> getCardYears(String userId) async {
+    final cardsPath = getCardsPath(userId);
+    if (!await _baseService.exists(cardsPath) ||
+        !await _baseService.isDirectory(cardsPath)) {
+      return [];
+    }
+
+    final years = <int>[];
+    final yearPattern = RegExp(r'^\d{4}$');
+    try {
+      final items = await _baseService.listDirectory(cardsPath);
+      for (final item in items) {
+        final name = path.basename(item);
+        if (!yearPattern.hasMatch(name)) continue;
+        final fullPath = path.join(cardsPath, item);
+        if (!await _baseService.isDirectory(fullPath)) continue;
+        final parsed = int.tryParse(name);
+        if (parsed != null) years.add(parsed);
+      }
+    } catch (e) {
+      _logger.warning('Failed to list card year directories: $e');
+      return [];
+    }
+
+    years.sort((a, b) => b.compareTo(a));
+    return years;
+  }
+
   /// All card file paths in given date range (start/end inclusive).
   Future<List<String>> getCardFilesInDateRange(
     String userId,

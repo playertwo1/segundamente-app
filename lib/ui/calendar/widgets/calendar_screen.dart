@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/calendar/view_models/calendar_viewmodel.dart';
 import 'package:memex/ui/calendar/widgets/google_agenda_section.dart';
+import 'package:memex/ui/calendar/widgets/on_this_day_section.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
@@ -40,6 +41,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     super.initState();
     _pageController = PageController(initialPage: _initialPage);
     widget.viewModel.refreshGoogle();
+    widget.viewModel.fetchOnThisDay();
   }
 
   @override
@@ -430,11 +432,28 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Widget _buildDayList(BuildContext context, CalendarViewModel vm) {
     final cards = vm.getSelectedDayCards();
+    final hasOnThisDay = vm.onThisDayCards.isNotEmpty;
+    final headerOffset = hasOnThisDay ? 1 : 0;
     final localCount = vm.isLoading || cards.isEmpty ? 1 : cards.length;
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: localCount + 1,
-      itemBuilder: (context, index) {
+      itemCount: headerOffset + localCount + 1,
+      itemBuilder: (context, rawIndex) {
+        if (hasOnThisDay && rawIndex == 0) {
+          return OnThisDaySection(
+            cards: vm.onThisDayCards,
+            onCardTap: (card) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) =>
+                      TimelineCardDetailScreen(cardId: card.id),
+                ),
+              );
+            },
+          );
+        }
+        final index = rawIndex - headerOffset;
         if (index == localCount) {
           return GoogleAgendaSection(
             snapshot: vm.googleSnapshot,

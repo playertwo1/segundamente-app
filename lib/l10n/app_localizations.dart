@@ -1130,6 +1130,18 @@ abstract class AppLocalizations {
   /// **'Next month'**
   String get calendarNextMonth;
 
+  /// No description provided for @calendarOnThisDay.
+  ///
+  /// In en, this message translates to:
+  /// **'On this day'**
+  String get calendarOnThisDay;
+
+  /// No description provided for @calendarYearsAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 year ago} other{{count} years ago}}'**
+  String calendarYearsAgo(int count);
+
   /// No description provided for @noRecordsOnDate.
   ///
   /// In en, this message translates to:
