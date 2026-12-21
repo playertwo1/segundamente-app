@@ -85,4 +85,99 @@ ui_configs:
 
     expect(cards.single.title, 'example.com/a/b');
   });
+
+  test(
+    'background isolate matches in-isolate grouping, excludes deleted and malformed cards, and orders deterministically',
+    () async {
+      Future<void> writeRaw(String factId, String content) async {
+        final cardPath = FileSystemService.instance.getCardPath(userId, factId);
+        await File(cardPath).create(recursive: true);
+        await File(cardPath).writeAsString(content);
+      }
+
+      final ts1 = DateTime.utc(2026, 10, 1, 10).millisecondsSinceEpoch ~/ 1000;
+      final ts2 = DateTime.utc(2026, 10, 1, 14).millisecondsSinceEpoch ~/ 1000;
+      final ts3 = DateTime.utc(2026, 10, 2, 9).millisecondsSinceEpoch ~/ 1000;
+
+      // Two cards with identical timestamps to verify deterministic id tie-break.
+      await writeRaw('2026/10/01.md#ts_2', '''
+timestamp: $ts1
+status: completed
+title: Same-time B
+tags:
+  - work
+address: Office
+''');
+      await writeRaw('2026/10/01.md#ts_1', '''
+timestamp: $ts1
+status: completed
+title: Same-time A
+tags:
+  - personal
+''');
+      // Later card on Oct 1.
+      await writeRaw('2026/10/01.md#ts_3', '''
+timestamp: $ts2
+status: completed
+title: Afternoon note
+tags: []
+''');
+      // Deleted card on Oct 1 - must be excluded.
+      await writeRaw('2026/10/01.md#ts_4', '''
+timestamp: $ts2
+status: completed
+title: Deleted card
+deleted: true
+tags: []
+''');
+      // Malformed YAML on Oct 1 - must be skipped without failing the batch.
+      await writeRaw('2026/10/01.md#ts_5', ':\n  - [unclosed yaml');
+      // Valid card on Oct 2.
+      await writeRaw('2026/10/02.md#ts_1', '''
+timestamp: $ts3
+status: completed
+title: Next day note
+tags:
+  - journal
+''');
+
+      final from = DateTime.utc(2026, 10, 1).millisecondsSinceEpoch ~/ 1000;
+      final to =
+          DateTime.utc(2026, 10, 3, 23, 59, 59).millisecondsSinceEpoch ~/ 1000;
+
+      final bgDays = await getCalendarData(
+        from,
+        to,
+        utcOffset: Duration.zero,
+        useBackgroundIsolate: true,
+      );
+      final inlineDays = await getCalendarData(
+        from,
+        to,
+        utcOffset: Duration.zero,
+        useBackgroundIsolate: false,
+      );
+
+      expect(bgDays, hasLength(3));
+      expect(bgDays.map((d) => d.timestamp).toList(),
+          inlineDays.map((d) => d.timestamp).toList());
+      expect(bgDays.map((d) => d.total).toList(), [3, 1, 0]);
+      expect(bgDays.map((d) => d.total).toList(),
+          inlineDays.map((d) => d.total).toList());
+
+      // Oct 1 cards: deterministic order (ts_1 before ts_2 at same timestamp, then ts_3).
+      expect(
+        bgDays[0].cards.map((c) => c.id).toList(),
+        ['2026/10/01.md#ts_1', '2026/10/01.md#ts_2', '2026/10/01.md#ts_3'],
+      );
+      expect(
+        bgDays[0].cards.map((c) => c.id).toList(),
+        inlineDays[0].cards.map((c) => c.id).toList(),
+      );
+      expect(bgDays[0].cards[1].location, 'Office');
+      expect(bgDays[0].cards[1].tags, ['work']);
+      expect(bgDays[1].cards.single.title, 'Next day note');
+      expect(bgDays[2].cards, isEmpty);
+    },
+  );
 }

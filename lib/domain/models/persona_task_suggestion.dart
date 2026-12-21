@@ -13,11 +13,13 @@ class PersonaTaskSuggestion {
     required this.proposal,
     required String createdAt,
     this.dismissed = false,
+    String? dismissedAt,
   })  : id = id.trim(),
         characterId = characterId.trim(),
         characterName = characterName.trim(),
         message = message.trim(),
-        createdAt = createdAt.trim() {
+        createdAt = createdAt.trim(),
+        dismissedAt = _normalizeOptionalIso(dismissedAt) {
     if (this.id.isEmpty) {
       throw ArgumentError('PersonaTaskSuggestion id must not be empty');
     }
@@ -44,6 +46,20 @@ class PersonaTaskSuggestion {
     }
   }
 
+  static String? _normalizeOptionalIso(String? value) {
+    if (value == null) return null;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    if (DateTime.tryParse(trimmed) == null) {
+      throw ArgumentError.value(
+        value,
+        'dismissedAt',
+        'dismissedAt must be a valid ISO-8601 string or null',
+      );
+    }
+    return trimmed;
+  }
+
   final String id;
   final String characterId;
   final String characterName;
@@ -51,6 +67,7 @@ class PersonaTaskSuggestion {
   final TodoProposal proposal;
   final String createdAt;
   final bool dismissed;
+  final String? dismissedAt;
 
   PersonaTaskSuggestion copyWith({
     String? id,
@@ -60,6 +77,7 @@ class PersonaTaskSuggestion {
     TodoProposal? proposal,
     String? createdAt,
     bool? dismissed,
+    String? dismissedAt,
   }) =>
       PersonaTaskSuggestion(
         id: id ?? this.id,
@@ -69,6 +87,7 @@ class PersonaTaskSuggestion {
         proposal: proposal ?? this.proposal,
         createdAt: createdAt ?? this.createdAt,
         dismissed: dismissed ?? this.dismissed,
+        dismissedAt: dismissedAt ?? this.dismissedAt,
       );
 
   Map<String, dynamic> toJson() => {
@@ -79,6 +98,7 @@ class PersonaTaskSuggestion {
         'proposal': proposal.toJson(),
         'created_at': createdAt,
         'dismissed': dismissed,
+        if (dismissedAt != null) 'dismissed_at': dismissedAt,
       };
 
   static PersonaTaskSuggestion fromJson(Map<String, dynamic> json) {
@@ -89,6 +109,7 @@ class PersonaTaskSuggestion {
     final rawProposal = json['proposal'];
     final rawCreatedAt = json['created_at'];
     final rawDismissed = json['dismissed'];
+    final rawDismissedAt = json['dismissed_at'];
 
     if (rawId == null || rawId is! String || rawId.trim().isEmpty) {
       throw const FormatException('id must be a non-empty string');
@@ -119,6 +140,9 @@ class PersonaTaskSuggestion {
     if (rawDismissed != null && rawDismissed is! bool) {
       throw const FormatException('dismissed must be a boolean');
     }
+    if (rawDismissedAt != null && rawDismissedAt is! String) {
+      throw const FormatException('dismissed_at must be a string');
+    }
 
     try {
       final proposal =
@@ -131,6 +155,7 @@ class PersonaTaskSuggestion {
         proposal: proposal,
         createdAt: rawCreatedAt,
         dismissed: rawDismissed as bool? ?? false,
+        dismissedAt: rawDismissedAt as String?,
       );
     } on ArgumentError catch (e) {
       throw FormatException('Invalid persona task suggestion: ${e.message}');
@@ -148,7 +173,8 @@ class PersonaTaskSuggestion {
           message == other.message &&
           proposal.id == other.proposal.id &&
           createdAt == other.createdAt &&
-          dismissed == other.dismissed;
+          dismissed == other.dismissed &&
+          dismissedAt == other.dismissedAt;
 
   @override
   int get hashCode => Object.hash(
@@ -159,5 +185,6 @@ class PersonaTaskSuggestion {
         proposal.id,
         createdAt,
         dismissed,
+        dismissedAt,
       );
 }

@@ -1,4 +1,5 @@
 import 'package:memex/domain/models/character_message.dart';
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 
 enum CharacterInitiativeAction {
@@ -146,6 +147,8 @@ class CharacterInitiativeContext {
     this.wakeReason,
     this.latestPrivateMessageId = 0,
     this.conversationGeneration = 1,
+    this.snoozedTaskIds = const [],
+    this.recentDismissedSuggestions = const [],
   });
 
   final String sourceEventId;
@@ -165,4 +168,10 @@ class CharacterInitiativeContext {
   /// Changes when the private conversation is cleared. Agent output generated
   /// against an older generation must not reappear after that reset.
   final int conversationGeneration;
+
+  /// Active snoozed task IDs that the persona should avoid nudging about.
+  final List<String> snoozedTaskIds;
+
+  /// Privacy-safe metadata for recently dismissed persona suggestions.
+  final List<DismissedSuggestionSignal> recentDismissedSuggestions;
 }

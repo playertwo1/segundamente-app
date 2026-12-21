@@ -12,11 +12,15 @@ import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
+import 'package:memex/data/services/persona_outreach_feedback_logger.dart';
 import 'package:memex/data/services/task_handlers/llm_error_utils.dart';
+import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_task_suggestion.dart';
+import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:uuid/uuid.dart';
 
@@ -102,6 +106,8 @@ class CharacterInitiativeTaskHandler {
     CharacterExecutionCoordinator? executionCoordinator,
     ActiveAssistantService? activeAssistantService,
     CharacterInitiativeNotifier? notifier,
+    String quietHoursTimeZone = todoTimeZone,
+    PersonaFeedbackComplianceRecorder? feedbackRecorder,
     PersonaDailyMessageService? dailyMessageService,
     CharacterInitiativeNotificationRecovery? notificationRecovery,
     CharacterInitiativeTraceRecorder? traceRecorder,
@@ -146,6 +152,9 @@ class CharacterInitiativeTaskHandler {
         _activeAssistantService =
             activeAssistantService ?? ActiveAssistantService.instance,
         _notifier = notifier ?? PersonaMessageNotifier.instance.notify,
+        _quietHoursTimeZone = quietHoursTimeZone,
+        _feedbackRecorder =
+            feedbackRecorder ?? PersonaOutreachFeedbackLogger.instance.record,
         _dailyMessageService =
             dailyMessageService ?? PersonaDailyMessageService.instance,
         _notificationRecovery = notificationRecovery ??
@@ -167,6 +176,8 @@ class CharacterInitiativeTaskHandler {
   final CharacterExecutionCoordinator _executionCoordinator;
   final ActiveAssistantService _activeAssistantService;
   final CharacterInitiativeNotifier _notifier;
+  final String _quietHoursTimeZone;
+  final PersonaFeedbackComplianceRecorder _feedbackRecorder;
   final PersonaDailyMessageService _dailyMessageService;
   final CharacterInitiativeNotificationRecovery _notificationRecovery;
   final CharacterInitiativeTraceRecorder _traceRecorder;
@@ -177,6 +188,9 @@ class CharacterInitiativeTaskHandler {
   static const _conversationDeferralReason =
       'A direct conversation is waiting for my reply. Reconsider initiative '
       'after I have answered it.';
+  static const _silenceDeferralReason =
+      'Quiet hours or temporary silence are active. Reconsider initiative '
+      'once the silence window ends.';
 
   Future<void> call(
     String userId,
@@ -275,6 +289,18 @@ class CharacterInitiativeTaskHandler {
       return;
     }
 
+    final assistantSettings = await _activeAssistantService.loadSettings();
+    if (await _deferIfSilenced(
+      assistantSettings: assistantSettings,
+      userId: userId,
+      characterId: character.id,
+      now: now,
+    )) {
+      return;
+    }
+
+    final feedback =
+        await _activeAssistantService.loadOutreachFeedbackSnapshot(now: now);
     final sourceEventId = resumedThought?.sourceEventId ??
         ((payload['source_event_id'] as String?)?.trim().isNotEmpty == true
             ? payload['source_event_id'] as String
@@ -287,6 +313,15 @@ class CharacterInitiativeTaskHandler {
       factId: factId,
       now: now,
     );
+    final snoozedTaskIds = <String>{
+      ...baseContext.snoozedTaskIds,
+      ...feedback.activeSnoozedTaskIds,
+    }.toList()
+      ..sort();
+    final recentDismissedSuggestions = [
+      ...baseContext.recentDismissedSuggestions,
+      ...feedback.recentDismissedSuggestions,
+    ];
     final context = CharacterInitiativeContext(
       sourceEventId: baseContext.sourceEventId,
       factId: baseContext.factId,
@@ -301,6 +336,8 @@ class CharacterInitiativeTaskHandler {
       wakeReason: resumedThought?.reason ?? payload['wake_reason'] as String?,
       latestPrivateMessageId: baseContext.latestPrivateMessageId,
       conversationGeneration: baseContext.conversationGeneration,
+      snoozedTaskIds: List.unmodifiable(snoozedTaskIds),
+      recentDismissedSuggestions: List.unmodifiable(recentDismissedSuggestions),
     );
 
     try {
@@ -319,6 +356,7 @@ class CharacterInitiativeTaskHandler {
         throw StateError('The next wake requires a private reason.');
       }
       var deferredForConversation = false;
+      var recordedFeedbackEvent = false;
       var historySaved = false;
       PersonaNotificationOutcome? notificationOutcome;
       var attemptOutcome = CharacterInitiativeAttemptOutcome.silence;
@@ -328,6 +366,15 @@ class CharacterInitiativeTaskHandler {
           final messages = decision.messages;
           if (messages.isEmpty) {
             throw StateError('Character selected invalid private messages.');
+          }
+          final speakCheckNow = _clock();
+          if (await _deferIfSilenced(
+            assistantSettings: assistantSettings,
+            userId: userId,
+            characterId: character.id,
+            now: speakCheckNow,
+          )) {
+            return;
           }
           var shouldSend = true;
           final latestMessageIdLoader = _latestMessageIdLoader;
@@ -356,13 +403,12 @@ class CharacterInitiativeTaskHandler {
             );
           }
           if (shouldSend) {
-            final sentAt = _clock();
             final contactEpisodeId = 'character_initiative:$sourceEventId';
             final committedMessageId = await _messageSender(
               characterId: character.id,
               messages: messages,
               factId: factId,
-              timestamp: sentAt,
+              timestamp: speakCheckNow,
               contactEpisodeId: contactEpisodeId,
               expectedGeneration: context.conversationGeneration,
             );
@@ -378,7 +424,7 @@ class CharacterInitiativeTaskHandler {
                 character: character,
                 messageId: committedMessageId,
                 contactEpisodeId: contactEpisodeId,
-                timestamp: sentAt,
+                timestamp: speakCheckNow,
                 factId: factId,
               );
             } else {
@@ -395,27 +441,44 @@ class CharacterInitiativeTaskHandler {
             }
 
             if (decision.suggestedTask != null) {
-              try {
-                final textMessage = messages.firstWhere(
-                  (m) => m.type == CharacterOutgoingMessageType.text,
-                  orElse: () => messages.first,
-                );
-                await _activeAssistantService.tryAddPersonaSuggestion(
-                  PersonaTaskSuggestion(
-                    id: const Uuid().v4(),
+              final suggestedTaskId = decision.suggestedTask!.id;
+              if (feedback.isExcludedId(suggestedTaskId)) {
+                final gate = feedback.gateForExcludedId(suggestedTaskId) ??
+                    PersonaFeedbackGate.snoozedTask;
+                await _recordFeedbackSafely(
+                  PersonaFeedbackComplianceEvent(
+                    channel: PersonaOutreachChannel.characterInitiative,
+                    gate: gate,
+                    status: PersonaFeedbackComplianceStatus.respected,
+                    timestamp: _clock(),
                     characterId: character.id,
-                    characterName: character.name,
-                    message: textMessage.content,
-                    proposal: decision.suggestedTask!,
-                    createdAt: _clock().toUtc().toIso8601String(),
+                    targetId: suggestedTaskId,
                   ),
                 );
-              } catch (e, st) {
-                _logger.warning(
-                  'Failed to add persona task suggestion: $e',
-                  e,
-                  st,
-                );
+                recordedFeedbackEvent = true;
+              } else {
+                try {
+                  final textMessage = messages.firstWhere(
+                    (m) => m.type == CharacterOutgoingMessageType.text,
+                    orElse: () => messages.first,
+                  );
+                  await _activeAssistantService.tryAddPersonaSuggestion(
+                    PersonaTaskSuggestion(
+                      id: const Uuid().v4(),
+                      characterId: character.id,
+                      characterName: character.name,
+                      message: textMessage.content,
+                      proposal: decision.suggestedTask!,
+                      createdAt: _clock().toUtc().toIso8601String(),
+                    ),
+                  );
+                } catch (e, st) {
+                  _logger.warning(
+                    'Failed to add persona task suggestion: $e',
+                    e,
+                    st,
+                  );
+                }
               }
             }
           }
@@ -423,6 +486,21 @@ class CharacterInitiativeTaskHandler {
           _logger.info(
             'Character ${character.id} chose not to speak now',
           );
+      }
+
+      if (!feedback.isEmpty && !recordedFeedbackEvent) {
+        final gate = feedback.activeSnoozedTaskIds.isNotEmpty
+            ? PersonaFeedbackGate.snoozedTask
+            : PersonaFeedbackGate.dismissedSuggestion;
+        await _recordFeedbackSafely(
+          PersonaFeedbackComplianceEvent(
+            channel: PersonaOutreachChannel.characterInitiative,
+            gate: gate,
+            status: PersonaFeedbackComplianceStatus.respected,
+            timestamp: _clock(),
+            characterId: character.id,
+          ),
+        );
       }
 
       if (deferredForConversation) {
@@ -577,6 +655,59 @@ class CharacterInitiativeTaskHandler {
     PersonaChatService chatService,
   ) {
     return chatService.getLatestMessageId;
+  }
+
+  Future<bool> _deferIfSilenced({
+    required ActiveAssistantSettings assistantSettings,
+    required String userId,
+    required String characterId,
+    required DateTime now,
+  }) async {
+    if (!assistantSettings.isSilencedAt(now, timeZone: _quietHoursTimeZone)) {
+      return false;
+    }
+    final resumeAt = assistantSettings.nextUnsilencedAt(
+      now,
+      timeZone: _quietHoursTimeZone,
+    );
+    if (resumeAt == null) return false;
+    await _wakeScheduler(
+      userId: userId,
+      wakeAt: resumeAt,
+      reason: _silenceDeferralReason,
+    );
+    final gate = assistantSettings.isTemporarilySilencedAt(now)
+        ? PersonaFeedbackGate.temporarySilence
+        : PersonaFeedbackGate.quietHours;
+    await _recordFeedbackSafely(
+      PersonaFeedbackComplianceEvent(
+        channel: PersonaOutreachChannel.characterInitiative,
+        gate: gate,
+        status: PersonaFeedbackComplianceStatus.respected,
+        timestamp: now,
+        characterId: characterId,
+        deferredUntil: resumeAt,
+      ),
+    );
+    _logger.info(
+      'Deferred initiative for $characterId until silence/quiet hours end at '
+      '$resumeAt',
+    );
+    return true;
+  }
+
+  Future<void> _recordFeedbackSafely(
+    PersonaFeedbackComplianceEvent event,
+  ) async {
+    try {
+      await _feedbackRecorder(event);
+    } catch (error, stackTrace) {
+      _logger.info(
+        'Failed to record character initiative feedback compliance event',
+        error,
+        stackTrace,
+      );
+    }
   }
 
   Future<bool> _hasPendingUserMessages(String characterId) async {

@@ -5,16 +5,20 @@ import 'dart:io';
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/persona_daily_diagnostic.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
+import 'package:memex/data/services/persona_outreach_feedback_logger.dart';
+import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/agent_definitions.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/domain/models/todo_item.dart';
@@ -66,7 +70,10 @@ abstract class PersonaDailyWorkScheduler {
 
 /// Context and optional AI message generator for daily persona outreach.
 abstract class PersonaDailyContentGenerator {
-  Future<PersonaDailyContextCandidate?> loadEligibleContext(String userId);
+  Future<PersonaDailyContextCandidate?> loadEligibleContext(
+    String userId, {
+    Set<String> excludedIds = const {},
+  });
   Future<String?> generateFromContext({
     required String userId,
     required CharacterModel character,
@@ -104,6 +111,9 @@ class PersonaDailyMessageService {
     PersonaDailyContentGenerator? contentGenerator,
     PersonaDailyHistoryWriter? historyWriter,
     PersonaDailyCharacterResolver? characterResolver,
+    ActiveAssistantService? activeAssistantService,
+    String quietHoursTimeZone = todoTimeZone,
+    PersonaFeedbackComplianceRecorder? feedbackRecorder,
     PersonaMetricsService? metricsService,
     PersonaDailyDiagnosticStore? diagnosticStore,
     PersonaDailyRunLockStore? runLockStore,
@@ -121,6 +131,11 @@ class PersonaDailyMessageService {
         _historyWriter = historyWriter ?? _DefaultPersonaDailyHistoryWriter(),
         _characterResolver =
             characterResolver ?? _DefaultPersonaDailyCharacterResolver(),
+        _activeAssistantService =
+            activeAssistantService ?? ActiveAssistantService.instance,
+        _quietHoursTimeZone = quietHoursTimeZone,
+        _feedbackRecorder =
+            feedbackRecorder ?? PersonaOutreachFeedbackLogger.instance.record,
         _metricsService = metricsService ??
             (prefsStore == null
                 ? PersonaMetricsService.instance
@@ -154,6 +169,9 @@ class PersonaDailyMessageService {
   final PersonaDailyContentGenerator _contentGenerator;
   final PersonaDailyHistoryWriter _historyWriter;
   final PersonaDailyCharacterResolver _characterResolver;
+  final ActiveAssistantService _activeAssistantService;
+  final String _quietHoursTimeZone;
+  final PersonaFeedbackComplianceRecorder _feedbackRecorder;
   final PersonaMetricsService _metricsService;
   final PersonaDailyDiagnosticStore _diagnosticStore;
   final PersonaDailyRunLockStore _runLockStore;
@@ -552,9 +570,28 @@ class PersonaDailyMessageService {
           return PersonaDailyRunOutcome.alreadyDeliveredToday;
         }
 
+        final assistantSettings = await _activeAssistantService.loadSettings();
+
         if (existing != null &&
             existing.historySaved &&
             !existing.notificationPosted) {
+          if (await _deferIfSilenced(
+            assistantSettings: assistantSettings,
+            now: now,
+            characterId: existing.characterId,
+          )) {
+            await _recordDiagnostic(
+              userId: userId,
+              origin: deliveryContext.wireValue,
+              scheduledFor: scheduledFor,
+              executedAt: now,
+              decision: PersonaDailyRunOutcome.deferredSilenced.name,
+              historySaved: true,
+              notificationAttempted: false,
+              notificationPosted: false,
+            );
+            return PersonaDailyRunOutcome.deferredSilenced;
+          }
           final targetCharacter = await _characterResolver.getCharacter(
                 userId,
                 existing.characterId,
@@ -642,13 +679,38 @@ class PersonaDailyMessageService {
           return PersonaDailyRunOutcome.beforeScheduledTime;
         }
 
+        if (await _deferIfSilenced(
+          assistantSettings: assistantSettings,
+          now: now,
+          characterId: character.id,
+        )) {
+          await _recordDiagnostic(
+            userId: userId,
+            origin: deliveryContext.wireValue,
+            scheduledFor: scheduledFor,
+            executedAt: now,
+            decision: PersonaDailyRunOutcome.deferredSilenced.name,
+            historySaved: false,
+            notificationAttempted: false,
+            notificationPosted: false,
+          );
+          return PersonaDailyRunOutcome.deferredSilenced;
+        }
+
+        final feedback = await _activeAssistantService
+            .loadOutreachFeedbackSnapshot(now: now);
         final languageCode = _languageCodeProvider();
         var source = PersonaDailyMessageSource.localFallback;
         String? factId;
         String content;
 
         final recentNudges = await _prefsStore.loadRecentNudgedEntries(userId);
-        final rawCandidate = await _loadCandidateSafely(userId);
+        final rawCandidate = await _loadCandidateSafely(
+          userId,
+          characterId: character.id,
+          now: now,
+          feedback: feedback,
+        );
         final candidate = rawCandidate != null &&
                 !PersonaDailyContextRanker.isExcludedByCooldown(
                   candidate: rawCandidate,
@@ -951,14 +1013,111 @@ class PersonaDailyMessageService {
     return null;
   }
 
-  Future<PersonaDailyContextCandidate?> _loadCandidateSafely(
-    String userId,
+  Future<bool> _deferIfSilenced({
+    required ActiveAssistantSettings assistantSettings,
+    required DateTime now,
+    required String characterId,
+  }) async {
+    if (!assistantSettings.isSilencedAt(now, timeZone: _quietHoursTimeZone)) {
+      return false;
+    }
+    final resumeAt = assistantSettings.nextUnsilencedAt(
+      now,
+      timeZone: _quietHoursTimeZone,
+    );
+    if (resumeAt == null) return false;
+    final delta = resumeAt.difference(now);
+    final delay = delta < PersonaDailyScheduler.minimumWorkDelay
+        ? PersonaDailyScheduler.minimumWorkDelay
+        : delta;
+    await _workScheduler.scheduleNextRun(delay);
+    final gate = assistantSettings.isTemporarilySilencedAt(now)
+        ? PersonaFeedbackGate.temporarySilence
+        : PersonaFeedbackGate.quietHours;
+    await _recordFeedbackSafely(
+      PersonaFeedbackComplianceEvent(
+        channel: PersonaOutreachChannel.dailyMessage,
+        gate: gate,
+        status: PersonaFeedbackComplianceStatus.respected,
+        timestamp: now,
+        characterId: characterId,
+        deferredUntil: resumeAt,
+      ),
+    );
+    return true;
+  }
+
+  Future<void> _recordFeedbackSafely(
+    PersonaFeedbackComplianceEvent event,
   ) async {
     try {
-      return await _contentGenerator.loadEligibleContext(userId);
+      await _feedbackRecorder(event);
     } catch (error, stackTrace) {
       _logger.info(
-          'Eligible context load failed, using fallback', error, stackTrace);
+        'Failed to record persona feedback compliance event',
+        error,
+        stackTrace,
+      );
+    }
+  }
+
+  Future<PersonaDailyContextCandidate?> _loadCandidateSafely(
+    String userId, {
+    required String characterId,
+    required DateTime now,
+    required PersonaOutreachFeedbackSnapshot feedback,
+  }) async {
+    try {
+      final excludedIds = feedback.excludedIds;
+      final candidate = await _contentGenerator.loadEligibleContext(
+        userId,
+        excludedIds: excludedIds,
+      );
+      if (candidate != null) {
+        final excludedKey =
+            candidate.taskId != null && feedback.isExcludedId(candidate.taskId!)
+                ? candidate.taskId!
+                : (feedback.isExcludedId(candidate.factId)
+                    ? candidate.factId
+                    : null);
+        if (excludedKey != null) {
+          final gate = feedback.gateForExcludedId(excludedKey) ??
+              PersonaFeedbackGate.snoozedTask;
+          await _recordFeedbackSafely(
+            PersonaFeedbackComplianceEvent(
+              channel: PersonaOutreachChannel.dailyMessage,
+              gate: gate,
+              status: PersonaFeedbackComplianceStatus.respected,
+              timestamp: now,
+              characterId: characterId,
+              targetId: excludedKey,
+            ),
+          );
+          return null;
+        }
+      }
+      if (!feedback.isEmpty) {
+        final gate = feedback.activeSnoozedTaskIds.isNotEmpty
+            ? PersonaFeedbackGate.snoozedTask
+            : PersonaFeedbackGate.dismissedSuggestion;
+        await _recordFeedbackSafely(
+          PersonaFeedbackComplianceEvent(
+            channel: PersonaOutreachChannel.dailyMessage,
+            gate: gate,
+            status: PersonaFeedbackComplianceStatus.respected,
+            timestamp: now,
+            characterId: characterId,
+            targetId: candidate?.taskId ?? candidate?.factId,
+          ),
+        );
+      }
+      return candidate;
+    } catch (error, stackTrace) {
+      _logger.info(
+        'Eligible context load failed, using fallback',
+        error,
+        stackTrace,
+      );
       return null;
     }
   }
@@ -1336,8 +1495,9 @@ class _DefaultPersonaDailyContentGenerator
 
   @override
   Future<PersonaDailyContextCandidate?> loadEligibleContext(
-    String userId,
-  ) async {
+    String userId, {
+    Set<String> excludedIds = const {},
+  }) async {
     final now = _clock();
     final recentNudges = _prefsStore != null
         ? await _prefsStore.loadRecentNudgedEntries(userId)
@@ -1371,6 +1531,7 @@ class _DefaultPersonaDailyContentGenerator
       todos: todos,
       recentNudges: recentNudges,
       now: now,
+      excludedIds: excludedIds,
     );
   }
 
