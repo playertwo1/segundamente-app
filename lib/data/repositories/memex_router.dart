@@ -2852,4 +2852,13 @@ class MemexRouter {
           clearWhyNow: clearWhyNow,
         ),
       );
+
+  Future<Result<Set<String>>> loadRatedPersonaMessageRefHashes({
+    String? userId,
+  }) =>
+      runResult(
+        () => PersonaMetricsService.instance.loadRatedMessageRefHashes(
+          userId: userId,
+        ),
+      );
 }

@@ -334,6 +334,7 @@ class PersonaMetricsService {
     await _mutate(userId, (resolvedUserId, current, now) {
       final ts = timestamp ?? now;
       final opaqueRef = opaqueMetricHash(messageRefId);
+      if (opaqueRef.isEmpty) return current;
       final sampleId =
           opaqueMetricHash('$opaqueRef:${ts.toUtc().toIso8601String()}');
       final record = ContextRelevanceSampleRecord(
@@ -346,10 +347,36 @@ class PersonaMetricsService {
         clearWhyNow: clearWhyNow,
         timestamp: ts,
       );
-      return current.copyWith(
-        relevanceSamples: [...current.relevanceSamples, record],
-      );
+      final next = [
+        for (final item in current.relevanceSamples)
+          if (item.messageRefId != opaqueRef) item,
+        record,
+      ];
+      return current.copyWith(relevanceSamples: next);
     });
+  }
+
+  /// Returns the set of opaque `messageRefId` hashes that already have a
+  /// recorded context relevance sample for the resolved user.
+  Future<Set<String>> loadRatedMessageRefHashes({
+    String? userId,
+  }) async {
+    final resolvedUserId = await _resolveUserId(userId);
+    if (resolvedUserId == null) return const <String>{};
+    final pending = _pendingMutations[resolvedUserId];
+    if (pending != null) {
+      await pending.catchError((_) {});
+    }
+    try {
+      final snapshot = await _store.load(resolvedUserId);
+      return {
+        for (final sample in snapshot.relevanceSamples)
+          if (sample.messageRefId.isNotEmpty) sample.messageRefId,
+      };
+    } catch (error, stackTrace) {
+      _logger.fine('Persona metrics read skipped', error, stackTrace);
+      return const <String>{};
+    }
   }
 
   /// Records a reminder delivery outcome, classifying a repeated delivery for
