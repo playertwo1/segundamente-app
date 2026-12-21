@@ -6498,6 +6498,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get personaWeeklyMetricsNotAvailable => 'n/d';
 
   @override
+  String get personaWeeklyMetricsRefreshError =>
+      'Não foi possível atualizar as métricas — exibindo o último relatório carregado.';
+
+  @override
+  String get personaWeeklyMetricsCopyError =>
+      'Não foi possível copiar o resumo em Markdown.';
+
+  @override
+  String get personaWeeklyMetricsShareError =>
+      'Não foi possível compartilhar o resumo em Markdown.';
+
+  @override
   String get personaRelevanceRelevant => 'Relevante';
 
   @override
@@ -6513,6 +6525,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get personaRelevanceSavedSnackbar =>
       'Avaliação de relevância salva localmente.';
+
+  @override
+  String get personaRelevanceSaveErrorSnackbar =>
+      'Não foi possível salvar a avaliação de relevância. Tente novamente.';
 
   @override
   String get journalingStatsTitle => 'Estatísticas do diário';

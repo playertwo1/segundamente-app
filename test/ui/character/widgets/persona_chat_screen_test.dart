@@ -500,12 +500,77 @@ void main() {
     );
     expect(report.baseline.relevanceSamples, 0);
   });
+
+  testWidgets(
+      'relevance feedback failure shows localized error SnackBar and keeps bar visible for retry',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'language': 'en',
+      'user_id': 'u_chat_rel_err',
+    });
+    await UserStorage.initL10n();
+    final metricsService = PersonaMetricsService(
+      store: PersonaMetricsService.createSharedPrefsStore(),
+      clock: () => DateTime(2026, 12, 18, 10, 0),
+      userIdResolver: () async => 'u_chat_rel_err',
+    );
+    final router = _RelevanceTestRouter(
+      metricsService: metricsService,
+      failRelevanceSubmission: true,
+    );
+    final viewModel = PersonaChatViewModel(
+      router: router,
+      initialCharacterId: 'luna',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PersonaChatScreen(viewModel: viewModel),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(PersonaRelevanceFeedbackBar), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('persona_relevance_relevant')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Error SnackBar is shown, raw exception text is not shown, and bar stays visible.
+    expect(
+      find.text(UserStorage.l10n.personaRelevanceSaveErrorSnackbar),
+      findsOneWidget,
+    );
+    expect(find.textContaining('storage failed'), findsNothing);
+    expect(find.byType(PersonaRelevanceFeedbackBar), findsOneWidget);
+
+    // Retry after recovery succeeds and collapses the bar.
+    router.failRelevanceSubmission = false;
+    ScaffoldMessenger.of(tester.element(find.byType(PersonaChatScreen)))
+        .clearSnackBars();
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('persona_relevance_relevant')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(PersonaRelevanceFeedbackBar), findsNothing);
+    expect(
+      find.text(UserStorage.l10n.personaRelevanceSavedSnackbar),
+      findsOneWidget,
+    );
+  });
 }
 
 class _RelevanceTestRouter implements MemexRouter {
-  _RelevanceTestRouter({required this.metricsService});
+  _RelevanceTestRouter({
+    required this.metricsService,
+    this.failRelevanceSubmission = false,
+  });
 
   final PersonaMetricsService metricsService;
+  bool failRelevanceSubmission;
 
   @override
   Future<Result<PersonaChatThreadModel>> loadPersonaChatThread(
@@ -564,6 +629,9 @@ class _RelevanceTestRouter implements MemexRouter {
     required bool rightTarget,
     required bool clearWhyNow,
   }) async {
+    if (failRelevanceSubmission) {
+      return Error(StateError('storage failed'));
+    }
     await metricsService.recordContextRelevanceSample(
       messageRefId: messageRefId,
       messageKind: messageKind,
