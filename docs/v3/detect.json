@@ -1,0 +1,427 @@
+{
+ "lib\\ui\\lumen\\widgets\\lumen_pairing_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\floating_chat\\widgets\\floating_chat_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\core\\widgets\\language_picker.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\agent_activity\\widgets\\agent_activity_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\model_config_edit_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\floating_chat\\widgets\\floating_todo_add_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\timeline\\widgets\\timeline_template_gallery_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\ai_service_setup_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\knowledge\\widgets\\knowledge_base_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\insight\\widgets\\insight_template_gallery_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\debug_settings_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\insight\\widgets\\insight_detail_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\chat\\widgets\\open_super_agent_dialog.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\thread_document\\widgets\\thread_document_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\data_import_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\todo\\widgets\\todo_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\todo\\widgets\\active_assistant_sheet.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\todo\\widgets\\active_assistant_settings_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\experimental_lab_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\main.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\main_screen\\widgets\\speech_model_download_sheet.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\corrections\\widgets\\corrections_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\data_storage_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\calendar\\widgets\\google_agenda_section.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\user_setup\\widgets\\user_setup_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\thread_document\\widgets\\thread_documents_section.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\character\\widgets\\persona_chat_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\character\\widgets\\character_config_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\backup_restore_confirm_dialog.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\core\\widgets\\share_preview_dialog.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\reprocess_cards_dialog.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\skills_management_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\timeline\\widgets\\location_picker_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\persona_weekly_metrics_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\search\\widgets\\global_search_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\core\\widgets\\avatar_picker.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\app_lock\\widgets\\lock_screen_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\insight\\widgets\\insight_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\main_screen\\widgets\\action_center_sheet.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\todo\\widgets\\todo_editor_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\memory\\widgets\\memory_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\chat\\widgets\\session_report_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\chat\\widgets\\chat_history_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\agent_config_list_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\memex_auth_section.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\todo\\widgets\\todo_search_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\model_capability_matrix_view.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\todo\\widgets\\todo_quick_capture_sheet.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\todo\\widgets\\reminder_diagnosis_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\glossary\\widgets\\glossary_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\custom_agent_config_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\backup_restore_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\chat\\widgets\\duplex_voice_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\timeline\\widgets\\timeline_card_detail_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\timeline\\widgets\\timeline_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\system_authorization_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\chat\\widgets\\send_confirmation_view.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\floating_chat\\widgets\\floating_todo_complete_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\debug_settings_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\revisions\\widgets\\report_revisions_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\main_screen\\widgets\\radial_menu.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\knowledge\\widgets\\knowledge_directory_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\log_viewer_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\model_config_list_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\topics\\widgets\\topics_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\floating_chat\\widgets\\floating_capture_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\main_screen\\widgets\\main_menu_drawer.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\location_context_settings_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\model_stats_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\settings_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\calendar\\widgets\\calendar_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\tags\\widgets\\tag_tree_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\todo\\widgets\\todo_shortcut_settings_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\saved_views\\widgets\\saved_views_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\personal_center_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\knowledge\\widgets\\knowledge_file_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\character\\widgets\\tavern_import_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\esp32\\widgets\\esp32_board_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\media_library\\widgets\\media_library_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\memory_review\\widgets\\memory_review_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\chat\\widgets\\agent_chat_dialog.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\chat\\widgets\\session_report_view.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\async_task_list_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\settings_search_screen.dart": [
+  0,
+  "[]\n",
+  ""
+ ],
+ "lib\\ui\\settings\\widgets\\agent_state_viewer_page.dart": [
+  0,
+  "[]\n",
+  ""
+ ]
+}
