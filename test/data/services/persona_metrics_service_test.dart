@@ -272,7 +272,103 @@ void main() {
         );
       },
     );
+
+    test(
+      'deduplicates relevance samples by messageRefId and loads rated hashes',
+      () async {
+        var fakeNow = DateTime(2026, 12, 18, 9, 0);
+        final service = PersonaMetricsService.forTesting(
+          clock: () => fakeNow,
+          userIdResolver: () async => userId,
+        );
+
+        await service.recordContextRelevanceSample(
+          userId: userId,
+          messageRefId: 'daily_persona:$userId:2026-12-18',
+          messageKind: PersonaMessageKind.contextualNudge,
+          targetKind: PersonaContextTargetKind.note,
+          rightTarget: true,
+          clearWhyNow: false,
+        );
+
+        // Re-submitting for the same messageRefId replaces the prior sample.
+        fakeNow = DateTime(2026, 12, 18, 9, 5);
+        await service.recordContextRelevanceSample(
+          userId: userId,
+          messageRefId: 'daily_persona:$userId:2026-12-18',
+          messageKind: PersonaMessageKind.contextualNudge,
+          targetKind: PersonaContextTargetKind.note,
+          rightTarget: false,
+          clearWhyNow: true,
+        );
+
+        // A distinct messageRefId is kept separately.
+        fakeNow = DateTime(2026, 12, 18, 9, 10);
+        await service.recordContextRelevanceSample(
+          userId: userId,
+          messageRefId: 'daily_persona:$userId:2026-12-17',
+          messageKind: PersonaMessageKind.dailyGreeting,
+          targetKind: PersonaContextTargetKind.none,
+          rightTarget: true,
+          clearWhyNow: true,
+        );
+
+        final snapshot = await service.loadSnapshot(userId);
+        expect(snapshot.relevanceSamples, hasLength(2));
+
+        final report = await service.buildWeeklyReport(
+          userId: userId,
+          now: DateTime(2026, 12, 18, 10, 0),
+        );
+        expect(report.baseline.relevanceSamples, 2);
+        expect(report.contextualNudges.relevanceSampleCount, 1);
+        expect(report.contextualNudges.rightTargetCount, 0);
+        expect(report.contextualNudges.clearWhyNowCount, 1);
+        expect(report.dailyGreetings.relevanceSampleCount, 1);
+        expect(report.dailyGreetings.contextRelevantCount, 1);
+
+        final ratedHashes = await service.loadRatedMessageRefHashes(
+          userId: userId,
+        );
+        expect(
+          ratedHashes,
+          equals({
+            opaqueMetricHash('daily_persona:$userId:2026-12-18'),
+            opaqueMetricHash('daily_persona:$userId:2026-12-17'),
+          }),
+        );
+        expect(
+          await service.loadRatedMessageRefHashes(userId: 'other_user'),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'loadRatedMessageRefHashes falls back to empty set on storage failure',
+      () async {
+        final service = PersonaMetricsService(
+          store: _ThrowingLoadPersonaMetricsStore(),
+          userIdResolver: () async => userId,
+        );
+
+        expect(
+          await service.loadRatedMessageRefHashes(userId: userId),
+          isEmpty,
+        );
+      },
+    );
   });
+}
+
+class _ThrowingLoadPersonaMetricsStore implements PersonaMetricsStore {
+  @override
+  Future<PersonaMetricsSnapshot> load(String userId) async {
+    throw StateError('Simulated load failure');
+  }
+
+  @override
+  Future<void> save(String userId, PersonaMetricsSnapshot snapshot) async {}
 }
 
 class _DelayedPersonaMetricsStore implements PersonaMetricsStore {

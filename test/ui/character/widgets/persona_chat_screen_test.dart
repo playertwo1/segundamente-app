@@ -575,5 +575,14 @@ class _RelevanceTestRouter implements MemexRouter {
   }
 
   @override
+  Future<Result<Set<String>>> loadRatedPersonaMessageRefHashes({
+    String? userId,
+  }) async {
+    return Ok(
+      await metricsService.loadRatedMessageRefHashes(userId: userId),
+    );
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
