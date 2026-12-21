@@ -1,12 +1,16 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/calendar/view_models/calendar_viewmodel.dart';
 import 'package:memex/ui/calendar/widgets/google_agenda_section.dart';
 import 'package:memex/ui/calendar/widgets/on_this_day_section.dart';
+import 'package:memex/ui/settings/view_models/journaling_stats_viewmodel.dart';
+import 'package:memex/ui/settings/widgets/journaling_stats_screen.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
@@ -42,6 +46,24 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _pageController = PageController(initialPage: _initialPage);
     widget.viewModel.refreshGoogle();
     widget.viewModel.fetchOnThisDay();
+    widget.viewModel.fetchJournalingStats();
+  }
+
+  void _openJournalingStats() {
+    if (GoRouter.maybeOf(context) != null) {
+      context.push(AppRoutes.journalingStats);
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => JournalingStatsScreen(
+            viewModel: JournalingStatsViewModel(
+              router: widget.viewModel.router,
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -182,6 +204,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
           body: Column(
             children: [
+              _buildStreakSummaryStrip(vm),
               _buildMonthBar(vm),
               _buildCalendarHeader(),
               LayoutBuilder(
@@ -227,6 +250,69 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildStreakSummaryStrip(CalendarViewModel vm) {
+    final l10n = UserStorage.l10n;
+    final streakDays = vm.currentStreakDays;
+    final activeMonthDays = vm.activeDaysThisMonth;
+    final hasActivity = streakDays > 0 || activeMonthDays > 0;
+    final summaryText = hasActivity
+        ? '${l10n.calendarStatsStreakLabel(streakDays)} · ${l10n.calendarStatsActiveMonthLabel(activeMonthDays)}'
+        : l10n.calendarStatsEmptySummary;
+
+    return Semantics(
+      button: true,
+      label: '$summaryText. ${l10n.calendarStatsOpenTooltip}',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const ValueKey('calendar_streak_summary_strip'),
+          onTap: _openJournalingStats,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: const BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: AppColors.divider, width: 0.5),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.bar_chart_outlined,
+                  size: 18,
+                  color:
+                      hasActivity ? AppColors.primary : AppColors.textSecondary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    summaryText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight:
+                          hasActivity ? FontWeight.w500 : FontWeight.w400,
+                      color: hasActivity
+                          ? AppColors.textPrimary
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: AppColors.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 

@@ -51,6 +51,9 @@ abstract final class AppRoutes {
   /// Personal center (settings).
   static const String personalCenter = '/personal-center';
 
+  /// Journaling stats.
+  static const String journalingStats = '/journaling-stats';
+
   /// Timeline card detail; push as '/card/$cardId'.
   static const String timelineCardDetail = '/card';
 
