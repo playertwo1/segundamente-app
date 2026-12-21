@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/calendar_model.dart';
+import 'package:memex/domain/models/user_stats_model.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/calendar/view_models/calendar_viewmodel.dart';
 import 'package:memex/ui/calendar/widgets/calendar_screen.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/settings/widgets/journaling_stats_screen.dart';
 import 'package:memex/ui/timeline/widgets/timeline_card_detail_screen.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -494,6 +496,76 @@ void main() {
       expect(find.text('Corrida matinal no parque'), findsOneWidget);
     });
   });
+
+  group('Journaling streak summary strip', () {
+    testWidgets(
+        'shows streak and active days this month and opens JournalingStatsScreen on tap',
+        (tester) async {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final range = UserStatsDateRange(
+        start: today.subtract(const Duration(days: 29)),
+        end: today,
+      );
+      final snapshot = UserStatsSnapshot(
+        range: range,
+        summary: const UserStatsSummary(
+          totalInputs: 10,
+          totalWords: 1200,
+          totalCards: 10,
+          totalKnowledgeUnits: 0,
+          totalInsights: 0,
+          totalCompletedTodos: 0,
+          activeDays: 4,
+          currentStreakDays: 3,
+        ),
+        daily: [
+          for (var i = 0; i < 4; i++)
+            UserStatsDailyPoint(
+              date: DateTime(
+                  today.year, today.month, (today.day - i).clamp(1, today.day)),
+              inputs: 2,
+              words: 300,
+              cards: 2,
+              knowledgeUnits: 0,
+              insights: 0,
+              completedTodos: 0,
+            ),
+        ],
+        sourceBreakdown: const UserStatsSourceBreakdown(
+          textInputs: 8,
+          imageInputs: 2,
+          audioInputs: 0,
+        ),
+        topTags: const [UserStatsTopTag(label: 'foco', count: 3)],
+        dayDetails: const {},
+      );
+
+      final router = _FakeRouter(const [], statsSnapshot: snapshot);
+      final vm = CalendarViewModel(router: router, initialDate: today);
+      await vm.fetchMonthData(today);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          locale: const Locale('pt'),
+          child: CalendarScreen(initialDate: today, viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final stripFinder =
+          find.byKey(const ValueKey('calendar_streak_summary_strip'));
+      expect(stripFinder, findsOneWidget);
+      expect(find.textContaining('Sequência de 3 dias'), findsOneWidget);
+      expect(find.textContaining('4 dias ativos neste mês'), findsOneWidget);
+
+      await tester.tap(stripFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JournalingStatsScreen), findsOneWidget);
+      expect(find.text('Estatísticas do diário'), findsOneWidget);
+    });
+  });
 }
 
 Widget _buildTestApp({
@@ -524,10 +596,15 @@ class _FakeRouter implements MemexRouter {
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
 
-  _FakeRouter(this.days, {this.onThisDayCards = const []});
+  _FakeRouter(
+    this.days, {
+    this.onThisDayCards = const [],
+    this.statsSnapshot,
+  });
 
   final List<CalendarDay> days;
   final List<OnThisDayCard> onThisDayCards;
+  final UserStatsSnapshot? statsSnapshot;
   int fetchCount = 0;
 
   @override
@@ -546,6 +623,13 @@ class _FakeRouter implements MemexRouter {
     int currentYear,
   ) async {
     return Ok(onThisDayCards);
+  }
+
+  @override
+  Future<Result<UserStatsSnapshot>> fetchUserStatsSnapshot({
+    required UserStatsDateRange range,
+  }) async {
+    return Ok(statsSnapshot ?? UserStatsSnapshot.empty(range));
   }
 
   @override

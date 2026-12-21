@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:memex/data/services/google_agenda_service.dart';
 import 'package:memex/domain/models/calendar_model.dart';
 import 'package:memex/domain/models/google_agenda.dart';
+import 'package:memex/domain/models/user_stats_model.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/utils/result.dart';
 
@@ -30,6 +31,7 @@ class CalendarViewModel extends ChangeNotifier {
   final GoogleAgendaService? _google;
   int _googleGeneration = 0;
   int _onThisDayGeneration = 0;
+  int _statsGeneration = 0;
 
   DateTime _selectedDate;
   DateTime _focusedMonth;
@@ -39,10 +41,30 @@ class CalendarViewModel extends ChangeNotifier {
   bool isLoading = false;
   List<OnThisDayCard> onThisDayCards = const [];
   bool isLoadingOnThisDay = false;
+  UserStatsSnapshot? journalingStats;
+  bool isLoadingJournalingStats = false;
   GoogleAgendaSnapshot googleSnapshot = GoogleAgendaSnapshot.notConnected;
 
+  MemexRouter get router => _router;
   DateTime get selectedDate => _selectedDate;
   DateTime get focusedMonth => _focusedMonth;
+
+  int get currentStreakDays => journalingStats?.summary.currentStreakDays ?? 0;
+
+  int get activeDaysThisMonth {
+    final snapshot = journalingStats;
+    if (snapshot == null) return 0;
+    final anchor = snapshot.range.end;
+    if (snapshot.daily.isEmpty) {
+      return snapshot.summary.activeDays;
+    }
+    return snapshot.daily
+        .where((point) =>
+            point.date.year == anchor.year &&
+            point.date.month == anchor.month &&
+            point.isActive)
+        .length;
+  }
 
   void setSelectedDate(DateTime date) {
     if (_selectedDate == date) return;
@@ -133,6 +155,28 @@ class CalendarViewModel extends ChangeNotifier {
       onError: (_, __) => onThisDayCards = const [],
     );
     isLoadingOnThisDay = false;
+    notifyListeners();
+  }
+
+  Future<void> fetchJournalingStats({DateTime? referenceDate}) async {
+    final target = (referenceDate ?? DateTime.now()).toLocal();
+    final today = DateTime(target.year, target.month, target.day);
+    final monthStart = DateTime(today.year, today.month, 1);
+    final thirtyDaysStart = today.subtract(const Duration(days: 29));
+    final rangeStart =
+        monthStart.isBefore(thirtyDaysStart) ? monthStart : thirtyDaysStart;
+
+    final generation = ++_statsGeneration;
+    isLoadingJournalingStats = true;
+    final result = await _router.fetchUserStatsSnapshot(
+      range: UserStatsDateRange(start: rangeStart, end: today),
+    );
+    if (generation != _statsGeneration) return;
+    result.when(
+      onOk: (snapshot) => journalingStats = snapshot,
+      onError: (_, __) {},
+    );
+    isLoadingJournalingStats = false;
     notifyListeners();
   }
 

@@ -6467,4 +6467,108 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get personaRelevanceSaveErrorSnackbar =>
       'Couldn\'t save relevance feedback. Please try again.';
+
+  @override
+  String get journalingStatsTitle => 'Journaling Stats';
+
+  @override
+  String get journalingStatsRange7d => '7 days';
+
+  @override
+  String get journalingStatsRange30d => '30 days';
+
+  @override
+  String get journalingStatsRange90d => '90 days';
+
+  @override
+  String get journalingStatsCurrentStreak => 'Current streak';
+
+  @override
+  String get journalingStatsActiveDays => 'Active days';
+
+  @override
+  String get journalingStatsTotalEntries => 'Total entries';
+
+  @override
+  String get journalingStatsTotalWords => 'Total words';
+
+  @override
+  String journalingStatsDaysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get journalingStatsFirstDayNote =>
+      'A calm start — your first day in this window is recorded.';
+
+  @override
+  String get journalingStatsEmptyMessage =>
+      'No journal entries in this period yet. When you write, your pace and habits will appear here quietly.';
+
+  @override
+  String get journalingStatsLoadError =>
+      'Could not load your journaling stats right now.';
+
+  @override
+  String get journalingStatsActivitySection => 'Activity';
+
+  @override
+  String get journalingStatsActivityDailySubtitle => 'Entries per day';
+
+  @override
+  String get journalingStatsActivityWeeklySubtitle => 'Entries per week';
+
+  @override
+  String get journalingStatsSourcesSection => 'Entry formats';
+
+  @override
+  String get journalingStatsSourceText => 'Text';
+
+  @override
+  String get journalingStatsSourceImages => 'Photos';
+
+  @override
+  String get journalingStatsSourceAudio => 'Audio';
+
+  @override
+  String get journalingStatsTopTagsSection => 'Top tags';
+
+  @override
+  String get journalingStatsNoTags =>
+      'Tags you add to entries will appear here.';
+
+  @override
+  String calendarStatsStreakLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count-day streak',
+      one: '1-day streak',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String calendarStatsActiveMonthLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active days this month',
+      one: '1 active day this month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get calendarStatsEmptySummary =>
+      'Start a quiet streak — view journaling stats';
+
+  @override
+  String get calendarStatsOpenTooltip => 'Open Journaling Stats';
 }

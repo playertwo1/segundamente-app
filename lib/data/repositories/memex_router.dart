@@ -27,7 +27,9 @@ import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/app_update_service.dart';
 import 'package:memex/data/services/user_notification_service.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
+import 'package:memex/data/services/user_stats_service.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
+import 'package:memex/domain/models/user_stats_model.dart';
 import 'package:path/path.dart' as path;
 import 'package:image_picker/image_picker.dart';
 import 'package:memex/data/repositories/get_timeline_card.dart'; // Import for fetchTimelineCard
@@ -873,6 +875,25 @@ class MemexRouter {
         'LocalMode: fetchOnThisDayCards called: month=$month, day=$day, currentYear=$currentYear',
       );
       return getOnThisDayCards(month, day, currentYear);
+    });
+  }
+
+  Future<Result<UserStatsSnapshot>> fetchUserStatsSnapshot({
+    required UserStatsDateRange range,
+  }) async {
+    return runResult(() async {
+      await _ensureInitialized();
+      final userId = await UserStorage.getUserId();
+      if (userId == null) {
+        return UserStatsSnapshot.empty(range);
+      }
+      _logger.info(
+        'LocalMode: fetchUserStatsSnapshot called: start=${range.start.toIso8601String()}, end=${range.end.toIso8601String()}',
+      );
+      return UserStatsService().fetchSnapshot(
+        userId: userId,
+        range: range,
+      );
     });
   }
 

@@ -11309,6 +11309,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t save relevance feedback. Please try again.'**
   String get personaRelevanceSaveErrorSnackbar;
+
+  /// No description provided for @journalingStatsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Journaling Stats'**
+  String get journalingStatsTitle;
+
+  /// No description provided for @journalingStatsRange7d.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get journalingStatsRange7d;
+
+  /// No description provided for @journalingStatsRange30d.
+  ///
+  /// In en, this message translates to:
+  /// **'30 days'**
+  String get journalingStatsRange30d;
+
+  /// No description provided for @journalingStatsRange90d.
+  ///
+  /// In en, this message translates to:
+  /// **'90 days'**
+  String get journalingStatsRange90d;
+
+  /// No description provided for @journalingStatsCurrentStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Current streak'**
+  String get journalingStatsCurrentStreak;
+
+  /// No description provided for @journalingStatsActiveDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Active days'**
+  String get journalingStatsActiveDays;
+
+  /// No description provided for @journalingStatsTotalEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Total entries'**
+  String get journalingStatsTotalEntries;
+
+  /// No description provided for @journalingStatsTotalWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Total words'**
+  String get journalingStatsTotalWords;
+
+  /// No description provided for @journalingStatsDaysCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String journalingStatsDaysCount(int count);
+
+  /// No description provided for @journalingStatsFirstDayNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A calm start — your first day in this window is recorded.'**
+  String get journalingStatsFirstDayNote;
+
+  /// No description provided for @journalingStatsEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No journal entries in this period yet. When you write, your pace and habits will appear here quietly.'**
+  String get journalingStatsEmptyMessage;
+
+  /// No description provided for @journalingStatsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your journaling stats right now.'**
+  String get journalingStatsLoadError;
+
+  /// No description provided for @journalingStatsActivitySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get journalingStatsActivitySection;
+
+  /// No description provided for @journalingStatsActivityDailySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries per day'**
+  String get journalingStatsActivityDailySubtitle;
+
+  /// No description provided for @journalingStatsActivityWeeklySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries per week'**
+  String get journalingStatsActivityWeeklySubtitle;
+
+  /// No description provided for @journalingStatsSourcesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry formats'**
+  String get journalingStatsSourcesSection;
+
+  /// No description provided for @journalingStatsSourceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get journalingStatsSourceText;
+
+  /// No description provided for @journalingStatsSourceImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get journalingStatsSourceImages;
+
+  /// No description provided for @journalingStatsSourceAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get journalingStatsSourceAudio;
+
+  /// No description provided for @journalingStatsTopTagsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Top tags'**
+  String get journalingStatsTopTagsSection;
+
+  /// No description provided for @journalingStatsNoTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags you add to entries will appear here.'**
+  String get journalingStatsNoTags;
+
+  /// No description provided for @calendarStatsStreakLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1-day streak} other{{count}-day streak}}'**
+  String calendarStatsStreakLabel(int count);
+
+  /// No description provided for @calendarStatsActiveMonthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 active day this month} other{{count} active days this month}}'**
+  String calendarStatsActiveMonthLabel(int count);
+
+  /// No description provided for @calendarStatsEmptySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a quiet streak — view journaling stats'**
+  String get calendarStatsEmptySummary;
+
+  /// No description provided for @calendarStatsOpenTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Journaling Stats'**
+  String get calendarStatsOpenTooltip;
 }
 
 class _AppLocalizationsDelegate

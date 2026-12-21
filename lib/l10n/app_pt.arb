@@ -2638,5 +2638,51 @@
   "personaRelevanceClearWhyNow": "Motivo claro",
   "personaRelevanceDismissTooltip": "Ocultar avaliação de relevância",
   "personaRelevanceSavedSnackbar": "Avaliação de relevância salva localmente.",
-  "personaRelevanceSaveErrorSnackbar": "Não foi possível salvar a avaliação de relevância. Tente novamente."
+  "personaRelevanceSaveErrorSnackbar": "Não foi possível salvar a avaliação de relevância. Tente novamente.",
+  "journalingStatsTitle": "Estatísticas do diário",
+  "journalingStatsRange7d": "7 dias",
+  "journalingStatsRange30d": "30 dias",
+  "journalingStatsRange90d": "90 dias",
+  "journalingStatsCurrentStreak": "Sequência atual",
+  "journalingStatsActiveDays": "Dias ativos",
+  "journalingStatsTotalEntries": "Total de registros",
+  "journalingStatsTotalWords": "Total de palavras",
+  "journalingStatsDaysCount": "{count, plural, =1{1 dia} other{{count} dias}}",
+  "@journalingStatsDaysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalingStatsFirstDayNote": "Um começo tranquilo — seu primeiro dia neste período já está registrado.",
+  "journalingStatsEmptyMessage": "Ainda não há registros neste período. Quando você escrever, seu ritmo aparecerá aqui com calma.",
+  "journalingStatsLoadError": "Não foi possível carregar as estatísticas do diário agora.",
+  "journalingStatsActivitySection": "Atividade",
+  "journalingStatsActivityDailySubtitle": "Registros por dia",
+  "journalingStatsActivityWeeklySubtitle": "Registros por semana",
+  "journalingStatsSourcesSection": "Formatos de registro",
+  "journalingStatsSourceText": "Texto",
+  "journalingStatsSourceImages": "Fotos",
+  "journalingStatsSourceAudio": "Áudio",
+  "journalingStatsTopTagsSection": "Tags principais",
+  "journalingStatsNoTags": "As tags usadas nos seus registros aparecerão aqui.",
+  "calendarStatsStreakLabel": "{count, plural, =1{Sequência de 1 dia} other{Sequência de {count} dias}}",
+  "@calendarStatsStreakLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarStatsActiveMonthLabel": "{count, plural, =1{1 dia ativo neste mês} other{{count} dias ativos neste mês}}",
+  "@calendarStatsActiveMonthLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarStatsEmptySummary": "Comece seu ritmo — ver estatísticas do diário",
+  "calendarStatsOpenTooltip": "Abrir estatísticas do diário"
 }

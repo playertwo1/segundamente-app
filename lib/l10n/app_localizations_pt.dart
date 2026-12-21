@@ -6529,4 +6529,108 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get personaRelevanceSaveErrorSnackbar =>
       'Não foi possível salvar a avaliação de relevância. Tente novamente.';
+
+  @override
+  String get journalingStatsTitle => 'Estatísticas do diário';
+
+  @override
+  String get journalingStatsRange7d => '7 dias';
+
+  @override
+  String get journalingStatsRange30d => '30 dias';
+
+  @override
+  String get journalingStatsRange90d => '90 dias';
+
+  @override
+  String get journalingStatsCurrentStreak => 'Sequência atual';
+
+  @override
+  String get journalingStatsActiveDays => 'Dias ativos';
+
+  @override
+  String get journalingStatsTotalEntries => 'Total de registros';
+
+  @override
+  String get journalingStatsTotalWords => 'Total de palavras';
+
+  @override
+  String journalingStatsDaysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dias',
+      one: '1 dia',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get journalingStatsFirstDayNote =>
+      'Um começo tranquilo — seu primeiro dia neste período já está registrado.';
+
+  @override
+  String get journalingStatsEmptyMessage =>
+      'Ainda não há registros neste período. Quando você escrever, seu ritmo aparecerá aqui com calma.';
+
+  @override
+  String get journalingStatsLoadError =>
+      'Não foi possível carregar as estatísticas do diário agora.';
+
+  @override
+  String get journalingStatsActivitySection => 'Atividade';
+
+  @override
+  String get journalingStatsActivityDailySubtitle => 'Registros por dia';
+
+  @override
+  String get journalingStatsActivityWeeklySubtitle => 'Registros por semana';
+
+  @override
+  String get journalingStatsSourcesSection => 'Formatos de registro';
+
+  @override
+  String get journalingStatsSourceText => 'Texto';
+
+  @override
+  String get journalingStatsSourceImages => 'Fotos';
+
+  @override
+  String get journalingStatsSourceAudio => 'Áudio';
+
+  @override
+  String get journalingStatsTopTagsSection => 'Tags principais';
+
+  @override
+  String get journalingStatsNoTags =>
+      'As tags usadas nos seus registros aparecerão aqui.';
+
+  @override
+  String calendarStatsStreakLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sequência de $count dias',
+      one: 'Sequência de 1 dia',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String calendarStatsActiveMonthLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dias ativos neste mês',
+      one: '1 dia ativo neste mês',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get calendarStatsEmptySummary =>
+      'Comece seu ritmo — ver estatísticas do diário';
+
+  @override
+  String get calendarStatsOpenTooltip => 'Abrir estatísticas do diário';
 }

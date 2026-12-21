@@ -2647,5 +2647,51 @@
   "personaRelevanceClearWhyNow": "Clear why-now",
   "personaRelevanceDismissTooltip": "Dismiss feedback prompt",
   "personaRelevanceSavedSnackbar": "Relevance feedback saved locally.",
-  "personaRelevanceSaveErrorSnackbar": "Couldn't save relevance feedback. Please try again."
+  "personaRelevanceSaveErrorSnackbar": "Couldn't save relevance feedback. Please try again.",
+  "journalingStatsTitle": "Journaling Stats",
+  "journalingStatsRange7d": "7 days",
+  "journalingStatsRange30d": "30 days",
+  "journalingStatsRange90d": "90 days",
+  "journalingStatsCurrentStreak": "Current streak",
+  "journalingStatsActiveDays": "Active days",
+  "journalingStatsTotalEntries": "Total entries",
+  "journalingStatsTotalWords": "Total words",
+  "journalingStatsDaysCount": "{count, plural, =1{1 day} other{{count} days}}",
+  "@journalingStatsDaysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalingStatsFirstDayNote": "A calm start — your first day in this window is recorded.",
+  "journalingStatsEmptyMessage": "No journal entries in this period yet. When you write, your pace and habits will appear here quietly.",
+  "journalingStatsLoadError": "Could not load your journaling stats right now.",
+  "journalingStatsActivitySection": "Activity",
+  "journalingStatsActivityDailySubtitle": "Entries per day",
+  "journalingStatsActivityWeeklySubtitle": "Entries per week",
+  "journalingStatsSourcesSection": "Entry formats",
+  "journalingStatsSourceText": "Text",
+  "journalingStatsSourceImages": "Photos",
+  "journalingStatsSourceAudio": "Audio",
+  "journalingStatsTopTagsSection": "Top tags",
+  "journalingStatsNoTags": "Tags you add to entries will appear here.",
+  "calendarStatsStreakLabel": "{count, plural, =1{1-day streak} other{{count}-day streak}}",
+  "@calendarStatsStreakLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarStatsActiveMonthLabel": "{count, plural, =1{1 active day this month} other{{count} active days this month}}",
+  "@calendarStatsActiveMonthLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarStatsEmptySummary": "Start a quiet streak — view journaling stats",
+  "calendarStatsOpenTooltip": "Open Journaling Stats"
 }

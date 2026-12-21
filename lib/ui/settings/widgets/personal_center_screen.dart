@@ -10,6 +10,8 @@ import 'package:memex/ui/settings/widgets/settings_page.dart';
 import 'package:memex/ui/settings/widgets/settings_search_screen.dart';
 import 'package:memex/ui/settings/view_models/settings_search_viewmodel.dart';
 import 'package:memex/ui/settings/widgets/experimental_lab_page.dart';
+import 'package:memex/ui/settings/view_models/journaling_stats_viewmodel.dart';
+import 'package:memex/ui/settings/widgets/journaling_stats_screen.dart';
 import 'package:memex/utils/permission_utils.dart';
 import 'package:memex/ui/core/widgets/avatar_picker.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
@@ -237,6 +239,26 @@ class _PersonalCenterScreenState extends State<PersonalCenterScreen> {
                         controller: scrollController,
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         children: [
+                          _buildFunctionTab(
+                            icon: Icons.bar_chart_outlined,
+                            title: UserStorage.l10n.journalingStatsTitle,
+                            onTap: () {
+                              if (GoRouter.maybeOf(context) != null) {
+                                context.push(AppRoutes.journalingStats);
+                              } else {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => JournalingStatsScreen(
+                                      viewModel: JournalingStatsViewModel(
+                                        router: _memexRouter,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
                           _buildFunctionTab(
                             icon: Icons.security_outlined,
                             title: UserStorage.l10n.systemAuthorization,
