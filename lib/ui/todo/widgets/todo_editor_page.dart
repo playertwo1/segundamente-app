@@ -13,7 +13,9 @@ import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
+import 'package:memex/ui/todo/widgets/todo_horizonte_copy.dart';
 import 'package:memex/ui/todo/widgets/todo_labels.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -47,21 +49,25 @@ Future<TodoDraft?> showTodoEditorDialog({
   TodoViewModel? photos,
   Future<CompleteTodoResult> Function(TodoItem item)? onComplete,
   Future<bool> Function(TodoItem item)? onReopen,
-}) =>
-    showGeneralDialog<TodoDraft>(
-      context: context,
-      barrierDismissible: false,
-      pageBuilder: (_, __, ___) => _TodoEditorPage(
-        item: item,
-        proposal: proposal,
-        initialDraft: initialDraft,
-        settings: settings,
-        notice: notice,
-        photos: photos,
-        onComplete: onComplete,
-        onReopen: onReopen,
-      ),
-    );
+}) {
+  final disableAnimations = MediaQuery.disableAnimationsOf(context);
+  return showGeneralDialog<TodoDraft>(
+    context: context,
+    barrierDismissible: false,
+    transitionDuration:
+        disableAnimations ? Duration.zero : HorizonteTokens.detailDuration,
+    pageBuilder: (_, __, ___) => _TodoEditorPage(
+      item: item,
+      proposal: proposal,
+      initialDraft: initialDraft,
+      settings: settings,
+      notice: notice,
+      photos: photos,
+      onComplete: onComplete,
+      onReopen: onReopen,
+    ),
+  );
+}
 
 enum _EditorPanel { date, time, repeat, advanced }
 
@@ -233,6 +239,10 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
   String? _scheduleError;
   bool _confirmedNoDate = false;
   bool _confirmedNoTime = false;
+  bool _applyToEntireSeries = true;
+  late bool _plannedForToday = widget.item != null &&
+      widget.photos != null &&
+      widget.photos!.isPlannedForToday(widget.item!);
 
   @override
   void initState() {
@@ -358,10 +368,10 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
         _confirmDiscardAndPop();
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: HorizonteTokens.bg,
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          backgroundColor: AppColors.background,
+          backgroundColor: HorizonteTokens.bg,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
@@ -371,11 +381,10 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                 : widget.item == null
                     ? l10n.todoNewTask
                     : l10n.todoEdit,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
+            style: HorizonteTokens.displayStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
         body: SingleChildScrollView(
@@ -650,6 +659,52 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                 ),
               ),
               if (_open.contains(_EditorPanel.time)) _timePanel(context, l10n),
+              if (widget.item != null && widget.photos != null) ...[
+                _editorDivider(),
+                _EditorLine(
+                  key: const ValueKey('todo_planned_day_row'),
+                  icon: Icons.wb_sunny_outlined,
+                  onTap: () {
+                    final item = widget.item!;
+                    widget.photos!.togglePlannedForToday(item);
+                    setState(() {
+                      _plannedForToday = widget.photos!.isPlannedForToday(item);
+                    });
+                  },
+                  trailing: Switch(
+                    key: const ValueKey('todo_planned_day_switch'),
+                    activeThumbColor: HorizonteTokens.copper,
+                    value: _plannedForToday,
+                    onChanged: (_) {
+                      final item = widget.item!;
+                      widget.photos!.togglePlannedForToday(item);
+                      setState(() {
+                        _plannedForToday =
+                            widget.photos!.isPlannedForToday(item);
+                      });
+                    },
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _plannedForToday
+                            ? TodoHorizonteCopy.plannedForToday(context)
+                            : TodoHorizonteCopy.addToMyDay(context),
+                        style: _valueStyle(context, muted: !_plannedForToday),
+                      ),
+                      Text(
+                        TodoHorizonteCopy.plannedDayHint(context),
+                        style: const TextStyle(
+                          color: HorizonteTokens.muted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -745,7 +800,9 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                   padding: const EdgeInsets.only(right: 8),
                   child: AnimatedRotation(
                     turns: advancedOpen ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
                     child: const Icon(
                       Icons.expand_more,
                       size: 20,
@@ -1203,6 +1260,80 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                   ),
                 ),
               ),
+            if (_frequency != null && _hasValidDate) ...[
+              const SizedBox(height: 10),
+              Builder(builder: (context) {
+                final nextDate = todoPreviewNextOccurrence(
+                  _anchorDate(),
+                  _recurrence(),
+                );
+                if (nextDate == null) return const SizedBox.shrink();
+                final locale = Localizations.localeOf(context).toString();
+                final formatted = DateFormat.yMMMEd(locale).format(nextDate);
+                return Row(
+                  key: const ValueKey('todo_repeat_next_occurrence'),
+                  children: [
+                    const Icon(
+                      Icons.event_repeat_outlined,
+                      size: 16,
+                      color: HorizonteTokens.copper,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        TodoHorizonteCopy.nextOccurrenceLabel(
+                          context,
+                          formatted,
+                        ),
+                        style: const TextStyle(
+                          color: HorizonteTokens.copperSoft,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ],
+            if (widget.item?.recurrence != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                TodoHorizonteCopy.repeatScopeTitle(context),
+                style: const TextStyle(
+                  color: HorizonteTokens.muted,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                key: const ValueKey('todo_repeat_scope_selector'),
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  ChoiceChip(
+                    key: const ValueKey('todo_repeat_scope_this'),
+                    label: Text(
+                      TodoHorizonteCopy.repeatScopeThisOccurrence(context),
+                    ),
+                    selected: !_applyToEntireSeries,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    onSelected: (_) =>
+                        setState(() => _applyToEntireSeries = false),
+                  ),
+                  ChoiceChip(
+                    key: const ValueKey('todo_repeat_scope_series'),
+                    label: Text(
+                      TodoHorizonteCopy.repeatScopeEntireSeries(context),
+                    ),
+                    selected: _applyToEntireSeries,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    onSelected: (_) =>
+                        setState(() => _applyToEntireSeries = true),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       );

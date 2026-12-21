@@ -15,12 +15,17 @@ import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/chat/widgets/session_report_screen.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_header.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_week_strip.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
 import 'package:memex/ui/todo/widgets/active_assistant_sheet.dart';
 import 'package:memex/ui/todo/widgets/reminder_diagnosis_page.dart';
 import 'package:memex/ui/todo/widgets/todo_add_button.dart';
 import 'package:memex/ui/todo/widgets/todo_editor_page.dart';
 import 'package:memex/ui/todo/widgets/todo_filter_widgets.dart';
+import 'package:memex/ui/todo/widgets/todo_horizonte_copy.dart';
+import 'package:memex/ui/todo/widgets/todo_labels.dart';
 import 'package:memex/ui/todo/widgets/todo_quick_capture_sheet.dart';
 import 'package:memex/ui/todo/widgets/todo_search_screen.dart';
 import 'package:memex/ui/todo/widgets/todo_task_row.dart';
@@ -35,9 +40,18 @@ export 'package:memex/ui/todo/widgets/todo_task_row.dart'
 enum _TodoOverflowAction { reminderDiagnosis, syncNow }
 
 class TodoScreen extends StatefulWidget {
-  const TodoScreen({super.key, required this.viewModel});
+  const TodoScreen({
+    super.key,
+    required this.viewModel,
+    this.initialTaskId,
+    this.onOrbitTap,
+    this.isOrbitActive = false,
+  });
 
   final TodoViewModel viewModel;
+  final String? initialTaskId;
+  final VoidCallback? onOrbitTap;
+  final bool isOrbitActive;
 
   @override
   State<TodoScreen> createState() => _TodoScreenState();
@@ -51,7 +65,17 @@ class _TodoScreenState extends State<TodoScreen>
   var _hasLoadedOnce = false;
   var _handlingLaunch = false;
   var _isAssistantSheetOpen = false;
+  var _handledInitialTaskId = false;
   String? _activeEditorTaskId;
+
+  List<DateTime> _currentWeekDays(DateTime anchor) {
+    final local = TodoViewModel.localDayOnly(anchor);
+    final startOffset = local.weekday - DateTime.monday;
+    return [
+      for (var i = 0; i < 7; i++)
+        DateTime(local.year, local.month, local.day - startOffset + i),
+    ];
+  }
 
   @override
   void initState() {
@@ -73,6 +97,8 @@ class _TodoScreenState extends State<TodoScreen>
       if (!mounted) return;
       _tasksReady = true;
       _hasLoadedOnce = true;
+      await _handleInitialTaskIdIfNeeded();
+      if (!mounted) return;
       await _handlePendingNotificationLaunch(reloadFirst: false);
     });
   }
@@ -115,6 +141,28 @@ class _TodoScreenState extends State<TodoScreen>
     final legacyPayload = ActiveAssistantLaunch.take();
     if (legacyPayload == null) return null;
     return parseTodoNotificationIntent(payload: legacyPayload);
+  }
+
+  Future<void> _handleInitialTaskIdIfNeeded() async {
+    final targetId = widget.initialTaskId?.trim();
+    if (_handledInitialTaskId || targetId == null || targetId.isEmpty) return;
+    _handledInitialTaskId = true;
+    TodoItem? match;
+    for (final item in widget.viewModel.allItems) {
+      if (item.id == targetId && !item.isTombstoned) {
+        match = item;
+        break;
+      }
+    }
+    if (match == null) {
+      _showNotificationInfo(UserStorage.l10n.todoNotificationUnavailable);
+      return;
+    }
+    if (match.done) {
+      widget.viewModel.selectSection(TodoListSection.all);
+    }
+    if (_activeEditorTaskId == match.id) return;
+    await _addOrEdit(match);
   }
 
   Future<void> _handlePendingNotificationLaunch({
@@ -417,6 +465,8 @@ class _TodoScreenState extends State<TodoScreen>
     switch (action) {
       case TodoTaskAction.edit:
         await _addOrEdit(item);
+      case TodoTaskAction.planToday:
+        widget.viewModel.togglePlannedForToday(item);
       case TodoTaskAction.delete:
         await _remove(item);
       case TodoTaskAction.calendar:
@@ -428,8 +478,19 @@ class _TodoScreenState extends State<TodoScreen>
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
     return Scaffold(
+      backgroundColor: HorizonteTokens.bg,
       appBar: AppBar(
-        title: Text(l10n.todoTitle),
+        backgroundColor: HorizonteTokens.bg,
+        surfaceTintColor: Colors.transparent,
+        title: Semantics(
+          container: true,
+          header: true,
+          child: Text(
+            l10n.todoTitle,
+            overflow: TextOverflow.ellipsis,
+            style: HorizonteTokens.displayStyle(fontSize: 24),
+          ),
+        ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(kTextTabBarHeight),
           child: ListenableBuilder(
@@ -442,6 +503,10 @@ class _TodoScreenState extends State<TodoScreen>
                 controller: _tabController,
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
+                indicatorColor: HorizonteTokens.copper,
+                labelColor: HorizonteTokens.ivory,
+                unselectedLabelColor: HorizonteTokens.muted,
+                dividerColor: HorizonteTokens.divider,
                 tabs: [
                   for (final section in todoTabSections)
                     if (section == TodoListSection.today && overdueCount > 0)
@@ -463,6 +528,31 @@ class _TodoScreenState extends State<TodoScreen>
           ),
         ),
         actions: [
+          if (widget.onOrbitTap != null)
+            Semantics(
+              container: true,
+              label: widget.isOrbitActive
+                  ? l10n.horizonteOrbitSyncInProgress
+                  : 'Horizonte',
+              button: true,
+              excludeSemantics: true,
+              child: InkWell(
+                key: const Key('todo_horizonte_orbit_button'),
+                onTap: widget.onOrbitTap,
+                borderRadius: BorderRadius.circular(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  child: Center(
+                    child: HorizonteOrbitMark(
+                      isActive: widget.isOrbitActive,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           IconButton(
             key: const ValueKey('todo_open_search'),
             tooltip: l10n.todoSearchHint,
@@ -559,6 +649,15 @@ class _TodoScreenState extends State<TodoScreen>
                 if (viewModel.conflicts.isNotEmpty)
                   _conflictsBanner(l10n, viewModel, context),
               ];
+              final selectedWeekDay = viewModel.selectedDayFilter ??
+                  TodoViewModel.localDayOnly(viewModel.currentNow);
+              final weekStrip = HorizonteWeekStrip(
+                key: const ValueKey('todo_horizonte_week_strip'),
+                days: _currentWeekDays(selectedWeekDay),
+                selectedDate: selectedWeekDay,
+                hasItemsForDay: viewModel.hasOpenItemsForDay,
+                onSelectDate: viewModel.toggleDayFilter,
+              );
               return Column(
                 children: [
                   if (systemBanners.isNotEmpty)
@@ -569,10 +668,15 @@ class _TodoScreenState extends State<TodoScreen>
                       child: SingleChildScrollView(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
-                          children: systemBanners,
+                          children: [
+                            weekStrip,
+                            ...systemBanners,
+                          ],
                         ),
                       ),
-                    ),
+                    )
+                  else
+                    weekStrip,
                   Expanded(
                     child: TabBarView(
                       controller: _tabController,
@@ -1135,20 +1239,55 @@ class _TodoScreenState extends State<TodoScreen>
   Widget _todayBody(TodoViewModel viewModel, AppLocalizations l10n) {
     final groups = viewModel.todaySections;
     final priority = viewModel.priorityFilter;
+    final isFiltered = priority != null || viewModel.hasActiveDayFilter;
     final filterSummary =
-        priority != null ? todoPriorityFilterSummary(l10n, priority) : null;
+        isFiltered ? _todayUpcomingFilterSummary(l10n, viewModel) : null;
     final assistantBar = viewModel.activeAssistantItemCount > 0
         ? _activeAssistantSummaryBar(l10n, viewModel, context)
         : null;
+    final plannedTodayCount = viewModel.plannedTodayCount;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (plannedTodayCount > 0)
+          Container(
+            key: const ValueKey('todo_planned_today_summary'),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: const BoxDecoration(
+              color: HorizonteTokens.surface,
+              border: Border(
+                bottom: BorderSide(color: HorizonteTokens.divider),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.wb_sunny_outlined,
+                  size: 16,
+                  color: HorizonteTokens.copper,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  TodoHorizonteCopy.plannedCountLabel(
+                    context,
+                    plannedTodayCount,
+                  ),
+                  style: const TextStyle(
+                    color: HorizonteTokens.ivory,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (filterSummary != null)
           _activeFilterBar(
             l10n,
             priority: priority,
             summary: filterSummary,
-            onClear: () => viewModel.setPriorityFilter(null),
+            onClear: viewModel.clearTodayAndUpcomingFilters,
           ),
         if (assistantBar != null) assistantBar,
         Expanded(
@@ -1158,9 +1297,9 @@ class _TodoScreenState extends State<TodoScreen>
                   l10n,
                   l10n.todoEmptyToday,
                   showAdd: true,
-                  isFiltered: priority != null,
+                  isFiltered: isFiltered,
                   filterSummary: filterSummary,
-                  onClearFilter: () => viewModel.setPriorityFilter(null),
+                  onClearFilter: viewModel.clearTodayAndUpcomingFilters,
                 )
               : ListView(
                   key: const PageStorageKey('todo_scroll_today'),
@@ -1269,7 +1408,9 @@ class _TodoScreenState extends State<TodoScreen>
                 const SizedBox(width: 4),
                 AnimatedRotation(
                   turns: collapsed ? -0.25 : 0,
-                  duration: const Duration(milliseconds: 200),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
                   child: Icon(
                     Icons.expand_more,
                     size: 20,
@@ -1315,8 +1456,9 @@ class _TodoScreenState extends State<TodoScreen>
   Widget _upcomingBody(TodoViewModel viewModel, AppLocalizations l10n) {
     final groups = viewModel.upcomingDateGroups;
     final priority = viewModel.priorityFilter;
+    final isFiltered = priority != null || viewModel.hasActiveDayFilter;
     final filterSummary =
-        priority != null ? todoPriorityFilterSummary(l10n, priority) : null;
+        isFiltered ? _todayUpcomingFilterSummary(l10n, viewModel) : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1325,11 +1467,16 @@ class _TodoScreenState extends State<TodoScreen>
             l10n,
             priority: priority,
             summary: filterSummary,
-            onClear: () => viewModel.setPriorityFilter(null),
+            onClear: viewModel.clearTodayAndUpcomingFilters,
           ),
         Expanded(
           child: groups.isEmpty
-              ? _upcomingEmpty(viewModel, l10n, priority, filterSummary)
+              ? _upcomingEmpty(
+                  viewModel,
+                  l10n,
+                  isFiltered: isFiltered,
+                  filterSummary: filterSummary,
+                )
               : _upcomingList(viewModel, l10n, groups),
         ),
       ],
@@ -1338,11 +1485,11 @@ class _TodoScreenState extends State<TodoScreen>
 
   Widget _upcomingEmpty(
     TodoViewModel viewModel,
-    AppLocalizations l10n,
-    TodoPriority? priority,
+    AppLocalizations l10n, {
+    required bool isFiltered,
     String? filterSummary,
-  ) {
-    if (priority != null) {
+  }) {
+    if (isFiltered) {
       return _emptyBody(
         viewModel,
         l10n,
@@ -1350,7 +1497,7 @@ class _TodoScreenState extends State<TodoScreen>
         showAdd: false,
         isFiltered: true,
         filterSummary: filterSummary,
-        onClearFilter: () => viewModel.setPriorityFilter(null),
+        onClearFilter: viewModel.clearTodayAndUpcomingFilters,
       );
     }
     return Center(
@@ -1752,11 +1899,34 @@ class _TodoScreenState extends State<TodoScreen>
     );
   }
 
+  String _formatSelectedDayLabel(DateTime day, DateTime now) {
+    final locale = Localizations.localeOf(context).toString();
+    return day.year == now.year
+        ? DateFormat.MMMEd(locale).format(day)
+        : DateFormat.yMMMEd(locale).format(day);
+  }
+
+  String _todayUpcomingFilterSummary(
+    AppLocalizations l10n,
+    TodoViewModel viewModel,
+  ) {
+    final parts = <String>[
+      if (viewModel.selectedDayFilter case final day?)
+        _formatSelectedDayLabel(day, viewModel.currentNow),
+      if (viewModel.priorityFilter case final priority?)
+        todoPriorityFilterSummary(l10n, priority),
+    ];
+    return parts.join(l10n.todoInlineSeparator);
+  }
+
   String _activeFilterSummary(
     AppLocalizations l10n,
     TodoViewModel viewModel,
   ) {
     final parts = <String>[];
+    if (viewModel.selectedDayFilter case final day?) {
+      parts.add(_formatSelectedDayLabel(day, viewModel.currentNow));
+    }
     switch (viewModel.allStatusFilter) {
       case TodoAllStatusFilter.all:
         break;
@@ -1842,7 +2012,9 @@ class _TodoScreenState extends State<TodoScreen>
                           ),
                         ),
                         AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 260),
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 260),
                           transitionBuilder: (child, animation) =>
                               FadeTransition(
                             opacity: animation,
@@ -1875,7 +2047,9 @@ class _TodoScreenState extends State<TodoScreen>
                   ),
                   AnimatedRotation(
                     turns: collapsed ? -0.25 : 0,
-                    duration: const Duration(milliseconds: 200),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
                     child: const ExcludeSemantics(
                       child: Icon(
                         Icons.expand_more,
@@ -1911,13 +2085,72 @@ class _TodoScreenState extends State<TodoScreen>
 
   /// Completing animates the card and keeps it in place for its exit length;
   /// the write itself is immediate. Reopening only writes.
-  Future<void> _setDone(TodoItem item, bool done) {
+  Future<void> _setDone(TodoItem item, bool done) async {
     if (done && !item.done) {
       final reduced = MediaQuery.disableAnimationsOf(context);
-      return widget.viewModel.completeTask(
+      await widget.viewModel.completeTask(
         item,
         exitDuration: reduced ? todoReducedExit : todoCompleteExit,
       );
+      if (!mounted) return;
+      final nextItem = widget.viewModel.nextOccurrenceFor(item);
+      final nextLabel = nextItem == null
+          ? null
+          : TodoHorizonteCopy.nextOccurrenceLabel(
+              context,
+              todoFormatScheduleDate(nextItem, context),
+            );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            key: ValueKey('todo_completed_snackbar_${item.id}'),
+            backgroundColor: HorizonteTokens.sheetBackground,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 5),
+            content: Row(
+              children: [
+                const InkCheckmark(checked: true, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        TodoHorizonteCopy.taskCompletedBanner(
+                          context,
+                          item.text,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: HorizonteTokens.ivory),
+                      ),
+                      if (nextLabel != null)
+                        Text(
+                          nextLabel,
+                          key: ValueKey(
+                            'todo_completed_next_occurrence_${item.id}',
+                          ),
+                          style: const TextStyle(
+                            color: HorizonteTokens.copperSoft,
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            action: SnackBarAction(
+              key: ValueKey('todo_undo_completion_${item.id}'),
+              label: TodoHorizonteCopy.undoCompletion(context),
+              textColor: HorizonteTokens.copperSoft,
+              onPressed: () => widget.viewModel.reopenFromDetail(item),
+            ),
+          ),
+        );
+      return;
     }
     return widget.viewModel.toggleDone(item);
   }

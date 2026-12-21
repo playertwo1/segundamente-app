@@ -73,12 +73,18 @@ void main() {
 
     await tester.pumpWidget(app(CharacterViewModel(router: router)));
     await tester.pump();
-    expect(find.text('Curador'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(ListView), matching: find.text('Curador')),
+      findsOneWidget,
+    );
 
     await tester.pumpWidget(app(CharacterViewModel(router: router)));
     await tester.pump();
     await tester.pump();
-    expect(find.text('Curador'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(ListView), matching: find.text('Curador')),
+      findsOneWidget,
+    );
     expect(find.text(UserStorage.l10n.noCharacters), findsNothing);
   });
 
@@ -87,8 +93,14 @@ void main() {
     final handle = tester.ensureSemantics();
     await pump(tester);
 
-    expect(find.text('Curador'), findsOneWidget);
-    expect(find.text('Tradutor'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(ListView), matching: find.text('Curador')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(ListView), matching: find.text('Tradutor')),
+      findsOneWidget,
+    );
     expect(find.text('leitura  ·  link'), findsOneWidget);
     expect(find.text(UserStorage.l10n.noTags), findsOneWidget);
 

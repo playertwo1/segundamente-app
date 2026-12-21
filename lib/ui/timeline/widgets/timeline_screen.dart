@@ -36,6 +36,7 @@ import 'package:memex/ui/settings/widgets/system_authorization_page.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/icon_action_button.dart';
 import 'package:memex/ui/core/widgets/memex_brand_title.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_header.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/ui/character/widgets/persona_avatar_button.dart';
 import 'package:memex/ui/character/view_models/persona_avatar_viewmodel.dart';
@@ -49,6 +50,8 @@ class TimelineScreen extends StatefulWidget {
   final VoidCallback? onRefreshAction;
   final VoidCallback? onMenuTap;
   final Key? menuButtonKey;
+  final VoidCallback? onOrbitTap;
+  final bool isOrbitActive;
 
   const TimelineScreen({
     super.key,
@@ -58,6 +61,8 @@ class TimelineScreen extends StatefulWidget {
     this.onRefreshAction,
     this.onMenuTap,
     this.menuButtonKey,
+    this.onOrbitTap,
+    this.isOrbitActive = false,
   });
 
   @override
@@ -266,7 +271,7 @@ class TimelineScreenState extends State<TimelineScreen> {
 
   Widget _buildChromeHeader() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 12, 20, 0),
+      padding: const EdgeInsets.fromLTRB(4, 12, 8, 0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -288,6 +293,29 @@ class TimelineScreenState extends State<TimelineScreen> {
               ),
             ),
           ),
+          if (widget.onOrbitTap != null)
+            Semantics(
+              label: widget.isOrbitActive
+                  ? UserStorage.l10n.horizonteOrbitSyncInProgress
+                  : 'Horizonte',
+              button: true,
+              child: InkWell(
+                key: const Key('timeline_horizonte_orbit_button'),
+                onTap: widget.onOrbitTap,
+                borderRadius: BorderRadius.circular(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  child: Center(
+                    child: HorizonteOrbitMark(
+                      isActive: widget.isOrbitActive,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           // Header actions: notification, companion, user avatar
           SizedBox(
             height: 48,
@@ -299,30 +327,27 @@ class TimelineScreenState extends State<TimelineScreen> {
                   onPressed: () => context.push(AppRoutes.search),
                   icon: const Icon(Icons.search, color: AppColors.textPrimary),
                 ),
-                // Notification button
+                // Notification button (only shown when there are pending actions
+                // to keep the Diário header uncluttered).
                 if (AppDatabase.isInitialized)
                   ListenableBuilder(
                     listenable: widget.viewModel,
                     builder: (context, _) {
                       final pendingCount =
                           widget.viewModel.pendingAttachmentCount;
+                      if (pendingCount <= 0) return const SizedBox.shrink();
                       return Semantics(
                         button: true,
                         label: UserStorage.l10n.actionCenterTitle,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
-                            if (pendingCount > 0) {
-                              showModalBottomSheet(
-                                context: context,
-                                isScrollControlled: true,
-                                backgroundColor: Colors.transparent,
-                                builder: (context) => const ActionCenterSheet(),
-                              );
-                            } else {
-                              ToastHelper.showSuccess(context,
-                                  UserStorage.l10n.noPendingActionsToast);
-                            }
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (context) => const ActionCenterSheet(),
+                            );
                           },
                           child: SizedBox(
                             width: 48,
@@ -336,19 +361,18 @@ class TimelineScreenState extends State<TimelineScreen> {
                                     height: 20,
                                   ),
                                 ),
-                                if (pendingCount > 0)
-                                  PositionedDirectional(
-                                    top: 12,
-                                    end: 12,
-                                    child: Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.primary,
-                                        shape: BoxShape.circle,
-                                      ),
+                                PositionedDirectional(
+                                  top: 12,
+                                  end: 12,
+                                  child: Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.primary,
+                                      shape: BoxShape.circle,
                                     ),
                                   ),
+                                ),
                               ],
                             ),
                           ),
@@ -356,7 +380,6 @@ class TimelineScreenState extends State<TimelineScreen> {
                       );
                     },
                   ),
-                const SizedBox(width: 6),
                 // Companion character button (next to user avatar)
                 PersonaAvatarButton(
                   viewModel: widget.personaAvatarViewModel,
@@ -364,7 +387,6 @@ class TimelineScreenState extends State<TimelineScreen> {
                     '${AppRoutes.personaChat}/${character.id}',
                   ),
                 ),
-                const SizedBox(width: 6),
                 // Avatar button
                 Semantics(
                   button: true,

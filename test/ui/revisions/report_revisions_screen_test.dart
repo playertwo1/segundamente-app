@@ -106,6 +106,10 @@ void main() {
     expect(find.text('fechar o escopo', skipOffstage: false), findsWidgets);
     expect(find.text('fechar depois', skipOffstage: false), findsWidgets);
     expect(find.byKey(const ValueKey('revision_reason_item_1_0')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('revision_split_item_1_0')),
+      findsOneWidget,
+    );
     expect(find.text('alinhamento com liderança'), findsOneWidget);
   });
 

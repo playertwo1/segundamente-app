@@ -15,6 +15,7 @@ import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
 import 'package:memex/ui/todo/widgets/active_assistant_settings_page.dart';
 import 'package:memex/ui/todo/widgets/todo_labels.dart';
 import 'package:memex/ui/todo/widgets/todo_proposal_card.dart';
+import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
 
 Future<void> showActiveAssistantSheet({
@@ -688,6 +689,8 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
           TodoProposalCard(
             proposal: proposal,
             viewModel: _proposalViewModel,
+            onConfirmed: (proposalId) =>
+                widget.viewModel.recordPersonaSuggestionAccepted(proposalId),
           ),
           if (canDirectAccept) ...[
             const SizedBox(height: 8),
@@ -726,13 +729,21 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
       (final d?, null) => d,
       _ => '',
     };
-    await _proposalViewModel.confirm(
+    final result = await _proposalViewModel.confirm(
       proposal: proposal,
       text: proposal.title,
       due: due,
       priority: TodoPriority.normal,
       subtasks: const [],
       alertMinutes: settings.defaultAlertMinutes,
+    );
+    await result.when(
+      onOk: (item) async {
+        if (!item.isTombstoned) {
+          await widget.viewModel.recordPersonaSuggestionAccepted(suggestion.id);
+        }
+      },
+      onError: (_, __) async {},
     );
     await _proposalViewModel.load();
     await widget.viewModel.load();

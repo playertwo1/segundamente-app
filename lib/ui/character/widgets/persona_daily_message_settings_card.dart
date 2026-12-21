@@ -224,18 +224,28 @@ class _PersonaDailyMessageSettingsCardState
     String userId,
     PersonaDailyMessageSettings updated,
   ) async {
+    final previous = _settings;
     setState(() {
       _saving = true;
       _settings = updated;
     });
-    await _service.updateSettings(userId, updated);
-    final status = await _service.readNotificationStatus();
-    if (!mounted) return;
-    setState(() {
-      _status = status;
-      _saving = false;
-      _lastAnnouncedState = _resolveDeliveryState();
-    });
+    try {
+      await _service.updateSettings(userId, updated);
+      final status = await _service.readNotificationStatus();
+      if (!mounted) return;
+      setState(() {
+        _status = status;
+        _saving = false;
+        _lastAnnouncedState = _resolveDeliveryState();
+      });
+    } catch (_) {
+      if (!mounted) return;
+      // Interruptor de luz: revert state when persistence fails.
+      setState(() {
+        _settings = previous;
+        _saving = false;
+      });
+    }
   }
 
   Future<void> _pickTime() async {
@@ -408,7 +418,33 @@ class _PersonaDailyMessageSettingsCardState
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 8),
+                        Text(
+                          _settings.enabled
+                              ? ((Localizations.maybeLocaleOf(context)
+                                          ?.languageCode ??
+                                      'pt')
+                                  .toLowerCase()
+                                  .startsWith('pt')
+                                  ? 'Ativo'
+                                  : 'Active')
+                              : ((Localizations.maybeLocaleOf(context)
+                                          ?.languageCode ??
+                                      'pt')
+                                  .toLowerCase()
+                                  .startsWith('pt')
+                                  ? 'Pausado'
+                                  : 'Paused'),
+                          key: const ValueKey('persona_daily_switch_text'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _settings.enabled
+                                ? AppColors.primary
+                                : AppColors.textTertiary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Semantics(
                           label: l10n.personaDailyEnableLabel,
                           child: Switch(

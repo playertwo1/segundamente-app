@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:memex/data/model/chat_events.dart';
 import 'package:memex/domain/models/floating_chat_mode.dart';
 import 'package:memex/ui/floating_chat/view_models/floating_capture_viewmodel.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/floating_capture_fakes.dart';
 
@@ -170,5 +171,56 @@ void main() {
     // Calling again when empty is a no-op.
     vm.clearImage();
     expect(notifications, 2);
+  });
+
+  test('drafts are isolated by capture mode and save clears only its own mode',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final noteVm = viewModel(FloatingChatMode.note);
+    final photoVm = viewModel(FloatingChatMode.photo);
+    final pasteVm = viewModel(FloatingChatMode.paste);
+
+    await noteVm.saveDraft('rascunho nota');
+    await photoVm.saveDraft('legenda foto');
+    await pasteVm.saveDraft('texto colado');
+
+    expect(await noteVm.loadDraft(), 'rascunho nota');
+    expect(await photoVm.loadDraft(), 'legenda foto');
+    expect(await pasteVm.loadDraft(), 'texto colado');
+
+    expect(await noteVm.save('rascunho nota'), isTrue);
+    expect(await noteVm.loadDraft(), isNull);
+    expect(await photoVm.loadDraft(), 'legenda foto');
+    expect(await pasteVm.loadDraft(), 'texto colado');
+  });
+
+  test(
+      'debounced draft avoids premature writes, flushes on close, and clearDraft prevents resurrection',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final vm = FloatingCaptureViewModel(
+      router: FakeCaptureRouter(),
+      mode: FloatingChatMode.note,
+      draftDebounce: const Duration(milliseconds: 40),
+    );
+    addTearDown(vm.dispose);
+
+    // Rapid edits should not persist immediately before debounce elapses.
+    vm.scheduleDraftSave('r');
+    vm.scheduleDraftSave('ra');
+    vm.scheduleDraftSave('rascunho');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('floating_capture_draft_note'), isNull);
+
+    // Flushing on close persists the latest text immediately.
+    await vm.flushDraft();
+    expect(prefs.getString('floating_capture_draft_note'), 'rascunho');
+
+    // Scheduling a new draft then discarding must NOT resurrect it after debounce.
+    vm.scheduleDraftSave('novo texto');
+    await vm.clearDraft();
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(prefs.getString('floating_capture_draft_note'), isNull);
+    expect(vm.restoredDraft, isNull);
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
 import 'package:memex/ui/todo/widgets/todo_filter_widgets.dart';
 import 'package:memex/ui/todo/widgets/todo_task_row.dart';
@@ -41,6 +42,8 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
     switch (action) {
       case TodoTaskAction.edit:
         await widget.onEdit(item);
+      case TodoTaskAction.planToday:
+        widget.viewModel.togglePlannedForToday(item);
       case TodoTaskAction.delete:
         await widget.onDelete(item);
       case TodoTaskAction.calendar:
@@ -62,7 +65,7 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
     );
     const focusedSearchBorder = OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(12)),
-      borderSide: BorderSide(color: AppColors.primary, width: 1.5),
+      borderSide: BorderSide(color: HorizonteTokens.copper, width: 1.5),
     );
     return ListenableBuilder(
       listenable: widget.viewModel,
@@ -73,9 +76,16 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
         final results = widget.viewModel.searchResults(_query);
         final filterSummary =
             priority != null ? todoPriorityFilterSummary(l10n, priority) : null;
+        final disableAnimations = MediaQuery.disableAnimationsOf(context);
         return Scaffold(
+          backgroundColor: HorizonteTokens.bg,
           appBar: AppBar(
-            title: Text(l10n.todoSearchResultsHeader),
+            backgroundColor: HorizonteTokens.bg,
+            surfaceTintColor: Colors.transparent,
+            title: Text(
+              l10n.todoSearchResultsHeader,
+              style: HorizonteTokens.displayStyle(fontSize: 22),
+            ),
             actions: [
               TodoPriorityFilterButton(
                 key: const ValueKey('todo_search_priority_filter'),
@@ -130,7 +140,16 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
                     alignment: Alignment.centerLeft,
                     child: Semantics(
                       liveRegion: true,
-                      child: Text(l10n.todoSearchResultsCount(results.length)),
+                      child: AnimatedSwitcher(
+                        duration: disableAnimations
+                            ? Duration.zero
+                            : HorizonteTokens.tabDuration,
+                        child: Text(
+                          l10n.todoSearchResultsCount(results.length),
+                          key: ValueKey(results.length),
+                          style: const TextStyle(color: HorizonteTokens.muted),
+                        ),
+                      ),
                     ),
                   ),
                 ),

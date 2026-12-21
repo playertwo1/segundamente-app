@@ -817,4 +817,42 @@ void main() {
     expect(searchTodos(all, '  '), hasLength(2));
     expect(searchTodos(all, 'nada'), isEmpty);
   });
+
+  test(
+      'plannedDay persists on add and edit without changing dueDate or hasAlarmTime',
+      () async {
+    final added = await todos.add(
+      userId: userId,
+      text: 'Planejar semana',
+      dueDate: '2026-11-20',
+      plannedDay: '2026-11-18',
+    );
+    expect(added.plannedDay, '2026-11-18');
+    expect(added.dueDate, '2026-11-20');
+    expect(added.hasAlarmTime, isFalse);
+
+    await todos.edit(
+      userId: userId,
+      id: added.id,
+      text: 'Planejar semana',
+      due: '2026-11-20',
+      plannedDay: '2026-11-19',
+    );
+    var loaded = (await todos.load(userId)).single;
+    expect(loaded.plannedDay, '2026-11-19');
+    expect(loaded.dueDate, '2026-11-20');
+    expect(loaded.hasAlarmTime, isFalse);
+
+    await todos.edit(
+      userId: userId,
+      id: added.id,
+      text: 'Planejar semana',
+      due: '2026-11-20',
+      clearPlannedDay: true,
+    );
+    loaded = (await todos.load(userId)).single;
+    expect(loaded.plannedDay, isNull);
+    expect(loaded.dueDate, '2026-11-20');
+    expect(loaded.hasAlarmTime, isFalse);
+  });
 }

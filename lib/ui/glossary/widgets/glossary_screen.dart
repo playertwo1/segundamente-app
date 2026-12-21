@@ -5,6 +5,7 @@ import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/glossary/view_models/glossary_viewmodel.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 
 /// Names, acronyms and products as open rows, with a preview of the text
@@ -55,7 +56,10 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
         return Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
-            title: Text(l10n.glossaryTitle),
+            title: Text(
+              l10n.glossaryTitle,
+              style: HorizonteTokens.displayStyle(fontSize: 22),
+            ),
             backgroundColor: AppColors.background,
             surfaceTintColor: AppColors.background,
             leading: const AppBackButton(),
@@ -91,6 +95,10 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
                                   ),
                                   TextButton(
                                     key: const ValueKey('glossary_add'),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: HorizonteTokens.copper,
+                                      minimumSize: const Size(48, 48),
+                                    ),
                                     onPressed: _add,
                                     child: Text(l10n.glossaryAdd),
                                   ),
@@ -105,6 +113,7 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
                                 style: const TextStyle(
                                   fontSize: 14,
                                   color: AppColors.textSecondary,
+                                  fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                               ),
                             ),
@@ -151,6 +160,7 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
           ),
           IconButton(
             key: ValueKey('glossary_remove_$term'),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             tooltip: UserStorage.l10n.glossaryRemove(term),
             icon: const Icon(
               Icons.close,

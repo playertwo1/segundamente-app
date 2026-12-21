@@ -107,4 +107,60 @@ void main() {
     expect(calls, 0);
     expect(stops, 1);
   });
+
+  test('cancel e dispose durante startStream não deixam gravação ativa',
+      () async {
+    final startCompleter = Completer<Stream<Uint8List>>();
+    var localStops = 0;
+    final localAudio = StreamController<Uint8List>();
+    addTearDown(() {
+      localAudio.close();
+    });
+
+    final vm = VoiceDictationViewModel(
+      requestPermission: () async => true,
+      startStream: () => startCompleter.future,
+      stopStream: () async => localStops++,
+      transcribe: (_) async => 'x',
+    );
+
+    final toggleFuture = vm.toggle();
+    await Future<void>.delayed(Duration.zero);
+    vm.dispose();
+
+    startCompleter.complete(localAudio.stream);
+    await toggleFuture;
+
+    expect(vm.state, VoiceDictationState.idle);
+    expect(localStops, 1);
+  });
+
+  test('interrupção em segundo plano distingue de nada ouvido', () async {
+    final firstAudio = StreamController<Uint8List>();
+    final secondAudio = StreamController<Uint8List>();
+    addTearDown(() {
+      firstAudio.close();
+      secondAudio.close();
+    });
+    var starts = 0;
+    final vm = VoiceDictationViewModel(
+      requestPermission: () async => true,
+      startStream: () async => (++starts == 1 ? firstAudio : secondAudio).stream,
+      stopStream: () async {},
+      transcribe: (_) async => 'olá',
+    );
+    addTearDown(vm.dispose);
+
+    await vm.toggle();
+    await vm.cancel(interruptedInBackground: true);
+
+    expect(vm.state, VoiceDictationState.idle);
+    expect(vm.interruptedInBackground, isTrue);
+
+    // Nova gravação limpa a flag e devolve '' se nada foi ouvido
+    await vm.toggle();
+    expect(vm.interruptedInBackground, isFalse);
+    expect(await vm.toggle(), '');
+    expect(vm.interruptedInBackground, isFalse);
+  });
 }

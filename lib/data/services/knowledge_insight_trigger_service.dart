@@ -1,12 +1,41 @@
+import 'package:memex/data/services/engine_run_recorder.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/global_event_bus.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/db/app_database.dart';
+import 'package:memex/domain/models/engine_run.dart';
 import 'package:memex/domain/models/insight_trigger.dart';
 import 'package:memex/domain/models/system_event.dart';
 import 'package:memex/utils/logger.dart';
 
 final _logger = getLogger('KnowledgeInsightTrigger');
+final EngineRunRecorder _defaultEngineRunRecorder = EngineRunRecorder();
+var _runSequence = 0;
+
+void _recordRun(
+  EngineRunRecorder recorder, {
+  required String profileId,
+  required String source,
+  required EngineRunStatus status,
+  required EngineRunStage stage,
+  required String reasonCode,
+  List<String> sourceRefs = const <String>[],
+}) {
+  final now = DateTime.now().toUtc();
+  recorder.record(
+    EngineRun(
+      runId: '${source}_${now.microsecondsSinceEpoch}_${++_runSequence}',
+      profileId: profileId,
+      source: source,
+      executor: insightTaskType,
+      status: status,
+      stage: stage,
+      reasonCode: reasonCode,
+      updatedAt: now,
+      sourceRefs: sourceRefs,
+    ),
+  );
+}
 
 /// Starts the automatic Knowledge Insight analysis once a record is saved.
 ///
@@ -19,12 +48,15 @@ class KnowledgeInsightTriggerService {
   KnowledgeInsightTriggerService({
     LocalTaskExecutor? executor,
     FileSystemService? files,
+    EngineRunRecorder? recorder,
     this.debounce = insightDebounce,
   })  : _executor = executor ?? LocalTaskExecutor.instance,
-        _files = files ?? FileSystemService.instance;
+        _files = files ?? FileSystemService.instance,
+        _recorder = recorder ?? _defaultEngineRunRecorder;
 
   final LocalTaskExecutor _executor;
   final FileSystemService _files;
+  final EngineRunRecorder _recorder;
   final Duration debounce;
 
   /// Queues the record for analysis. Returns false, and queues nothing, when
@@ -34,16 +66,47 @@ class KnowledgeInsightTriggerService {
     String userId,
     SystemEvent<UserInputSubmittedPayload> event,
   ) async {
+    const source = 'knowledge_insight_trigger';
     final factId = event.payload.factId;
-    if (factId.isEmpty) return false;
+    if (factId.isEmpty) {
+      _recordRun(
+        _recorder,
+        profileId: userId,
+        source: source,
+        status: EngineRunStatus.skipped,
+        stage: EngineRunStage.blocked,
+        reasonCode: 'empty_fact_id',
+      );
+      return false;
+    }
 
     final card = await _files.readCardFile(userId, factId);
-    if (card == null || !startsInsightAnalysis(card)) return false;
+    if (card == null || !startsInsightAnalysis(card)) {
+      _recordRun(
+        _recorder,
+        profileId: userId,
+        source: source,
+        status: EngineRunStatus.skipped,
+        stage: EngineRunStage.blocked,
+        reasonCode: 'not_eligible',
+        sourceRefs: [factId],
+      );
+      return false;
+    }
 
     if (await _executor.hasTaskForFact(
       taskType: insightTaskType,
       factId: factId,
     )) {
+      _recordRun(
+        _recorder,
+        profileId: userId,
+        source: source,
+        status: EngineRunStatus.skipped,
+        stage: EngineRunStage.blocked,
+        reasonCode: 'already_analyzed',
+        sourceRefs: [factId],
+      );
       return false;
     }
 
@@ -64,6 +127,15 @@ class KnowledgeInsightTriggerService {
         ),
       },
     );
+    _recordRun(
+      _recorder,
+      profileId: userId,
+      source: source,
+      status: EngineRunStatus.pending,
+      stage: EngineRunStage.scheduled,
+      reasonCode: 'enqueued',
+      sourceRefs: [factId],
+    );
     _logger.info('Queued insight analysis for $factId');
     return true;
   }
@@ -76,10 +148,14 @@ Future<bool> requestManualInsightAnalysis(
   String userId, {
   LocalTaskExecutor? executor,
   FileSystemService? files,
+  EngineRunRecorder? recorder,
   bool periodic = false,
 }) async {
   final exec = executor ?? LocalTaskExecutor.instance;
   final fs = files ?? FileSystemService.instance;
+  final rec = recorder ?? _defaultEngineRunRecorder;
+  final source =
+      periodic ? 'knowledge_insight_periodic' : 'knowledge_insight_manual';
   final latest = await exec.latestTask(
     insightTaskType,
     bizIds: insightTaskBizIds(userId),
@@ -87,6 +163,14 @@ Future<bool> requestManualInsightAnalysis(
   if (latest != null &&
       latest.status != 'completed' &&
       latest.status != 'failed') {
+    _recordRun(
+      rec,
+      profileId: userId,
+      source: source,
+      status: EngineRunStatus.skipped,
+      stage: EngineRunStage.blocked,
+      reasonCode: 'already_running',
+    );
     return false;
   }
   final rows = await AppDatabase.instance.cardDao.getCards(limit: 100);
@@ -101,6 +185,14 @@ Future<bool> requestManualInsightAnalysis(
         (DateTime.now().millisecondsSinceEpoch ~/ 1000 - lastRun <
                 insightPeriodicInterval.inSeconds ||
             newest <= lastRun)) {
+      _recordRun(
+        rec,
+        profileId: userId,
+        source: source,
+        status: EngineRunStatus.skipped,
+        stage: EngineRunStage.blocked,
+        reasonCode: 'not_due',
+      );
       return false;
     }
   }
@@ -110,13 +202,32 @@ Future<bool> requestManualInsightAnalysis(
     if (card != null && startsInsightAnalysis(card)) factIds.add(row.factId);
     if (factIds.length == manualInsightRecords) break;
   }
-  if (factIds.isEmpty) return false;
+  if (factIds.isEmpty) {
+    _recordRun(
+      rec,
+      profileId: userId,
+      source: source,
+      status: EngineRunStatus.skipped,
+      stage: EngineRunStage.blocked,
+      reasonCode: 'no_eligible_records',
+    );
+    return false;
+  }
   await exec.enqueueTask(
     userId: userId,
     taskType: insightTaskType,
     payload: {'fact_ids': factIds, periodic ? 'periodic' : 'manual': true},
     bizId: insightManualBatchKey(userId),
     maxRetries: 1,
+  );
+  _recordRun(
+    rec,
+    profileId: userId,
+    source: source,
+    status: EngineRunStatus.pending,
+    stage: EngineRunStage.scheduled,
+    reasonCode: 'enqueued',
+    sourceRefs: factIds,
   );
   return true;
 }
@@ -127,12 +238,14 @@ Future<bool> requestPeriodicInsightAnalysis(
   String userId, {
   LocalTaskExecutor? executor,
   FileSystemService? files,
+  EngineRunRecorder? recorder,
 }) async {
   try {
     return await requestManualInsightAnalysis(
       userId,
       executor: executor,
       files: files,
+      recorder: recorder,
       periodic: true,
     );
   } catch (e) {

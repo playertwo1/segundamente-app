@@ -19,7 +19,7 @@ Arraste no desenho ou controle o tempo pela barra. Cada duração é a da demons
 
 O protótipo não acessa serviços. Teste local com Python, Playwright e Edge instalado: `python docs/v3/testar_gestos.py`. Verifica pausa, retomada, arraste e redução de movimento nas oito cenas.
 
-Proposta visual para o Segunda Mente. [Interações](movimento.html) · [Atlas](atlas.html) · [Edição anterior](editorial/atlas.html). Os IDs e as fatias permanecem iguais.
+Proposta visual para o Segunda Mente. [Interações](movimento.html) · [Atlas](atlas.html) · [Palco](palco.html). Os IDs e as fatias permanecem iguais.
 
 O desenho no topo é um sol com três reflexos. É uma assinatura estática. Durante uma atividade, a Órbita de D-087 ocupa seu lugar, sem empilhar marcas. Quando terminar, remova o indicador e anuncie o resultado. Não reservar outra faixa. Em espaço reduzido, preferir o título. Manter o conteúdo imóvel. Nenhuma animação decorativa contínua.
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +21,20 @@ import 'package:memex/ui/timeline/view_models/timeline_viewmodel.dart';
 import 'package:memex/ui/character/view_models/persona_avatar_viewmodel.dart';
 import 'package:memex/ui/timeline/widgets/timeline_screen.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge_base_screen.dart';
+import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
+import 'package:memex/ui/todo/widgets/todo_screen.dart';
+import 'package:memex/ui/horizonte/widgets/today_tab_screen.dart';
+import 'package:memex/ui/horizonte/widgets/inbox_tab_screen.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_bottom_nav_bar.dart';
+import 'package:intl/intl.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_activity_sheet.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_capture_sheet.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_shortcuts_sheet.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_voice_capture_sheet.dart';
+import 'package:memex/data/services/agent_foreground_task_tracker.dart';
+import 'package:memex/ui/floating_chat/view_models/floating_capture_viewmodel.dart';
+import 'package:memex/ui/floating_chat/widgets/floating_capture_screen.dart';
 import 'package:memex/ui/user_setup/widgets/user_setup_screen.dart';
 import 'package:memex/ui/app_lock/widgets/lock_screen_page.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
@@ -558,6 +573,9 @@ class RootShellState extends State<RootShell> {
         ChangeNotifierProvider<KnowledgeBaseViewModel>(
           create: (c) => KnowledgeBaseViewModel(router: c.read<MemexRouter>()),
         ),
+        ChangeNotifierProvider<TodoViewModel>(
+          create: (c) => TodoViewModel(router: c.read<MemexRouter>()),
+        ),
         ChangeNotifierProvider<PersonaAvatarViewModel>(
           create: (c) => PersonaAvatarViewModel(router: c.read<MemexRouter>()),
         ),
@@ -976,7 +994,7 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
-  int _currentTab = 0;
+  int _currentTab = HorizonteBottomNavBar.journalIndex;
   final GlobalKey<TimelineScreenState> _timelineKey =
       GlobalKey<TimelineScreenState>();
   final GlobalKey<KnowledgeBaseScreenState> _knowledgeBaseKey =
@@ -988,8 +1006,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Timer? _memoryButtonTapTimer;
   int _memoryButtonTapCount = 0;
   bool _isImportingSharedFiles = false;
-  Timer? _knowledgeBaseButtonTapTimer;
-  int _knowledgeBaseButtonTapCount = 0;
   final Logger _logger = getLogger('MainScreen');
 
   // Radial Menu & Recording State
@@ -1003,6 +1019,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   String _quickTranscribedText = '';
   Object? _quickTranscriptionError;
   bool _isQuickCalibrating = false;
+  bool _isQuickRecordingPaused = false;
+  bool _isRadialMenuVoiceActive = false;
   Offset _centerButtonCenter = Offset.zero;
   final GlobalKey<RadialMenuState> _radialMenuKey =
       GlobalKey<RadialMenuState>();
@@ -1019,6 +1037,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   bool _canHandleAppActions = false;
   bool _hasRequestedInitialAppActionCheck = false;
   bool _isAppActionCheckScheduled = false;
+  StreamSubscription<TaskActivitySnapshot>? _taskActivitySubscription;
+  StreamSubscription<AgentForegroundTaskSnapshot>? _foregroundTaskSubscription;
+  TaskActivitySnapshot _taskActivitySnapshot =
+      const TaskActivitySnapshot.empty();
+  AgentForegroundTaskSnapshot _foregroundTaskSnapshot =
+      const AgentForegroundTaskSnapshot.empty();
+  final Set<String> _queueBatchIds = <String>{};
+  int _activeBackgroundTasks = 0;
+  final List<double> _quickAudioSamples = <double>[];
 
   // Agent Button Position - REMOVED (Moved to Main App)
 
@@ -1027,11 +1054,19 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     DemoService.instance.addListener(_onDemoChanged);
+    if (AppDatabase.isInitialized) {
+      _subscribeTaskActivityStream();
+      _subscribeForegroundTaskTracker();
+    }
     // Init event bus connection and local DB (delay to ensure token is loaded)
     Future.delayed(const Duration(seconds: 1), () async {
       final userId = await UserStorage.getUserId();
       if (userId != null && !AppDatabase.isInitialized) {
         await AppDatabase.init(userId);
+      }
+      if (mounted && AppDatabase.isInitialized) {
+        _subscribeTaskActivityStream();
+        _subscribeForegroundTaskTracker();
       }
       _eventBus.connect();
 
@@ -1397,8 +1432,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     };
   }
 
-  void _handleAICoreButtonLongPressStart() {
-    // Determine button center for RadialMenu using GlobalKey
+  Offset _resolveCenterButtonCenter() {
     final RenderBox? buttonBox =
         _aiButtonKey.currentContext?.findRenderObject() as RenderBox?;
     final RenderBox? stackBox =
@@ -1409,16 +1443,27 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       final buttonPosition = stackBox.globalToLocal(
         buttonBox.localToGlobal(Offset.zero),
       );
-      _centerButtonCenter =
-          buttonPosition + Offset(buttonSize.width / 2, buttonSize.height / 2);
-    } else {
-      // Fallback
-      final size = MediaQuery.of(context).size;
-      _centerButtonCenter = Offset(size.width / 2, size.height - 24 - 32);
+      return buttonPosition +
+          Offset(buttonSize.width / 2, buttonSize.height / 2);
     }
+    final size = MediaQuery.of(context).size;
+    return Offset(size.width / 2, size.height - 24 - 32);
+  }
+
+  void _openRadialMenuWithoutRecording() {
+    _centerButtonCenter = _resolveCenterButtonCenter();
+    setState(() {
+      _isRadialMenuOpen = true;
+      _isRadialMenuVoiceActive = false;
+    });
+  }
+
+  void _handleAICoreButtonLongPressStart() {
+    _centerButtonCenter = _resolveCenterButtonCenter();
 
     setState(() {
       _isRadialMenuOpen = true;
+      _isRadialMenuVoiceActive = true;
     });
     unawaited(_startRecording());
     HapticFeedback.mediumImpact();
@@ -1582,8 +1627,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     DemoService.instance.removeListener(_onDemoChanged);
     WidgetsBinding.instance.removeObserver(this);
     _memoryButtonTapTimer?.cancel();
-    _knowledgeBaseButtonTapTimer?.cancel();
     _appActionSubscription?.cancel();
+    _taskActivitySubscription?.cancel();
+    _foregroundTaskSubscription?.cancel();
     AppActionService.instance.detach();
     _shareIntentHandler.dispose();
     _eventBus.removeHandler(
@@ -1604,9 +1650,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _quickTranscriber?.dispose();
     _quickTranscriber = null;
     _quickPcmBuffer.clear();
+    _quickAudioSamples.clear();
     _quickTranscribedText = '';
     _quickTranscriptionError = null;
     _recordingPath = null;
+    _isQuickRecordingPaused = false;
     if (closeRadialMenu && mounted) {
       setState(() {
         _isRadialMenuOpen = false;
@@ -1678,8 +1726,25 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         _quickAudioSub = result.audioStream!.listen((chunk) {
           _quickPcmBuffer.addAll(chunk);
           _quickTranscriber?.addAudioChunk(chunk);
+          _recordQuickAudioLevel(chunk);
         });
         _recordingPath = 'streaming'; // marker that recording is active
+    }
+  }
+
+  void _recordQuickAudioLevel(Uint8List chunk) {
+    if (chunk.length < 2) return;
+    var peak = 0;
+    for (var i = 0; i + 1 < chunk.length; i += 2) {
+      final raw = chunk[i] | (chunk[i + 1] << 8);
+      final signed = raw >= 0x8000 ? raw - 0x10000 : raw;
+      final absSample = signed < 0 ? -signed : signed;
+      if (absSample > peak) peak = absSample;
+    }
+    final normalized = (peak / 32768.0).clamp(0.0, 1.0);
+    _quickAudioSamples.add(normalized);
+    if (_quickAudioSamples.length > 48) {
+      _quickAudioSamples.removeAt(0);
     }
   }
 
@@ -1701,7 +1766,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               child: ElevatedButton(
                 onPressed: () {
                   Navigator.pop(ctx);
-                  _downloadSpeechModel();
+                  _downloadSpeechModel(autoStart: true);
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
@@ -1726,9 +1791,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _downloadSpeechModel() async {
+  Future<void> _downloadSpeechModel({bool autoStart = false}) async {
     await showSpeechModelDownloadSheet(
       context,
+      autoStart: autoStart,
       onOpenSettings: () {
         if (!mounted) return;
         Navigator.of(context)
@@ -1751,6 +1817,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         _quickTranscribedText = '';
         _quickTranscriptionError = null;
         _recordingPath = null;
+        _isQuickRecordingPaused = false;
         return;
       }
 
@@ -1874,7 +1941,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       return;
     }
     if (action == AppActionService.openTimelineAction) {
-      setState(() => _currentTab = 0);
+      setState(() => _currentTab = HorizonteBottomNavBar.journalIndex);
       context.go(AppRoutes.home);
       return;
     }
@@ -2232,7 +2299,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         child: Scaffold(
           key: _scaffoldKey,
           drawer: MainMenuDrawer(
-            currentTab: _currentTab,
+            currentTab: _currentTab == HorizonteBottomNavBar.journalIndex ? 0 : -1,
+            isTodoSelected: _currentTab == HorizonteBottomNavBar.tasksIndex,
             onSelectTab: (tab) =>
                 tab == 0 ? _handleTimelineTabTap() : _handleLibraryTabTap(),
             onOpenChat: _openSuperAgentDialog,
@@ -2241,7 +2309,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               AppRoutes.chatHistory,
               extra: {'agentName': 'memex_agent'},
             ),
-            onOpenTodo: () => context.push(AppRoutes.todo),
+            onOpenTodo: () => _handleHorizonteTabTap(
+              HorizonteBottomNavBar.tasksIndex,
+            ),
             onOpenCalendar: () =>
                 context.push(AppRoutes.calendar, extra: DateTime.now()),
             onOpenTags: _openTagTree,
@@ -2258,9 +2328,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               builder: (context) => const PersonalCenterScreen(),
             ),
           ),
-          extendBody: true,
+          extendBody: false,
           resizeToAvoidBottomInset: false,
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          bottomNavigationBar: HorizonteBottomNavBar(
+            currentIndex: _currentTab,
+            onTap: _handleHorizonteTabTap,
+          ),
           body: Stack(
             key: _mainStackKey,
             children: [
@@ -2270,24 +2344,115 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 child: Column(
                   children: [
                     Expanded(
-                      child: IndexedStack(
-                        index: _currentTab,
-                        children: [
-                          TimelineScreen(
-                            key: _timelineKey,
-                            viewModel: context.read<TimelineViewModel>(),
-                            insightViewModel: context.read<InsightViewModel>(),
-                            personaAvatarViewModel:
-                                context.read<PersonaAvatarViewModel>(),
-                            onMenuTap: _handleMenuTap,
-                            menuButtonKey: DemoService.instance.knowledgeTabKey,
-                          ),
-                          KnowledgeBaseScreen(
-                            key: _knowledgeBaseKey,
-                            viewModel: context.read<KnowledgeBaseViewModel>(),
-                            onMenuTap: _handleMenuTap,
-                          ),
-                        ],
+                      child: ListenableBuilder(
+                        listenable: Listenable.merge([
+                          context.read<TodoViewModel>(),
+                          context.read<TimelineViewModel>(),
+                        ]),
+                        builder: (context, _) {
+                          final todoViewModel = context.read<TodoViewModel>();
+                          final timelineViewModel =
+                              context.read<TimelineViewModel>();
+                          final todayOrOverdueTasks = <TodoItem>[
+                            for (final group in todoViewModel.todaySections)
+                              if (group.key != TodoTodaySectionKey.undated)
+                                ...group.items,
+                          ];
+                          final nextTask = todayOrOverdueTasks.isNotEmpty
+                              ? todayOrOverdueTasks.first
+                              : null;
+                          final latestCard = timelineViewModel.cards.isNotEmpty
+                              ? timelineViewModel.cards.first
+                              : null;
+                          final latestCardTitle = latestCard == null
+                              ? null
+                              : (latestCard.title?.trim().isNotEmpty == true
+                                  ? latestCard.title!.trim()
+                                  : latestCard.rawText
+                                      ?.trim()
+                                      .split('\n')
+                                      .first);
+                          final latestCardMeta = latestCard == null
+                              ? null
+                              : DateFormat('dd/MM · HH:mm')
+                                  .format(latestCard.timestamp.toLocal());
+                          final inboxItems = [
+                            for (final item in todayOrOverdueTasks)
+                              HorizonteInboxItem(
+                                id: item.id,
+                                title: item.text,
+                                subtitle: _formatTodoMeta(item) ??
+                                    UserStorage.l10n.navTasks,
+                                category: InboxFilter.unread,
+                              ),
+                          ];
+                          final orbitActive = _recordingPath != null ||
+                              _isQuickCalibrating ||
+                              _activeBackgroundTasks > 0 ||
+                              _foregroundTaskSnapshot.hasActiveTasks;
+                          return IndexedStack(
+                            index: _currentTab,
+                            children: [
+                              TodayTabScreen(
+                                onMenuTap: _handleMenuTap,
+                                onOpenSearch: () =>
+                                    context.push(AppRoutes.search),
+                                onOrbitTap: _openHorizonteActivity,
+                                isOrbitActive: orbitActive,
+                                onCapture: _openHorizonteCaptureMenu,
+                                onOpenShortcuts: _openHorizonteShortcutsList,
+                                onOpenJournal: () => _handleHorizonteTabTap(
+                                  HorizonteBottomNavBar.journalIndex,
+                                ),
+                                onOpenTasks: () => _handleHorizonteTabTap(
+                                  HorizonteBottomNavBar.tasksIndex,
+                                ),
+                                onOpenCalendar: () => context.push(
+                                  AppRoutes.calendar,
+                                  extra: DateTime.now(),
+                                ),
+                                nextTaskTitle: nextTask?.text,
+                                nextTaskMeta: nextTask == null
+                                    ? null
+                                    : _formatTodoMeta(nextTask),
+                                overdueCount: todoViewModel.overdueCount,
+                                latestEntryTitle: latestCardTitle,
+                                latestEntryMeta: latestCardMeta,
+                                onOpenLatestEntry: latestCard == null
+                                    ? null
+                                    : () => context.push(
+                                          '${AppRoutes.timelineCardDetail}/${latestCard.id}',
+                                        ),
+                              ),
+                              TodoScreen(
+                                viewModel: todoViewModel,
+                                onOrbitTap: _openHorizonteActivity,
+                                isOrbitActive: orbitActive,
+                              ),
+                              TimelineScreen(
+                                key: _timelineKey,
+                                viewModel: timelineViewModel,
+                                insightViewModel:
+                                    context.read<InsightViewModel>(),
+                                personaAvatarViewModel:
+                                    context.read<PersonaAvatarViewModel>(),
+                                onMenuTap: _handleMenuTap,
+                                menuButtonKey:
+                                    DemoService.instance.knowledgeTabKey,
+                                onOrbitTap: _openHorizonteActivity,
+                                isOrbitActive: orbitActive,
+                              ),
+                              InboxTabScreen(
+                                items: inboxItems,
+                                onMenuTap: _handleMenuTap,
+                                onOpenSearch: () =>
+                                    context.push(AppRoutes.search),
+                                onOrbitTap: _openHorizonteActivity,
+                                isOrbitActive: orbitActive,
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ],
@@ -2299,7 +2464,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               _buildCaptureButton(),
 
               const Positioned(
-                bottom: 112,
+                bottom: 92,
                 left: 0,
                 right: 0,
                 child: Center(child: AgentActivityWidget()),
@@ -2313,10 +2478,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   visible: _isRadialMenuOpen,
                   onItemSelected: _handleShortcutSelect,
                   onCancel: _handleRadialCancel,
+                  onViewAsList: _openHorizonteShortcutsList,
                   transcriptText: _quickTranscribedText.isNotEmpty
                       ? _quickTranscribedText
                       : null,
                   isCalibrating: _isQuickCalibrating,
+                  isVoiceActive: _isRadialMenuVoiceActive,
                 ),
             ],
           ),
@@ -2332,7 +2499,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     return Positioned(
       left: 0,
       right: 0,
-      bottom: 128,
+      bottom: 108,
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 8),
@@ -2345,15 +2512,31 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
-  /// Floating capture button (D-017: no persistent bottom bar). Same tap
-  /// and long-press (radial quick record) behavior as the old center button.
+  String? _formatTodoMeta(TodoItem item) {
+    final parts = <String>[
+      if (item.dueDate != null && item.dueDate!.trim().isNotEmpty)
+        item.dueDate!.trim(),
+      if (item.dueTime != null && item.dueTime!.trim().isNotEmpty)
+        item.dueTime!.trim(),
+    ];
+    if (parts.isNotEmpty) return parts.join(' · ');
+    final due = item.due.trim();
+    return due.isNotEmpty ? due : null;
+  }
+
+  /// Floating capture button positioned above the persistent Horizonte bar.
   Widget _buildCaptureButton() {
     return Positioned(
       right: 12,
-      bottom: MediaQuery.paddingOf(context).bottom + 8,
+      bottom: 12,
       child: Semantics(
         button: true,
         label: UserStorage.l10n.captureButtonLabel,
+        customSemanticsActions: {
+          CustomSemanticsAction(
+            label: UserStorage.l10n.horizonteShortcutsListTitle,
+          ): _openRadialMenuWithoutRecording,
+        },
         child: AICoreButton(
           key: DemoService.instance.isActive
               ? DemoService.instance.addButtonKey
@@ -2385,7 +2568,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Future<void> _openTagTree() async {
     final tag = await context.push<String>(AppRoutes.tags);
     if (tag == null || !mounted) return;
-    setState(() => _currentTab = 0);
+    setState(() => _currentTab = HorizonteBottomNavBar.journalIndex);
     final timeline = context.read<TimelineViewModel>();
     timeline.setViewMode(TimelineViewMode.timeline);
     timeline.setActiveFilter(tag);
@@ -2396,17 +2579,290 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Future<void> _openSavedViews() async {
     final tags = await context.push<List<String>>(AppRoutes.savedViews);
     if (tags == null || !mounted) return;
-    setState(() => _currentTab = 0);
+    setState(() => _currentTab = HorizonteBottomNavBar.journalIndex);
     final timeline = context.read<TimelineViewModel>();
     timeline.setViewMode(TimelineViewMode.timeline);
     timeline.setTagFilters(tags);
     timeline.loadCards(refresh: true);
   }
 
+  Future<void> _openHorizonteCaptureMenu() async {
+    final action = await showHorizonteCaptureSheet(context: context);
+    if (!mounted || action == null) return;
+    switch (action) {
+      case HorizonteCaptureAction.writeNote:
+        await _openQuickNoteCapture();
+        break;
+      case HorizonteCaptureAction.recordAudio:
+        await _openVoiceCaptureWithReview();
+        break;
+      case HorizonteCaptureAction.createTask:
+        await _openNewTaskEditor();
+        break;
+      case HorizonteCaptureAction.openShortcuts:
+        await _openHorizonteShortcutsList();
+        break;
+    }
+  }
+
+  Future<void> _openVoiceCaptureWithReview() async {
+    final reviewedText = await showHorizonteVoiceCaptureSheet(
+      context: context,
+      onDownloadModel: () {
+        if (mounted) unawaited(_downloadSpeechModel(autoStart: true));
+      },
+    );
+    if (!mounted || reviewedText == null || reviewedText.trim().isEmpty) return;
+    _openSuperAgentDialog(initialDraftText: reviewedText.trim());
+  }
+
+  void _subscribeTaskActivityStream() {
+    if (!AppDatabase.isInitialized) return;
+    _taskActivitySubscription?.cancel();
+    _taskActivitySubscription = LocalTaskExecutor
+        .instance.runnableTaskActivitySnapshotStream
+        .listen(
+      (snapshot) {
+        if (!mounted) return;
+        final count = snapshot.total;
+        setState(() {
+          _taskActivitySnapshot = snapshot;
+          _activeBackgroundTasks = count;
+          _syncQueueBatchIds();
+        });
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        _logger.warning(
+          'Task activity stream failed',
+          error,
+          stackTrace,
+        );
+      },
+    );
+  }
+
+  void _subscribeForegroundTaskTracker() {
+    if (!AppDatabase.isInitialized) return;
+    _foregroundTaskSubscription?.cancel();
+    _foregroundTaskSubscription =
+        AgentForegroundTaskTracker.instance.watchSnapshot().listen(
+      (snapshot) {
+        if (!mounted) return;
+        setState(() {
+          _foregroundTaskSnapshot = snapshot;
+          _syncQueueBatchIds();
+        });
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        _logger.warning(
+          'Foreground task tracker stream failed',
+          error,
+          stackTrace,
+        );
+      },
+    );
+  }
+
+  Future<void> _pauseQuickRecording() async {
+    if (_recordingPath == null || _isQuickRecordingPaused) return;
+    try {
+      await _audioRecorder.pause();
+      if (mounted) setState(() => _isQuickRecordingPaused = true);
+    } catch (e, stackTrace) {
+      _logger.warning('Could not pause quick recording', e, stackTrace);
+    }
+  }
+
+  Future<void> _resumeQuickRecording() async {
+    if (_recordingPath == null || !_isQuickRecordingPaused) return;
+    try {
+      await _audioRecorder.resume();
+      if (mounted) setState(() => _isQuickRecordingPaused = false);
+    } catch (e, stackTrace) {
+      _logger.warning('Could not resume quick recording', e, stackTrace);
+    }
+  }
+
+  Future<void> _resumeBackgroundTasks() async {
+    try {
+      await AgentForegroundTaskTracker.instance.clearPause();
+      final userId = await UserStorage.getUserId();
+      if (userId != null && userId.isNotEmpty) {
+        unawaited(
+          LocalTaskExecutor.instance.drainAvailableTasks(
+            userId: userId,
+            ownerKind: TaskQueueOwnerKind.foreground,
+          ),
+        );
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Could not resume background tasks', e, stackTrace);
+    }
+  }
+
+  void _syncQueueBatchIds() {
+    final combinedActiveIds = <String>{
+      ..._taskActivitySnapshot.activeTaskIds,
+      ..._foregroundTaskSnapshot.activeTaskIds,
+    };
+    if (combinedActiveIds.isEmpty &&
+        _activeBackgroundTasks == 0 &&
+        !_foregroundTaskSnapshot.hasActiveTasks) {
+      _queueBatchIds.clear();
+    } else {
+      _queueBatchIds.addAll(combinedActiveIds);
+    }
+  }
+
+  Future<void> _openQuickNoteCapture() async {
+    final router = context.read<MemexRouter>();
+    final viewModel = FloatingCaptureViewModel(
+      router: router,
+      mode: FloatingChatMode.note,
+    );
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => FloatingCaptureScreen(viewModel: viewModel),
+        ),
+      );
+    } finally {
+      viewModel.dispose();
+    }
+  }
+
+  Future<void> _openNewTaskEditor() async {
+    final todoViewModel = context.read<TodoViewModel>();
+    _handleHorizonteTabTap(HorizonteBottomNavBar.tasksIndex);
+    final draft = await showTodoEditorDialog(
+      context: context,
+      settings: todoViewModel.shortcutSettings,
+      photos: todoViewModel,
+    );
+    if (draft == null || !mounted) return;
+    await todoViewModel.add(
+      text: draft.text,
+      due: draft.due,
+      recurrence: draft.recurrence,
+      priority: draft.priority,
+      subtasks: draft.subtasks,
+      alertMinutes: draft.alertMinutes,
+      attachments: draft.attachments,
+    );
+  }
+
+  Future<void> _openHorizonteShortcutsList() async {
+    _handleRadialCancel();
+    final selection = await showHorizonteShortcutsSheet(
+      context: context,
+      items: _shortcuts,
+    );
+    if (!mounted || selection == null) return;
+    switch (selection) {
+      case ShortcutItemSelection(:final item):
+        _handleShortcutSelect(item);
+        break;
+      case QuickVoiceSelection():
+        await _openVoiceCaptureWithReview();
+        break;
+      case QuickNoteSelection():
+        await _openQuickNoteCapture();
+        break;
+      case QuickTaskSelection():
+        await _openNewTaskEditor();
+        break;
+    }
+  }
+
+  Future<void> _openHorizonteActivity() {
+    final l10n = UserStorage.l10n;
+    final isRecording = _recordingPath != null;
+    final isAudioActive = isRecording || _isQuickCalibrating;
+    final effectiveQueueCount = _foregroundTaskSnapshot.hasActiveTasks
+        ? _foregroundTaskSnapshot.taskSnapshot.total
+        : _activeBackgroundTasks;
+    final isQueuePaused =
+        _foregroundTaskSnapshot.paused && _foregroundTaskSnapshot.hasActiveTasks;
+    final hasBackgroundTasks = effectiveQueueCount > 0;
+
+    if (isAudioActive) {
+      final isAudioPaused = isRecording && _isQuickRecordingPaused;
+      // PCM streaming via startStream() does not support pause/resume.
+      final supportsPause = isRecording &&
+          _recordingPath != 'streaming' &&
+          !isAudioPaused &&
+          !_isQuickCalibrating;
+      return showHorizonteActivitySheet(
+        context: context,
+        isActive: !isAudioPaused,
+        isPaused: isAudioPaused,
+        activityTitle: _isQuickCalibrating
+            ? l10n.speechTranscribing
+            : l10n.voiceRecording,
+        sourceMeta:
+            _quickTranscribedText.isNotEmpty ? _quickTranscribedText : null,
+        audioSamples: _quickAudioSamples.isNotEmpty
+            ? List<double>.unmodifiable(_quickAudioSamples)
+            : null,
+        audioProgress: _quickAudioSamples.isNotEmpty ? 1.0 : null,
+        onPause: supportsPause ? _pauseQuickRecording : null,
+        onResume: isAudioPaused ? _resumeQuickRecording : null,
+        onStop: _handleRadialCancel,
+      );
+    }
+
+    if (isQueuePaused) {
+      return showHorizonteActivitySheet(
+        context: context,
+        isPaused: true,
+        activityTitle: l10n.horizonteActivityPausedTitle,
+        sourceMeta: _foregroundTaskSnapshot.pausedMessage,
+        onResume: () => unawaited(_resumeBackgroundTasks()),
+      );
+    }
+
+    if (hasBackgroundTasks) {
+      final activeIds = <String>{
+        ..._taskActivitySnapshot.activeTaskIds,
+        ..._foregroundTaskSnapshot.activeTaskIds,
+      };
+      final totalInBatch = _queueBatchIds.length > effectiveQueueCount
+          ? _queueBatchIds.length
+          : effectiveQueueCount;
+      final completedInBatch = activeIds.isNotEmpty
+          ? _queueBatchIds.difference(activeIds).length
+          : (totalInBatch - effectiveQueueCount).clamp(0, totalInBatch);
+      final double? realProgress = (totalInBatch > 0 && completedInBatch > 0)
+          ? (completedInBatch / totalInBatch).clamp(0.0, 1.0)
+          : null;
+      final meta = realProgress != null
+          ? l10n.horizonteActivityBatchProgress(completedInBatch, totalInBatch)
+          : l10n.horizonteActivityActiveCount(effectiveQueueCount);
+      return showHorizonteActivitySheet(
+        context: context,
+        isActive: true,
+        activityTitle: l10n.horizonteOrbitSyncInProgress,
+        sourceMeta: meta,
+        progress: realProgress,
+      );
+    }
+
+    return showHorizonteActivitySheet(context: context);
+  }
+
+  void _handleHorizonteTabTap(int index) {
+    if (index == HorizonteBottomNavBar.journalIndex) {
+      _handleTimelineTabTap();
+      return;
+    }
+    setState(() => _currentTab = index);
+  }
+
   void _handleTimelineTabTap() {
     _memoryButtonTapCount++;
     if (_memoryButtonTapCount == 1) {
-      setState(() => _currentTab = 0);
+      setState(() => _currentTab = HorizonteBottomNavBar.journalIndex);
       _memoryButtonTapTimer?.cancel();
       _memoryButtonTapTimer = Timer(const Duration(milliseconds: 300), () {
         _memoryButtonTapCount = 0;
@@ -2414,31 +2870,24 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     } else if (_memoryButtonTapCount == 2) {
       _memoryButtonTapTimer?.cancel();
       _memoryButtonTapCount = 0;
-      if (_currentTab == 0) {
+      if (_currentTab == HorizonteBottomNavBar.journalIndex) {
         _timelineKey.currentState?.scrollToTopAndRefresh();
       }
     }
   }
 
   void _handleLibraryTabTap() {
-    _knowledgeBaseButtonTapCount++;
-    if (_knowledgeBaseButtonTapCount == 1) {
-      setState(() => _currentTab = 1);
-      unawaited(context.read<KnowledgeBaseViewModel>().ensureLoaded());
-      _knowledgeBaseButtonTapTimer?.cancel();
-      _knowledgeBaseButtonTapTimer = Timer(
-        const Duration(milliseconds: 300),
-        () {
-          _knowledgeBaseButtonTapCount = 0;
-        },
-      );
-    } else if (_knowledgeBaseButtonTapCount == 2) {
-      _knowledgeBaseButtonTapTimer?.cancel();
-      _knowledgeBaseButtonTapCount = 0;
-      if (_currentTab == 1) {
-        _knowledgeBaseKey.currentState?.scrollToTopAndRefresh();
-      }
-    }
+    final knowledgeViewModel = context.read<KnowledgeBaseViewModel>();
+    unawaited(knowledgeViewModel.ensureLoaded());
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => KnowledgeBaseScreen(
+          key: _knowledgeBaseKey,
+          viewModel: knowledgeViewModel,
+          onMenuTap: () => Navigator.of(routeContext).maybePop(),
+        ),
+      ),
+    );
   }
 }
 

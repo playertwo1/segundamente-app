@@ -127,6 +127,7 @@ class TodoService {
     String? due,
     String? dueDate,
     String? dueTime,
+    String? plannedDay,
     String timeZone = todoTimeZone,
     int alertMinutes = 20,
     TodoPriority priority = TodoPriority.normal,
@@ -150,6 +151,7 @@ class TodoService {
           due: due,
           dueDate: dueDate,
           dueTime: dueTime,
+          plannedDay: plannedDay,
           timeZone: timeZone,
           alertMinutes: alertMinutes,
           priority: priority,
@@ -215,6 +217,8 @@ class TodoService {
     required String due,
     String? dueDate,
     String? dueTime,
+    String? plannedDay,
+    bool clearPlannedDay = false,
     String? timeZone,
     int? alertMinutes,
     TodoPriority? priority,
@@ -225,6 +229,11 @@ class TodoService {
   }) async {
     if (text.trim().isEmpty) throw ArgumentError('todo text is empty');
     final schedule = _schedule(due, dueDate: dueDate, dueTime: dueTime);
+    final validPlannedDay = clearPlannedDay ? null : _validDate(plannedDay);
+    if (!clearPlannedDay && plannedDay != null && validPlannedDay == null) {
+      throw ArgumentError.value(
+          plannedDay, 'plannedDay', 'invalid calendar date');
+    }
     if (alertMinutes != null && alertMinutes < 0) {
       throw ArgumentError.value(alertMinutes, 'alertMinutes');
     }
@@ -239,8 +248,10 @@ class TodoService {
         due: schedule.label,
         dueDate: schedule.date,
         dueTime: schedule.time,
+        plannedDay: validPlannedDay,
         clearDueDate: schedule.date == null,
         clearDueTime: schedule.time == null,
+        clearPlannedDay: clearPlannedDay,
         timeZone: timeZone,
         alertMinutes: alertMinutes,
         priority: priority,
@@ -474,6 +485,7 @@ class TodoService {
     String? due,
     String? dueDate,
     String? dueTime,
+    String? plannedDay,
     String timeZone = todoTimeZone,
     int alertMinutes = 20,
     TodoPriority priority = TodoPriority.normal,
@@ -486,6 +498,11 @@ class TodoService {
     final clean = text.trim();
     if (clean.isEmpty) throw ArgumentError('todo text is empty');
     final schedule = _schedule(due ?? '', dueDate: dueDate, dueTime: dueTime);
+    final validPlannedDay = _validDate(plannedDay);
+    if (plannedDay != null && validPlannedDay == null) {
+      throw ArgumentError.value(
+          plannedDay, 'plannedDay', 'invalid calendar date');
+    }
     if (recurrence != null && schedule.date == null) {
       throw ArgumentError('a recurring Todo needs a due date');
     }
@@ -499,6 +516,7 @@ class TodoService {
       due: schedule.label,
       dueDate: schedule.date,
       dueTime: schedule.time,
+      plannedDay: validPlannedDay,
       timeZone: timeZone,
       alertMinutes: alertMinutes,
       priority: priority,

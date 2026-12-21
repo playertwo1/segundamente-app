@@ -4,6 +4,8 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/db/app_database.dart';
 import 'package:memex/ui/agent_activity/view_models/agent_activity_viewmodel.dart';
 import 'package:memex/ui/agent_activity/widgets/agent_activity_screen.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_gestos.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:memex/utils/result.dart';
@@ -85,8 +87,14 @@ void main() {
     expect(find.text('COM ERRO'), findsOneWidget);
     expect(find.text('Gerar comentário'), findsOneWidget);
     expect(find.text('Não foi possível concluir.'), findsOneWidget);
+    expect(find.byType(EventTrailIndicator), findsNWidgets(2));
     // tarefa concluída não é atividade
     expect(find.text('Tarefa em segundo plano'), findsNothing);
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(scaffold.backgroundColor, HorizonteTokens.bg);
+    final title = tester.widget<Text>(find.text('Atividade em segundo plano'));
+    expect(title.style?.fontFamily, HorizonteTokens.displayFontFamily);
+    expect(title.style?.color, HorizonteTokens.ivory);
   });
 
   testWidgets('tarefa em nova tentativa mostra a tentativa atual',
@@ -110,5 +118,28 @@ void main() {
     await pump(tester, const [], error: StateError('db'));
     expect(find.text('Não foi possível carregar a atividade.'), findsOneWidget);
     expect(find.text('Tentar novamente'), findsOneWidget);
+  });
+
+  testWidgets('respeita disableAnimations no indicador de carregamento',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: AgentActivityScreen(
+            viewModel: AgentActivityViewModel(
+              router: _FakeRouter([_task('a', 'processing', at: startSeconds)]),
+              now: () => fixedNow,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final indicator = tester.widget<CircularProgressIndicator>(
+      find.byType(CircularProgressIndicator),
+    );
+    expect(indicator.value, isNotNull);
+    expect(indicator.color, HorizonteTokens.copper);
   });
 }

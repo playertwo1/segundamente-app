@@ -5,9 +5,10 @@ import 'package:memex/ui/floating_chat/floating_chat_host.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
 import 'package:memex/ui/todo/widgets/todo_screen.dart';
 
-/// "+ tarefa" over the home screen (F15-05): the Todo editor the Todo screen
-/// uses, shown as a dialog over the translucent sheet. A saved draft goes through
-/// the router; cancelling or tapping outside only closes the sheet.
+/// "+ tarefa" over the home screen (F15-05 / V3-02 02-05): the Todo editor
+/// the Todo screen uses (*Papel de bolso* + Horizonte tokens), shown as a
+/// dialog over the translucent sheet. A saved draft goes through the router;
+/// cancelling or tapping outside only closes the sheet.
 class FloatingTodoAddScreen extends StatefulWidget {
   const FloatingTodoAddScreen({
     super.key,

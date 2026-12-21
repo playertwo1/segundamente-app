@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/ui/chat/widgets/agent_chat_dialog.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -111,12 +112,14 @@ void openSuperAgentDialog(
   List<Map<String, String>>? initialRefs,
 }) {
   final sessionIdFuture = latestSuperAgentSessionId();
+  final disableAnimations = MediaQuery.disableAnimationsOf(context);
   showGeneralDialog(
     context: context,
     barrierDismissible: true,
     barrierLabel: '',
     barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 500),
+    transitionDuration:
+        disableAnimations ? Duration.zero : HorizonteTokens.detailDuration,
     pageBuilder: (context, animation, secondaryAnimation) {
       return buildSuperAgentDialogSessionGate(
         sessionIdFuture: sessionIdFuture,

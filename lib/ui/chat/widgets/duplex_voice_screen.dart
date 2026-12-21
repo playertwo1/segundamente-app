@@ -6,6 +6,7 @@ import 'package:memex/domain/models/data_route.dart';
 import 'package:memex/ui/chat/view_models/duplex_voice_viewmodel.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 
 /// Hands-free voice conversation (F7-03). Shows where audio and text go before
@@ -131,24 +132,38 @@ class _DuplexVoiceScreenState extends State<DuplexVoiceScreen>
             width: on ? 2 : 1,
           ),
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(
-              on ? Icons.mic : Icons.mic_off,
-              key: ValueKey(on ? 'duplex-mic-on' : 'duplex-mic-off'),
-              size: 32,
-              color: on ? AppColors.primary : AppColors.textSecondary,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+            Row(
+              children: [
+                Icon(
+                  on ? Icons.mic : Icons.mic_off,
+                  key: ValueKey(on ? 'duplex-mic-on' : 'duplex-mic-off'),
+                  size: 32,
+                  color: on ? AppColors.primary : AppColors.textSecondary,
                 ),
-              ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            VoiceWaveformBar(
+              key: const ValueKey('duplex-waveform'),
+              progress: on ? 0.5 : 0.0,
+              barCount: 36,
+              height: 28,
+              semanticLabel: label,
             ),
           ],
         ),
@@ -158,20 +173,36 @@ class _DuplexVoiceScreenState extends State<DuplexVoiceScreen>
 
   Widget _problem() {
     final l10n = UserStorage.l10n;
+    final problem = _vm.problem!;
+    final isPt = l10n.localeName.toLowerCase().startsWith('pt');
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Semantics(
-        liveRegion: true,
-        child: Text(
-          switch (_vm.problem!) {
-            DuplexVoiceProblem.permissionDenied => l10n.voiceMicDenied,
-            DuplexVoiceProblem.speechModelMissing =>
-              l10n.speechModelMissingHint,
-            DuplexVoiceProblem.failed => l10n.duplexErrorFailed,
-          },
-          key: const ValueKey('duplex-problem'),
-          style: const TextStyle(fontSize: 14, color: AppColors.danger),
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              switch (problem) {
+                DuplexVoiceProblem.permissionDenied => l10n.voiceMicDenied,
+                DuplexVoiceProblem.speechModelMissing =>
+                  l10n.speechModelMissingHint,
+                DuplexVoiceProblem.failed => l10n.duplexErrorFailed,
+              },
+              key: const ValueKey('duplex-problem'),
+              style: const TextStyle(fontSize: 14, color: AppColors.danger),
+            ),
+          ),
+          if (problem == DuplexVoiceProblem.permissionDenied) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              key: const ValueKey('duplex-type-instead'),
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.keyboard_outlined, size: 18),
+              label: Text(isPt ? 'Digitar mensagem' : 'Type message'),
+            ),
+          ],
+        ],
       ),
     );
   }

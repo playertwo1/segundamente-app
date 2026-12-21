@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:memex/config/app_flavor.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/language_picker.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/main_screen/widgets/speech_model_download_sheet.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -314,19 +315,25 @@ class _SettingsPageState extends State<SettingsPage> {
     return PopScope(
       canPop: !_isDeletingAccount,
       child: Scaffold(
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          title: Text(UserStorage.l10n.settings),
+          title: Text(
+            UserStorage.l10n.settings,
+            style: HorizonteTokens.displayStyle(fontSize: 22),
+          ),
           backgroundColor: AppColors.background,
           surfaceTintColor: AppColors.background,
           automaticallyImplyLeading: false,
           leading: canPopRoute
               ? IconButton(
                   key: const ValueKey('settings-back-button'),
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: Icon(
                     Icons.arrow_back,
                     color: _isDeletingAccount
                         ? AppColors.textTertiary
-                        : AppColors.textPrimary,
+                        : HorizonteTokens.ivory,
                   ),
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                   onPressed: _isDeletingAccount

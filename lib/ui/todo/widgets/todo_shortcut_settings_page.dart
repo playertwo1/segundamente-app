@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/todo/view_models/todo_shortcut_settings_viewmodel.dart';
+import 'package:memex/ui/todo/widgets/todo_horizonte_copy.dart';
 import 'package:memex/utils/user_storage.dart';
 
 class TodoShortcutSettingsPage extends StatefulWidget {
@@ -29,11 +31,14 @@ class _TodoShortcutSettingsPageState extends State<TodoShortcutSettingsPage> {
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: HorizonteTokens.bg,
       appBar: AppBar(
-        title: Text(l10n.todoShortcutsTitle),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
+        title: Text(
+          l10n.todoShortcutsTitle,
+          style: HorizonteTokens.displayStyle(fontSize: 22),
+        ),
+        backgroundColor: HorizonteTokens.bg,
+        surfaceTintColor: Colors.transparent,
       ),
       body: ListenableBuilder(
         listenable: widget.viewModel,
@@ -50,17 +55,38 @@ class _TodoShortcutSettingsPageState extends State<TodoShortcutSettingsPage> {
             padding: const EdgeInsets.all(16),
             children: [
               _sectionTitle(l10n.todoShortcutsDaysTitle),
-              for (final shortcut in TodoDateShortcut.values)
-                SwitchListTile(
-                  key: ValueKey('todo_shortcut_day_${shortcut.name}'),
-                  contentPadding: EdgeInsets.zero,
-                  activeTrackColor: AppColors.primary,
-                  title: Text(_dayLabel(shortcut, l10n)),
-                  value: settings.enabledDateShortcuts.contains(shortcut),
-                  onChanged: viewModel.saving
-                      ? null
-                      : (enabled) => _toggleDay(shortcut, enabled),
-                ),
+              for (final shortcut in TodoDateShortcut.values) ...[
+                Builder(builder: (context) {
+                  final enabled =
+                      settings.enabledDateShortcuts.contains(shortcut);
+                  return SwitchListTile(
+                    key: ValueKey('todo_shortcut_day_${shortcut.name}'),
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: HorizonteTokens.inkDark,
+                    activeTrackColor: HorizonteTokens.copper,
+                    title: Text(
+                      _dayLabel(shortcut, l10n),
+                      style: const TextStyle(color: HorizonteTokens.ivory),
+                    ),
+                    subtitle: Text(
+                      enabled
+                          ? TodoHorizonteCopy.switchEnabled(context)
+                          : TodoHorizonteCopy.switchDisabled(context),
+                      key: ValueKey('todo_shortcut_day_state_${shortcut.name}'),
+                      style: TextStyle(
+                        color: enabled
+                            ? HorizonteTokens.copperSoft
+                            : HorizonteTokens.muted,
+                        fontSize: 12,
+                      ),
+                    ),
+                    value: enabled,
+                    onChanged: viewModel.saving
+                        ? null
+                        : (next) => _toggleDay(shortcut, next),
+                  );
+                }),
+              ],
               const Divider(color: AppColors.divider),
               _sectionTitle(l10n.todoShortcutsTimesTitle),
               for (var index = 0;

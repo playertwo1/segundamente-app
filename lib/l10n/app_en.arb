@@ -1867,6 +1867,24 @@
   "navMenu": "Menu",
   "navTimeline": "Timeline",
   "navKnowledge": "Knowledge",
+  "navToday": "Today",
+  "navTasks": "Tasks",
+  "navJournal": "Journal",
+  "navInbox": "Inbox",
+  "horizonteTodayGreeting": "Good to see you",
+  "horizonteTodaySubtitle": "Your calm overview for the day.",
+  "horizonteTodayShortcutsLabel": "QUICK ACCESS",
+  "horizonteTodayOpenJournal": "Open journal",
+  "horizonteTodayOpenTasks": "View tasks",
+  "horizonteTodayOpenCalendar": "Open calendar",
+  "horizonteInboxSubtitle": "Updates from your personas and your PC.",
+  "horizonteInboxFilterUnread": "Unread",
+  "horizonteInboxFilterPersonas": "Personas",
+  "horizonteInboxFilterPc": "PC",
+  "horizonteInboxEmptyUnread": "You're all caught up. No unread items right now.",
+  "horizonteInboxEmptyPersonas": "No persona updates yet.",
+  "horizonteInboxEmptyPc": "Nothing from your PC right now.",
+  "horizonteOrbitSyncInProgress": "Sync in progress",
   "tagTreeTitle": "Tags",
   "tagTreeEmpty": "No tags yet. Tag a record with area/project to see the tree.",
   "navChat": "Chat",
@@ -2647,5 +2665,58 @@
   "personaRelevanceClearWhyNow": "Clear why-now",
   "personaRelevanceDismissTooltip": "Dismiss feedback prompt",
   "personaRelevanceSavedSnackbar": "Relevance feedback saved locally.",
-  "personaRelevanceSaveErrorSnackbar": "Couldn't save relevance feedback. Please try again."
+  "personaRelevanceSaveErrorSnackbar": "Couldn't save relevance feedback. Please try again.",
+  "horizonteTodayNextTask": "Next task",
+  "horizonteTodayCaptureAction": "Capture",
+  "horizonteTodayLastLightExplore": "Explore daylight",
+  "horizonteActivityTitle": "Current activity",
+  "horizonteActivityIdleTitle": "All quiet right now",
+  "horizonteActivityIdleSubtitle": "No activity running on this device.",
+  "horizonteActivityPausedTitle": "Processing paused",
+  "horizonteActivityPausedSubtitle": "Your content is saved on this device.",
+  "horizonteActivityResume": "Resume",
+  "horizonteActivityStop": "Stop activity",
+  "horizonteCaptureTitle": "What do you want to save?",
+  "horizonteCaptureWriteNote": "Write a note",
+  "horizonteCaptureRecordAudio": "Record audio",
+  "horizonteCaptureCreateTask": "Create task",
+  "horizonteCaptureDraftPreserved": "Draft preserved",
+  "horizonteCaptureDraftSubtitle": "Come back to continue",
+  "horizonteDrawerGroupLibrary": "Library",
+  "horizonteDrawerGroupIntelligence": "Intelligence",
+  "horizonteDrawerGroupAccount": "Account",
+  "horizonteShortcutsListTitle": "Quick access",
+  "horizonteShortcutsViewAsList": "View as list",
+  "horizonteSetupHeadline": "Start with your journal",
+  "horizonteSetupLocalHint": "Use on this phone only · connect PC later",
+  "horizonteLockBiometricHint": "Biometrics available on this device",
+  "horizonteLanguageApply": "Apply language",
+  "horizonteLanguagePreviewLabel": "Preview",
+  "speechModelWifiWaiting": "Waiting for Wi-Fi to avoid using mobile data. Turn off \"Download on Wi-Fi only\" to download now.",
+  "horizonteVoiceCaptureTitle": "Record note",
+  "horizonteVoiceReviewHint": "Review and edit the transcript before sending.",
+  "horizonteVoiceContinue": "Continue to review",
+  "horizonteVoiceTryAgain": "Record again",
+  "horizonteVoiceInterruptedInBackground": "Recording stopped because the app went to the background. Record again when ready.",
+  "globalSearchCardOnlyFiltersHint": "Media and tag filters show journal cards only.",
+  "horizonteActivityPause": "Pause recording",
+  "horizonteActivityActiveCount": "{count} active",
+  "@horizonteActivityActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "horizonteActivityBatchProgress": "{done} of {total} completed",
+  "@horizonteActivityBatchProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
 }

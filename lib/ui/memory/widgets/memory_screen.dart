@@ -5,6 +5,7 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/memory/view_models/memory_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -46,6 +47,7 @@ class _MemoryScreenState extends State<MemoryScreen> {
         final vm = widget.viewModel;
         return EditorialScaffold(
           title: UserStorage.l10n.memoryTitle,
+          titleStyle: HorizonteTokens.displayStyle(fontSize: 24),
           body: _buildBody(vm),
         );
       },
@@ -74,6 +76,9 @@ class _MemoryScreenState extends State<MemoryScreen> {
 
     return DefaultTabController(
       length: 2,
+      animationDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : HorizonteTokens.tabDuration,
       child: Column(
         children: [
           TabBar(
@@ -168,6 +173,7 @@ class _MemoryScreenState extends State<MemoryScreen> {
               style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.textTertiary,
+                fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
           );

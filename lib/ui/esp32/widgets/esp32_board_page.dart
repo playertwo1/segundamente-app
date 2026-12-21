@@ -6,6 +6,7 @@ import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_pairing.dart';
 import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_service.dart';
 import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_transport.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/esp32/view_models/esp32_board_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -76,7 +77,10 @@ class _Esp32BoardPageState extends State<Esp32BoardPage>
           return Scaffold(
             backgroundColor: AppColors.background,
             appBar: AppBar(
-              title: Text(l10n.esp32ScannerTitle),
+              title: Text(
+                l10n.esp32ScannerTitle,
+                style: HorizonteTokens.displayStyle(fontSize: 20),
+              ),
               backgroundColor: AppColors.background,
               surfaceTintColor: AppColors.background,
               foregroundColor: AppColors.textPrimary,
@@ -164,7 +168,10 @@ class _Esp32BoardPageState extends State<Esp32BoardPage>
         backgroundColor: AppColors.background,
         surfaceTintColor: AppColors.background,
         foregroundColor: AppColors.textPrimary,
-        title: Text(l10n.esp32BoardTitle),
+        title: Text(
+          l10n.esp32BoardTitle,
+          style: HorizonteTokens.displayStyle(fontSize: 22),
+        ),
       ),
       body: ListenableBuilder(
         listenable: vm,

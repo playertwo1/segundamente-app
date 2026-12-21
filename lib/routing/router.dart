@@ -11,7 +11,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/external_connections_service.dart';
 import 'package:memex/data/services/google_agenda_service.dart';
+import 'package:memex/ui/connections/view_models/connections_viewmodel.dart';
+import 'package:memex/ui/connections/widgets/connections_screen.dart';
 import 'package:memex/ui/memory/view_models/memory_viewmodel.dart';
 import 'package:memex/ui/media_library/view_models/media_library_viewmodel.dart';
 import 'package:memex/ui/media_library/widgets/media_library_screen.dart';
@@ -158,6 +161,20 @@ GoRouter createAppRouter(
               builder: (_) => KnowledgeFilePage(filePath: path),
             ),
           ),
+          onOpenTodo: (todo) => context.push(
+            Uri(
+              path: AppRoutes.todo,
+              queryParameters: {'taskId': todo.id},
+            ).toString(),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/connections',
+        builder: (context, state) => ConnectionsScreen(
+          viewModel: ConnectionsViewModel(
+            service: ExternalConnectionsService.fake(),
+          ),
         ),
       ),
       GoRoute(
@@ -181,7 +198,8 @@ GoRouter createAppRouter(
         path: AppRoutes.todo,
         builder: (context, state) {
           final vm = TodoViewModel(router: context.read<MemexRouter>());
-          return TodoScreen(viewModel: vm);
+          final taskId = state.uri.queryParameters['taskId'];
+          return TodoScreen(viewModel: vm, initialTaskId: taskId);
         },
       ),
       GoRoute(

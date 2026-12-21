@@ -25,6 +25,8 @@ import 'package:memex/ui/core/widgets/avatar_picker.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/ui/core/widgets/language_picker.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_landscape_banner.dart';
 
 /// User setup screen. Shown when user opens app for the first time or no local userId.
 class UserSetupScreen extends StatefulWidget {
@@ -134,7 +136,7 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
     await _applyLanguage(localeTag);
   }
 
-  Future<void> _handleSubmit() async {
+  Future<void> _handleSubmit({bool skipAiSetup = false}) async {
     if (!_formKey.currentState!.validate()) return;
 
     final userId = _userIdController.text.trim();
@@ -164,7 +166,7 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
         await _memexRouter.updateUserAvatar(avatarToSave);
         if (!mounted) return;
 
-        {
+        if (!skipAiSetup) {
           final completedAiSetup = await Navigator.push<bool>(
             context,
             MaterialPageRoute(
@@ -276,7 +278,11 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
+
+                    // ── Horizonte Landscape (`01-12.png`) ──
+                    const HorizonteLandscapeBanner(height: 112),
+                    const SizedBox(height: 20),
 
                     // ── Avatar ──
                     Center(
@@ -353,11 +359,9 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
 
                     // ── Title ──
                     Text(
-                      UserStorage.l10n.welcomeToMemex,
-                      style: GoogleFonts.inter(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                      UserStorage.l10n.horizonteSetupHeadline,
+                      style: HorizonteTokens.displayStyle(
+                        fontSize: 28,
                         letterSpacing: -0.4,
                       ),
                       textAlign: TextAlign.center,
@@ -452,7 +456,11 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
                         return null;
                       },
                       textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _handleSubmit(),
+                      onFieldSubmitted: (_) {
+                        if (!isBusy) {
+                          _handleSubmit(skipAiSetup: true);
+                        }
+                      },
                       enabled: !isBusy,
                     ),
 
@@ -467,17 +475,15 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
 
                     const SizedBox(height: 32),
 
-                    // ── Primary Action: Continue ──
+                    // ── Primary Action: Continue (local-first without forcing AI) ──
                     ElevatedButton(
-                      onPressed: isBusy ? null : _handleSubmit,
+                      onPressed: isBusy ? null : () => _handleSubmit(skipAiSetup: true),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: AppColors.onPrimary,
-                        minimumSize: const Size(double.infinity, 48),
+                        backgroundColor: HorizonteTokens.copperSoft,
+                        foregroundColor: HorizonteTokens.inkDark,
+                        minimumSize: const Size(double.infinity, 52),
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                        shape: const StadiumBorder(),
                         elevation: 0,
                       ),
                       child: _isSubmitting
@@ -487,17 +493,43 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
                                 valueColor: AlwaysStoppedAnimation<Color>(
-                                  AppColors.onPrimary,
+                                  HorizonteTokens.inkDark,
                                 ),
                               ),
                             )
                           : Text(
                               UserStorage.l10n.startUsing,
                               style: GoogleFonts.inter(
-                                fontSize: 15,
+                                fontSize: 16,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      UserStorage.l10n.horizonteSetupLocalHint,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    TextButton(
+                      key: const Key('user_setup_configure_ai_button'),
+                      onPressed: isBusy
+                          ? null
+                          : () => _handleSubmit(skipAiSetup: false),
+                      style: TextButton.styleFrom(
+                        foregroundColor: HorizonteTokens.copper,
+                        minimumSize: const Size(double.infinity, 48),
+                      ),
+                      child: Text(
+                        UserStorage.l10n.goToModelConfig,
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
 
                     const SizedBox(height: 24),

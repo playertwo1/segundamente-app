@@ -5,8 +5,10 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/search/pkm_file_scanner.dart';
 import 'package:memex/domain/models/tag_model.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
+import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
+import 'package:memex/utils/text_folding.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Source scope filter for Global Search.
@@ -14,6 +16,7 @@ enum SearchSourceScope {
   all,
   timeline,
   knowledge,
+  todos,
 }
 
 /// Relative date window presets for Global Search.
@@ -45,8 +48,10 @@ class GlobalSearchViewModel extends ChangeNotifier {
   List<String> recents = const [];
   List<TimelineCardModel> _rawCards = const [];
   List<Map<String, dynamic>> _rawFiles = const [];
+  List<TodoItem> _rawTodos = const [];
   List<TimelineCardModel> cards = const [];
   List<Map<String, dynamic>> files = const [];
+  List<TodoItem> todos = const [];
   List<TagModel> availableTags = const [];
   bool searching = false;
   bool searched = false;
@@ -68,13 +73,17 @@ class GlobalSearchViewModel extends ChangeNotifier {
   }
 
   bool get hasQuery => query.trim().isNotEmpty;
-  int get resultCount => cards.length + files.length;
-  int get unfilteredResultCount => _rawCards.length + _rawFiles.length;
+  int get resultCount => cards.length + files.length + todos.length;
+  int get unfilteredResultCount =>
+      _rawCards.length + _rawFiles.length + _rawTodos.length;
   bool get noResults => searched && !searching && resultCount == 0;
   Set<String> get selectedTags => Set<String>.unmodifiable(_selectedTags);
 
+  bool get hasCardMediaOrTagFilters =>
+      hasPhoto || hasAudio || _selectedTags.isNotEmpty;
+
   bool get hasCardOnlyFilters =>
-      hasPhoto || hasAudio || datePreset != null || _selectedTags.isNotEmpty;
+      hasCardMediaOrTagFilters || datePreset != null;
 
   int get activeFilterCount =>
       (sourceScope != SearchSourceScope.all ? 1 : 0) +
@@ -183,7 +192,8 @@ class GlobalSearchViewModel extends ChangeNotifier {
   }
 
   void _applyFilters() {
-    if (sourceScope == SearchSourceScope.knowledge) {
+    if (sourceScope == SearchSourceScope.knowledge ||
+        sourceScope == SearchSourceScope.todos) {
       cards = const [];
     } else {
       final now = _nowProvider().toLocal();
@@ -212,21 +222,58 @@ class GlobalSearchViewModel extends ChangeNotifier {
       );
     }
 
-    if (sourceScope == SearchSourceScope.timeline || hasCardOnlyFilters) {
+    if (sourceScope == SearchSourceScope.timeline ||
+        sourceScope == SearchSourceScope.todos ||
+        hasCardOnlyFilters) {
       files = const [];
     } else {
       files = List<Map<String, dynamic>>.unmodifiable(_rawFiles);
     }
+
+    if (sourceScope == SearchSourceScope.timeline ||
+        sourceScope == SearchSourceScope.knowledge ||
+        hasCardMediaOrTagFilters) {
+      todos = const [];
+    } else if (datePreset != null) {
+      final now = _nowProvider().toLocal();
+      todos = List<TodoItem>.unmodifiable(
+        _rawTodos.where((todo) => _matchesTodoDatePreset(todo, now)),
+      );
+    } else {
+      todos = List<TodoItem>.unmodifiable(_rawTodos);
+    }
+  }
+
+  bool _matchesTodoDatePreset(TodoItem todo, DateTime now) {
+    final planned = _parseTodoDay(todo.plannedDay);
+    if (planned != null && _matchesDatePreset(planned, now)) return true;
+    final due = _parseTodoDay(todo.dueDate);
+    if (due != null && _matchesDatePreset(due, now)) return true;
+    return false;
+  }
+
+  DateTime? _parseTodoDay(String? raw) {
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    return DateTime.tryParse(trimmed);
   }
 
   bool _matchesDatePreset(DateTime timestamp, DateTime now) {
     final localTs = timestamp.toLocal();
+    final startOfToday = DateTime(now.year, now.month, now.day);
+    final startOfTomorrow = startOfToday.add(const Duration(days: 1));
     return switch (datePreset) {
-      SearchDatePreset.last7Days =>
-        !localTs.isBefore(now.subtract(const Duration(days: 7))),
-      SearchDatePreset.last30Days =>
-        !localTs.isBefore(now.subtract(const Duration(days: 30))),
-      SearchDatePreset.thisYear => localTs.year == now.year,
+      SearchDatePreset.last7Days => !localTs.isBefore(
+            startOfToday.subtract(const Duration(days: 7)),
+          ) &&
+          localTs.isBefore(startOfTomorrow),
+      SearchDatePreset.last30Days => !localTs.isBefore(
+            startOfToday.subtract(const Duration(days: 30)),
+          ) &&
+          localTs.isBefore(startOfTomorrow),
+      SearchDatePreset.thisYear =>
+        localTs.year == now.year && localTs.isBefore(startOfTomorrow),
       null => true,
     };
   }
@@ -239,8 +286,10 @@ class GlobalSearchViewModel extends ChangeNotifier {
       _token++;
       _rawCards = const [];
       _rawFiles = const [];
+      _rawTodos = const [];
       cards = const [];
       files = const [];
+      todos = const [];
       searching = false;
       searched = false;
       _notify();
@@ -248,6 +297,15 @@ class GlobalSearchViewModel extends ChangeNotifier {
     }
     _timer = Timer(debounce, () => search(value.trim()));
     _notify();
+  }
+
+  Future<Result<List<TodoItem>>> _loadTodosSafely() async {
+    try {
+      return await _router.loadTodos();
+    } catch (e, st) {
+      _log.warning('Failed to load todos during search', e, st);
+      return Error(e, st);
+    }
   }
 
   Future<void> search(String q) async {
@@ -260,13 +318,30 @@ class GlobalSearchViewModel extends ChangeNotifier {
     try {
       final cardsRequest = _router.searchCards(q);
       final filesRequest = _router.searchPkmFiles(q, cancelToken: scanToken);
+      final todosRequest = _loadTodosSafely();
       final cardsResult = await cardsRequest;
       final filesResult = await filesRequest;
+      final todosResult = await todosRequest;
       if (token != _token || scanToken.isCancelled) {
         return; // a newer query took over
       }
       _rawCards = cardsResult.isOk ? cardsResult.valueOrThrow : const [];
       _rawFiles = filesResult.isOk ? filesResult.valueOrThrow : const [];
+      final foldedQuery = foldText(q);
+      _rawTodos = todosResult.isOk
+          ? todosResult.valueOrThrow
+              .where(
+                (t) =>
+                    !t.isTombstoned &&
+                    (foldText(t.text).contains(foldedQuery) ||
+                        foldText(t.due).contains(foldedQuery) ||
+                        (t.dueDate != null &&
+                            foldText(t.dueDate!).contains(foldedQuery)) ||
+                        (t.plannedDay != null &&
+                            foldText(t.plannedDay!).contains(foldedQuery))),
+              )
+              .toList(growable: false)
+          : const [];
       _applyFilters();
       searched = true;
     } catch (e, st) {
@@ -274,8 +349,10 @@ class GlobalSearchViewModel extends ChangeNotifier {
       if (token != _token || scanToken.isCancelled) return;
       _rawCards = const [];
       _rawFiles = const [];
+      _rawTodos = const [];
       cards = const [];
       files = const [];
+      todos = const [];
       searched = true;
     } finally {
       if (identical(_scanToken, scanToken)) {

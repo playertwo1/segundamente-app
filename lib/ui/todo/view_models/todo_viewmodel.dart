@@ -132,6 +132,7 @@ class TodoViewModel extends ChangeNotifier {
   final Future<String?> Function(ImageSource source) _pickPhoto;
   final Set<TodoSectionKey> _collapsedSections = {};
   final Set<TodoTodaySectionKey> _collapsedTodaySections = {};
+  final Map<String, String?> _plannedDayOverrides = {};
 
   /// Tasks completed from a card whose exit animation is still running. Each
   /// keeps the state it had before completion, so it stays in that section
@@ -152,6 +153,7 @@ class TodoViewModel extends ChangeNotifier {
       ActiveAssistantState(settings: ActiveAssistantSettings.defaults);
   TodoListSection section = TodoListSection.today;
   TodoPriority? priorityFilter;
+  DateTime? selectedDayFilter;
   TodoAllStatusFilter allStatusFilter = TodoAllStatusFilter.all;
   TodoOriginFilter originFilter = TodoOriginFilter.all;
   bool loading = false;
@@ -190,7 +192,74 @@ class TodoViewModel extends ChangeNotifier {
     unawaited(load());
   }
 
+  static DateTime localDayOnly(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+
+  static String formatDayKey(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-'
+      '${value.month.toString().padLeft(2, '0')}-'
+      '${value.day.toString().padLeft(2, '0')}';
+
   DateTime get currentNow => _now();
+
+  String? get selectedDayKey =>
+      selectedDayFilter == null ? null : formatDayKey(selectedDayFilter!);
+
+  bool get hasActiveDayFilter => selectedDayFilter != null;
+
+  String? effectivePlannedDay(TodoItem item) =>
+      _plannedDayOverrides.containsKey(item.id)
+          ? _plannedDayOverrides[item.id]
+          : item.plannedDay;
+
+  bool isPlannedForDay(TodoItem item, DateTime day) =>
+      effectivePlannedDay(item) == formatDayKey(day);
+
+  bool isPlannedForToday(TodoItem item) => isPlannedForDay(item, _now());
+
+  int get plannedTodayCount {
+    final todayKey = formatDayKey(_now());
+    return _all
+        .where(
+          (item) =>
+              !_showsAsDone(item) &&
+              !item.isTombstoned &&
+              effectivePlannedDay(item) == todayKey,
+        )
+        .length;
+  }
+
+  /// Plans or unplans [item] for a local calendar [day] (02-02).
+  ///
+  /// Strictly separated from [TodoItem.due], [TodoItem.dueDate],
+  /// [TodoItem.dueTime], and [TodoItem.alertMinutes]: planning never mutates
+  /// the task's deadline or reminder.
+  void planForDay(TodoItem item, DateTime? day) {
+    final nextKey = day == null ? null : formatDayKey(localDayOnly(day));
+    if (effectivePlannedDay(item) == nextKey) return;
+    _plannedDayOverrides[item.id] = nextKey;
+    notifyListeners();
+  }
+
+  /// Toggles whether [item] is included in today's plan (02-02) without
+  /// changing its deadline or reminder.
+  void togglePlannedForToday(TodoItem item) {
+    if (isPlannedForToday(item)) {
+      planForDay(item, null);
+    } else {
+      planForDay(item, _now());
+    }
+  }
+
+  bool hasOpenItemsForDay(DateTime day) {
+    final key = formatDayKey(day);
+    return _all.any(
+      (item) =>
+          !_showsAsDone(item) &&
+          !item.isTombstoned &&
+          (item.dueDate == key || effectivePlannedDay(item) == key),
+    );
+  }
 
   List<TodoItem> get allItems => List.unmodifiable(_all);
 
@@ -213,7 +282,8 @@ class TodoViewModel extends ChangeNotifier {
   bool get hasActiveAllFilters =>
       allStatusFilter != TodoAllStatusFilter.all ||
       priorityFilter != null ||
-      originFilter != TodoOriginFilter.all;
+      originFilter != TodoOriginFilter.all ||
+      selectedDayFilter != null;
 
   /// True while a card completed from the list is still on screen.
   bool isCompleting(TodoItem item) => _completing.containsKey(item.id);
@@ -233,15 +303,30 @@ class TodoViewModel extends ChangeNotifier {
   bool _matchesPriorityFilter(TodoItem item) =>
       priorityFilter == null || item.priority == priorityFilter;
 
+  bool _matchesDayFilter(TodoItem item) {
+    final key = selectedDayKey;
+    if (key == null) return true;
+    return effectivePlannedDay(item) == key || item.dueDate == key;
+  }
+
   List<TodoItem> itemsFor(TodoListSection section) {
     final applyAllFilters = section == TodoListSection.all;
+    final hasDayFilter = selectedDayKey != null;
     final items = [
       for (final item in _all)
         if ((section == TodoListSection.all ||
                 (section == TodoListSection.completed
                     ? _showsAsDone(item)
                     : !_showsAsDone(item) &&
-                        _belongsToSection(item, section))) &&
+                        !item.isTombstoned &&
+                        (hasDayFilter
+                            ? (placementStateFor(item) ==
+                                        TodoTaskState.overdue &&
+                                    section == TodoListSection.today) ||
+                                (placementStateFor(item) !=
+                                        TodoTaskState.overdue &&
+                                    _matchesDayFilter(item))
+                            : _belongsToSection(item, section)))) &&
             (applyAllFilters
                 ? _matchesAllFilters(item)
                 : _matchesPriorityFilter(item)))
@@ -265,12 +350,17 @@ class TodoViewModel extends ChangeNotifier {
       case TodoOriginFilter.manual:
         if (item.source != null) return false;
     }
+    final isOverdue =
+        !_showsAsDone(item) && placementStateFor(item) == TodoTaskState.overdue;
+    // Never hide overdue tasks behind the day filter.
+    if (!isOverdue && !_matchesDayFilter(item)) {
+      return false;
+    }
     switch (allStatusFilter) {
       case TodoAllStatusFilter.all:
         return true;
       case TodoAllStatusFilter.overdue:
-        return !_showsAsDone(item) &&
-            placementStateFor(item) == TodoTaskState.overdue;
+        return isOverdue;
       case TodoAllStatusFilter.undated:
         return !_showsAsDone(item) &&
             placementStateFor(item) == TodoTaskState.noDate;
@@ -281,17 +371,37 @@ class TodoViewModel extends ChangeNotifier {
 
   /// Sections of the [TodoListSection.today] execution tab:
   /// overdue (when present), timed today, untimed today, and collapsible undated
-  /// at the end.
+  /// at the end. When [selectedDayFilter] is active, overdue tasks stay visible
+  /// while non-overdue tasks are filtered by local [plannedDay] or [dueDate].
   List<TodoTodaySectionGroup> get todaySections {
     final overdue = <TodoItem>[];
     final timed = <TodoItem>[];
     final untimed = <TodoItem>[];
     final undated = <TodoItem>[];
+    final hasDayFilter = selectedDayKey != null;
     for (final item in _all) {
-      if (_showsAsDone(item) || !_matchesPriorityFilter(item)) continue;
-      switch (placementStateFor(item)) {
+      if (_showsAsDone(item) ||
+          item.isTombstoned ||
+          !_matchesPriorityFilter(item)) {
+        continue;
+      }
+      final state = placementStateFor(item);
+      if (state == TodoTaskState.overdue) {
+        overdue.add(item);
+        continue;
+      }
+      if (hasDayFilter) {
+        if (!_matchesDayFilter(item)) continue;
+        if (item.dueTime != null) {
+          timed.add(item);
+        } else {
+          untimed.add(item);
+        }
+        continue;
+      }
+      switch (state) {
         case TodoTaskState.overdue:
-          overdue.add(item);
+          break;
         case TodoTaskState.today:
           if (item.dueTime != null) {
             timed.add(item);
@@ -339,13 +449,20 @@ class TodoViewModel extends ChangeNotifier {
 
   /// Chronological date groups for the [TodoListSection.upcoming] tab, starting
   /// with the next scheduled date and marking the boundary after the next 7 days.
+  /// When [selectedDayFilter] is active, groups open non-overdue tasks matching
+  /// local [plannedDay] or [dueDate] under the selected day.
   List<TodoUpcomingDateGroup> get upcomingDateGroups {
+    final dayKey = selectedDayKey;
     final upcomingItems = _sortForSection([
       for (final item in _all)
         if (!_showsAsDone(item) &&
-            placementStateFor(item) == TodoTaskState.upcoming &&
-            item.dueDate != null &&
-            _matchesPriorityFilter(item))
+            !item.isTombstoned &&
+            _matchesPriorityFilter(item) &&
+            (dayKey == null
+                ? placementStateFor(item) == TodoTaskState.upcoming &&
+                    item.dueDate != null
+                : placementStateFor(item) != TodoTaskState.overdue &&
+                    _matchesDayFilter(item)))
           item,
     ], null);
     if (upcomingItems.isEmpty) return const [];
@@ -357,7 +474,8 @@ class TodoViewModel extends ChangeNotifier {
     final nextWeekEnd = today.add(const Duration(days: 7));
     final byDate = <String, List<TodoItem>>{};
     for (final item in upcomingItems) {
-      byDate.putIfAbsent(item.dueDate!, () => []).add(item);
+      final groupKey = dayKey ?? item.dueDate!;
+      byDate.putIfAbsent(groupKey, () => []).add(item);
     }
 
     var markedFirstLater = false;
@@ -490,6 +608,39 @@ class TodoViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Toggles the local calendar day filter. Tapping the active day again
+  /// clears the filter and returns to the full list.
+  void toggleDayFilter(DateTime day) {
+    final normalized = localDayOnly(day);
+    final current = selectedDayFilter;
+    if (current != null &&
+        current.year == normalized.year &&
+        current.month == normalized.month &&
+        current.day == normalized.day) {
+      selectedDayFilter = null;
+    } else {
+      selectedDayFilter = normalized;
+    }
+    notifyListeners();
+  }
+
+  void selectDayFilter(DateTime? day) {
+    selectedDayFilter = day == null ? null : localDayOnly(day);
+    notifyListeners();
+  }
+
+  void clearDayFilter() {
+    if (selectedDayFilter == null) return;
+    selectedDayFilter = null;
+    notifyListeners();
+  }
+
+  void clearTodayAndUpcomingFilters() {
+    priorityFilter = null;
+    selectedDayFilter = null;
+    notifyListeners();
+  }
+
   void setAllStatusFilter(TodoAllStatusFilter value) {
     allStatusFilter = value;
     notifyListeners();
@@ -504,6 +655,7 @@ class TodoViewModel extends ChangeNotifier {
     allStatusFilter = TodoAllStatusFilter.all;
     priorityFilter = null;
     originFilter = TodoOriginFilter.all;
+    selectedDayFilter = null;
     notifyListeners();
   }
 
@@ -511,6 +663,7 @@ class TodoViewModel extends ChangeNotifier {
     allStatusFilter = TodoAllStatusFilter.undated;
     priorityFilter = null;
     originFilter = TodoOriginFilter.all;
+    selectedDayFilter = null;
     selectSection(TodoListSection.all);
   }
 
@@ -800,6 +953,23 @@ class TodoViewModel extends ChangeNotifier {
     } catch (e, st) {
       _logger.warning(
         'Failed to dismiss persona suggestion in view model',
+        e,
+        st,
+      );
+    }
+  }
+
+  Future<void> recordPersonaSuggestionAccepted(
+    String suggestionOrProposalId,
+  ) async {
+    if (_disposed) return;
+    try {
+      await _activeAssistantService
+          .recordPersonaSuggestionAccepted(suggestionOrProposalId);
+      await refreshActiveAssistantState();
+    } catch (e, st) {
+      _logger.warning(
+        'Failed to record persona suggestion acceptance in view model',
         e,
         st,
       );

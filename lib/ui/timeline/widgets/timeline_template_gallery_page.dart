@@ -4,6 +4,7 @@ import 'package:memex/ui/core/cards/native_card_factory.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 /// Timeline 卡片模板展示页面
 /// 展示所有支持的 Timeline 卡片模板及示例数据
@@ -18,19 +19,18 @@ class TimelineTemplateGalleryPage extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           UserStorage.l10n.timelineTemplateGalleryTitle,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+          style: HorizonteTokens.displayStyle(
+            fontSize: 22,
+            color: HorizonteTokens.ivory,
           ),
         ),
         centerTitle: true,
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
+        backgroundColor: HorizonteTokens.bg,
+        surfaceTintColor: HorizonteTokens.bg,
         elevation: 0,
         leading: const AppBackButton(),
       ),
-      backgroundColor: AppColors.background,
+      backgroundColor: HorizonteTokens.bg,
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -73,7 +73,7 @@ class TimelineTemplateGalleryPage extends StatelessWidget {
             width: 4,
             height: 16,
             decoration: BoxDecoration(
-              color: AppColors.primary,
+              color: HorizonteTokens.copper,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -83,7 +83,7 @@ class TimelineTemplateGalleryPage extends StatelessWidget {
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: HorizonteTokens.ivory,
             ),
           ),
         ],
@@ -149,17 +149,12 @@ class TimelineTemplateGalleryPage extends StatelessWidget {
         GestureDetector(
           onTap: () => _openPreview(context, templateId, data, title),
           child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             decoration: BoxDecoration(
-              color: AppColors.cardBackground,
+              color: HorizonteTokens.surface,
               borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 16,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              border: Border.all(color: HorizonteTokens.divider),
             ),
             child: NativeCardFactory.build(
               templateId: templateId,

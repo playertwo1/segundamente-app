@@ -3,6 +3,7 @@ import 'package:memex/data/services/memex_cloud_service.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 const _memexAuthBorder = AppColors.divider;
@@ -1180,9 +1181,16 @@ class _MemexPaymentWebViewState extends State<_MemexPaymentWebView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(UserStorage.l10n.completePayment),
+        backgroundColor: AppColors.background,
+        surfaceTintColor: AppColors.background,
+        title: Text(
+          UserStorage.l10n.completePayment,
+          style: HorizonteTokens.displayStyle(fontSize: 20),
+        ),
         leading: IconButton(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           tooltip: UserStorage.l10n.close,
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context, false),

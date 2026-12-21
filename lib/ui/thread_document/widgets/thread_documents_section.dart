@@ -6,6 +6,7 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/thread_document.dart';
 import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -114,14 +115,24 @@ class _ThreadDocumentsSectionState extends State<ThreadDocumentsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(l10n.threadDocsSection,
-            style: Theme.of(context).textTheme.titleSmall),
+        Text(
+          l10n.threadDocsSection,
+          style: HorizonteTokens.displayStyle(fontSize: 18),
+        ),
         for (final doc in _docs)
           ListTile(
             key: ValueKey('thread_doc_${doc.id}'),
-            leading: const Icon(Icons.description_outlined),
+            minVerticalPadding: 12,
+            leading: const Icon(
+              Icons.description_outlined,
+              color: HorizonteTokens.copper,
+            ),
             title: Text(
               '${doc.title} — ${l10n.threadDocVersion(doc.latest.number.toString())}',
+              style: const TextStyle(
+                color: HorizonteTokens.ivory,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
             onTap: () async {
               await context.push('${AppRoutes.threadDocument}/${doc.id}');
@@ -152,6 +163,10 @@ class _ThreadDocumentsSectionState extends State<ThreadDocumentsSection> {
           ),
         TextButton.icon(
           key: const ValueKey('thread_doc_create'),
+          style: TextButton.styleFrom(
+            foregroundColor: HorizonteTokens.copper,
+            minimumSize: const Size(48, 48),
+          ),
           icon: const Icon(Icons.note_add_outlined),
           label: Text(l10n.threadDocCreate),
           onPressed: _preparing ? null : _create,
@@ -197,8 +212,11 @@ class _CreateDialogState extends State<_CreateDialog> {
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
     return AlertDialog(
-      backgroundColor: AppColors.background,
-      title: Text(l10n.threadDocCreateTitle),
+      backgroundColor: AppColors.surface,
+      title: Text(
+        l10n.threadDocCreateTitle,
+        style: HorizonteTokens.displayStyle(fontSize: 20),
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

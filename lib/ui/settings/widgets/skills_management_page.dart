@@ -12,6 +12,7 @@ import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 /// Skills directory browser & downloader.
 /// Root is `_UserSettings/skills/` under the user workspace.
@@ -405,23 +406,30 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
         _goBack();
       },
       child: Scaffold(
+        backgroundColor: AppColors.background,
         appBar: AppBar(
           leading: _canGoBack ? AppBackButton(onTap: _goBack) : null,
-          title: Text(l10n.skillsManagement),
+          title: Text(
+            l10n.skillsManagement,
+            style: HorizonteTokens.displayStyle(fontSize: 22),
+          ),
           backgroundColor: AppColors.background,
           surfaceTintColor: AppColors.background,
           actions: [
             IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.create_new_folder_outlined),
               tooltip: l10n.newFolder,
               onPressed: _hasWorkspace ? _showNewFolderDialog : null,
             ),
             IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.note_add_outlined),
               tooltip: l10n.newFile,
               onPressed: _hasWorkspace ? _showNewFileDialog : null,
             ),
             IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.download),
               tooltip: l10n.downloadSkill,
               onPressed: _hasWorkspace ? _showDownloadDialog : null,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/calendar/view_models/calendar_viewmodel.dart';
 import 'package:memex/ui/calendar/widgets/google_agenda_section.dart';
 import 'package:memex/ui/calendar/widgets/on_this_day_section.dart';
@@ -85,18 +86,24 @@ class _CalendarScreenState extends State<CalendarScreen> {
     vm.fetchMonthData(targetMonth);
 
     if (_pageController.hasClients) {
+      final disableAnimations = MediaQuery.disableAnimationsOf(context);
       _programmaticTargetPage = targetPage;
-      _pageController
-          .animateToPage(
-        targetPage,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
-      )
-          .whenComplete(() {
-        if (_programmaticTargetPage == targetPage) {
-          _programmaticTargetPage = null;
-        }
-      });
+      if (disableAnimations) {
+        _pageController.jumpToPage(targetPage);
+        _programmaticTargetPage = null;
+      } else {
+        _pageController
+            .animateToPage(
+          targetPage,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeInOut,
+        )
+            .whenComplete(() {
+          if (_programmaticTargetPage == targetPage) {
+            _programmaticTargetPage = null;
+          }
+        });
+      }
     }
   }
 
@@ -116,8 +123,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
       final currentPage = exactPage.round();
       if (exactPage != targetPage.toDouble() ||
           _programmaticTargetPage != null) {
+        final disableAnimations = MediaQuery.disableAnimationsOf(context);
         _programmaticTargetPage = targetPage;
-        if ((targetPage - currentPage).abs() == 1) {
+        if (!disableAnimations && (targetPage - currentPage).abs() == 1) {
           _pageController
               .animateToPage(
             targetPage,
@@ -150,13 +158,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
           appBar: AppBar(
             title: Text(
               UserStorage.l10n.calendar,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.bold,
+              style: HorizonteTokens.displayStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w500,
               ),
             ),
             backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
+            surfaceTintColor: Colors.transparent,
             elevation: 0,
             leading: const AppBackButton(),
             centerTitle: true,
@@ -191,7 +199,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   final gridHeight =
                       focusedRows * rowHeight + _gridBottomPadding;
                   return AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
                     curve: Curves.easeInOut,
                     height: gridHeight,
                     child: PageView.builder(
@@ -254,10 +264,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 monthLabel,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                style: HorizonteTokens.displayStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),

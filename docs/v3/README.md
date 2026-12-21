@@ -8,7 +8,7 @@
 
 [Segunda série de animações · oito gestos interativos](gestos.html)
 
-[Horizonte · identidade e movimento](HORIZONTE.md) · [Experimentar as animações](movimento.html) · [Comparar a edição anterior](editorial/atlas.html)
+[Horizonte · identidade e movimento](HORIZONTE.md) · [Experimentar as animações](movimento.html)
 
 **Proposta para revisão, sem abrir fases.** O celular guarda o diário, organiza o dia e recebe retornos. O computador faz trabalho explicitamente delegado. Quem anota no metrô sem internet continua podendo consultar e concluir tarefas. Quem pede uma análise ao notebook vê qual contexto vai sair, se o PC aceitou e onde encontrar a resposta.
 

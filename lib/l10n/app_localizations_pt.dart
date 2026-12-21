@@ -4285,6 +4285,62 @@ class AppLocalizationsPt extends AppLocalizations {
   String get navKnowledge => 'Conhecimento';
 
   @override
+  String get navToday => 'Hoje';
+
+  @override
+  String get navTasks => 'Tarefas';
+
+  @override
+  String get navJournal => 'Diário';
+
+  @override
+  String get navInbox => 'Caixa';
+
+  @override
+  String get horizonteTodayGreeting => 'Bom te ver por aqui';
+
+  @override
+  String get horizonteTodaySubtitle => 'Sua visão tranquila do dia.';
+
+  @override
+  String get horizonteTodayShortcutsLabel => 'ACESSO RÁPIDO';
+
+  @override
+  String get horizonteTodayOpenJournal => 'Abrir diário';
+
+  @override
+  String get horizonteTodayOpenTasks => 'Ver tarefas';
+
+  @override
+  String get horizonteTodayOpenCalendar => 'Abrir agenda';
+
+  @override
+  String get horizonteInboxSubtitle => 'Avisos das suas personas e do seu PC.';
+
+  @override
+  String get horizonteInboxFilterUnread => 'Não lidos';
+
+  @override
+  String get horizonteInboxFilterPersonas => 'Personas';
+
+  @override
+  String get horizonteInboxFilterPc => 'PC';
+
+  @override
+  String get horizonteInboxEmptyUnread =>
+      'Tudo em dia por aqui. Nenhum item não lido agora.';
+
+  @override
+  String get horizonteInboxEmptyPersonas =>
+      'Nenhuma atualização de persona ainda.';
+
+  @override
+  String get horizonteInboxEmptyPc => 'Nada vindo do seu PC agora.';
+
+  @override
+  String get horizonteOrbitSyncInProgress => 'Sincronização em andamento';
+
+  @override
   String get tagTreeTitle => 'Tags';
 
   @override
@@ -6529,4 +6585,124 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get personaRelevanceSaveErrorSnackbar =>
       'Não foi possível salvar a avaliação de relevância. Tente novamente.';
+
+  @override
+  String get horizonteTodayNextTask => 'Próxima tarefa';
+
+  @override
+  String get horizonteTodayCaptureAction => 'Capturar';
+
+  @override
+  String get horizonteTodayLastLightExplore => 'Explorar luz do dia';
+
+  @override
+  String get horizonteActivityTitle => 'Atividade atual';
+
+  @override
+  String get horizonteActivityIdleTitle => 'Tudo calmo agora';
+
+  @override
+  String get horizonteActivityIdleSubtitle =>
+      'Nenhuma atividade em andamento neste aparelho.';
+
+  @override
+  String get horizonteActivityPausedTitle => 'Processamento pausado';
+
+  @override
+  String get horizonteActivityPausedSubtitle =>
+      'Seu conteúdo está salvo neste aparelho.';
+
+  @override
+  String get horizonteActivityResume => 'Retomar';
+
+  @override
+  String get horizonteActivityStop => 'Parar atividade';
+
+  @override
+  String get horizonteCaptureTitle => 'O que você quer guardar?';
+
+  @override
+  String get horizonteCaptureWriteNote => 'Escrever uma nota';
+
+  @override
+  String get horizonteCaptureRecordAudio => 'Gravar áudio';
+
+  @override
+  String get horizonteCaptureCreateTask => 'Criar tarefa';
+
+  @override
+  String get horizonteCaptureDraftPreserved => 'Rascunho preservado';
+
+  @override
+  String get horizonteCaptureDraftSubtitle => 'Volte para continuar';
+
+  @override
+  String get horizonteDrawerGroupLibrary => 'Biblioteca';
+
+  @override
+  String get horizonteDrawerGroupIntelligence => 'Inteligência';
+
+  @override
+  String get horizonteDrawerGroupAccount => 'Conta';
+
+  @override
+  String get horizonteShortcutsListTitle => 'Acesso rápido';
+
+  @override
+  String get horizonteShortcutsViewAsList => 'Ver como lista';
+
+  @override
+  String get horizonteSetupHeadline => 'Comece pelo diário';
+
+  @override
+  String get horizonteSetupLocalHint =>
+      'Usar só neste celular · conectar o PC depois';
+
+  @override
+  String get horizonteLockBiometricHint =>
+      'Biometria disponível neste aparelho';
+
+  @override
+  String get horizonteLanguageApply => 'Aplicar idioma';
+
+  @override
+  String get horizonteLanguagePreviewLabel => 'Prévia';
+
+  @override
+  String get speechModelWifiWaiting =>
+      'Aguardando Wi-Fi para evitar consumo de dados móveis. Desligue \"Baixar somente no Wi-Fi\" para baixar agora.';
+
+  @override
+  String get horizonteVoiceCaptureTitle => 'Gravar nota';
+
+  @override
+  String get horizonteVoiceReviewHint =>
+      'Revise e edite a transcrição antes de enviar.';
+
+  @override
+  String get horizonteVoiceContinue => 'Continuar para revisão';
+
+  @override
+  String get horizonteVoiceTryAgain => 'Gravar novamente';
+
+  @override
+  String get horizonteVoiceInterruptedInBackground =>
+      'A gravação foi interrompida em segundo plano. Grave novamente quando quiser.';
+
+  @override
+  String get globalSearchCardOnlyFiltersHint =>
+      'Filtros de mídia e etiqueta exibem apenas registros do diário.';
+
+  @override
+  String get horizonteActivityPause => 'Pausar gravação';
+
+  @override
+  String horizonteActivityActiveCount(int count) {
+    return '$count em andamento';
+  }
+
+  @override
+  String horizonteActivityBatchProgress(int done, int total) {
+    return '$done de $total concluídas';
+  }
 }

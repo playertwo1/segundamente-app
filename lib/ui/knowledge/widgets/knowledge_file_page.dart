@@ -13,6 +13,7 @@ import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 final _logger = getLogger('KnowledgeFilePage');
 
@@ -229,6 +230,10 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
       title: hideLoadedChrome
           ? path.basenameWithoutExtension(widget.filePath)
           : _title,
+      titleStyle: HorizonteTokens.displayStyle(
+        fontSize: 28,
+        color: HorizonteTokens.ivory,
+      ),
       subtitle:
           hideLoadedChrome ? null : l10n.knowledgeReaderMeta(_readingMinutes),
       bottom: hideLoadedChrome

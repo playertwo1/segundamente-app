@@ -11,6 +11,7 @@ import 'package:memex/domain/models/floating_chat_mode.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The compact capture sheet (F15-04): Anotar, Foto or Colar. Nothing is saved
 /// by reading or picking; [save] runs only from the Guardar tap, and it sends
@@ -22,20 +23,30 @@ class FloatingCaptureViewModel extends ChangeNotifier {
     Future<String?> Function()? readClipboard,
     Future<XFile?> Function(ImageSource source)? pickImage,
     Future<String?> Function()? currentSessionId,
+    this.draftDebounce = const Duration(milliseconds: 350),
   })  : _router = router,
         _readClipboard = readClipboard ?? _systemClipboardText,
         _pickImage = pickImage ?? _systemPickImage,
         _sessionIdOverride = currentSessionId;
 
   static final _logger = getLogger('FloatingCapture');
+  static const String _draftKeyPrefix = 'floating_capture_draft_';
+
+  String get _draftKey => '$_draftKeyPrefix${mode.name}';
 
   final FloatingChatMode mode;
   final MemexRouter _router;
   final Future<String?> Function() _readClipboard;
   final Future<XFile?> Function(ImageSource source) _pickImage;
+  final Duration draftDebounce;
 
   /// Test seam for the conversation lookup; null means the Registrar's lookup.
   final Future<String?> Function()? _sessionIdOverride;
+
+  Timer? _draftDebounceTimer;
+  String? _pendingDraftText;
+  String? _lastPersistedDraft;
+  int _draftGeneration = 0;
 
   /// The photo to save with the text (Foto), if one was picked.
   XFile? image;
@@ -47,6 +58,105 @@ class FloatingCaptureViewModel extends ChangeNotifier {
 
   /// True after a Guardar that the super agent did not accept.
   bool saveFailed = false;
+
+  /// Non-empty text restored from a previous unfinished session (`01-04-b`).
+  String? restoredDraft;
+
+  /// Loads any preserved draft text for this capture mode.
+  Future<String?> loadDraft() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_draftKey)?.trim();
+      if (saved != null && saved.isNotEmpty) {
+        _lastPersistedDraft = saved;
+        restoredDraft = saved;
+        notifyListeners();
+        return saved;
+      }
+    } catch (error, stackTrace) {
+      _logger.warning('Could not read capture draft', error, stackTrace);
+    }
+    return null;
+  }
+
+  /// Schedules a debounced draft save to avoid writing on every keystroke.
+  void scheduleDraftSave(String text) {
+    _pendingDraftText = text;
+    _draftDebounceTimer?.cancel();
+    final scheduledGen = _draftGeneration;
+    _draftDebounceTimer = Timer(draftDebounce, () {
+      if (scheduledGen != _draftGeneration) return;
+      unawaited(flushDraft());
+    });
+  }
+
+  /// Flushes any pending debounced draft immediately without resurrecting a
+  /// cleared draft.
+  Future<void> flushDraft() async {
+    _draftDebounceTimer?.cancel();
+    _draftDebounceTimer = null;
+    final pending = _pendingDraftText;
+    _pendingDraftText = null;
+    if (pending == null) return;
+    await _persistDraft(pending, expectedGeneration: _draftGeneration);
+  }
+
+  /// Preserves non-empty text locally so closing accidentally never loses it.
+  Future<void> saveDraft(String text) async {
+    _draftDebounceTimer?.cancel();
+    _draftDebounceTimer = null;
+    _pendingDraftText = null;
+    final gen = ++_draftGeneration;
+    await _persistDraft(text, expectedGeneration: gen);
+  }
+
+  Future<void> _persistDraft(
+    String text, {
+    required int expectedGeneration,
+  }) async {
+    final trimmed = text.trim();
+    if (_lastPersistedDraft == trimmed) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (expectedGeneration != _draftGeneration) return;
+      if (trimmed.isEmpty) {
+        await prefs.remove(_draftKey);
+      } else {
+        await prefs.setString(_draftKey, trimmed);
+      }
+      if (expectedGeneration == _draftGeneration) {
+        _lastPersistedDraft = trimmed;
+      }
+    } catch (error, stackTrace) {
+      _logger.warning('Could not persist capture draft', error, stackTrace);
+    }
+  }
+
+  /// Clears any preserved draft for this capture mode.
+  Future<void> clearDraft() async {
+    _draftGeneration++;
+    _draftDebounceTimer?.cancel();
+    _draftDebounceTimer = null;
+    _pendingDraftText = null;
+    _lastPersistedDraft = '';
+    restoredDraft = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_draftKey);
+    } catch (error, stackTrace) {
+      _logger.warning('Could not clear capture draft', error, stackTrace);
+    }
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _draftGeneration++;
+    _draftDebounceTimer?.cancel();
+    _draftDebounceTimer = null;
+    _pendingDraftText = null;
+    super.dispose();
+  }
 
   /// Whether Guardar has something to save: text or a photo.
   bool canSave(String text) => text.trim().isNotEmpty || image != null;
@@ -91,6 +201,9 @@ class FloatingCaptureViewModel extends ChangeNotifier {
     final accepted = await _send(trimmed, image);
     saving = false;
     saveFailed = !accepted;
+    if (accepted) {
+      await clearDraft();
+    }
     notifyListeners();
     return accepted;
   }

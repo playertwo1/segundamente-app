@@ -33,3 +33,14 @@
 - A revogação na placa faz o app pedir o QR novo.
 - APK sem permissões de Bluetooth e zero segredos em logs.
 - Alerta de agente (F17-08/09): pedido do Claude Code aprovado pelo celular, com o app aberto (D-085), chega ao terminal, e nada é aprovado sem toque.
+
+
+## Sessão real de 28/11/2026
+
+- Pareamento real no S25 por QR: o responsável confirmou o estado “Conectado” em 28/11/2026. Versão instalada ainda não confirmada. Referência do checkout: 1.0.20+156. Lumen Windows 0.7.33. Os testes de entrega e convergência do F17-07 continuam pendentes.
+
+- Em 28/11/2026, o responsável confirmou “Conectado” no Segunda Mente após ler o QR com o S25. A COM7 voltou a responder após um acesso negado inicial e informou 23 tarefas e 12 memórias. O responsável informou que a tarefa mencionada foi criada pelo Claude ao investigar outro problema e que não mediu a latência. O título de teste solicitado não foi encontrado na placa. A rodada cronometrada entre os três dispositivos segue NOT_RUN.
+
+- Rodada controlada em 28/11/2026, tarefa sintética 01. S25 → Lumen: PASS por confirmação do responsável em até 5 s, sem cronometragem independente. S25 → placa: FAIL nesta tentativa. Título ausente na leitura da COM7 após o relato de entrega ao Lumen. A placa respondeu `connected=1`, tinha 23 tarefas e 15 alterações locais por enviar. A causa não foi investigada durante a validação.
+- Rodada inversa em 28/11/2026, tarefa sintética 02. Lumen → S25: PASS por confirmação do responsável em até 5 s, sem cronometragem independente. Lumen → placa: FAIL nesta tentativa. Título ausente na leitura da COM7 após o relato de entrega ao S25. A lista da placa permaneceu com 23 tarefas.
+- Saída da placa em 28/11/2026, tarefa sintética 03 criada por voz. O responsável a viu na placa, no Lumen e no S25. A COM7 conferiu uma ocorrência no filtro do título e 24 tarefas ao todo. Entrega funcional placa → Lumen e S25: PASS. Limite de 5 s nesses dois sentidos: NOT_RUN, pois não houve medição.

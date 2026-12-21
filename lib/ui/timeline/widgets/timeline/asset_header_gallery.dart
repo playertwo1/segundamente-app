@@ -4,6 +4,7 @@ import 'package:memex/domain/models/card_detail_model.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
 import 'package:memex/ui/core/widgets/local_audio_source.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/widgets/voice_waveform_bar.dart';
 import 'package:memex/utils/user_storage.dart';
 
 /// Asset header gallery that supports:
@@ -284,112 +285,20 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     }
   }
 
-  String _formatDuration(Duration duration) {
-    String twoDigits(int n) => n.toString().padLeft(2, '0');
-    final minutes = twoDigits(duration.inMinutes.remainder(60));
-    final seconds = twoDigits(duration.inSeconds.remainder(60));
-    return '$minutes:$seconds';
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      margin: const EdgeInsets.symmetric(horizontal: 32),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-        // Glassmorphism effect
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Icon
-          const Icon(
-            Icons.music_note_rounded,
-            size: 48,
-            color: Colors.white,
-          ),
-          const SizedBox(height: 24),
-
-          // Progress Bar
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 4,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-              activeTrackColor: Colors.white,
-              inactiveTrackColor: Colors.white.withValues(alpha: 0.3),
-              thumbColor: Colors.white,
-              overlayColor: Colors.white.withValues(alpha: 0.1),
-            ),
-            child: Slider(
-              value: _position.inMilliseconds.toDouble(),
-              max: _duration.inMilliseconds.toDouble() > 0
-                  ? _duration.inMilliseconds.toDouble()
-                  : 1.0,
-              onChanged: (value) async {
-                final position = Duration(milliseconds: value.toInt());
-                await _player.seek(position);
-              },
-            ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  _formatDuration(_position),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    fontSize: 12,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                Text(
-                  _formatDuration(_duration),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    fontSize: 12,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Controls
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                tooltip: _isPlaying
-                    ? UserStorage.l10n.pauseAudioTooltip
-                    : UserStorage.l10n.playAudioTooltip,
-                iconSize: 56,
-                icon: Icon(
-                  _isPlaying
-                      ? Icons.pause_circle_filled_rounded
-                      : Icons.play_circle_fill_rounded,
-                  color: Colors.white,
-                ),
-                onPressed: _togglePlay,
-              ),
-            ],
-          ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: VoiceWaveformPlaybackBar(
+        position: _position,
+        duration: _duration,
+        isPlaying: _isPlaying,
+        playTooltip: UserStorage.l10n.playAudioTooltip,
+        pauseTooltip: UserStorage.l10n.pauseAudioTooltip,
+        onTogglePlay: _togglePlay,
+        onSeek: (position) async {
+          await _player.seek(position);
+        },
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/topics/view_models/topics_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -46,15 +47,19 @@ class _TopicsScreenState extends State<TopicsScreen> {
         return Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
-            title: Text(l10n.topicsTitle),
+            title: Text(
+              l10n.topicsTitle,
+              style: HorizonteTokens.displayStyle(fontSize: 22),
+            ),
             backgroundColor: AppColors.background,
             surfaceTintColor: AppColors.background,
             leading: const AppBackButton(),
             actions: [
               IconButton(
                 key: const ValueKey('topic_new'),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 tooltip: l10n.topicNew,
-                icon: const Icon(Icons.add, color: AppColors.primary),
+                icon: const Icon(Icons.add, color: HorizonteTokens.copper),
                 onPressed: _create,
               ),
             ],
@@ -124,6 +129,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                           style: const TextStyle(
                             fontSize: 14,
                             color: AppColors.textSecondary,
+                            fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
@@ -173,13 +179,17 @@ class _TopicDetail extends StatelessWidget {
         return Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
-            title: Text(topic.name),
+            title: Text(
+              topic.name,
+              style: HorizonteTokens.displayStyle(fontSize: 22),
+            ),
             backgroundColor: AppColors.background,
             surfaceTintColor: AppColors.background,
             leading: const AppBackButton(),
             actions: [
               IconButton(
                 key: const ValueKey('topic_rename'),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 tooltip: l10n.topicRename,
                 icon: const Icon(
                   Icons.edit_outlined,

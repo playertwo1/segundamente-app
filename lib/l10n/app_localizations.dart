@@ -7491,6 +7491,114 @@ abstract class AppLocalizations {
   /// **'Knowledge'**
   String get navKnowledge;
 
+  /// No description provided for @navToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get navToday;
+
+  /// No description provided for @navTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks'**
+  String get navTasks;
+
+  /// No description provided for @navJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'Journal'**
+  String get navJournal;
+
+  /// No description provided for @navInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbox'**
+  String get navInbox;
+
+  /// No description provided for @horizonteTodayGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Good to see you'**
+  String get horizonteTodayGreeting;
+
+  /// No description provided for @horizonteTodaySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your calm overview for the day.'**
+  String get horizonteTodaySubtitle;
+
+  /// No description provided for @horizonteTodayShortcutsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'QUICK ACCESS'**
+  String get horizonteTodayShortcutsLabel;
+
+  /// No description provided for @horizonteTodayOpenJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'Open journal'**
+  String get horizonteTodayOpenJournal;
+
+  /// No description provided for @horizonteTodayOpenTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'View tasks'**
+  String get horizonteTodayOpenTasks;
+
+  /// No description provided for @horizonteTodayOpenCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Open calendar'**
+  String get horizonteTodayOpenCalendar;
+
+  /// No description provided for @horizonteInboxSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates from your personas and your PC.'**
+  String get horizonteInboxSubtitle;
+
+  /// No description provided for @horizonteInboxFilterUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread'**
+  String get horizonteInboxFilterUnread;
+
+  /// No description provided for @horizonteInboxFilterPersonas.
+  ///
+  /// In en, this message translates to:
+  /// **'Personas'**
+  String get horizonteInboxFilterPersonas;
+
+  /// No description provided for @horizonteInboxFilterPc.
+  ///
+  /// In en, this message translates to:
+  /// **'PC'**
+  String get horizonteInboxFilterPc;
+
+  /// No description provided for @horizonteInboxEmptyUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re all caught up. No unread items right now.'**
+  String get horizonteInboxEmptyUnread;
+
+  /// No description provided for @horizonteInboxEmptyPersonas.
+  ///
+  /// In en, this message translates to:
+  /// **'No persona updates yet.'**
+  String get horizonteInboxEmptyPersonas;
+
+  /// No description provided for @horizonteInboxEmptyPc.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing from your PC right now.'**
+  String get horizonteInboxEmptyPc;
+
+  /// No description provided for @horizonteOrbitSyncInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync in progress'**
+  String get horizonteOrbitSyncInProgress;
+
   /// No description provided for @tagTreeTitle.
   ///
   /// In en, this message translates to:
@@ -11309,6 +11417,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t save relevance feedback. Please try again.'**
   String get personaRelevanceSaveErrorSnackbar;
+
+  /// No description provided for @horizonteTodayNextTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Next task'**
+  String get horizonteTodayNextTask;
+
+  /// No description provided for @horizonteTodayCaptureAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture'**
+  String get horizonteTodayCaptureAction;
+
+  /// No description provided for @horizonteTodayLastLightExplore.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore daylight'**
+  String get horizonteTodayLastLightExplore;
+
+  /// No description provided for @horizonteActivityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Current activity'**
+  String get horizonteActivityTitle;
+
+  /// No description provided for @horizonteActivityIdleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All quiet right now'**
+  String get horizonteActivityIdleTitle;
+
+  /// No description provided for @horizonteActivityIdleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No activity running on this device.'**
+  String get horizonteActivityIdleSubtitle;
+
+  /// No description provided for @horizonteActivityPausedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing paused'**
+  String get horizonteActivityPausedTitle;
+
+  /// No description provided for @horizonteActivityPausedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your content is saved on this device.'**
+  String get horizonteActivityPausedSubtitle;
+
+  /// No description provided for @horizonteActivityResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get horizonteActivityResume;
+
+  /// No description provided for @horizonteActivityStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop activity'**
+  String get horizonteActivityStop;
+
+  /// No description provided for @horizonteCaptureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you want to save?'**
+  String get horizonteCaptureTitle;
+
+  /// No description provided for @horizonteCaptureWriteNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note'**
+  String get horizonteCaptureWriteNote;
+
+  /// No description provided for @horizonteCaptureRecordAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Record audio'**
+  String get horizonteCaptureRecordAudio;
+
+  /// No description provided for @horizonteCaptureCreateTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Create task'**
+  String get horizonteCaptureCreateTask;
+
+  /// No description provided for @horizonteCaptureDraftPreserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft preserved'**
+  String get horizonteCaptureDraftPreserved;
+
+  /// No description provided for @horizonteCaptureDraftSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Come back to continue'**
+  String get horizonteCaptureDraftSubtitle;
+
+  /// No description provided for @horizonteDrawerGroupLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get horizonteDrawerGroupLibrary;
+
+  /// No description provided for @horizonteDrawerGroupIntelligence.
+  ///
+  /// In en, this message translates to:
+  /// **'Intelligence'**
+  String get horizonteDrawerGroupIntelligence;
+
+  /// No description provided for @horizonteDrawerGroupAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get horizonteDrawerGroupAccount;
+
+  /// No description provided for @horizonteShortcutsListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick access'**
+  String get horizonteShortcutsListTitle;
+
+  /// No description provided for @horizonteShortcutsViewAsList.
+  ///
+  /// In en, this message translates to:
+  /// **'View as list'**
+  String get horizonteShortcutsViewAsList;
+
+  /// No description provided for @horizonteSetupHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with your journal'**
+  String get horizonteSetupHeadline;
+
+  /// No description provided for @horizonteSetupLocalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use on this phone only · connect PC later'**
+  String get horizonteSetupLocalHint;
+
+  /// No description provided for @horizonteLockBiometricHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometrics available on this device'**
+  String get horizonteLockBiometricHint;
+
+  /// No description provided for @horizonteLanguageApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply language'**
+  String get horizonteLanguageApply;
+
+  /// No description provided for @horizonteLanguagePreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get horizonteLanguagePreviewLabel;
+
+  /// No description provided for @speechModelWifiWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Wi-Fi to avoid using mobile data. Turn off \"Download on Wi-Fi only\" to download now.'**
+  String get speechModelWifiWaiting;
+
+  /// No description provided for @horizonteVoiceCaptureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Record note'**
+  String get horizonteVoiceCaptureTitle;
+
+  /// No description provided for @horizonteVoiceReviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Review and edit the transcript before sending.'**
+  String get horizonteVoiceReviewHint;
+
+  /// No description provided for @horizonteVoiceContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to review'**
+  String get horizonteVoiceContinue;
+
+  /// No description provided for @horizonteVoiceTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Record again'**
+  String get horizonteVoiceTryAgain;
+
+  /// No description provided for @horizonteVoiceInterruptedInBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording stopped because the app went to the background. Record again when ready.'**
+  String get horizonteVoiceInterruptedInBackground;
+
+  /// No description provided for @globalSearchCardOnlyFiltersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Media and tag filters show journal cards only.'**
+  String get globalSearchCardOnlyFiltersHint;
+
+  /// No description provided for @horizonteActivityPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause recording'**
+  String get horizonteActivityPause;
+
+  /// No description provided for @horizonteActivityActiveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active'**
+  String horizonteActivityActiveCount(int count);
+
+  /// No description provided for @horizonteActivityBatchProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} completed'**
+  String horizonteActivityBatchProgress(int done, int total);
 }
 
 class _AppLocalizationsDelegate

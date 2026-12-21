@@ -4,6 +4,7 @@ import 'package:memex/data/services/location_context_service.dart';
 import 'package:memex/domain/models/location_context_config.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -311,6 +312,7 @@ class _LocationContextSettingsPageState
       },
       child: EditorialScaffold(
         title: l10n.locationContextTitle,
+        titleStyle: HorizonteTokens.displayStyle(fontSize: 24),
         subtitle: l10n.locationContextSubtitle,
         bottom: _loading ? null : _saveBar(),
         body: _loading

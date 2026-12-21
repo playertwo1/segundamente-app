@@ -4,6 +4,7 @@ import 'package:memex/domain/models/session_report_export.dart';
 import 'package:memex/domain/models/thread_document.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/thread_document/view_models/thread_document_viewmodel.dart';
 import 'package:memex/utils/share_service.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -113,12 +114,20 @@ class _ThreadDocumentScreenState extends State<ThreadDocumentScreen> {
         final vm = widget.viewModel;
         final doc = vm.doc;
         return Scaffold(
+          backgroundColor: AppColors.background,
           appBar: AppBar(
-            title: Text(doc?.title ?? l10n.threadDocsSection),
+            backgroundColor: AppColors.background,
+            surfaceTintColor: AppColors.background,
+            title: Text(
+              doc?.title ?? l10n.threadDocsSection,
+              style: HorizonteTokens.displayStyle(fontSize: 20),
+            ),
             actions: [
               if (doc != null)
                 IconButton(
                   key: const ValueKey('thread_doc_delete'),
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
                   tooltip: l10n.threadDocDelete,
                   icon: const Icon(Icons.delete_outline),
                   onPressed: _delete,
@@ -207,6 +216,11 @@ class _ThreadDocumentScreenState extends State<ThreadDocumentScreen> {
             if (vm.viewingLatest)
               OutlinedButton.icon(
                 key: const ValueKey('thread_doc_edit'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: HorizonteTokens.ivory,
+                  side: const BorderSide(color: AppColors.divider),
+                  minimumSize: const Size(48, 48),
+                ),
                 icon: const Icon(Icons.edit_outlined),
                 label: Text(l10n.threadDocEdit),
                 onPressed: _edit,
@@ -266,6 +280,10 @@ class _ThreadDocumentScreenState extends State<ThreadDocumentScreen> {
               ),
               TextButton(
                 key: const ValueKey('thread_doc_revise'),
+                style: TextButton.styleFrom(
+                  foregroundColor: HorizonteTokens.copper,
+                  minimumSize: const Size(48, 48),
+                ),
                 onPressed: vm.waiting
                     ? null
                     : () async {

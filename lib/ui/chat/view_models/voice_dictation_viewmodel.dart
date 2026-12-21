@@ -60,10 +60,13 @@ class VoiceDictationViewModel extends ChangeNotifier {
 
   final List<int> _pcm = [];
   StreamSubscription<Uint8List>? _sub;
+  Future<void>? _cancelFuture;
+  int _opGeneration = 0;
   bool _disposed = false;
 
   VoiceDictationState state = VoiceDictationState.idle;
   bool permissionDenied = false;
+  bool interruptedInBackground = false;
   Object? error;
 
   bool get isRecording => state == VoiceDictationState.recording;
@@ -74,22 +77,61 @@ class VoiceDictationViewModel extends ChangeNotifier {
   /// started, was busy, or failed — see [permissionDenied] and [error].
   // shortcut: no maximum length, the cloud transcriber rejects long audio; add a cap if that shows up.
   Future<String?> toggle() async {
-    if (state == VoiceDictationState.transcribing) return null;
+    if (_disposed || state == VoiceDictationState.transcribing) return null;
+    if (_cancelFuture != null) {
+      await _cancelFuture;
+      if (_disposed) return null;
+    }
     error = null;
     permissionDenied = false;
     if (state == VoiceDictationState.recording) return _finish();
 
+    interruptedInBackground = false;
+    final generation = ++_opGeneration;
     try {
       if (!await _requestPermission()) {
+        if (_disposed || generation != _opGeneration) return null;
         permissionDenied = true;
         _notify();
         return null;
       }
+      if (_disposed || generation != _opGeneration) return null;
       _pcm.clear();
       final stream = await _startStream();
-      _sub = stream.listen(_pcm.addAll);
+      if (_disposed || generation != _opGeneration) {
+        await _stopQuietly();
+        return null;
+      }
+      _sub = stream.listen(
+        _pcm.addAll,
+        onError: (Object err, StackTrace stack) {
+          if (_disposed || generation != _opGeneration) return;
+          _logger.severe('Dictation stream error', err, stack);
+          error = err;
+          unawaited(_stopQuietly().then((_) {
+            _pcm.clear();
+            _notify();
+          }));
+        },
+        onDone: () {
+          if (_disposed ||
+              generation != _opGeneration ||
+              state != VoiceDictationState.recording) {
+            return;
+          }
+          interruptedInBackground = true;
+          unawaited(_stopQuietly().then((_) {
+            _pcm.clear();
+            _notify();
+          }));
+        },
+      );
       state = VoiceDictationState.recording;
     } catch (e, stack) {
+      if (_disposed || generation != _opGeneration) {
+        await _stopQuietly();
+        return null;
+      }
       _logger.severe('Could not start dictation', e, stack);
       error = e;
       await _stopQuietly();
@@ -99,6 +141,7 @@ class VoiceDictationViewModel extends ChangeNotifier {
   }
 
   Future<String?> _finish() async {
+    final generation = _opGeneration;
     state = VoiceDictationState.transcribing;
     _notify();
     try {
@@ -107,31 +150,57 @@ class VoiceDictationViewModel extends ChangeNotifier {
       unawaited(_sub?.cancel() ?? Future<void>.value());
       _sub = null;
       await _stopStream();
+      if (_disposed || generation != _opGeneration) return null;
       final result = await finalizeQuickRecordingTranscript(
         pcmBytes: List<int>.from(_pcm),
         existingText: '',
         transcribeSamples: _transcribe,
       );
+      if (_disposed || generation != _opGeneration) return null;
       error = result.error;
       return result.error == null ? result.text : null;
     } catch (e, stack) {
+      if (_disposed || generation != _opGeneration) return null;
       _logger.severe('Could not finish dictation', e, stack);
       error = e;
       return null;
     } finally {
       _pcm.clear();
-      state = VoiceDictationState.idle;
+      if (generation == _opGeneration || _disposed) {
+        state = VoiceDictationState.idle;
+      }
       _notify();
     }
   }
 
   /// Drops an in-progress recording without transcribing (e.g. dialog closed).
-  Future<void> cancel() async {
-    if (state != VoiceDictationState.recording) return;
-    await _stopQuietly();
-    _pcm.clear();
-    state = VoiceDictationState.idle;
-    _notify();
+  Future<void> cancel({bool interruptedInBackground = false}) {
+    _opGeneration++;
+    if (interruptedInBackground && state != VoiceDictationState.idle) {
+      this.interruptedInBackground = true;
+    }
+    final inFlight = _cancelFuture;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    if (state == VoiceDictationState.idle && _sub == null) {
+      _pcm.clear();
+      return Future<void>.value();
+    }
+    final future = _performCancel();
+    _cancelFuture = future;
+    return future;
+  }
+
+  Future<void> _performCancel() async {
+    try {
+      await _stopQuietly();
+      _pcm.clear();
+      state = VoiceDictationState.idle;
+      _notify();
+    } finally {
+      _cancelFuture = null;
+    }
   }
 
   Future<void> _stopQuietly() async {
@@ -150,6 +219,7 @@ class VoiceDictationViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _opGeneration++;
     unawaited(cancel());
     super.dispose();
   }

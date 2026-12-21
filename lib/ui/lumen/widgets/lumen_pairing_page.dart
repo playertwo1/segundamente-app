@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:memex/domain/models/lumen_pairing.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_palco_patterns.dart';
 import 'package:memex/ui/lumen/view_models/lumen_pairing_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -222,7 +223,31 @@ class _LumenPairingPageState extends State<LumenPairingPage> {
                   color: AppColors.danger,
                   icon: Icons.error_outline,
                 ),
+                if (status == null || !status.isPaired) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const ValueKey('lumen-rescan-after-error'),
+                      onPressed: busy ? null : _openScanner,
+                      icon: const Icon(Icons.qr_code_scanner, size: 18),
+                      label: Text(l10n.lumenPairingScanQr),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
+              ],
+              if (status == null || !status.isPaired) ...[
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: ConnectionRadar(
+                      key: const ValueKey('lumen-pairing-radar'),
+                      scanning: busy,
+                      size: 88,
+                    ),
+                  ),
+                ),
               ],
               if (vm.infoMessage != null) ...[
                 _InlineBanner(

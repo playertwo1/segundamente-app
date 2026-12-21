@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:memex/domain/models/settings_item.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/settings/view_models/settings_search_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -38,8 +39,9 @@ class _SettingsSearchScreenState extends State<SettingsSearchScreen> {
         backgroundColor: AppColors.background,
         surfaceTintColor: AppColors.background,
         leading: IconButton(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           tooltip: UserStorage.l10n.sendBack,
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back, color: HorizonteTokens.ivory),
           onPressed: () => Navigator.pop(context),
         ),
         title: _buildSearchField(),
@@ -125,19 +127,13 @@ class _SettingsSearchScreenState extends State<SettingsSearchScreen> {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.cardBackground,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.textSecondary.withValues(alpha: 0.08),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            border: Border.all(color: AppColors.divider),
           ),
           child: Row(
             children: [
-              Icon(item.icon, color: AppColors.primary, size: 22),
+              Icon(item.icon, color: HorizonteTokens.copper, size: 22),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

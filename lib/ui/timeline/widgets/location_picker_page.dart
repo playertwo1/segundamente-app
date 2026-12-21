@@ -9,6 +9,7 @@ import 'package:logging/logging.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -492,7 +493,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     final hasQuery = _searchController.text.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: HorizonteTokens.bg,
       body: Stack(
         children: [
           // Map
@@ -526,7 +527,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 child: Icon(
                   Icons.location_on,
                   size: 44,
-                  color: AppColors.primary,
+                  color: HorizonteTokens.copper,
                 ),
               ),
             ),
@@ -686,7 +687,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                       ElevatedButton(
                         onPressed: _confirmSelection,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: HorizonteTokens.copper,
                           foregroundColor: AppColors.onPrimary,
                           minimumSize: const Size.fromHeight(48),
                           padding: const EdgeInsets.symmetric(vertical: 14),

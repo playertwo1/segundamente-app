@@ -5,6 +5,8 @@ import 'package:local_auth_android/local_auth_android.dart';
 import 'package:memex/ui/app_lock/view_models/lock_screen_viewmodel.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/memex_brand_title.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_palco_patterns.dart';
 import 'package:memex/utils/user_storage.dart';
 
 /// Unlock screen (reference 15): biometric prompt, PIN entry with attempt
@@ -147,6 +149,7 @@ class _LockScreenState extends State<LockScreen> {
                       ? _LockedView(remaining: _vm.lockedRemaining!)
                       : _vm.mode == LockMode.biometric
                           ? _BiometricView(
+                              unlocked: _vm.unlocked,
                               onBiometric: _vm.tryBiometric,
                               onPin: _vm.showPin,
                             )
@@ -166,74 +169,112 @@ final ButtonStyle _linkStyle = TextButton.styleFrom(
 );
 
 class _BiometricView extends StatelessWidget {
-  const _BiometricView({required this.onBiometric, required this.onPin});
+  const _BiometricView({
+    required this.unlocked,
+    required this.onBiometric,
+    required this.onPin,
+  });
 
+  final bool unlocked;
   final VoidCallback onBiometric;
   final VoidCallback onPin;
 
   @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
-    return Column(
-      children: [
-        const Spacer(flex: 2),
-        Text(
-          l10n.lockUnlockTitle,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const Spacer(),
-        ExcludeSemantics(
-          child: InkResponse(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        children: [
+          const Spacer(flex: 2),
+          Semantics(
+            container: true,
+            button: true,
+            label: l10n.lockUseBiometrics,
+            value: unlocked ? l10n.ok : l10n.locked,
             onTap: onBiometric,
-            radius: 56,
-            child: const Icon(
-              Icons.fingerprint,
-              size: 96,
-              color: AppColors.textPrimary,
+            excludeSemantics: true,
+            child: InkResponse(
+              key: const Key('lock_biometric_latch_button'),
+              onTap: onBiometric,
+              radius: 64,
+              child: Container(
+                constraints: const BoxConstraints(
+                  minWidth: 120,
+                  minHeight: 120,
+                ),
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: HorizonteTokens.copper.withValues(alpha: 0.14),
+                  border: Border.all(
+                    color: HorizonteTokens.divider,
+                    width: 1,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: LockLatch(
+                  locked: !unlocked,
+                  size: 44,
+                  lockedLabel: l10n.locked,
+                  unlockedLabel: l10n.ok,
+                ),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 24),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40),
-          child: Text(
+          const SizedBox(height: 28),
+          Text(
+            l10n.lockUnlockTitle,
+            textAlign: TextAlign.center,
+            style: HorizonteTokens.displayStyle(
+              fontSize: 28,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
             l10n.lockConfirmIdentity,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 16,
-              color: AppColors.textSecondary,
+              fontSize: 15,
+              color: HorizonteTokens.muted,
               height: 1.4,
             ),
           ),
-        ),
-        const Spacer(),
-        TextButton(
-          onPressed: onBiometric,
-          style: _linkStyle,
-          child: Text(
-            l10n.lockUseBiometrics,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w500,
-              color: AppColors.primary,
+          const Spacer(),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: onBiometric,
+              style: FilledButton.styleFrom(
+                backgroundColor: HorizonteTokens.copperSoft,
+                foregroundColor: HorizonteTokens.inkDark,
+                minimumSize: const Size.fromHeight(52),
+                shape: const StadiumBorder(),
+              ),
+              child: Text(
+                l10n.lockUseBiometrics,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
-        ),
-        TextButton(
-          onPressed: onPin,
-          style: _linkStyle,
-          child: Text(
-            l10n.lockUsePin,
-            style: const TextStyle(fontSize: 16, color: AppColors.textPrimary),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: onPin,
+            style: _linkStyle,
+            child: Text(
+              l10n.lockUsePin,
+              style: const TextStyle(
+                fontSize: 16,
+                color: HorizonteTokens.ivory,
+              ),
+            ),
           ),
-        ),
-        const Spacer(),
-      ],
+          const Spacer(),
+        ],
+      ),
     );
   }
 }
@@ -260,21 +301,27 @@ class _PinView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(LockScreenViewModel.codeLength, (i) {
-            final filled = i < vm.input.length;
-            return Container(
-              margin: const EdgeInsets.symmetric(horizontal: 10),
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: filled ? AppColors.textPrimary : Colors.transparent,
-                border: Border.all(color: AppColors.textPrimary, width: 1.5),
-              ),
-            );
-          }),
+        Semantics(
+          liveRegion: true,
+          label: l10n.lockEnterPin,
+          value: '${vm.input.length} / ${LockScreenViewModel.codeLength}',
+          excludeSemantics: true,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(LockScreenViewModel.codeLength, (i) {
+              final filled = i < vm.input.length;
+              return Container(
+                margin: const EdgeInsets.symmetric(horizontal: 10),
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: filled ? AppColors.textPrimary : Colors.transparent,
+                  border: Border.all(color: AppColors.textPrimary, width: 1.5),
+                ),
+              );
+            }),
+          ),
         ),
         const SizedBox(height: 16),
         SizedBox(
