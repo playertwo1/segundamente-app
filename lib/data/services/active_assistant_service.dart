@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_task_suggestion.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/models/todo_item.dart';
@@ -195,13 +196,19 @@ class ActiveAssistantService {
     return true;
   }
 
-  Future<void> dismissPersonaSuggestion(String suggestionId) async {
+  static const Duration defaultDismissalLookback = Duration(days: 7);
+
+  Future<void> dismissPersonaSuggestion(
+    String suggestionId, {
+    DateTime? now,
+  }) async {
+    final dismissedAtIso = (now ?? _clock()).toUtc().toIso8601String();
     final all = await loadPersonaSuggestions();
     var changed = false;
     final updated = all.map((s) {
       if (s.id == suggestionId && !s.dismissed) {
         changed = true;
-        return s.copyWith(dismissed: true);
+        return s.copyWith(dismissed: true, dismissedAt: dismissedAtIso);
       }
       return s;
     }).toList();
@@ -214,6 +221,50 @@ class ActiveAssistantService {
         timestamp: _clock(),
       );
     }
+  }
+
+  /// Builds a privacy-safe snapshot of currently active snoozed task IDs and
+  /// recently dismissed persona suggestion metadata for outreach adaptation.
+  Future<PersonaOutreachFeedbackSnapshot> loadOutreachFeedbackSnapshot({
+    DateTime? now,
+    Duration dismissalLookback = defaultDismissalLookback,
+  }) async {
+    final currentTime = now ?? _clock();
+    final snoozeMap = await loadStalledSnoozeMap();
+    final activeSnoozedTaskIds = <String>{};
+    for (final entry in snoozeMap.entries) {
+      final until = DateTime.tryParse(entry.value);
+      if (until != null && until.isAfter(currentTime)) {
+        final taskId = entry.key.trim();
+        if (taskId.isNotEmpty) {
+          activeSnoozedTaskIds.add(taskId);
+        }
+      }
+    }
+
+    final cutoff = currentTime.subtract(dismissalLookback);
+    final suggestions = await loadPersonaSuggestions();
+    final recentDismissals = <DismissedSuggestionSignal>[];
+    for (final suggestion in suggestions) {
+      if (!suggestion.dismissed) continue;
+      final timestamp =
+          DateTime.tryParse(suggestion.dismissedAt ?? suggestion.createdAt);
+      if (timestamp == null || timestamp.isBefore(cutoff)) continue;
+      recentDismissals.add(
+        DismissedSuggestionSignal(
+          suggestionId: suggestion.id,
+          taskId: suggestion.proposal.id,
+          category: 'task_suggestion',
+          timestamp: timestamp.toUtc(),
+          characterId: suggestion.characterId,
+        ),
+      );
+    }
+
+    return PersonaOutreachFeedbackSnapshot(
+      activeSnoozedTaskIds: Set.unmodifiable(activeSnoozedTaskIds),
+      recentDismissedSuggestions: List.unmodifiable(recentDismissals),
+    );
   }
 
   Future<ActiveAssistantState> buildState(

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -17,6 +18,8 @@ import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
+import 'package:memex/domain/models/persona_task_suggestion.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 
@@ -25,6 +28,7 @@ class _InMemoryDailyPrefsStore implements PersonaDailyPrefsStore {
   final Map<String, PersonaDailyDeliveryRecord> recordsByKey = {};
   final Map<String, PersonaDailyDeliveryRecord> latestByUser = {};
   final Map<String, int> tzOffsets = {};
+  final Map<String, List<PersonaDailyNudgedEntry>> recentNudgesByUser = {};
   bool askedPermission = false;
 
   @override
@@ -76,6 +80,20 @@ class _InMemoryDailyPrefsStore implements PersonaDailyPrefsStore {
   ) async {
     tzOffsets[userId] = offsetMinutes;
   }
+
+  @override
+  Future<List<PersonaDailyNudgedEntry>> loadRecentNudgedEntries(
+    String userId,
+  ) async =>
+      recentNudgesByUser[userId] ?? const [];
+
+  @override
+  Future<void> saveRecentNudgedEntries(
+    String userId,
+    List<PersonaDailyNudgedEntry> entries,
+  ) async {
+    recentNudgesByUser[userId] = List.unmodifiable(entries);
+  }
 }
 
 class _FakeDailyNotificationBackend implements PersonaDailyNotificationBackend {
@@ -122,8 +140,9 @@ class _NoopWorkScheduler implements PersonaDailyWorkScheduler {
 class _NoopContentGenerator implements PersonaDailyContentGenerator {
   @override
   Future<PersonaDailyContextCandidate?> loadEligibleContext(
-    String userId,
-  ) async =>
+    String userId, {
+    Set<String> excludedIds = const {},
+  }) async =>
       null;
 
   @override
@@ -900,6 +919,338 @@ void main() {
     expect(suggestions.first.characterName, character.name);
     expect(suggestions.first.message, 'Você me lembrou de tomar chá.');
     expect(suggestions.first.proposal.title, 'Comprar chá verde');
+  });
+
+  test('defers wake and notification during quiet hours with zero LLM calls',
+      () async {
+    // 2026-07-13 23:30 Sao Paulo = 2026-07-14 02:30 UTC (inside 22:00-08:00)
+    final quietNow = DateTime.utc(2026, 7, 14, 2, 30);
+    var contextLoaded = false;
+    var deciderCalled = false;
+    var messageSent = false;
+    var notified = false;
+    DateTime? rescheduledWakeAt;
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => quietNow,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: true,
+        quietHoursStartMinutes: 1320, // 22:00
+        quietHoursEndMinutes: 480, // 08:00
+      ),
+      saveSettings: (_) async {},
+      loadStalledSnoozeMap: () async => const {},
+      loadPersonaSuggestionsRaw: () async => null,
+    );
+
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      activeAssistantService: assistantService,
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+      clock: () => quietNow,
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async {
+        contextLoaded = true;
+        return CharacterInitiativeContext(
+          sourceEventId: sourceEventId,
+          now: now,
+        );
+      },
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async {
+        deciderCalled = true;
+        return CharacterInitiativeDecision.speak(
+          ['Should not run'],
+          wakeAt: quietNow.add(const Duration(hours: 2)),
+          reason: 'Should not run',
+        );
+      },
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async {
+        messageSent = true;
+        return 1;
+      },
+      notifier: ({
+        required characterId,
+        required characterName,
+        required messageId,
+        avatarPath,
+        timestamp,
+      }) async {
+        notified = true;
+        return PersonaNotificationOutcome.posted;
+      },
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {
+        rescheduledWakeAt = wakeAt;
+      },
+    );
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-quiet'},
+      TaskContext(
+        taskId: 'task-quiet',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    expect(contextLoaded, isFalse);
+    expect(deciderCalled, isFalse);
+    expect(messageSent, isFalse);
+    expect(notified, isFalse);
+    // 2026-07-14 08:00 Sao Paulo = 2026-07-14 11:00 UTC
+    expect(rescheduledWakeAt, DateTime.utc(2026, 7, 14, 11, 0));
+    expect(complianceEvents.length, 1);
+    expect(
+      complianceEvents.first.channel,
+      PersonaOutreachChannel.characterInitiative,
+    );
+    expect(complianceEvents.first.gate, PersonaFeedbackGate.quietHours);
+    expect(
+      complianceEvents.first.status,
+      PersonaFeedbackComplianceStatus.respected,
+    );
+    expect(
+      complianceEvents.first.deferredUntil,
+      DateTime.utc(2026, 7, 14, 11, 0),
+    );
+  });
+
+  test('defers wake during temporary silencedUntilIso outside quiet hours',
+      () async {
+    // 2026-07-13 10:00 Sao Paulo = 2026-07-13 13:00 UTC
+    final silencedUntil = now.add(const Duration(hours: 3)).toUtc();
+    var deciderCalled = false;
+    DateTime? rescheduledWakeAt;
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: true,
+        silencedUntilIso: silencedUntil.toIso8601String(),
+      ),
+      saveSettings: (_) async {},
+      loadStalledSnoozeMap: () async => const {},
+      loadPersonaSuggestionsRaw: () async => null,
+    );
+
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      activeAssistantService: assistantService,
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+      clock: () => now,
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async {
+        deciderCalled = true;
+        return CharacterInitiativeDecision.sleepUntil(
+          wakeAt: now.add(const Duration(hours: 2)),
+          reason: 'Should not run',
+        );
+      },
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async =>
+          1,
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {
+        rescheduledWakeAt = wakeAt;
+      },
+    );
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-silenced'},
+      TaskContext(
+        taskId: 'task-silenced',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    expect(deciderCalled, isFalse);
+    expect(rescheduledWakeAt, silencedUntil);
+    expect(complianceEvents.single.gate, PersonaFeedbackGate.temporarySilence);
+    expect(complianceEvents.single.deferredUntil, silencedUntil);
+  });
+
+  test(
+      'passes active snoozed task IDs and recent dismissed suggestions into CharacterInitiativeContext and blocks re-suggesting them',
+      () async {
+    final dismissedSuggestion = PersonaTaskSuggestion(
+      id: 'sug-old-1',
+      characterId: character.id,
+      characterName: character.name,
+      message: 'Private chat text that must never enter feedback logs',
+      proposal: TodoProposal(
+        id: 'prop-dismissed-1',
+        title: 'Clean desk',
+        dateState: TodoProposalDateState.unspecified,
+        timeState: TodoProposalTimeState.unspecified,
+      ),
+      createdAt:
+          now.subtract(const Duration(days: 1)).toUtc().toIso8601String(),
+      dismissed: true,
+      dismissedAt:
+          now.subtract(const Duration(hours: 5)).toUtc().toIso8601String(),
+    );
+    var storedRaw = jsonEncode([dismissedSuggestion.toJson()]);
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: false,
+      ),
+      saveSettings: (_) async {},
+      loadStalledSnoozeMap: () async => {
+        'task-snoozed-1':
+            now.add(const Duration(days: 2)).toUtc().toIso8601String(),
+        'task-expired-9':
+            now.subtract(const Duration(hours: 2)).toUtc().toIso8601String(),
+      },
+      loadPersonaSuggestionsRaw: () async => storedRaw,
+      savePersonaSuggestionsRaw: (raw) async => storedRaw = raw,
+    );
+
+    CharacterInitiativeContext? capturedContext;
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      activeAssistantService: assistantService,
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+      clock: () => now,
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async {
+        capturedContext = context;
+        return CharacterInitiativeDecision.speak(
+          ['Oi, tudo bem por aí?'],
+          wakeAt: now.add(const Duration(hours: 4)),
+          reason: 'Later check-in',
+          suggestedTask: TodoProposal(
+            id: 'task-snoozed-1',
+            title: 'Should be suppressed because snoozed',
+            dateState: TodoProposalDateState.unspecified,
+            timeState: TodoProposalTimeState.unspecified,
+          ),
+        );
+      },
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async =>
+          1,
+      notifier: ({
+        required characterId,
+        required characterName,
+        required messageId,
+        avatarPath,
+        timestamp,
+      }) async =>
+          PersonaNotificationOutcome.posted,
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {},
+    );
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-feedback'},
+      TaskContext(
+        taskId: 'task-feedback',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    expect(capturedContext, isNotNull);
+    expect(capturedContext!.snoozedTaskIds, ['task-snoozed-1']);
+    expect(capturedContext!.recentDismissedSuggestions.length, 1);
+    expect(
+      capturedContext!.recentDismissedSuggestions.first.taskId,
+      'prop-dismissed-1',
+    );
+    expect(
+      capturedContext!.recentDismissedSuggestions.first.category,
+      'task_suggestion',
+    );
+    // Excluded suggestedTask was NOT appended to stored suggestions.
+    final storedSuggestions = await assistantService.loadPersonaSuggestions();
+    expect(storedSuggestions.length, 1);
+    expect(storedSuggestions.single.id, 'sug-old-1');
+
+    // Privacy-safe compliance event was recorded without raw chat/note text.
+    expect(complianceEvents.length, 1);
+    expect(complianceEvents.first.gate, PersonaFeedbackGate.snoozedTask);
+    expect(
+      complianceEvents.first.status,
+      PersonaFeedbackComplianceStatus.respected,
+    );
+    expect(complianceEvents.first.targetId, 'task-snoozed-1');
+    final encoded = jsonEncode(complianceEvents.first.toJson());
+    expect(encoded, isNot(contains('Private chat text')));
+    expect(encoded, isNot(contains('Should be suppressed')));
   });
 
   test(
