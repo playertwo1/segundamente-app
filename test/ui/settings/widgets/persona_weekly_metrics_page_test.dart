@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -276,6 +278,202 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+      'AppBar refresh button disables and shows progress while reloading',
+      (tester) async {
+    final report = buildPopulatedReport();
+    final secondLoad = Completer<Result<PersonaWeeklyMetricsReport>>();
+    var loadCount = 0;
+    final router = _QueuedMetricsRouter((_) {
+      loadCount++;
+      if (loadCount == 1) {
+        return Future.value(Ok(report));
+      }
+      return secondLoad.future;
+    });
+    final vm = PersonaWeeklyMetricsViewModel(router: router);
+    addTearDown(vm.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PersonaWeeklyMetricsPage(viewModel: vm),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(loadCount, 1);
+
+    final refreshFinder = find.byKey(const ValueKey('weekly_metrics_refresh'));
+    expect(tester.widget<IconButton>(refreshFinder).onPressed, isNotNull);
+    expect(
+      find.descendant(of: refreshFinder, matching: find.byIcon(Icons.refresh)),
+      findsOneWidget,
+    );
+
+    // Trigger refresh and verify disabled state + inline spinner.
+    await tester.tap(refreshFinder);
+    await tester.pump();
+
+    expect(loadCount, 2);
+    expect(tester.widget<IconButton>(refreshFinder).onPressed, isNull);
+    expect(
+      find.descendant(
+        of: refreshFinder,
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+
+    // Tapping again while loading does not invoke another load.
+    await tester.tap(refreshFinder, warnIfMissed: false);
+    await tester.pump();
+    expect(loadCount, 2);
+
+    // Complete refresh and verify button re-enables with refresh icon.
+    secondLoad.complete(Ok(report));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<IconButton>(refreshFinder).onPressed, isNotNull);
+    expect(
+      find.descendant(of: refreshFinder, matching: find.byIcon(Icons.refresh)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'shows inline error banner with retry over cached report when refresh fails',
+      (tester) async {
+    final report = buildPopulatedReport();
+    var loadCount = 0;
+    final router = _QueuedMetricsRouter((_) async {
+      loadCount++;
+      if (loadCount == 2) {
+        return Error(StateError('refresh failed'));
+      }
+      return Ok(report);
+    });
+    final vm = PersonaWeeklyMetricsViewModel(router: router);
+    addTearDown(vm.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PersonaWeeklyMetricsPage(viewModel: vm),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final l10n = UserStorage.l10n;
+    expect(
+      find.byKey(const ValueKey('weekly_metrics_refresh_error_banner')),
+      findsNothing,
+    );
+
+    // Trigger a failing refresh.
+    await tester.tap(find.byKey(const ValueKey('weekly_metrics_refresh')));
+    await tester.pumpAndSettle();
+
+    // Cached report remains visible alongside the inline error banner + retry.
+    expect(
+      find.byKey(const ValueKey('weekly_metrics_refresh_error_banner')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.personaWeeklyMetricsRefreshError), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('weekly_metrics_refresh_retry')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('weekly_metrics_baseline_card')),
+      findsOneWidget,
+    );
+
+    // Tap Retry and verify the banner clears on success.
+    await tester
+        .tap(find.byKey(const ValueKey('weekly_metrics_refresh_retry')));
+    await tester.pumpAndSettle();
+
+    expect(loadCount, 3);
+    expect(
+      find.byKey(const ValueKey('weekly_metrics_refresh_error_banner')),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
+      'surfaces error SnackBars when copy or share throws and guards concurrent exports',
+      (tester) async {
+    final report = buildPopulatedReport();
+    final vm = PersonaWeeklyMetricsViewModel(
+      router: _FakeMetricsRouter(Ok(report)),
+    );
+    addTearDown(vm.dispose);
+
+    final copyCompleter = Completer<void>();
+    var copyCalls = 0;
+    var shareCalls = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PersonaWeeklyMetricsPage(
+          viewModel: vm,
+          onCopyMarkdown: (_) {
+            copyCalls++;
+            return copyCompleter.future;
+          },
+          onShareMarkdown: (_, {subject}) async {
+            shareCalls++;
+            throw StateError('share unavailable');
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final l10n = UserStorage.l10n;
+    final copyFinder =
+        find.byKey(const ValueKey('weekly_metrics_copy_markdown'));
+    final shareFinder =
+        find.byKey(const ValueKey('weekly_metrics_share_markdown'));
+
+    // Start copy and tap again while in flight; second tap is ignored.
+    await tester.tap(copyFinder);
+    await tester.pump();
+    await tester.tap(copyFinder, warnIfMissed: false);
+    await tester.pump();
+    expect(copyCalls, 1);
+
+    // Fail the in-flight copy and verify error SnackBar appears without crashing.
+    copyCompleter.completeError(StateError('clipboard denied'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.personaWeeklyMetricsCopyError), findsOneWidget);
+
+    // Trigger throwing share and verify error SnackBar appears.
+    ScaffoldMessenger.of(tester.element(shareFinder)).clearSnackBars();
+    await tester.pump();
+    await tester.tap(shareFinder);
+    await tester.pumpAndSettle();
+
+    expect(shareCalls, 1);
+    expect(find.text(l10n.personaWeeklyMetricsShareError), findsOneWidget);
+  });
+}
+
+class _QueuedMetricsRouter implements MemexRouter {
+  _QueuedMetricsRouter(this._loader);
+
+  final Future<Result<PersonaWeeklyMetricsReport>> Function(int windowDays)
+      _loader;
+
+  @override
+  Future<Result<PersonaWeeklyMetricsReport>> getPersonaWeeklyMetricsReport({
+    DateTime? now,
+    int windowDays = 7,
+  }) =>
+      _loader(windowDays);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeMetricsRouter implements MemexRouter {

@@ -2630,9 +2630,13 @@
   "personaWeeklyMetricsDirectiveDismissal": "Descarte",
   "personaWeeklyMetricsDirectivePreferenceChange": "Mudança de preferência",
   "personaWeeklyMetricsNotAvailable": "n/d",
+  "personaWeeklyMetricsRefreshError": "Não foi possível atualizar as métricas — exibindo o último relatório carregado.",
+  "personaWeeklyMetricsCopyError": "Não foi possível copiar o resumo em Markdown.",
+  "personaWeeklyMetricsShareError": "Não foi possível compartilhar o resumo em Markdown.",
   "personaRelevanceRelevant": "Relevante",
   "personaRelevanceOffTarget": "Fora do alvo",
   "personaRelevanceClearWhyNow": "Motivo claro",
   "personaRelevanceDismissTooltip": "Ocultar avaliação de relevância",
-  "personaRelevanceSavedSnackbar": "Avaliação de relevância salva localmente."
+  "personaRelevanceSavedSnackbar": "Avaliação de relevância salva localmente.",
+  "personaRelevanceSaveErrorSnackbar": "Não foi possível salvar a avaliação de relevância. Tente novamente."
 }

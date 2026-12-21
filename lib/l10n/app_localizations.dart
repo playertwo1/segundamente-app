@@ -11256,6 +11256,24 @@ abstract class AppLocalizations {
   /// **'n/a'**
   String get personaWeeklyMetricsNotAvailable;
 
+  /// No description provided for @personaWeeklyMetricsRefreshError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh metrics — showing last loaded report.'**
+  String get personaWeeklyMetricsRefreshError;
+
+  /// No description provided for @personaWeeklyMetricsCopyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy Markdown summary.'**
+  String get personaWeeklyMetricsCopyError;
+
+  /// No description provided for @personaWeeklyMetricsShareError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t share Markdown summary.'**
+  String get personaWeeklyMetricsShareError;
+
   /// No description provided for @personaRelevanceRelevant.
   ///
   /// In en, this message translates to:
@@ -11285,6 +11303,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Relevance feedback saved locally.'**
   String get personaRelevanceSavedSnackbar;
+
+  /// No description provided for @personaRelevanceSaveErrorSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save relevance feedback. Please try again.'**
+  String get personaRelevanceSaveErrorSnackbar;
 }
 
 class _AppLocalizationsDelegate

@@ -4,6 +4,7 @@ import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/settings/view_models/persona_weekly_metrics_viewmodel.dart';
+import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -32,6 +33,9 @@ class PersonaWeeklyMetricsPage extends StatefulWidget {
 }
 
 class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
+  static final _logger = getLogger('PersonaWeeklyMetricsPage');
+  bool _exporting = false;
+
   @override
   void initState() {
     super.initState();
@@ -39,22 +43,58 @@ class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
   }
 
   Future<void> _copyMarkdown(PersonaWeeklyMetricsReport report) async {
-    final markdown = report.toSummaryMarkdown();
-    final handler = widget.onCopyMarkdown ?? _defaultCopyMarkdown;
-    await handler(markdown);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(UserStorage.l10n.personaWeeklyMetricsCopiedSnackbar),
-      ),
-    );
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    try {
+      final markdown = report.toSummaryMarkdown();
+      final handler = widget.onCopyMarkdown ?? _defaultCopyMarkdown;
+      await handler(markdown);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(UserStorage.l10n.personaWeeklyMetricsCopiedSnackbar),
+        ),
+      );
+    } catch (e, st) {
+      _logger.warning('Failed to copy weekly metrics markdown', e, st);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(UserStorage.l10n.personaWeeklyMetricsCopyError),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _exporting = false);
+      } else {
+        _exporting = false;
+      }
+    }
   }
 
   Future<void> _shareMarkdown(PersonaWeeklyMetricsReport report) async {
-    final markdown = report.toSummaryMarkdown();
-    final subject = UserStorage.l10n.personaWeeklyMetricsTitle;
-    final handler = widget.onShareMarkdown ?? _defaultShareMarkdown;
-    await handler(markdown, subject: subject);
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    try {
+      final markdown = report.toSummaryMarkdown();
+      final subject = UserStorage.l10n.personaWeeklyMetricsTitle;
+      final handler = widget.onShareMarkdown ?? _defaultShareMarkdown;
+      await handler(markdown, subject: subject);
+    } catch (e, st) {
+      _logger.warning('Failed to share weekly metrics markdown', e, st);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(UserStorage.l10n.personaWeeklyMetricsShareError),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _exporting = false);
+      } else {
+        _exporting = false;
+      }
+    }
   }
 
   static Future<void> _defaultCopyMarkdown(String markdown) {
@@ -71,78 +111,141 @@ class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(l10n.personaWeeklyMetricsTitle),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        actions: [
-          IconButton(
-            key: const ValueKey('weekly_metrics_refresh'),
-            tooltip: l10n.refresh,
-            onPressed:
-                widget.viewModel.isLoading ? null : widget.viewModel.load,
-            icon: const Icon(Icons.refresh),
+    return ListenableBuilder(
+      listenable: widget.viewModel,
+      builder: (context, _) {
+        final vm = widget.viewModel;
+        return Scaffold(
+          backgroundColor: AppColors.background,
+          appBar: AppBar(
+            title: Text(l10n.personaWeeklyMetricsTitle),
+            backgroundColor: AppColors.background,
+            surfaceTintColor: AppColors.background,
+            actions: [
+              IconButton(
+                key: const ValueKey('weekly_metrics_refresh'),
+                tooltip: l10n.refresh,
+                onPressed: vm.isLoading ? null : vm.load,
+                icon: vm.isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh),
+              ),
+            ],
+          ),
+          body: _buildBody(vm, l10n),
+        );
+      },
+    );
+  }
+
+  Widget _buildBody(
+    PersonaWeeklyMetricsViewModel vm,
+    AppLocalizations l10n,
+  ) {
+    if (vm.isLoading && vm.report == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (vm.loadFailed && vm.report == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                l10n.personaWeeklyMetricsLoadError,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                key: const ValueKey('weekly_metrics_retry'),
+                onPressed: vm.isLoading ? null : vm.load,
+                child: Text(l10n.retry),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final report = vm.report;
+    if (report == null) {
+      return const SizedBox.shrink();
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (vm.loadFailed) ...[
+          _buildRefreshErrorBanner(vm, l10n),
+          const SizedBox(height: 12),
+        ],
+        _buildBaselineHeader(report, l10n),
+        const SizedBox(height: 12),
+        _buildExportActions(report, l10n),
+        const SizedBox(height: 16),
+        _buildDailyReachSection(report, l10n),
+        const SizedBox(height: 12),
+        _buildMeaningfulReturnSection(report, l10n),
+        const SizedBox(height: 12),
+        _buildContextRelevanceSection(report, l10n),
+        const SizedBox(height: 12),
+        _buildReminderReliabilitySection(report, l10n),
+        const SizedBox(height: 12),
+        _buildFeedbackAdaptationSection(report, l10n),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+
+  Widget _buildRefreshErrorBanner(
+    PersonaWeeklyMetricsViewModel vm,
+    AppLocalizations l10n,
+  ) {
+    return Container(
+      key: const ValueKey('weekly_metrics_refresh_error_banner'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.warningSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.warningBorder),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.warning_amber_rounded,
+            size: 18,
+            color: AppColors.warning,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              l10n.personaWeeklyMetricsRefreshError,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textPrimary,
+                height: 1.35,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            key: const ValueKey('weekly_metrics_refresh_retry'),
+            onPressed: vm.isLoading ? null : vm.load,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.warning,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(l10n.retry),
           ),
         ],
-      ),
-      body: ListenableBuilder(
-        listenable: widget.viewModel,
-        builder: (context, _) {
-          final vm = widget.viewModel;
-          if (vm.isLoading && vm.report == null) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (vm.loadFailed && vm.report == null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      l10n.personaWeeklyMetricsLoadError,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.textSecondary),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      key: const ValueKey('weekly_metrics_retry'),
-                      onPressed: vm.load,
-                      child: Text(l10n.retry),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          final report = vm.report;
-          if (report == null) {
-            return const SizedBox.shrink();
-          }
-
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _buildBaselineHeader(report, l10n),
-              const SizedBox(height: 12),
-              _buildExportActions(report, l10n),
-              const SizedBox(height: 16),
-              _buildDailyReachSection(report, l10n),
-              const SizedBox(height: 12),
-              _buildMeaningfulReturnSection(report, l10n),
-              const SizedBox(height: 12),
-              _buildContextRelevanceSection(report, l10n),
-              const SizedBox(height: 12),
-              _buildReminderReliabilitySection(report, l10n),
-              const SizedBox(height: 12),
-              _buildFeedbackAdaptationSection(report, l10n),
-              const SizedBox(height: 24),
-            ],
-          );
-        },
       ),
     );
   }
@@ -269,7 +372,7 @@ class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
         Expanded(
           child: FilledButton.icon(
             key: const ValueKey('weekly_metrics_copy_markdown'),
-            onPressed: () => _copyMarkdown(report),
+            onPressed: _exporting ? null : () => _copyMarkdown(report),
             icon: const Icon(Icons.copy_outlined, size: 18),
             label: Text(l10n.personaWeeklyMetricsCopyMarkdown),
           ),
@@ -278,7 +381,7 @@ class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
         Expanded(
           child: OutlinedButton.icon(
             key: const ValueKey('weekly_metrics_share_markdown'),
-            onPressed: () => _shareMarkdown(report),
+            onPressed: _exporting ? null : () => _shareMarkdown(report),
             icon: const Icon(Icons.share_outlined, size: 18),
             label: Text(l10n.personaWeeklyMetricsShareMarkdown),
           ),
