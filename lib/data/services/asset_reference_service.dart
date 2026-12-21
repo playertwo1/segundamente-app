@@ -62,15 +62,21 @@ class AssetReferenceService {
   static Future<AssetReference?> resolveExisting({
     required String userId,
     required String reference,
+    FileSystemService? fileSystemService,
   }) async {
     final fileName = extractFileNameFromReference(reference);
     if (fileName == null) return null;
-    return resolveExistingFileName(userId: userId, fileName: fileName);
+    return resolveExistingFileName(
+      userId: userId,
+      fileName: fileName,
+      fileSystemService: fileSystemService,
+    );
   }
 
   static Future<AssetReference?> resolveExistingFileName({
     required String userId,
     required String fileName,
+    FileSystemService? fileSystemService,
   }) async {
     final clean = _cleanFileName(fileName);
     if (clean == null) return null;
@@ -78,7 +84,8 @@ class AssetReferenceService {
     final type = _typeForFileName(clean);
     if (type == null) return null;
 
-    final assetsPath = FileSystemService.instance.getAssetsPath(userId);
+    final assetsPath =
+        (fileSystemService ?? FileSystemService.instance).getAssetsPath(userId);
     final absolutePath = p.join(assetsPath, clean);
     if (!await File(absolutePath).exists()) return null;
 
