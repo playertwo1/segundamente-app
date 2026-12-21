@@ -6437,6 +6437,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personaWeeklyMetricsNotAvailable => 'n/a';
 
   @override
+  String get personaWeeklyMetricsRefreshError =>
+      'Couldn\'t refresh metrics — showing last loaded report.';
+
+  @override
+  String get personaWeeklyMetricsCopyError =>
+      'Couldn\'t copy Markdown summary.';
+
+  @override
+  String get personaWeeklyMetricsShareError =>
+      'Couldn\'t share Markdown summary.';
+
+  @override
   String get personaRelevanceRelevant => 'Relevant';
 
   @override
@@ -6451,4 +6463,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get personaRelevanceSavedSnackbar =>
       'Relevance feedback saved locally.';
+
+  @override
+  String get personaRelevanceSaveErrorSnackbar =>
+      'Couldn\'t save relevance feedback. Please try again.';
 }

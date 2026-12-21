@@ -71,6 +71,7 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
   String? _lastObservedCharacterId;
   int? _lastNewestMessageId;
   String? _lastPresentedError;
+  int _relevanceFeedbackInFlight = 0;
   final GlobalKey _targetMessageKey = GlobalKey();
   bool _didScrollToInitialMessage = false;
 
@@ -119,7 +120,11 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
       _scrollToBottom();
     }
     final error = _viewModel.errorMessage;
-    if (error != null && error != _lastPresentedError) {
+    if (error == null) {
+      _lastPresentedError = null;
+    } else if (_relevanceFeedbackInFlight > 0) {
+      _lastPresentedError = error;
+    } else if (error != _lastPresentedError) {
       _lastPresentedError = error;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -596,15 +601,28 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
     required bool rightTarget,
     required bool clearWhyNow,
   }) async {
-    final saved = await _viewModel.submitRelevanceFeedback(
-      message: message,
-      rightTarget: rightTarget,
-      clearWhyNow: clearWhyNow,
-    );
-    if (saved && mounted) {
+    _relevanceFeedbackInFlight++;
+    final bool saved;
+    try {
+      saved = await _viewModel.submitRelevanceFeedback(
+        message: message,
+        rightTarget: rightTarget,
+        clearWhyNow: clearWhyNow,
+      );
+    } finally {
+      _relevanceFeedbackInFlight--;
+    }
+    if (!mounted) return;
+    if (saved) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(UserStorage.l10n.personaRelevanceSavedSnackbar),
+        ),
+      );
+    } else if (_viewModel.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(UserStorage.l10n.personaRelevanceSaveErrorSnackbar),
         ),
       );
     }

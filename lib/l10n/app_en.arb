@@ -2639,9 +2639,13 @@
   "personaWeeklyMetricsDirectiveDismissal": "Dismissal",
   "personaWeeklyMetricsDirectivePreferenceChange": "Preference change",
   "personaWeeklyMetricsNotAvailable": "n/a",
+  "personaWeeklyMetricsRefreshError": "Couldn't refresh metrics — showing last loaded report.",
+  "personaWeeklyMetricsCopyError": "Couldn't copy Markdown summary.",
+  "personaWeeklyMetricsShareError": "Couldn't share Markdown summary.",
   "personaRelevanceRelevant": "Relevant",
   "personaRelevanceOffTarget": "Off-target",
   "personaRelevanceClearWhyNow": "Clear why-now",
   "personaRelevanceDismissTooltip": "Dismiss feedback prompt",
-  "personaRelevanceSavedSnackbar": "Relevance feedback saved locally."
+  "personaRelevanceSavedSnackbar": "Relevance feedback saved locally.",
+  "personaRelevanceSaveErrorSnackbar": "Couldn't save relevance feedback. Please try again."
 }
