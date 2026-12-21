@@ -101,9 +101,11 @@ class PersonaDailyDeliveryRecord {
 
   /// Explicit classification separating contextual nudges from fallback daily
   /// greetings.
-  PersonaMessageKind get kind => source == PersonaDailyMessageSource.contextAi
-      ? PersonaMessageKind.contextualNudge
-      : PersonaMessageKind.dailyGreeting;
+  PersonaMessageKind get kind =>
+      source == PersonaDailyMessageSource.contextAi ||
+              source == PersonaDailyMessageSource.initiative
+          ? PersonaMessageKind.contextualNudge
+          : PersonaMessageKind.dailyGreeting;
 
   PersonaDailyDeliveryRecord copyWith({
     int? messageId,

@@ -277,14 +277,17 @@ class PersonaDailyMessageService {
 
   /// Records a posted character initiative notification in the shared daily
   /// delivery ledger so subsequent initiative runs and daily message checks on
-  /// the same local calendar day do not double-notify.
+  /// the same local calendar day do not double-notify, and logs a privacy-safe
+  /// delivery metric so downstream taps and replies can attribute to it.
   Future<void> recordInitiativeNotification({
     required String userId,
     required String characterId,
-    required int messageId,
+    int? messageId,
     required String episodeId,
     required DateTime timestamp,
     String? factId,
+    PersonaDeliveryContext deliveryContext =
+        PersonaDeliveryContext.androidBackground,
   }) async {
     final dateKey = PersonaDailyScheduler.formatLocalDateKey(timestamp);
     final pKey = PersonaDailyScheduler.profileDateKey(userId, timestamp);
@@ -303,7 +306,44 @@ class PersonaDailyMessageService {
         factId: factId,
         timezoneOffsetMinutes: timestamp.timeZoneOffset.inMinutes,
         updatedAt: timestamp,
+        deliveryContext: deliveryContext,
       ),
+    );
+    await _metricsService.recordPersonaDelivery(
+      userId: userId,
+      messageRefId: episodeId,
+      characterId: characterId,
+      kind: PersonaMessageKind.contextualNudge,
+      deliveredOnAndroid: true,
+      deliveryContext: deliveryContext,
+      notificationBlocked: false,
+      localDateKey: dateKey,
+      timestamp: timestamp,
+    );
+  }
+
+  /// Records a blocked character initiative notification attempt in metrics
+  /// diagnostics without consuming the daily notification budget, so it stays
+  /// visible until reconciled on recovery.
+  Future<void> recordBlockedInitiativeNotification({
+    required String userId,
+    required String characterId,
+    required String episodeId,
+    required DateTime timestamp,
+    PersonaDeliveryContext deliveryContext =
+        PersonaDeliveryContext.androidBackground,
+  }) async {
+    final dateKey = PersonaDailyScheduler.formatLocalDateKey(timestamp);
+    await _metricsService.recordPersonaDelivery(
+      userId: userId,
+      messageRefId: episodeId,
+      characterId: characterId,
+      kind: PersonaMessageKind.contextualNudge,
+      deliveredOnAndroid: false,
+      deliveryContext: deliveryContext,
+      notificationBlocked: true,
+      localDateKey: dateKey,
+      timestamp: timestamp,
     );
   }
 

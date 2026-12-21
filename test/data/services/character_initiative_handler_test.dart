@@ -12,6 +12,7 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/task_handlers/character_initiative_handler.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/character_initiative.dart';
@@ -20,6 +21,7 @@ import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
 import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_task_suggestion.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 
@@ -85,7 +87,7 @@ class _InMemoryDailyPrefsStore implements PersonaDailyPrefsStore {
   Future<List<PersonaDailyNudgedEntry>> loadRecentNudgedEntries(
     String userId,
   ) async =>
-      recentNudgesByUser[userId] ?? const [];
+      List.unmodifiable(recentNudgesByUser[userId] ?? const []);
 
   @override
   Future<void> saveRecentNudgedEntries(
@@ -1764,6 +1766,7 @@ void main() {
       messageLoader: (_, __, ___) async =>
           const ResolvedInitiativeMessage.message('Oi!'),
       notify: notifier.notify,
+      dailyMessageService: dailyService,
     );
 
     // Resumed foreground suppresses without discarding.
@@ -1771,10 +1774,292 @@ void main() {
     expect(postedPayloads, isEmpty);
     expect(await mainRecovery.pendingCountForUser('user-1'), 1);
 
-    // Going to background posts once.
+    // Going to background posts once with original messageId payload.
     lifecycle = AppLifecycleState.paused;
     await mainRecovery.recoverForUser('user-1');
-    expect(postedPayloads, ['persona:yaoyao']);
+    expect(postedPayloads, ['persona:yaoyao:1']);
     expect(await mainRecovery.pendingCountForUser('user-1'), 0);
+  });
+
+  test(
+      'records PersonaDeliveryMetricRecord when initiative notification posts '
+      'so notification opens and meaningful returns attribute cleanly',
+      () async {
+    const secretMessage = 'PRIVATE_INITIATIVE_TEXT_DO_NOT_LEAK_424242';
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => now,
+      userIdResolver: () async => 'user-1',
+    );
+    final dailyPrefs = _InMemoryDailyPrefsStore();
+    final dailyService = PersonaDailyMessageService(
+      prefsStore: dailyPrefs,
+      notificationBackend: _FakeDailyNotificationBackend(),
+      workScheduler: _NoopWorkScheduler(),
+      contentGenerator: _NoopContentGenerator(),
+      historyWriter: _FakeHistoryWriter(),
+      characterResolver: _SingleCharacterResolver(character),
+      metricsService: metrics,
+      clock: () => now,
+      languageCodeProvider: () => 'en',
+    );
+
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      dailyMessageService: dailyService,
+      clock: () => now,
+      notifier: ({
+        required characterId,
+        required characterName,
+        required messageId,
+        avatarPath,
+        timestamp,
+      }) async =>
+          PersonaNotificationOutcome.posted,
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async =>
+          CharacterInitiativeDecision.speak(
+        const [secretMessage],
+        wakeAt: now.add(const Duration(hours: 6)),
+        reason: 'Check in later.',
+      ),
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async =>
+          88,
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {},
+    );
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-metrics-posted'},
+      TaskContext(
+        taskId: 'task-metrics-posted',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    final snapshot = await metrics.loadSnapshot('user-1');
+    expect(snapshot.deliveries.length, 1);
+    final delivery = snapshot.deliveries.single;
+    expect(
+      delivery.messageRefId,
+      opaqueMetricHash('character_initiative:event-metrics-posted'),
+    );
+    expect(delivery.characterIdHash, opaqueMetricHash(character.id));
+    expect(delivery.kind, PersonaMessageKind.contextualNudge);
+    expect(delivery.deliveredOnAndroid, isTrue);
+    expect(delivery.notificationBlocked, isFalse);
+    expect(
+        delivery.localDateKey, PersonaDailyScheduler.formatLocalDateKey(now));
+
+    // Downstream notification tap and chat reply attribute to the initiative.
+    await metrics.recordNotificationOpened(
+      userId: 'user-1',
+      characterId: character.id,
+      timestamp: now.add(const Duration(minutes: 10)),
+    );
+    await metrics.recordMeaningfulReturn(
+      userId: 'user-1',
+      characterId: character.id,
+      action: PersonaReturnAction.reply,
+      timestamp: now.add(const Duration(minutes: 12)),
+    );
+
+    final report = await metrics.buildWeeklyReport(userId: 'user-1', now: now);
+    expect(report.dailyReach.daysWithAndroidDelivery, 1);
+    expect(report.dailyReach.daysWithContextualNudge, 1);
+    expect(report.dailyReach.daysWithDailyGreeting, 0);
+    expect(report.contextualNudges.deliveredCount, 1);
+    expect(report.contextualNudges.deliveredOnAndroidCount, 1);
+    expect(report.contextualNudges.notificationOpenedCount, 1);
+    expect(report.contextualNudges.meaningfulReturnCount, 1);
+    expect(report.dailyGreetings.deliveredCount, 0);
+
+    final snapshotJson =
+        jsonEncode((await metrics.loadSnapshot('user-1')).toJson());
+    expect(snapshotJson, isNot(contains(secretMessage)));
+    expect(snapshotJson, isNot(contains('event-metrics-posted')));
+    expect(snapshotJson, isNot(contains(character.id)));
+  });
+
+  test(
+      'records blocked initiative metric and updates it to deliveredOnAndroid '
+      'on recovery without duplicating delivery records', () async {
+    var lifecycle = AppLifecycleState.paused;
+    var notificationsEnabled = false;
+    final postedPayloads = <String>[];
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => now,
+      userIdResolver: () async => 'user-1',
+    );
+    final dailyPrefs = _InMemoryDailyPrefsStore();
+    final dailyService = PersonaDailyMessageService(
+      prefsStore: dailyPrefs,
+      notificationBackend: _FakeDailyNotificationBackend(),
+      workScheduler: _NoopWorkScheduler(),
+      contentGenerator: _NoopContentGenerator(),
+      historyWriter: _FakeHistoryWriter(),
+      characterResolver: _SingleCharacterResolver(character),
+      metricsService: metrics,
+      clock: () => now,
+      languageCodeProvider: () => 'en',
+    );
+
+    final notifier = PersonaMessageNotifier.forTesting(
+      isAndroid: () => true,
+      lifecycleState: () => lifecycle,
+      areNotificationsEnabled: () async => notificationsEnabled,
+      showNotification: ({
+        required id,
+        required title,
+        required body,
+        required notificationDetails,
+        required payload,
+      }) async {
+        postedPayloads.add(payload);
+      },
+    );
+
+    final workerRecovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      notify: notifier.notify,
+      dailyMessageService: dailyService,
+    );
+
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      dailyMessageService: dailyService,
+      clock: () => now,
+      notifier: notifier.notify,
+      notificationRecovery: workerRecovery,
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async =>
+          CharacterInitiativeDecision.speak(
+        const ['Blocked secret body'],
+        wakeAt: now.add(const Duration(hours: 2)),
+        reason: 'Check in later',
+      ),
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async =>
+          77,
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {},
+    );
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'character_wake:blocked-metric'},
+      TaskContext(
+        taskId: 'task-blocked-metric',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    // Blocked attempt is visible in metrics diagnostics without consuming daily budget.
+    expect(await dailyService.hasNotifiedToday(userId: 'user-1', now: now),
+        isFalse);
+    final blockedSnapshot = await metrics.loadSnapshot('user-1');
+    expect(blockedSnapshot.deliveries.length, 1);
+    expect(blockedSnapshot.deliveries.single.deliveredOnAndroid, isFalse);
+    expect(blockedSnapshot.deliveries.single.notificationBlocked, isTrue);
+    expect(blockedSnapshot.deliveries.single.kind,
+        PersonaMessageKind.contextualNudge);
+
+    final blockedReport =
+        await metrics.buildWeeklyReport(userId: 'user-1', now: now);
+    expect(blockedReport.dailyReach.daysWithAndroidDelivery, 0);
+
+    // Unblock and recover in background.
+    notificationsEnabled = true;
+    final mainRecovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now.add(const Duration(minutes: 15)),
+      characterNameLoader: (_, __) async => character.name,
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Blocked secret body'),
+      notify: notifier.notify,
+      dailyMessageService: dailyService,
+    );
+
+    await mainRecovery.recoverForUser('user-1');
+
+    expect(postedPayloads, ['persona:yaoyao:77']);
+    expect(await dailyService.hasNotifiedToday(userId: 'user-1', now: now),
+        isTrue);
+    final ledgerRecord = await dailyService.loadTodayRecord('user-1');
+    expect(ledgerRecord, isNotNull);
+    expect(ledgerRecord!.notificationPosted, isTrue);
+    expect(ledgerRecord.messageId, 77);
+    expect(ledgerRecord.source, PersonaDailyMessageSource.initiative);
+    expect(ledgerRecord.kind, PersonaMessageKind.contextualNudge);
+
+    // Metric record was updated in place without creating a duplicate.
+    final recoveredSnapshot = await metrics.loadSnapshot('user-1');
+    expect(recoveredSnapshot.deliveries.length, 1);
+    expect(
+      recoveredSnapshot.deliveries.single.messageRefId,
+      opaqueMetricHash('character_initiative:character_wake:blocked-metric'),
+    );
+    expect(recoveredSnapshot.deliveries.single.deliveredOnAndroid, isTrue);
+    expect(recoveredSnapshot.deliveries.single.notificationBlocked, isFalse);
+    expect(recoveredSnapshot.deliveries.single.kind,
+        PersonaMessageKind.contextualNudge);
+
+    final recoveredReport = await metrics.buildWeeklyReport(
+      userId: 'user-1',
+      now: now.add(const Duration(minutes: 15)),
+    );
+    expect(recoveredReport.dailyReach.daysWithAndroidDelivery, 1);
+    expect(recoveredReport.dailyReach.daysWithContextualNudge, 1);
+    expect(recoveredReport.dailyReach.daysWithDailyGreeting, 0);
   });
 }

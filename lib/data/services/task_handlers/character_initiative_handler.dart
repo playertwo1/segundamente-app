@@ -812,7 +812,22 @@ class CharacterInitiativeTaskHandler {
         userId: userId,
         characterId: character.id,
         episodeId: contactEpisodeId,
+        messageId: messageId,
       );
+      try {
+        await _dailyMessageService.recordBlockedInitiativeNotification(
+          userId: userId,
+          characterId: character.id,
+          episodeId: contactEpisodeId,
+          timestamp: timestamp,
+        );
+      } catch (e, st) {
+        _logger.warning(
+          'Failed to record blocked initiative notification metric',
+          e,
+          st,
+        );
+      }
     }
     return outcome;
   }

@@ -4,15 +4,19 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
+import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-typedef PersonaNotificationSender = Future<PersonaNotificationOutcome> Function({
+typedef PersonaNotificationSender = Future<PersonaNotificationOutcome>
+    Function({
   required String characterId,
   required String characterName,
   required String body,
+  int? messageId,
 });
 
 typedef InitiativeCharacterNameLoader = Future<String?> Function(
@@ -51,15 +55,18 @@ class PendingBlockedInitiativeMarker {
     required this.characterId,
     required this.episodeId,
     required this.createdAt,
+    this.messageId,
   });
 
   final String characterId;
   final String episodeId;
   final DateTime createdAt;
+  final int? messageId;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'episodeId': episodeId,
         'createdAt': createdAt.toUtc().toIso8601String(),
+        if (messageId != null) 'messageId': messageId,
       };
 
   static PendingBlockedInitiativeMarker? fromJson(
@@ -73,10 +80,15 @@ class PendingBlockedInitiativeMarker {
     if (createdAtRaw is! String) return null;
     final createdAt = DateTime.tryParse(createdAtRaw);
     if (createdAt == null) return null;
+    final rawMessageId = raw['messageId'];
+    final messageId = rawMessageId is int
+        ? rawMessageId
+        : (rawMessageId is num ? rawMessageId.toInt() : null);
     return PendingBlockedInitiativeMarker(
       characterId: characterId,
       episodeId: episodeId,
       createdAt: createdAt.toUtc(),
+      messageId: messageId,
     );
   }
 }
@@ -154,7 +166,8 @@ class SharedPrefsInitiativeNotificationMarkerStore
     Future<SharedPreferences> Function()? getInstance,
   }) : _getInstance = getInstance ?? SharedPreferences.getInstance;
 
-  static const String keyPrefix = 'character_initiative_notification_recovery_v1:';
+  static const String keyPrefix =
+      'character_initiative_notification_recovery_v1:';
 
   final Future<SharedPreferences> Function() _getInstance;
 
@@ -190,12 +203,16 @@ class CharacterInitiativeNotificationRecovery {
     InitiativeNotificationMarkerStore? store,
     InitiativeCharacterNameLoader? characterNameLoader,
     InitiativeMessageLoader? messageLoader,
+    PersonaDailyMessageService? dailyMessageService,
     DateTime Function()? clock,
     Duration maxAge = const Duration(hours: 24),
   })  : _notify = notify ?? PersonaMessageNotifier.instance.notify,
         _store = store ?? SharedPrefsInitiativeNotificationMarkerStore(),
-        _characterNameLoader = characterNameLoader ?? _defaultCharacterNameLoader,
+        _characterNameLoader =
+            characterNameLoader ?? _defaultCharacterNameLoader,
         _messageLoader = messageLoader ?? _defaultMessageLoader,
+        _dailyMessageService =
+            dailyMessageService ?? PersonaDailyMessageService.instance,
         _clock = clock ?? DateTime.now,
         _maxAge = maxAge;
 
@@ -208,6 +225,7 @@ class CharacterInitiativeNotificationRecovery {
     InitiativeNotificationMarkerStore? store,
     InitiativeCharacterNameLoader? characterNameLoader,
     InitiativeMessageLoader? messageLoader,
+    PersonaDailyMessageService? dailyMessageService,
     DateTime Function()? clock,
     Duration maxAge = const Duration(hours: 24),
   }) {
@@ -216,6 +234,7 @@ class CharacterInitiativeNotificationRecovery {
       store: store,
       characterNameLoader: characterNameLoader,
       messageLoader: messageLoader,
+      dailyMessageService: dailyMessageService,
       clock: clock,
       maxAge: maxAge,
     );
@@ -230,6 +249,7 @@ class CharacterInitiativeNotificationRecovery {
   final InitiativeNotificationMarkerStore _store;
   final InitiativeCharacterNameLoader _characterNameLoader;
   final InitiativeMessageLoader _messageLoader;
+  final PersonaDailyMessageService _dailyMessageService;
   final DateTime Function() _clock;
   final Duration _maxAge;
   final Map<String, Future<void>> _userQueues = <String, Future<void>>{};
@@ -238,6 +258,7 @@ class CharacterInitiativeNotificationRecovery {
     required String userId,
     required String characterId,
     required String episodeId,
+    int? messageId,
   }) {
     if (userId.isEmpty || characterId.isEmpty || episodeId.isEmpty) {
       return Future<void>.value();
@@ -250,18 +271,24 @@ class CharacterInitiativeNotificationRecovery {
         characterId: characterId,
         episodeId: episodeId,
         createdAt: _clock().toUtc(),
+        messageId: messageId,
       );
       await _store.save(userId, state);
     });
   }
 
-  Future<void> recoverForUser(String userId) {
+  Future<void> recoverForUser(
+    String userId, {
+    PersonaDeliveryContext deliveryContext =
+        PersonaDeliveryContext.foregroundReconcile,
+  }) {
     if (userId.isEmpty) return Future<void>.value();
     return _enqueue(userId, () async {
       final state = await _store.load(userId);
       if (state.pending.isEmpty) return;
 
-      final now = _clock().toUtc();
+      final nowLocal = _clock();
+      final now = nowLocal.toUtc();
       var dirty = false;
       final characterIds = state.pending.keys.toList(growable: false);
 
@@ -292,6 +319,27 @@ class CharacterInitiativeNotificationRecovery {
           continue;
         }
 
+        var alreadyNotifiedToday = false;
+        try {
+          alreadyNotifiedToday = await _dailyMessageService.hasNotifiedToday(
+            userId: userId,
+            now: nowLocal,
+          );
+        } catch (e, st) {
+          _logger.warning(
+            'Failed to check daily persona notification ledger during recovery',
+            e,
+            st,
+          );
+        }
+        if (alreadyNotifiedToday) {
+          _logger.info(
+            'Skipping recovered initiative notification for $characterId: '
+            'daily persona notification budget already used today',
+          );
+          continue;
+        }
+
         final characterName = await _resolveCharacterNameSafely(
           userId,
           characterId,
@@ -301,10 +349,31 @@ class CharacterInitiativeNotificationRecovery {
           characterId: characterId,
           characterName: characterName,
           body: resolvedMessage.body,
+          messageId: marker.messageId,
         );
 
         switch (outcome) {
           case PersonaNotificationOutcome.posted:
+            try {
+              await _dailyMessageService.recordInitiativeNotification(
+                userId: userId,
+                characterId: characterId,
+                messageId: marker.messageId,
+                episodeId: marker.episodeId,
+                timestamp: nowLocal,
+                deliveryContext: deliveryContext,
+              );
+            } catch (e, st) {
+              _logger.warning(
+                'Failed to record recovered initiative notification in daily '
+                'ledger',
+                e,
+                st,
+              );
+            }
+            state.pending.remove(characterId);
+            _markHandled(state.handledEpisodeIds, marker.episodeId);
+            dirty = true;
           case PersonaNotificationOutcome.suppressedUnsupportedPlatform:
             state.pending.remove(characterId);
             _markHandled(state.handledEpisodeIds, marker.episodeId);

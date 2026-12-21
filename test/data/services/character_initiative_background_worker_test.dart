@@ -284,6 +284,7 @@ void main() {
           required characterId,
           required characterName,
           required body,
+          int? messageId,
         }) async {
           return PersonaNotificationOutcome.posted;
         },

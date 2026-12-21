@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/persona_daily_diagnostic.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/persona_outreach_feedback_logger.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/character_model.dart';
@@ -2154,5 +2155,71 @@ void main() {
       expect(history.saved.length, 1);
       expect(backend.posted.length, 1);
     });
+  });
+
+  test(
+      'recordBlockedInitiativeNotification and recordInitiativeNotification '
+      'record contextualNudge metrics and reconcile in place without duplicates',
+      () async {
+    final now = DateTime(2026, 12, 20, 14, 30);
+    final prefs = _InMemoryPrefsStore();
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => now,
+      userIdResolver: () async => 'u1',
+    );
+    final service = PersonaDailyMessageService(
+      prefsStore: prefs,
+      notificationBackend: _FakeNotificationBackend(),
+      workScheduler: _FakeWorkScheduler(),
+      contentGenerator: _FakeContentGenerator(),
+      historyWriter: _FakeHistoryWriter(),
+      characterResolver: _FakeCharacterResolver([aria]),
+      metricsService: metrics,
+      clock: () => now,
+      languageCodeProvider: () => 'en',
+    );
+
+    await service.recordBlockedInitiativeNotification(
+      userId: 'u1',
+      characterId: 'aria',
+      episodeId: 'character_initiative:ep-1',
+      timestamp: now,
+    );
+
+    expect(await service.hasNotifiedToday(userId: 'u1', now: now), isFalse);
+    var snapshot = await metrics.loadSnapshot('u1');
+    expect(snapshot.deliveries.length, 1);
+    expect(snapshot.deliveries.single.deliveredOnAndroid, isFalse);
+    expect(snapshot.deliveries.single.notificationBlocked, isTrue);
+    expect(snapshot.deliveries.single.kind, PersonaMessageKind.contextualNudge);
+
+    await service.recordInitiativeNotification(
+      userId: 'u1',
+      characterId: 'aria',
+      messageId: 55,
+      episodeId: 'character_initiative:ep-1',
+      timestamp: now.add(const Duration(minutes: 5)),
+      deliveryContext: PersonaDeliveryContext.foregroundReconcile,
+    );
+
+    expect(await service.hasNotifiedToday(userId: 'u1', now: now), isTrue);
+    final ledger = await service.loadTodayRecord('u1');
+    expect(ledger?.source, PersonaDailyMessageSource.initiative);
+    expect(ledger?.kind, PersonaMessageKind.contextualNudge);
+    expect(ledger?.messageId, 55);
+
+    snapshot = await metrics.loadSnapshot('u1');
+    expect(snapshot.deliveries.length, 1);
+    final metric = snapshot.deliveries.single;
+    expect(
+      metric.messageRefId,
+      opaqueMetricHash('character_initiative:ep-1'),
+    );
+    expect(metric.characterIdHash, opaqueMetricHash('aria'));
+    expect(metric.kind, PersonaMessageKind.contextualNudge);
+    expect(metric.deliveredOnAndroid, isTrue);
+    expect(metric.notificationBlocked, isFalse);
+    expect(metric.deliveryContext, PersonaDeliveryContext.foregroundReconcile);
+    expect(metric.localDateKey, '2026-12-20');
   });
 }
