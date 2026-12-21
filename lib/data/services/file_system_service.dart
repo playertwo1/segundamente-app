@@ -2087,6 +2087,22 @@ class FileSystemService {
     }
   }
 
+  /// Read a card YAML file directly from [cardPath] without redundant
+  /// existence or stat checks. Returns null if the file is missing or invalid.
+  Future<CardData?> readCardFileAtPath(String cardPath) async {
+    try {
+      final content = await File(cardPath).readAsString();
+      final raw = _parseYamlMap(content);
+      if (raw.isEmpty) return null;
+      return CardData.fromJson(raw);
+    } on FileSystemException {
+      return null;
+    } catch (e) {
+      _logger.warning('Failed to read card file $cardPath: $e');
+      return null;
+    }
+  }
+
   /// Read card template HTML file
   Future<String?> readTemplateHtml(String userId, String templateId) async {
     final templatePath = getTemplatePath(userId, templateId);

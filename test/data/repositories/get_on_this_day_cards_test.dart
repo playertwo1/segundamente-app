@@ -244,4 +244,76 @@ void main() {
     expect(results, hasLength(1));
     expect(results.single.thumbnailPath, photoFile.path);
   });
+
+  test(
+    'background isolate matches in-isolate output, skips malformed YAML, and orders equal timestamps deterministically',
+    () async {
+      final assetsDir = FileSystemService.instance.getAssetsPath(userId);
+      final photoFile = File(p.join(assetsDir, 'memory.jpg'));
+      await photoFile.create(recursive: true);
+      await photoFile.writeAsBytes([0xFF, 0xD8, 0xFF, 0xD9]);
+
+      final sharedTs =
+          DateTime.utc(2024, 2, 29, 12).millisecondsSinceEpoch ~/ 1000;
+      // Two leap-day entries with identical timestamps to verify deterministic id tie-break.
+      await writeCard(
+        factId: '2024/02/29.md#ts_2',
+        timestamp: sharedTs,
+        title: 'Leap B',
+      );
+      await writeCard(
+        factId: '2024/02/29.md#ts_1',
+        timestamp: sharedTs,
+        title: 'Leap A',
+        assets: ['![image](fs://memory.jpg)'],
+      );
+      // Prior non-leap year Feb 28 fallback entry.
+      await writeCard(
+        factId: '2025/02/28.md#ts_1',
+        timestamp: DateTime.utc(2025, 2, 28, 15).millisecondsSinceEpoch ~/ 1000,
+        title: 'Non-leap fallback',
+      );
+      // Deleted card on matching day - must be excluded.
+      await writeCard(
+        factId: '2025/02/28.md#ts_2',
+        timestamp: DateTime.utc(2025, 2, 28, 16).millisecondsSinceEpoch ~/ 1000,
+        title: 'Deleted fallback',
+        deleted: true,
+      );
+      // Malformed YAML file on matching day - must be skipped without failing.
+      final badPath =
+          FileSystemService.instance.getCardPath(userId, '2025/02/28.md#ts_3');
+      await File(badPath).create(recursive: true);
+      await File(badPath).writeAsString(':\n  - [invalid yaml');
+
+      final bgResults = await getOnThisDayCards(
+        2,
+        29,
+        2028,
+        utcOffset: Duration.zero,
+        useBackgroundIsolate: true,
+      );
+      final inlineResults = await getOnThisDayCards(
+        2,
+        29,
+        2028,
+        utcOffset: Duration.zero,
+        useBackgroundIsolate: false,
+      );
+
+      expect(
+        bgResults.map((c) => c.id).toList(),
+        ['2025/02/28.md#ts_1', '2024/02/29.md#ts_1', '2024/02/29.md#ts_2'],
+      );
+      expect(
+        bgResults.map((c) => c.id).toList(),
+        inlineResults.map((c) => c.id).toList(),
+      );
+      expect(
+        bgResults.map((c) => c.thumbnailPath).toList(),
+        inlineResults.map((c) => c.thumbnailPath).toList(),
+      );
+      expect(bgResults[1].thumbnailPath, photoFile.path);
+    },
+  );
 }
