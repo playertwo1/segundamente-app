@@ -6571,4 +6571,65 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get calendarStatsOpenTooltip => 'Open Journaling Stats';
+
+  @override
+  String get journalMapTitle => 'Map';
+
+  @override
+  String get journalMapEmptyTitle => 'No geotagged memories yet';
+
+  @override
+  String get journalMapEmptyDescription =>
+      'Open any entry and add a location to see your memories pinned on the map.';
+
+  @override
+  String get journalMapLoadError => 'Could not load map locations right now.';
+
+  @override
+  String journalMapEntriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String journalMapPlacesSummary(int entryCount, int placeCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      entryCount,
+      locale: localeName,
+      other: '$entryCount memories',
+      one: '1 memory',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      placeCount,
+      locale: localeName,
+      other: '$placeCount places',
+      one: '1 place',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String get journalMapFitAllTooltip => 'Show all pins';
+
+  @override
+  String get journalMapUnknownPlace => 'Pinned location';
+
+  @override
+  String get journalMapUntitledEntry => 'Untitled entry';
+
+  @override
+  String journalMapPinSemanticLabel(String place, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$place, $_temp0';
+  }
 }

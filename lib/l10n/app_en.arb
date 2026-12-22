@@ -2693,5 +2693,42 @@
     }
   },
   "calendarStatsEmptySummary": "Start a quiet streak — view journaling stats",
-  "calendarStatsOpenTooltip": "Open Journaling Stats"
+  "calendarStatsOpenTooltip": "Open Journaling Stats",
+  "journalMapTitle": "Map",
+  "journalMapEmptyTitle": "No geotagged memories yet",
+  "journalMapEmptyDescription": "Open any entry and add a location to see your memories pinned on the map.",
+  "journalMapLoadError": "Could not load map locations right now.",
+  "journalMapEntriesCount": "{count, plural, =1{1 entry} other{{count} entries}}",
+  "@journalMapEntriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalMapPlacesSummary": "{entryCount, plural, =1{1 memory} other{{entryCount} memories}} · {placeCount, plural, =1{1 place} other{{placeCount} places}}",
+  "@journalMapPlacesSummary": {
+    "placeholders": {
+      "entryCount": {
+        "type": "int"
+      },
+      "placeCount": {
+        "type": "int"
+      }
+    }
+  },
+  "journalMapFitAllTooltip": "Show all pins",
+  "journalMapUnknownPlace": "Pinned location",
+  "journalMapUntitledEntry": "Untitled entry",
+  "journalMapPinSemanticLabel": "{place}, {count, plural, =1{1 entry} other{{count} entries}}",
+  "@journalMapPinSemanticLabel": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

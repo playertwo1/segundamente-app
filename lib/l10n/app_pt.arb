@@ -2684,5 +2684,42 @@
     }
   },
   "calendarStatsEmptySummary": "Comece seu ritmo — ver estatísticas do diário",
-  "calendarStatsOpenTooltip": "Abrir estatísticas do diário"
+  "calendarStatsOpenTooltip": "Abrir estatísticas do diário",
+  "journalMapTitle": "Mapa",
+  "journalMapEmptyTitle": "Nenhuma memória com localização ainda",
+  "journalMapEmptyDescription": "Abra qualquer registro e adicione uma localização para ver suas memórias no mapa.",
+  "journalMapLoadError": "Não foi possível carregar as localizações do mapa agora.",
+  "journalMapEntriesCount": "{count, plural, =1{1 registro} other{{count} registros}}",
+  "@journalMapEntriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalMapPlacesSummary": "{entryCount, plural, =1{1 memória} other{{entryCount} memórias}} · {placeCount, plural, =1{1 lugar} other{{placeCount} lugares}}",
+  "@journalMapPlacesSummary": {
+    "placeholders": {
+      "entryCount": {
+        "type": "int"
+      },
+      "placeCount": {
+        "type": "int"
+      }
+    }
+  },
+  "journalMapFitAllTooltip": "Mostrar todos os marcadores",
+  "journalMapUnknownPlace": "Local marcado",
+  "journalMapUntitledEntry": "Registro sem título",
+  "journalMapPinSemanticLabel": "{place}, {count, plural, =1{1 registro} other{{count} registros}}",
+  "@journalMapPinSemanticLabel": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

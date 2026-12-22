@@ -27,6 +27,8 @@ import 'package:memex/ui/character/view_models/persona_chat_viewmodel.dart';
 import 'package:memex/ui/character/widgets/persona_chat_screen.dart';
 import 'package:memex/ui/calendar/view_models/calendar_viewmodel.dart';
 import 'package:memex/ui/calendar/widgets/calendar_screen.dart';
+import 'package:memex/ui/journal_map/view_models/journal_map_viewmodel.dart';
+import 'package:memex/ui/journal_map/widgets/journal_map_screen.dart';
 import 'package:memex/ui/tags/view_models/tag_tree_viewmodel.dart';
 import 'package:memex/ui/tags/widgets/tag_tree_screen.dart';
 import 'package:memex/ui/glossary/view_models/glossary_viewmodel.dart';
@@ -273,6 +275,15 @@ GoRouter createAppRouter(
           );
           vm.fetchMonthData(DateTime(initialDate.year, initialDate.month));
           return CalendarScreen(initialDate: initialDate, viewModel: vm);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.journalMap,
+        builder: (context, state) {
+          final vm = JournalMapViewModel(
+            router: context.read<MemexRouter>(),
+          );
+          return JournalMapScreen(viewModel: vm);
         },
       ),
       GoRoute(
