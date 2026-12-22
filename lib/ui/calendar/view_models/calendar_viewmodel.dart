@@ -30,6 +30,7 @@ class CalendarViewModel extends ChangeNotifier {
   final MemexRouter _router;
   final GoogleAgendaService? _google;
   int _googleGeneration = 0;
+  int _monthGeneration = 0;
   int _onThisDayGeneration = 0;
   int _statsGeneration = 0;
 
@@ -38,16 +39,24 @@ class CalendarViewModel extends ChangeNotifier {
 
   /// Cache: 'yyyy-MM' -> List<CalendarDay>
   final Map<String, List<CalendarDay>> monthDataCache = {};
+  final Map<String, String> _monthLoadErrors = {};
   bool isLoading = false;
   List<OnThisDayCard> onThisDayCards = const [];
   bool isLoadingOnThisDay = false;
   UserStatsSnapshot? journalingStats;
   bool isLoadingJournalingStats = false;
+  String? journalingStatsError;
   GoogleAgendaSnapshot googleSnapshot = GoogleAgendaSnapshot.notConnected;
 
   MemexRouter get router => _router;
   DateTime get selectedDate => _selectedDate;
   DateTime get focusedMonth => _focusedMonth;
+  String? get monthLoadError => _monthLoadErrors[_monthKey(_focusedMonth)];
+
+  String? monthLoadErrorFor(DateTime month) =>
+      _monthLoadErrors[_monthKey(month)];
+
+  String _monthKey(DateTime month) => DateFormat('yyyy-MM').format(month);
 
   int get currentStreakDays => journalingStats?.summary.currentStreakDays ?? 0;
 
@@ -116,13 +125,18 @@ class CalendarViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> fetchMonthData(DateTime month) async {
-    final key = DateFormat('yyyy-MM').format(month);
-    if (monthDataCache.containsKey(key)) {
+  Future<void> fetchMonthData(DateTime month, {bool force = false}) async {
+    final key = _monthKey(month);
+    if (!force && monthDataCache.containsKey(key)) {
+      _monthGeneration++;
+      _monthLoadErrors.remove(key);
+      isLoading = false;
       notifyListeners();
       return;
     }
 
+    final generation = ++_monthGeneration;
+    _monthLoadErrors.remove(key);
     isLoading = true;
     notifyListeners();
     final start = DateTime(month.year, month.month, 1);
@@ -132,9 +146,15 @@ class CalendarViewModel extends ChangeNotifier {
       start.millisecondsSinceEpoch ~/ 1000,
       end.millisecondsSinceEpoch ~/ 1000,
     );
+    if (generation != _monthGeneration) return;
     result.when(
-      onOk: (data) => monthDataCache[key] = data,
-      onError: (_, __) {},
+      onOk: (data) {
+        monthDataCache[key] = data;
+        _monthLoadErrors.remove(key);
+      },
+      onError: (error, _) {
+        _monthLoadErrors[key] = error.toString();
+      },
     );
     isLoading = false;
     notifyListeners();
@@ -168,13 +188,20 @@ class CalendarViewModel extends ChangeNotifier {
 
     final generation = ++_statsGeneration;
     isLoadingJournalingStats = true;
+    journalingStatsError = null;
+    notifyListeners();
     final result = await _router.fetchUserStatsSnapshot(
       range: UserStatsDateRange(start: rangeStart, end: today),
     );
     if (generation != _statsGeneration) return;
     result.when(
-      onOk: (snapshot) => journalingStats = snapshot,
-      onError: (_, __) {},
+      onOk: (snapshot) {
+        journalingStats = snapshot;
+        journalingStatsError = null;
+      },
+      onError: (error, _) {
+        journalingStatsError = error.toString();
+      },
     );
     isLoadingJournalingStats = false;
     notifyListeners();

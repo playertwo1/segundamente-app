@@ -11382,6 +11382,12 @@ abstract class AppLocalizations {
   /// **'Could not load your journaling stats right now.'**
   String get journalingStatsLoadError;
 
+  /// No description provided for @journalingStatsRefreshError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh your journaling stats. Showing previously loaded data.'**
+  String get journalingStatsRefreshError;
+
   /// No description provided for @journalingStatsActivitySection.
   ///
   /// In en, this message translates to:
@@ -11399,6 +11405,20 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Entries per week'**
   String get journalingStatsActivityWeeklySubtitle;
+
+  /// No description provided for @journalingStatsActivityChartDailySemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity chart from {startDate} to {endDate}. {activeCount} of {totalCount} active days, peak of {peakCount} {peakCount, plural, =1{entry} other{entries}} in a day.'**
+  String journalingStatsActivityChartDailySemantics(String startDate,
+      String endDate, int activeCount, int totalCount, int peakCount);
+
+  /// No description provided for @journalingStatsActivityChartWeeklySemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity chart from {startDate} to {endDate}. {activeCount} of {totalCount} active weeks, peak of {peakCount} {peakCount, plural, =1{entry} other{entries}} in a week.'**
+  String journalingStatsActivityChartWeeklySemantics(String startDate,
+      String endDate, int activeCount, int totalCount, int peakCount);
 
   /// No description provided for @journalingStatsSourcesSection.
   ///
@@ -11459,6 +11479,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Journaling Stats'**
   String get calendarStatsOpenTooltip;
+
+  /// No description provided for @calendarStatsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading journaling stats...'**
+  String get calendarStatsLoading;
+
+  /// No description provided for @calendarStatsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load journaling stats'**
+  String get calendarStatsLoadError;
+
+  /// No description provided for @calendarMonthLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load entries for this month.'**
+  String get calendarMonthLoadError;
 
   /// No description provided for @journalMapTitle.
   ///

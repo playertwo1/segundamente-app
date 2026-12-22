@@ -34,16 +34,21 @@ class JournalingStatsViewModel extends ChangeNotifier {
   int _loadGeneration = 0;
 
   JournalingStatsRange _selectedRange;
+  JournalingStatsRange? _loadedRange;
   UserStatsSnapshot? _snapshot;
   bool _isLoading = false;
   bool _hasError = false;
 
   JournalingStatsRange get selectedRange => _selectedRange;
+  JournalingStatsRange? get loadedRange => _loadedRange;
   UserStatsSnapshot? get snapshot => _snapshot;
   bool get isLoading => _isLoading;
   bool get hasError => _hasError;
+  bool get hasSnapshotForSelectedRange =>
+      _snapshot != null && _loadedRange == _selectedRange;
 
   bool get hasData {
+    if (!hasSnapshotForSelectedRange) return false;
     final current = _snapshot;
     if (current == null) return false;
     return current.summary.totalInputs > 0 || current.summary.activeDays > 0;
@@ -51,12 +56,13 @@ class JournalingStatsViewModel extends ChangeNotifier {
 
   Future<void> load() async {
     final generation = ++_loadGeneration;
+    final requestedRange = _selectedRange;
     _isLoading = true;
     _hasError = false;
     notifyListeners();
 
     final range = UserStatsDateRange.lastDays(
-      _selectedRange.days,
+      requestedRange.days,
       now: _clock(),
     );
     final result = await _router.fetchUserStatsSnapshot(range: range);
@@ -65,6 +71,7 @@ class JournalingStatsViewModel extends ChangeNotifier {
     result.when(
       onOk: (data) {
         _snapshot = data;
+        _loadedRange = requestedRange;
         _hasError = false;
       },
       onError: (_, __) {
@@ -76,7 +83,7 @@ class JournalingStatsViewModel extends ChangeNotifier {
   }
 
   Future<void> selectRange(JournalingStatsRange range) async {
-    if (_selectedRange == range && _snapshot != null && !_hasError) {
+    if (_selectedRange == range && hasSnapshotForSelectedRange && !_hasError) {
       return;
     }
     _selectedRange = range;

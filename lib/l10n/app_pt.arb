@@ -2658,9 +2658,50 @@
   "journalingStatsFirstDayNote": "Um começo tranquilo — seu primeiro dia neste período já está registrado.",
   "journalingStatsEmptyMessage": "Ainda não há registros neste período. Quando você escrever, seu ritmo aparecerá aqui com calma.",
   "journalingStatsLoadError": "Não foi possível carregar as estatísticas do diário agora.",
+  "journalingStatsRefreshError": "Não foi possível atualizar as estatísticas do diário. Exibindo os dados carregados anteriormente.",
   "journalingStatsActivitySection": "Atividade",
   "journalingStatsActivityDailySubtitle": "Registros por dia",
   "journalingStatsActivityWeeklySubtitle": "Registros por semana",
+  "journalingStatsActivityChartDailySemantics": "Gráfico de atividade de {startDate} a {endDate}. {activeCount} de {totalCount} dias ativos, pico de {peakCount} {peakCount, plural, =1{registro} other{registros}} em um dia.",
+  "@journalingStatsActivityChartDailySemantics": {
+    "placeholders": {
+      "startDate": {
+        "type": "String"
+      },
+      "endDate": {
+        "type": "String"
+      },
+      "activeCount": {
+        "type": "int"
+      },
+      "totalCount": {
+        "type": "int"
+      },
+      "peakCount": {
+        "type": "int"
+      }
+    }
+  },
+  "journalingStatsActivityChartWeeklySemantics": "Gráfico de atividade de {startDate} a {endDate}. {activeCount} de {totalCount} semanas ativas, pico de {peakCount} {peakCount, plural, =1{registro} other{registros}} em uma semana.",
+  "@journalingStatsActivityChartWeeklySemantics": {
+    "placeholders": {
+      "startDate": {
+        "type": "String"
+      },
+      "endDate": {
+        "type": "String"
+      },
+      "activeCount": {
+        "type": "int"
+      },
+      "totalCount": {
+        "type": "int"
+      },
+      "peakCount": {
+        "type": "int"
+      }
+    }
+  },
   "journalingStatsSourcesSection": "Formatos de registro",
   "journalingStatsSourceText": "Texto",
   "journalingStatsSourceImages": "Fotos",
@@ -2685,6 +2726,9 @@
   },
   "calendarStatsEmptySummary": "Comece seu ritmo — ver estatísticas do diário",
   "calendarStatsOpenTooltip": "Abrir estatísticas do diário",
+  "calendarStatsLoading": "Carregando estatísticas do diário...",
+  "calendarStatsLoadError": "Não foi possível carregar as estatísticas",
+  "calendarMonthLoadError": "Não foi possível carregar os registros deste mês.",
   "journalMapTitle": "Mapa",
   "journalMapEmptyTitle": "Nenhuma memória com localização ainda",
   "journalMapEmptyDescription": "Abra qualquer registro e adicione uma localização para ver suas memórias no mapa.",

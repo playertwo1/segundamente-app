@@ -278,22 +278,41 @@ class FallbackLLMClient extends LLMClient {
     StreamSubscription<StreamingMessage>? sub;
     bool hasEmittedData = false;
     bool isSwitching = false;
+    bool isDisposed = false;
+
+    bool isCancellationError(Object error) =>
+        (cancelToken?.isCancelled ?? false) ||
+        (error is DioException && error.type == DioExceptionType.cancel);
 
     void listenToStream(Stream<StreamingMessage> currentStream, int index) {
+      hasEmittedData = false;
       sub = currentStream.listen(
         (data) {
-          hasEmittedData = true;
-          controller.add(data);
+          if (data.modelMessage != null) {
+            hasEmittedData = true;
+          }
+          if (!isDisposed && !controller.isClosed) {
+            controller.add(data);
+          }
         },
         onError: (e, st) async {
-          _recordCooldownIfNeeded(plan[index], e);
+          final cancelled = isCancellationError(e);
+          if (!cancelled) {
+            _recordCooldownIfNeeded(plan[index], e);
+          }
           _logger.warning('Stream error from ${plan[index].name}: $e');
-          if (!hasEmittedData && index < plan.length - 1) {
+          if (!cancelled &&
+              !isDisposed &&
+              !hasEmittedData &&
+              index < plan.length - 1) {
             isSwitching = true;
             await sub?.cancel();
             for (int nextIndex = index + 1;
                 nextIndex < plan.length;
                 nextIndex++) {
+              if (isDisposed || (cancelToken?.isCancelled ?? false)) {
+                break;
+              }
               _emitFallbackNotice(
                 fromCandidate: plan[nextIndex - 1],
                 toCandidate: plan[nextIndex],
@@ -301,32 +320,47 @@ class FallbackLLMClient extends LLMClient {
               );
               try {
                 final nextStream = await plan[nextIndex].client.stream(
-                  messages,
-                  tools: tools,
-                  toolChoice: toolChoice,
-                  modelConfig: plan[nextIndex].modelConfig,
-                  jsonOutput: jsonOutput,
-                  cancelToken: cancelToken,
-                );
+                      messages,
+                      tools: tools,
+                      toolChoice: toolChoice,
+                      modelConfig: plan[nextIndex].modelConfig,
+                      jsonOutput: jsonOutput,
+                      cancelToken: cancelToken,
+                    );
+                if (isDisposed || (cancelToken?.isCancelled ?? false)) {
+                  isSwitching = false;
+                  if (!isDisposed && !controller.isClosed) {
+                    controller.addError(e, st);
+                    await controller.close();
+                  }
+                  return;
+                }
                 _sharedCooldowns.remove(plan[nextIndex].key);
                 isSwitching = false;
                 listenToStream(nextStream, nextIndex);
                 return;
               } catch (nextErr, nextSt) {
-                _recordCooldownIfNeeded(plan[nextIndex], nextErr);
                 e = nextErr;
                 st = nextSt;
+                if (isCancellationError(nextErr)) {
+                  break;
+                }
+                _recordCooldownIfNeeded(plan[nextIndex], nextErr);
               }
             }
             isSwitching = false;
-            controller.addError(e, st);
-            controller.close();
+            if (!isDisposed && !controller.isClosed) {
+              controller.addError(e, st);
+              controller.close();
+            }
             return;
           }
-          controller.addError(e, st);
+          if (!isDisposed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
         },
         onDone: () {
-          if (!isSwitching) {
+          if (!isSwitching && !controller.isClosed) {
             controller.close();
           }
         },
@@ -334,7 +368,10 @@ class FallbackLLMClient extends LLMClient {
       );
     }
 
-    controller.onCancel = () => sub?.cancel();
+    controller.onCancel = () {
+      isDisposed = true;
+      return sub?.cancel();
+    };
     listenToStream(initialStream, currentIndex);
     return controller.stream;
   }

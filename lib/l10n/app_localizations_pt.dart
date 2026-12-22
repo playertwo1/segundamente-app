@@ -6578,6 +6578,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível carregar as estatísticas do diário agora.';
 
   @override
+  String get journalingStatsRefreshError =>
+      'Não foi possível atualizar as estatísticas do diário. Exibindo os dados carregados anteriormente.';
+
+  @override
   String get journalingStatsActivitySection => 'Atividade';
 
   @override
@@ -6585,6 +6589,30 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get journalingStatsActivityWeeklySubtitle => 'Registros por semana';
+
+  @override
+  String journalingStatsActivityChartDailySemantics(String startDate,
+      String endDate, int activeCount, int totalCount, int peakCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      peakCount,
+      locale: localeName,
+      other: 'registros',
+      one: 'registro',
+    );
+    return 'Gráfico de atividade de $startDate a $endDate. $activeCount de $totalCount dias ativos, pico de $peakCount $_temp0 em um dia.';
+  }
+
+  @override
+  String journalingStatsActivityChartWeeklySemantics(String startDate,
+      String endDate, int activeCount, int totalCount, int peakCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      peakCount,
+      locale: localeName,
+      other: 'registros',
+      one: 'registro',
+    );
+    return 'Gráfico de atividade de $startDate a $endDate. $activeCount de $totalCount semanas ativas, pico de $peakCount $_temp0 em uma semana.';
+  }
 
   @override
   String get journalingStatsSourcesSection => 'Formatos de registro';
@@ -6633,6 +6661,17 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get calendarStatsOpenTooltip => 'Abrir estatísticas do diário';
+
+  @override
+  String get calendarStatsLoading => 'Carregando estatísticas do diário...';
+
+  @override
+  String get calendarStatsLoadError =>
+      'Não foi possível carregar as estatísticas';
+
+  @override
+  String get calendarMonthLoadError =>
+      'Não foi possível carregar os registros deste mês.';
 
   @override
   String get journalMapTitle => 'Mapa';
