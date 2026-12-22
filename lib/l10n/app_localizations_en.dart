@@ -6599,4 +6599,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get calendarStatsOpenTooltip => 'Open Journaling Stats';
+
+  @override
+  String get calendarStatsLoading => 'Loading journaling stats...';
+
+  @override
+  String get calendarStatsLoadError => 'Couldn\'t load journaling stats';
+
+  @override
+  String get calendarMonthLoadError => 'Couldn\'t load entries for this month.';
 }

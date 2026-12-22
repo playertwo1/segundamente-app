@@ -2734,5 +2734,8 @@
     }
   },
   "calendarStatsEmptySummary": "Start a quiet streak — view journaling stats",
-  "calendarStatsOpenTooltip": "Open Journaling Stats"
+  "calendarStatsOpenTooltip": "Open Journaling Stats",
+  "calendarStatsLoading": "Loading journaling stats...",
+  "calendarStatsLoadError": "Couldn't load journaling stats",
+  "calendarMonthLoadError": "Couldn't load entries for this month."
 }

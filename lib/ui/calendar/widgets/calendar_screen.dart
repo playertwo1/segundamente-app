@@ -255,6 +255,101 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Widget _buildStreakSummaryStrip(CalendarViewModel vm) {
     final l10n = UserStorage.l10n;
+    if (vm.isLoadingJournalingStats) {
+      return Semantics(
+        label: l10n.calendarStatsLoading,
+        child: Container(
+          key: const ValueKey('calendar_streak_summary_strip'),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: const BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: AppColors.divider, width: 0.5),
+            ),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  l10n.calendarStatsLoading,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (vm.journalingStatsError != null) {
+      return Container(
+        key: const ValueKey('calendar_streak_summary_strip'),
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.only(left: 16, right: 8),
+        decoration: const BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: AppColors.divider, width: 0.5),
+          ),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.error_outline,
+              size: 18,
+              color: AppColors.danger,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                l10n.calendarStatsLoadError,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            TextButton(
+              key: const ValueKey('calendar_stats_retry_button'),
+              onPressed: () => vm.fetchJournalingStats(),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              child: Text(
+                l10n.retry,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final streakDays = vm.currentStreakDays;
     final activeMonthDays = vm.activeDaysThisMonth;
     final hasActivity = streakDays > 0 || activeMonthDays > 0;
@@ -518,9 +613,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Widget _buildDayList(BuildContext context, CalendarViewModel vm) {
     final cards = vm.getSelectedDayCards();
+    final hasMonthError = vm.monthLoadError != null;
     final hasOnThisDay = vm.onThisDayCards.isNotEmpty;
     final headerOffset = hasOnThisDay ? 1 : 0;
-    final localCount = vm.isLoading || cards.isEmpty ? 1 : cards.length;
+    final localCount =
+        vm.isLoading || hasMonthError || cards.isEmpty ? 1 : cards.length;
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: headerOffset + localCount + 1,
@@ -551,6 +648,54 @@ class _CalendarScreenState extends State<CalendarScreen> {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Center(child: AgentLogoLoading()),
+          );
+        }
+        if (hasMonthError) {
+          return Padding(
+            key: const ValueKey('calendar_month_error_state'),
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  size: 40,
+                  color: AppColors.danger,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  UserStorage.l10n.calendarMonthLoadError,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    height: 1.4,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  key: const ValueKey('calendar_month_retry_button'),
+                  onPressed: () =>
+                      vm.fetchMonthData(vm.focusedMonth, force: true),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
+                  child: Text(
+                    UserStorage.l10n.retry,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           );
         }
         if (cards.isEmpty) {

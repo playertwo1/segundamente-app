@@ -11479,6 +11479,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Journaling Stats'**
   String get calendarStatsOpenTooltip;
+
+  /// No description provided for @calendarStatsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading journaling stats...'**
+  String get calendarStatsLoading;
+
+  /// No description provided for @calendarStatsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load journaling stats'**
+  String get calendarStatsLoadError;
+
+  /// No description provided for @calendarMonthLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load entries for this month.'**
+  String get calendarMonthLoadError;
 }
 
 class _AppLocalizationsDelegate

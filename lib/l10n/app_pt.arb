@@ -2725,5 +2725,8 @@
     }
   },
   "calendarStatsEmptySummary": "Comece seu ritmo — ver estatísticas do diário",
-  "calendarStatsOpenTooltip": "Abrir estatísticas do diário"
+  "calendarStatsOpenTooltip": "Abrir estatísticas do diário",
+  "calendarStatsLoading": "Carregando estatísticas do diário...",
+  "calendarStatsLoadError": "Não foi possível carregar as estatísticas",
+  "calendarMonthLoadError": "Não foi possível carregar os registros deste mês."
 }
