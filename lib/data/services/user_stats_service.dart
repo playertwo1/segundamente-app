@@ -33,6 +33,15 @@ class UserStatsService {
   })  : _fileSystemService = fileSystemService ?? FileSystemService.instance,
         _useBackgroundIsolate = useBackgroundIsolate;
 
+  static const int _cardReadBatchSize = 16;
+
+  static final RegExp _markdownImagePattern = RegExp(r'!\[[^\]]*\]\([^)]+\)');
+  static final RegExp _markdownLinkPattern = RegExp(r'\[[^\]]*\]\([^)]+\)');
+  static final RegExp _cjkCharPattern = RegExp(r'[\u3400-\u9fff]');
+  static final RegExp _latinWordPattern =
+      RegExp(r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)?");
+  static final RegExp _cardFilenamePattern = RegExp(r'^(\d{2})_(ts_\d+)$');
+
   final FileSystemService _fileSystemService;
   final bool _useBackgroundIsolate;
 
@@ -198,44 +207,75 @@ class UserStatsService {
     );
     final hasTodoCompletionEvents = completionEvents > 0;
 
-    final cardPaths = await _fileSystemService.listAllCardFiles(userId);
-    for (final cardPath in cardPaths) {
+    final rangeCardPaths = await _fileSystemService.getCardFilesInDateRange(
+      userId,
+      range.start,
+      range.end,
+    );
+    final candidatePaths = <String>[];
+    final matchedFactIds = <String>{};
+
+    for (final cardPath in rangeCardPaths) {
       final factId = _factIdFromCardPath(userId, cardPath);
       if (factId == null) continue;
-      if (inputFactIds.isNotEmpty && !inputFactIds.contains(factId)) {
-        continue;
+      if (inputFactIds.isNotEmpty) {
+        if (!inputFactIds.contains(factId)) continue;
+        matchedFactIds.add(factId);
       }
+      candidatePaths.add(cardPath);
+    }
 
-      final card = await _fileSystemService.readCardFile(userId, factId);
-      if (card == null || card.deleted == true) continue;
-
-      final date = _cardDate(card);
-      if (!_dateInRange(date, range)) continue;
-      final key = _dateKey(date);
-      final bucket = daily[key];
-      if (bucket == null) continue;
-
-      final fact = card.fact?.trim() ?? '';
-      if (fact.isNotEmpty) {
-        bucket.inputs += 1;
-        bucket.words += _countWords(fact);
-      }
-
-      if (_isGeneratedCard(card)) {
-        bucket.cards += 1;
-        details[key]?.cardTitles.add(_cardTitle(card));
-      }
-
-      for (final tag in card.tags) {
-        final trimmed = tag.trim();
-        if (trimmed.isNotEmpty) {
-          bucket.tagCounts[trimmed] = (bucket.tagCounts[trimmed] ?? 0) + 1;
+    if (inputFactIds.isNotEmpty) {
+      for (final factId in inputFactIds) {
+        if (matchedFactIds.contains(factId)) continue;
+        try {
+          candidatePaths.add(_fileSystemService.getCardPath(userId, factId));
+        } on ArgumentError {
+          continue;
         }
       }
+    }
 
-      if (!hasTodoCompletionEvents && _isCompletedTask(card)) {
-        bucket.completedTodos += 1;
-        details[key]?.completedTodoTitles.add(_cardTitle(card));
+    for (var i = 0; i < candidatePaths.length; i += _cardReadBatchSize) {
+      final end = (i + _cardReadBatchSize < candidatePaths.length)
+          ? i + _cardReadBatchSize
+          : candidatePaths.length;
+      final batch = candidatePaths.sublist(i, end);
+      final cards = await Future.wait(
+        batch.map(_fileSystemService.readCardFileAtPath),
+      );
+
+      for (final card in cards) {
+        if (card == null || card.deleted == true) continue;
+
+        final date = _cardDate(card);
+        if (!_dateInRange(date, range)) continue;
+        final key = _dateKey(date);
+        final bucket = daily[key];
+        if (bucket == null) continue;
+
+        final fact = card.fact?.trim() ?? '';
+        if (fact.isNotEmpty) {
+          bucket.inputs += 1;
+          bucket.words += _countWords(fact);
+        }
+
+        if (_isGeneratedCard(card)) {
+          bucket.cards += 1;
+          details[key]?.cardTitles.add(_cardTitle(card));
+        }
+
+        for (final tag in card.tags) {
+          final trimmed = tag.trim();
+          if (trimmed.isNotEmpty) {
+            bucket.tagCounts[trimmed] = (bucket.tagCounts[trimmed] ?? 0) + 1;
+          }
+        }
+
+        if (!hasTodoCompletionEvents && _isCompletedTask(card)) {
+          bucket.completedTodos += 1;
+          details[key]?.completedTodoTitles.add(_cardTitle(card));
+        }
       }
     }
   }
@@ -424,16 +464,11 @@ class UserStatsService {
 
   int _countWords(String value) {
     final withoutMedia = value
-        .replaceAll(RegExp(r'!\[[^\]]*\]\([^)]+\)'), ' ')
-        .replaceAll(RegExp(r'\[[^\]]*\]\([^)]+\)'), ' ');
-    final cjkCount = RegExp(r'[\u3400-\u9fff]').allMatches(withoutMedia).length;
-    final latinSource = withoutMedia.replaceAll(
-      RegExp(r'[\u3400-\u9fff]'),
-      ' ',
-    );
-    final latinCount = RegExp(
-      r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)?",
-    ).allMatches(latinSource).length;
+        .replaceAll(_markdownImagePattern, ' ')
+        .replaceAll(_markdownLinkPattern, ' ');
+    final cjkCount = _cjkCharPattern.allMatches(withoutMedia).length;
+    final latinSource = withoutMedia.replaceAll(_cjkCharPattern, ' ');
+    final latinCount = _latinWordPattern.allMatches(latinSource).length;
     return cjkCount + latinCount;
   }
 
@@ -446,7 +481,7 @@ class UserStatsService {
       final parts = path.split(relative);
       if (parts.length != 3) return null;
       final filename = path.basenameWithoutExtension(parts[2]);
-      final match = RegExp(r'^(\d{2})_(ts_\d+)$').firstMatch(filename);
+      final match = _cardFilenamePattern.firstMatch(filename);
       if (match == null) return null;
       return '${parts[0]}/${parts[1]}/${match.group(1)}.md#${match.group(2)}';
     } catch (_) {
