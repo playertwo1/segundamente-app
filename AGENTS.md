@@ -81,6 +81,8 @@ cd ios && pod install && cd ..
 
 Notes:
 - Never edit `*.g.dart` files — always regenerate.
+- Local `.pre-commit-config.yaml` hooks run `dart-format`, `arb-key-parity`, `compare-flutter-analyze-test`, `check-hardcoded-colors`, `check-hardcoded-colors-test`, and `tools-unit-tests`.
+- `.github/workflows/ci-main.yml` (`python-tests`) also runs `python3 scripts/check_hardcoded_colors.py` alongside `check_arb_key_parity.py` and the Python unit tests.
 - If Flutter lives outside `PATH` (see `STATE.md`, seção Ambiente), add Flutter's `bin/` directory to `PATH` before running `pre-commit` hooks so `dart format` can run.
 - Do not commit `analysis_options.yaml` or `android/gradle.properties` rewritten by Flutter, and never commit `android/local.properties`, `android/gradlew`, or signing keystores.
 
