@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -565,6 +567,267 @@ void main() {
       expect(find.byType(JournalingStatsScreen), findsOneWidget);
       expect(find.text('Estatísticas do diário'), findsOneWidget);
     });
+
+    testWidgets(
+        'shows compact loading state while stats are in flight and does not show empty summary',
+        (tester) async {
+      final today = DateTime(2026, 8, 15);
+      final statsCompleter = Completer<Result<UserStatsSnapshot>>();
+      final router = _FakeRouter(
+        const [],
+        userStatsHandler: (_) => statsCompleter.future,
+      );
+      final vm = CalendarViewModel(router: router, initialDate: today);
+      await vm.fetchMonthData(today);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          locale: const Locale('pt'),
+          child: CalendarScreen(initialDate: today, viewModel: vm),
+        ),
+      );
+      await tester.pump();
+
+      expect(
+        find.byKey(const ValueKey('calendar_streak_summary_strip')),
+        findsOneWidget,
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+        find.text(UserStorage.l10n.calendarStatsLoading),
+        findsOneWidget,
+      );
+      expect(
+        find.text(UserStorage.l10n.calendarStatsEmptySummary),
+        findsNothing,
+      );
+
+      final range = UserStatsDateRange(
+        start: today.subtract(const Duration(days: 29)),
+        end: today,
+      );
+      statsCompleter.complete(Ok(UserStatsSnapshot.empty(range)));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(
+        find.text(UserStorage.l10n.calendarStatsEmptySummary),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+        'shows retryable error state when stats fail, keeps month navigation working, and recovers on retry',
+        (tester) async {
+      final today = DateTime(2026, 8, 15);
+      var shouldFail = true;
+      final range = UserStatsDateRange(
+        start: today.subtract(const Duration(days: 29)),
+        end: today,
+      );
+      final recoveredSnapshot = UserStatsSnapshot(
+        range: range,
+        summary: const UserStatsSummary(
+          totalInputs: 6,
+          totalWords: 900,
+          totalCards: 6,
+          totalKnowledgeUnits: 0,
+          totalInsights: 0,
+          totalCompletedTodos: 0,
+          activeDays: 5,
+          currentStreakDays: 4,
+        ),
+        daily: [
+          for (var i = 0; i < 5; i++)
+            UserStatsDailyPoint(
+              date: DateTime(today.year, today.month, today.day - i),
+              inputs: 1,
+              words: 180,
+              cards: 1,
+              knowledgeUnits: 0,
+              insights: 0,
+              completedTodos: 0,
+            ),
+        ],
+        sourceBreakdown: const UserStatsSourceBreakdown(
+          textInputs: 6,
+          imageInputs: 0,
+          audioInputs: 0,
+        ),
+        topTags: const [],
+        dayDetails: const {},
+      );
+
+      final router = _FakeRouter(
+        const [],
+        userStatsHandler: (_) async => shouldFail
+            ? Error(Exception('stats read failed'))
+            : Ok(recoveredSnapshot),
+      );
+      final vm = CalendarViewModel(router: router, initialDate: today);
+      await vm.fetchMonthData(today);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          locale: const Locale('pt'),
+          child: CalendarScreen(initialDate: today, viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('calendar_streak_summary_strip')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(UserStorage.l10n.calendarStatsLoadError),
+        findsOneWidget,
+      );
+      expect(
+        find.text(UserStorage.l10n.calendarStatsEmptySummary),
+        findsNothing,
+      );
+
+      final retryFinder =
+          find.byKey(const ValueKey('calendar_stats_retry_button'));
+      expect(retryFinder, findsOneWidget);
+      final retrySize = tester.getSize(retryFinder);
+      expect(retrySize.width, greaterThanOrEqualTo(48));
+      expect(retrySize.height, greaterThanOrEqualTo(48));
+
+      // Month grid navigation must remain usable when stats fail.
+      await tester
+          .tap(find.byKey(const ValueKey('calendar_next_month_button')));
+      await tester.pumpAndSettle();
+      expect(vm.focusedMonth, DateTime(2026, 9));
+
+      // Retrying clears the error and renders loaded streak stats.
+      shouldFail = false;
+      await tester.tap(retryFinder);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(UserStorage.l10n.calendarStatsLoadError),
+        findsNothing,
+      );
+      expect(find.textContaining('Sequência de 4 dias'), findsOneWidget);
+      expect(find.textContaining('5 dias ativos neste mês'), findsOneWidget);
+    });
+  });
+
+  group('Month load error state and retry', () {
+    testWidgets(
+        'shows localized error state with >=48dp Retry button instead of noRecordsOnDate and recovers on retry',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final initial = DateTime(2026, 8, 15);
+      var shouldFail = true;
+      final recoveredCard = CalendarCard(
+        id: 'card-1',
+        timestamp: DateTime(2026, 8, 15, 9, 30).millisecondsSinceEpoch ~/ 1000,
+        tags: const ['rotina'],
+        title: 'Café da manhã tranquilo',
+        location: '',
+      );
+      final router = _FakeRouter(
+        const [],
+        calendarDataHandler: (_, __) async {
+          if (shouldFail) {
+            return Error(Exception('storage unavailable'));
+          }
+          return Ok([
+            CalendarDay(
+              timestamp:
+                  DateTime(2026, 8, 15, 12).millisecondsSinceEpoch ~/ 1000,
+              total: 1,
+              cards: [recoveredCard],
+            ),
+          ]);
+        },
+      );
+      final vm = CalendarViewModel(router: router, initialDate: initial);
+      await vm.fetchMonthData(initial);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          locale: const Locale('pt'),
+          child: CalendarScreen(initialDate: initial, viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('calendar_month_error_state')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(UserStorage.l10n.calendarMonthLoadError),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          UserStorage.l10n.noRecordsOnDate('15 de ago.'),
+        ),
+        findsNothing,
+      );
+
+      final retryFinder =
+          find.byKey(const ValueKey('calendar_month_retry_button'));
+      expect(retryFinder, findsOneWidget);
+      final retrySize = tester.getSize(retryFinder);
+      expect(retrySize.width, greaterThanOrEqualTo(48));
+      expect(retrySize.height, greaterThanOrEqualTo(48));
+
+      shouldFail = false;
+      await tester.tap(retryFinder);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('calendar_month_error_state')),
+        findsNothing,
+      );
+      expect(find.text('Café da manhã tranquilo'), findsOneWidget);
+    });
+
+    testWidgets(
+        'renders English stats and month error states at 1.5x text scale on 360x800 without overflow',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      SharedPreferences.setMockInitialValues({'language': 'en'});
+      await UserStorage.initL10n();
+      await initializeDateFormatting('en');
+
+      final initial = DateTime(2026, 8, 15);
+      final router = _FakeRouter(
+        const [],
+        calendarDataHandler: (_, __) async =>
+            Error(Exception('calendar failed')),
+        userStatsHandler: (_) async => Error(Exception('stats failed')),
+      );
+      final vm = CalendarViewModel(router: router, initialDate: initial);
+      await vm.fetchMonthData(initial);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          locale: const Locale('en'),
+          textScaler: const TextScaler.linear(1.5),
+          child: CalendarScreen(initialDate: initial, viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text("Couldn't load journaling stats"), findsOneWidget);
+      expect(
+        find.text("Couldn't load entries for this month."),
+        findsOneWidget,
+      );
+      expect(find.text('Retry'), findsNWidgets(2));
+    });
   });
 }
 
@@ -600,11 +863,20 @@ class _FakeRouter implements MemexRouter {
     this.days, {
     this.onThisDayCards = const [],
     this.statsSnapshot,
+    this.calendarDataHandler,
+    this.userStatsHandler,
   });
 
   final List<CalendarDay> days;
   final List<OnThisDayCard> onThisDayCards;
   final UserStatsSnapshot? statsSnapshot;
+  final Future<Result<List<CalendarDay>>> Function(
+    int startTimestamp,
+    int endTimestamp,
+  )? calendarDataHandler;
+  final Future<Result<UserStatsSnapshot>> Function(
+    UserStatsDateRange range,
+  )? userStatsHandler;
   int fetchCount = 0;
 
   @override
@@ -613,6 +885,10 @@ class _FakeRouter implements MemexRouter {
     int endTimestamp,
   ) async {
     fetchCount++;
+    final handler = calendarDataHandler;
+    if (handler != null) {
+      return handler(startTimestamp, endTimestamp);
+    }
     return Ok(days);
   }
 
@@ -629,6 +905,10 @@ class _FakeRouter implements MemexRouter {
   Future<Result<UserStatsSnapshot>> fetchUserStatsSnapshot({
     required UserStatsDateRange range,
   }) async {
+    final handler = userStatsHandler;
+    if (handler != null) {
+      return handler(range);
+    }
     return Ok(statsSnapshot ?? UserStatsSnapshot.empty(range));
   }
 

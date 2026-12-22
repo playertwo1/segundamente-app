@@ -6633,4 +6633,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get calendarStatsOpenTooltip => 'Abrir estatísticas do diário';
+
+  @override
+  String get calendarStatsLoading => 'Carregando estatísticas do diário...';
+
+  @override
+  String get calendarStatsLoadError =>
+      'Não foi possível carregar as estatísticas';
+
+  @override
+  String get calendarMonthLoadError =>
+      'Não foi possível carregar os registros deste mês.';
 }
