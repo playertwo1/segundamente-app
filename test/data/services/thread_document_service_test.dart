@@ -447,6 +447,286 @@ void main() {
       throwsFormatException,
     );
   });
+
+  group('metadata index', () {
+    File indexFile() => File(
+          p.join(
+            FileSystemService.instance.getThreadDocumentsPath(userId),
+            'index.json',
+          ),
+        );
+
+    void writeLegacyDoc(ThreadDocument doc) {
+      final dir = Directory(
+        p.join(
+          FileSystemService.instance.getThreadDocumentsPath(userId),
+          doc.id,
+        ),
+      )..createSync(recursive: true);
+      File(p.join(dir.path, 'document.json'))
+          .writeAsStringSync(doc.toJsonString());
+    }
+
+    ThreadDocument sampleDoc({
+      required String id,
+      required String requestId,
+      required String cardId,
+      required DateTime createdAt,
+    }) =>
+        ThreadDocument(
+          id: id,
+          requestId: requestId,
+          cardId: cardId,
+          title: 'Doc $id',
+          createdAt: createdAt.toIso8601String(),
+          versions: [
+            DocumentVersion(
+              number: 1,
+              author: DocumentAuthor.model,
+              content: '# Doc $id',
+              createdAt: createdAt.toIso8601String(),
+            ),
+          ],
+        );
+
+    test('builds index.json on first lookup for pre-existing documents',
+        () async {
+      final legacyA = sampleDoc(
+        id: 'doc_legacy_a',
+        requestId: 'req_legacy_a',
+        cardId: 'card_1',
+        createdAt: DateTime(2026, 11, 1, 10, 0),
+      );
+      final legacyB = sampleDoc(
+        id: 'doc_legacy_b',
+        requestId: 'req_legacy_b',
+        cardId: 'card_2',
+        createdAt: DateTime(2026, 11, 1, 11, 0),
+      );
+      writeLegacyDoc(legacyA);
+      writeLegacyDoc(legacyB);
+      expect(indexFile().existsSync(), isFalse);
+
+      final forCard1 = await docs.listForCard(userId, 'card_1');
+      expect(forCard1.map((d) => d.id), ['doc_legacy_a']);
+      expect(indexFile().existsSync(), isTrue);
+
+      final decoded =
+          jsonDecode(indexFile().readAsStringSync()) as Map<String, dynamic>;
+      expect(decoded.keys, unorderedEquals(['doc_legacy_a', 'doc_legacy_b']));
+      expect(decoded['doc_legacy_a'], {
+        'card_id': 'card_1',
+        'request_id': 'req_legacy_a',
+        'created_at': legacyA.createdAt,
+      });
+      expect(decoded['doc_legacy_b'], {
+        'card_id': 'card_2',
+        'request_id': 'req_legacy_b',
+        'created_at': legacyB.createdAt,
+      });
+    });
+
+    test('updates index.json on create and delete', () async {
+      final first = await docs.create(
+        userId: userId,
+        requestId: 'req_1',
+        cardId: 'card_a',
+        title: 'First',
+        content: '# First',
+        now: DateTime(2026, 11, 6, 12, 0, 1),
+      );
+      final second = await docs.create(
+        userId: userId,
+        requestId: 'req_2',
+        cardId: 'card_b',
+        title: 'Second',
+        content: '# Second',
+        now: DateTime(2026, 11, 6, 12, 0, 2),
+      );
+
+      var decoded =
+          jsonDecode(indexFile().readAsStringSync()) as Map<String, dynamic>;
+      expect(decoded.keys, unorderedEquals([first.id, second.id]));
+      expect(decoded[first.id], {
+        'card_id': 'card_a',
+        'request_id': 'req_1',
+        'created_at': first.createdAt,
+      });
+
+      await docs.delete(userId, first.id);
+      decoded =
+          jsonDecode(indexFile().readAsStringSync()) as Map<String, dynamic>;
+      expect(decoded.keys, [second.id]);
+      expect(await docs.listForCard(userId, 'card_a'), isEmpty);
+      expect(
+        (await docs.listForCard(userId, 'card_b')).map((d) => d.id),
+        [second.id],
+      );
+    });
+
+    test('rebuilds index.json automatically when missing or corrupt', () async {
+      final first = await docs.create(
+        userId: userId,
+        requestId: 'req_keep',
+        cardId: 'card_a',
+        title: 'First',
+        content: '# First',
+        now: DateTime(2026, 11, 6, 12, 0, 1),
+      );
+      final second = await docs.create(
+        userId: userId,
+        requestId: 'req_other',
+        cardId: 'card_b',
+        title: 'Second',
+        content: '# Second',
+        now: DateTime(2026, 11, 6, 12, 0, 2),
+      );
+
+      // Missing index.json
+      indexFile().deleteSync();
+      expect(
+        (await docs.listForCard(userId, 'card_a')).map((d) => d.id),
+        [first.id],
+      );
+      expect(indexFile().existsSync(), isTrue);
+
+      // Corrupt JSON syntax
+      indexFile().writeAsStringSync('{not valid json');
+      final retried = await docs.create(
+        userId: userId,
+        requestId: 'req_keep',
+        cardId: 'card_a',
+        title: 'Should not duplicate',
+        content: '# Dup',
+        now: DateTime(2026, 11, 6, 12, 0, 3),
+      );
+      expect(retried.id, first.id);
+      final decodedAfterSyntax =
+          jsonDecode(indexFile().readAsStringSync()) as Map<String, dynamic>;
+      expect(decodedAfterSyntax.keys, unorderedEquals([first.id, second.id]));
+
+      // Corrupt index schema (invalid entry fields)
+      indexFile().writeAsStringSync(jsonEncode({
+        first.id: {'card_id': 123},
+      }));
+      expect(
+        (await docs.listForCard(userId, 'card_b')).map((d) => d.id),
+        [second.id],
+      );
+      final decodedAfterSchema =
+          jsonDecode(indexFile().readAsStringSync()) as Map<String, dynamic>;
+      expect(decodedAfterSchema.keys, unorderedEquals([first.id, second.id]));
+    });
+
+    test('skips externally removed documents and rebuilds index.json',
+        () async {
+      final first = await docs.create(
+        userId: userId,
+        requestId: 'req_ext_1',
+        cardId: 'card_a',
+        title: 'First',
+        content: '# First',
+        now: DateTime(2026, 11, 6, 12, 0, 1),
+      );
+      final second = await docs.create(
+        userId: userId,
+        requestId: 'req_ext_2',
+        cardId: 'card_a',
+        title: 'Second',
+        content: '# Second',
+        now: DateTime(2026, 11, 6, 12, 0, 2),
+      );
+
+      // Simulate external removal of first document directory without updating index.
+      Directory(
+        p.join(
+          FileSystemService.instance.getThreadDocumentsPath(userId),
+          first.id,
+        ),
+      ).deleteSync(recursive: true);
+
+      final remaining = await docs.listForCard(userId, 'card_a');
+      expect(remaining.map((d) => d.id), [second.id]);
+
+      final decoded =
+          jsonDecode(indexFile().readAsStringSync()) as Map<String, dynamic>;
+      expect(decoded.keys, [second.id]);
+    });
+
+    test('serializes concurrent create and delete index updates', () async {
+      final seed = await Future.wait([
+        for (var i = 0; i < 6; i++)
+          docs.create(
+            userId: userId,
+            requestId: 'seed_$i',
+            cardId: 'card_seed',
+            title: 'Seed $i',
+            content: '# Seed $i',
+            now: DateTime(2026, 11, 6, 12, 0, i),
+          ),
+      ]);
+
+      final created = <ThreadDocument>[];
+      await Future.wait([
+        for (var i = 0; i < 3; i++) docs.delete(userId, seed[i].id),
+        for (var i = 0; i < 4; i++)
+          docs
+              .create(
+                userId: userId,
+                requestId: 'concurrent_$i',
+                cardId: 'card_new',
+                title: 'New $i',
+                content: '# New $i',
+                now: DateTime(2026, 11, 6, 12, 1, i),
+              )
+              .then(created.add),
+      ]);
+
+      final expectedIds = {
+        ...seed.skip(3).map((d) => d.id),
+        ...created.map((d) => d.id),
+      };
+      final decoded =
+          jsonDecode(indexFile().readAsStringSync()) as Map<String, dynamic>;
+      expect(decoded.keys.toSet(), expectedIds);
+      expect(
+          (await docs.listAll(userId)).map((d) => d.id).toSet(), expectedIds);
+    });
+
+    test('listForCard and listAll produce identical sort order', () async {
+      // Create >16 documents across two cards with interleaved timestamps to
+      // exercise bounded 16-way concurrency and deterministic sorting.
+      final timestamps = [
+        for (var i = 0; i < 20; i++) DateTime(2026, 11, 6, 12, 0, (i * 7) % 20),
+      ];
+      for (var i = 0; i < timestamps.length; i++) {
+        await docs.create(
+          userId: userId,
+          requestId: 'order_req_$i',
+          cardId: i.isEven ? 'card_even' : 'card_odd',
+          title: 'Doc $i',
+          content: '# Doc $i',
+          now: timestamps[i].add(Duration(microseconds: i)),
+        );
+      }
+
+      final all = await docs.listAll(userId);
+      final evenFromAll = [
+        for (final d in all)
+          if (d.cardId == 'card_even') d.id,
+      ];
+      final oddFromAll = [
+        for (final d in all)
+          if (d.cardId == 'card_odd') d.id,
+      ];
+
+      final evenFromIndex = await docs.listForCard(userId, 'card_even');
+      final oddFromIndex = await docs.listForCard(userId, 'card_odd');
+
+      expect(evenFromIndex.map((d) => d.id).toList(), evenFromAll);
+      expect(oddFromIndex.map((d) => d.id).toList(), oddFromAll);
+    });
+  });
 }
 
 Map<String, dynamic> jsonOf(ThreadDocument? d) =>
