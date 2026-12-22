@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/clipboard_preview_service.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/main_screen/widgets/clipboard_preview_card.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,4 +107,84 @@ void main() {
     expect(pasteCount, 1);
     expect(dismissCount, 1);
   });
+
+  testWidgets(
+      'uses flat AMOLED v3 surface, primary CTA contrast, and 48dp close target',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          backgroundColor: AppColors.background,
+          body: ClipboardPreviewCard(
+            candidate: const ClipboardPreviewCandidate(
+              type: ClipboardPreviewCandidateType.text,
+              text: 'clipboard sample',
+              previewText: 'clipboard sample',
+              hash: 'sample-hash',
+              characterCount: 16,
+            ),
+            onPaste: () {},
+            onDismiss: () {},
+          ),
+        ),
+      ),
+    );
+
+    final cardFinder = find.byType(ClipboardPreviewCard);
+
+    // Card uses AppColors.surface with AppColors.divider border and zero BoxShadow.
+    final cardMaterial = tester.widget<Material>(
+      find.descendant(of: cardFinder, matching: find.byType(Material)).first,
+    );
+    expect(cardMaterial.color, AppColors.surface);
+    expect(cardMaterial.elevation, 0);
+
+    final containers = tester.widgetList<Container>(
+      find.descendant(of: cardFinder, matching: find.byType(Container)),
+    );
+    for (final container in containers) {
+      final decoration = container.decoration;
+      if (decoration is BoxDecoration) {
+        expect(decoration.boxShadow, anyOf(isNull, isEmpty));
+      }
+    }
+
+    final outerCardDecoration = containers.first.decoration! as BoxDecoration;
+    expect(outerCardDecoration.color, AppColors.surface);
+    expect(
+        (outerCardDecoration.border! as Border).top.color, AppColors.divider);
+
+    // Primary FilledButton uses AppColors.primary background and AppColors.onPrimary foreground.
+    final button = tester.widget<FilledButton>(
+      find.descendant(of: cardFinder, matching: find.byType(FilledButton)),
+    );
+    final bgColor = button.style!.backgroundColor!.resolve({});
+    final fgColor = button.style!.foregroundColor!.resolve({});
+    expect(bgColor, AppColors.primary);
+    expect(fgColor, AppColors.onPrimary);
+    expect(_contrastRatio(fgColor!, bgColor!), greaterThanOrEqualTo(4.5));
+    expect(
+      _contrastRatio(bgColor, AppColors.surface),
+      greaterThanOrEqualTo(3.0),
+    );
+
+    // Close IconButton touch target is at least 48x48dp.
+    final closeButtonFinder = find.descendant(
+      of: cardFinder,
+      matching: find.byType(IconButton),
+    );
+    final closeSize = tester.getSize(closeButtonFinder);
+    expect(closeSize.width, greaterThanOrEqualTo(48));
+    expect(closeSize.height, greaterThanOrEqualTo(48));
+  });
+}
+
+double _contrastRatio(Color fg, Color bg) {
+  final l1 = fg.computeLuminance();
+  final l2 = bg.computeLuminance();
+  final hi = l1 > l2 ? l1 : l2;
+  final lo = l1 > l2 ? l2 : l1;
+  return (hi + 0.05) / (lo + 0.05);
 }
