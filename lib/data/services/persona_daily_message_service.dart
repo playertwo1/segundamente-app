@@ -134,8 +134,7 @@ class PersonaDailyMessageService {
         _activeAssistantService =
             activeAssistantService ?? ActiveAssistantService.instance,
         _quietHoursTimeZone = quietHoursTimeZone,
-        _feedbackRecorder =
-            feedbackRecorder ?? PersonaOutreachFeedbackLogger.instance.record,
+        _feedbackRecorder = feedbackRecorder,
         _metricsService = metricsService ??
             (prefsStore == null
                 ? PersonaMetricsService.instance
@@ -171,7 +170,7 @@ class PersonaDailyMessageService {
   final PersonaDailyCharacterResolver _characterResolver;
   final ActiveAssistantService _activeAssistantService;
   final String _quietHoursTimeZone;
-  final PersonaFeedbackComplianceRecorder _feedbackRecorder;
+  final PersonaFeedbackComplianceRecorder? _feedbackRecorder;
   final PersonaMetricsService _metricsService;
   final PersonaDailyDiagnosticStore _diagnosticStore;
   final PersonaDailyRunLockStore _runLockStore;
@@ -577,6 +576,7 @@ class PersonaDailyMessageService {
             !existing.notificationPosted) {
           if (await _deferIfSilenced(
             assistantSettings: assistantSettings,
+            userId: userId,
             now: now,
             characterId: existing.characterId,
           )) {
@@ -681,6 +681,7 @@ class PersonaDailyMessageService {
 
         if (await _deferIfSilenced(
           assistantSettings: assistantSettings,
+          userId: userId,
           now: now,
           characterId: character.id,
         )) {
@@ -1015,6 +1016,7 @@ class PersonaDailyMessageService {
 
   Future<bool> _deferIfSilenced({
     required ActiveAssistantSettings assistantSettings,
+    required String userId,
     required DateTime now,
     required String characterId,
   }) async {
@@ -1035,7 +1037,8 @@ class PersonaDailyMessageService {
         ? PersonaFeedbackGate.temporarySilence
         : PersonaFeedbackGate.quietHours;
     await _recordFeedbackSafely(
-      PersonaFeedbackComplianceEvent(
+      userId: userId,
+      event: PersonaFeedbackComplianceEvent(
         channel: PersonaOutreachChannel.dailyMessage,
         gate: gate,
         status: PersonaFeedbackComplianceStatus.respected,
@@ -1047,17 +1050,33 @@ class PersonaDailyMessageService {
     return true;
   }
 
-  Future<void> _recordFeedbackSafely(
-    PersonaFeedbackComplianceEvent event,
-  ) async {
+  Future<void> _recordFeedbackSafely({
+    required String userId,
+    required PersonaFeedbackComplianceEvent event,
+  }) async {
     try {
-      await _feedbackRecorder(event);
+      await _metricsService.recordOutreachFeedbackCompliance(
+        userId: userId,
+        event: event,
+      );
     } catch (error, stackTrace) {
       _logger.info(
-        'Failed to record persona feedback compliance event',
+        'Failed to record persona feedback compliance metrics',
         error,
         stackTrace,
       );
+    }
+    final recorder = _feedbackRecorder;
+    if (recorder != null) {
+      try {
+        await recorder(event);
+      } catch (error, stackTrace) {
+        _logger.info(
+          'Failed to record persona feedback compliance event',
+          error,
+          stackTrace,
+        );
+      }
     }
   }
 
@@ -1084,7 +1103,8 @@ class PersonaDailyMessageService {
           final gate = feedback.gateForExcludedId(excludedKey) ??
               PersonaFeedbackGate.snoozedTask;
           await _recordFeedbackSafely(
-            PersonaFeedbackComplianceEvent(
+            userId: userId,
+            event: PersonaFeedbackComplianceEvent(
               channel: PersonaOutreachChannel.dailyMessage,
               gate: gate,
               status: PersonaFeedbackComplianceStatus.respected,
@@ -1097,19 +1117,33 @@ class PersonaDailyMessageService {
         }
       }
       if (!feedback.isEmpty) {
-        final gate = feedback.activeSnoozedTaskIds.isNotEmpty
-            ? PersonaFeedbackGate.snoozedTask
-            : PersonaFeedbackGate.dismissedSuggestion;
-        await _recordFeedbackSafely(
-          PersonaFeedbackComplianceEvent(
-            channel: PersonaOutreachChannel.dailyMessage,
-            gate: gate,
-            status: PersonaFeedbackComplianceStatus.respected,
-            timestamp: now,
-            characterId: characterId,
-            targetId: candidate?.taskId ?? candidate?.factId,
-          ),
-        );
+        if (feedback.activeSnoozedTaskIds.isNotEmpty) {
+          final sortedSnoozed = feedback.activeSnoozedTaskIds.toList()..sort();
+          await _recordFeedbackSafely(
+            userId: userId,
+            event: PersonaFeedbackComplianceEvent(
+              channel: PersonaOutreachChannel.dailyMessage,
+              gate: PersonaFeedbackGate.snoozedTask,
+              status: PersonaFeedbackComplianceStatus.respected,
+              timestamp: now,
+              characterId: characterId,
+              targetId: sortedSnoozed.first,
+            ),
+          );
+        }
+        if (feedback.recentDismissedSuggestions.isNotEmpty) {
+          await _recordFeedbackSafely(
+            userId: userId,
+            event: PersonaFeedbackComplianceEvent(
+              channel: PersonaOutreachChannel.dailyMessage,
+              gate: PersonaFeedbackGate.dismissedSuggestion,
+              status: PersonaFeedbackComplianceStatus.respected,
+              timestamp: now,
+              characterId: characterId,
+              targetId: feedback.recentDismissedSuggestions.first.suggestionId,
+            ),
+          );
+        }
       }
       return candidate;
     } catch (error, stackTrace) {

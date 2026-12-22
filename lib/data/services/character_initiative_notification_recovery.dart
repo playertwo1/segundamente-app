@@ -7,6 +7,7 @@ import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/persona_outreach_feedback_logger.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/persona_outreach_feedback.dart';
@@ -212,6 +213,7 @@ class CharacterInitiativeNotificationRecovery {
     ActiveAssistantService? activeAssistantService,
     String quietHoursTimeZone = todoTimeZone,
     PersonaFeedbackComplianceRecorder? feedbackRecorder,
+    PersonaMetricsService? metricsService,
     DateTime Function()? clock,
     Duration maxAge = const Duration(hours: 24),
   })  : _notify = notify ?? PersonaMessageNotifier.instance.notify,
@@ -224,8 +226,8 @@ class CharacterInitiativeNotificationRecovery {
         _activeAssistantService =
             activeAssistantService ?? ActiveAssistantService.instance,
         _quietHoursTimeZone = quietHoursTimeZone,
-        _feedbackRecorder =
-            feedbackRecorder ?? PersonaOutreachFeedbackLogger.instance.record,
+        _feedbackRecorder = feedbackRecorder,
+        _metricsService = metricsService ?? PersonaMetricsService.instance,
         _clock = clock ?? DateTime.now,
         _maxAge = maxAge;
 
@@ -242,6 +244,7 @@ class CharacterInitiativeNotificationRecovery {
     ActiveAssistantService? activeAssistantService,
     String quietHoursTimeZone = todoTimeZone,
     PersonaFeedbackComplianceRecorder? feedbackRecorder,
+    PersonaMetricsService? metricsService,
     DateTime Function()? clock,
     Duration maxAge = const Duration(hours: 24),
   }) {
@@ -254,6 +257,7 @@ class CharacterInitiativeNotificationRecovery {
       activeAssistantService: activeAssistantService,
       quietHoursTimeZone: quietHoursTimeZone,
       feedbackRecorder: feedbackRecorder,
+      metricsService: metricsService,
       clock: clock,
       maxAge: maxAge,
     );
@@ -271,7 +275,8 @@ class CharacterInitiativeNotificationRecovery {
   final PersonaDailyMessageService _dailyMessageService;
   final ActiveAssistantService _activeAssistantService;
   final String _quietHoursTimeZone;
-  final PersonaFeedbackComplianceRecorder _feedbackRecorder;
+  final PersonaFeedbackComplianceRecorder? _feedbackRecorder;
+  final PersonaMetricsService _metricsService;
   final DateTime Function() _clock;
   final Duration _maxAge;
   final Map<String, Future<void>> _userQueues = <String, Future<void>>{};
@@ -367,7 +372,8 @@ class CharacterInitiativeNotificationRecovery {
               ? PersonaFeedbackGate.temporarySilence
               : PersonaFeedbackGate.quietHours;
           await _recordFeedbackSafely(
-            PersonaFeedbackComplianceEvent(
+            userId: userId,
+            event: PersonaFeedbackComplianceEvent(
               channel: PersonaOutreachChannel.characterInitiative,
               gate: gate,
               status: PersonaFeedbackComplianceStatus.respected,
@@ -476,17 +482,33 @@ class CharacterInitiativeNotificationRecovery {
     return next;
   }
 
-  Future<void> _recordFeedbackSafely(
-    PersonaFeedbackComplianceEvent event,
-  ) async {
+  Future<void> _recordFeedbackSafely({
+    required String userId,
+    required PersonaFeedbackComplianceEvent event,
+  }) async {
     try {
-      await _feedbackRecorder(event);
+      await _metricsService.recordOutreachFeedbackCompliance(
+        userId: userId,
+        event: event,
+      );
     } catch (e, st) {
       _logger.info(
-        'Failed to record initiative recovery feedback compliance event',
+        'Failed to record initiative recovery feedback compliance metrics',
         e,
         st,
       );
+    }
+    final recorder = _feedbackRecorder;
+    if (recorder != null) {
+      try {
+        await recorder(event);
+      } catch (e, st) {
+        _logger.info(
+          'Failed to record initiative recovery feedback compliance event',
+          e,
+          st,
+        );
+      }
     }
   }
 

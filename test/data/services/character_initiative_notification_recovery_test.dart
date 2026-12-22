@@ -861,4 +861,60 @@ void main() {
     expect(sent, ['yaoyao:Fallback delivery']);
     expect(await recovery.pendingCountForUser('user-1'), 0);
   });
+
+  test(
+      'records quiet-hours deferral into PersonaMetricsService and deduplicates '
+      'retries within the same silence window', () async {
+    var now = DateTime.utc(2026, 12, 21, 2, 0); // 23:00 BRT (quiet hours)
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => now,
+      userIdResolver: () async => 'user-1',
+    );
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: true,
+        quietHoursStartMinutes: 22 * 60,
+        quietHoursEndMinutes: 8 * 60,
+      ),
+    );
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      activeAssistantService: assistantService,
+      quietHoursTimeZone: 'America/Sao_Paulo',
+      metricsService: metrics,
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Quiet hours secret body'),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async =>
+          PersonaNotificationOutcome.posted,
+    );
+
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      episodeId: 'ep-qh-metrics',
+    );
+
+    await recovery.recoverForUser('user-1');
+    now = now.add(const Duration(minutes: 30));
+    await recovery.recoverForUser('user-1');
+
+    final report = await metrics.buildWeeklyReport(
+      userId: 'user-1',
+      now: now,
+    );
+    expect(report.feedbackAdaptation.totalEvaluated, 1);
+    expect(report.feedbackAdaptation.totalHonored, 1);
+    expect(
+      report.feedbackAdaptation.byType[FeedbackDirectiveType.preferenceChange]
+          ?.honoredCount,
+      1,
+    );
+  });
 }

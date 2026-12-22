@@ -2062,4 +2062,184 @@ void main() {
     expect(recoveredReport.dailyReach.daysWithContextualNudge, 1);
     expect(recoveredReport.dailyReach.daysWithDailyGreeting, 0);
   });
+
+  test(
+      'records quiet-hours (deduped across retries), temporary-silence, snoozed-task, '
+      'and dismissed-suggestion compliance in PersonaMetricsService.buildWeeklyReport '
+      'without leaking raw task or suggestion text', () async {
+    const secretSnoozedTitle = 'SECRET_INITIATIVE_SNOOZED_TASK_444';
+    const secretDismissedTitle = 'SECRET_INITIATIVE_DISMISSED_TASK_555';
+    const secretSuggestionBody = 'SECRET_INITIATIVE_SUGGESTION_BODY_666';
+
+    // 2026-07-13 23:30 Sao Paulo = 2026-07-14 02:30 UTC (inside quiet hours 22:00-08:00)
+    var currentNow = DateTime.utc(2026, 7, 14, 2, 30);
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => currentNow,
+      userIdResolver: () async => 'user-1',
+    );
+    var assistantSettings = ActiveAssistantSettings(
+      quietHoursEnabled: true,
+      quietHoursStartMinutes: 22 * 60,
+      quietHoursEndMinutes: 8 * 60,
+    );
+    var snoozeMap = <String, String>{};
+    String? suggestionsRaw;
+
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => currentNow,
+      loadSettings: () async => assistantSettings,
+      saveSettings: (s) async => assistantSettings = s,
+      loadStalledSnoozeMap: () async => snoozeMap,
+      saveStalledSnoozeMap: (m) async => snoozeMap = m,
+      loadPersonaSuggestionsRaw: () async => suggestionsRaw,
+      savePersonaSuggestionsRaw: (raw) async => suggestionsRaw = raw,
+      metricsService: metrics,
+    );
+
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      activeAssistantService: assistantService,
+      metricsService: metrics,
+      clock: () => currentNow,
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async =>
+          CharacterInitiativeDecision.sleepUntil(
+        wakeAt: currentNow.add(const Duration(hours: 4)),
+        reason: 'Respecting snoozed and dismissed items.',
+      ),
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async =>
+          1,
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {},
+    );
+
+    // 1. Quiet hours deferral + retry 25 min later in same silence window (deduped to 1).
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-qh-1'},
+      TaskContext(
+        taskId: 'task-qh-1',
+        taskType: 'character_initiative_task',
+      ),
+    );
+    currentNow = DateTime.utc(2026, 7, 14, 2, 55);
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-qh-retry'},
+      TaskContext(
+        taskId: 'task-qh-retry',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    // 2. Temporary silence deferral outside quiet hours (10:00 Sao Paulo = 13:00 UTC).
+    currentNow = DateTime.utc(2026, 7, 14, 13, 0);
+    final silencedUntil = DateTime.utc(2026, 7, 14, 15, 0);
+    assistantSettings = ActiveAssistantSettings(
+      quietHoursEnabled: true,
+      silencedUntilIso: silencedUntil.toIso8601String(),
+    );
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-temp-silence'},
+      TaskContext(
+        taskId: 'task-temp-silence',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    // 3. After silence ends: initiative runs with active snoozed task & dismissed suggestion.
+    currentNow = silencedUntil;
+    final dismissedSuggestion = PersonaTaskSuggestion(
+      id: 'sug-init-dismissed-1',
+      characterId: character.id,
+      characterName: character.name,
+      message: secretSuggestionBody,
+      proposal: TodoProposal(
+        id: 'prop-init-dismissed-1',
+        title: secretDismissedTitle,
+        dateState: TodoProposalDateState.unspecified,
+        timeState: TodoProposalTimeState.unspecified,
+      ),
+      createdAt: currentNow
+          .subtract(const Duration(days: 1))
+          .toUtc()
+          .toIso8601String(),
+      dismissed: true,
+      dismissedAt: currentNow
+          .subtract(const Duration(hours: 3))
+          .toUtc()
+          .toIso8601String(),
+    );
+    snoozeMap = {
+      'task-init-snoozed-1':
+          currentNow.add(const Duration(days: 2)).toUtc().toIso8601String(),
+    };
+    suggestionsRaw = jsonEncode([dismissedSuggestion.toJson()]);
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-exclusions'},
+      TaskContext(
+        taskId: 'task-exclusions',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    final report = await metrics.buildWeeklyReport(
+      userId: 'user-1',
+      now: currentNow,
+    );
+    expect(report.feedbackAdaptation.totalEvaluated, 4);
+    expect(report.feedbackAdaptation.totalHonored, 4);
+    expect(
+      report.feedbackAdaptation.byType[FeedbackDirectiveType.preferenceChange]
+          ?.honoredCount,
+      2,
+    );
+    expect(
+      report.feedbackAdaptation.byType[FeedbackDirectiveType.snooze]
+          ?.honoredCount,
+      1,
+    );
+    expect(
+      report.feedbackAdaptation.byType[FeedbackDirectiveType.dismissal]
+          ?.honoredCount,
+      1,
+    );
+
+    final snapshotJson =
+        jsonEncode((await metrics.loadSnapshot('user-1')).toJson());
+    expect(snapshotJson, isNot(contains(secretSnoozedTitle)));
+    expect(snapshotJson, isNot(contains(secretDismissedTitle)));
+    expect(snapshotJson, isNot(contains(secretSuggestionBody)));
+    expect(snapshotJson, isNot(contains('task-init-snoozed-1')));
+    expect(snapshotJson, isNot(contains('sug-init-dismissed-1')));
+  });
 }

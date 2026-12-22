@@ -2222,4 +2222,182 @@ void main() {
     expect(metric.deliveryContext, PersonaDeliveryContext.foregroundReconcile);
     expect(metric.localDateKey, '2026-12-20');
   });
+
+  test(
+      'records quiet-hours (deduped across retries), temporary-silence, snoozed-task, '
+      'and dismissed-suggestion compliance in PersonaMetricsService.buildWeeklyReport '
+      'without leaking raw task or suggestion text', () async {
+    const secretSnoozedTitle = 'CONFIDENTIAL_SNOOZED_TASK_TITLE_111';
+    const secretDismissedTitle = 'CONFIDENTIAL_DISMISSED_TASK_TITLE_222';
+    const secretSuggestionBody = 'CONFIDENTIAL_SUGGESTION_MESSAGE_333';
+
+    // 2026-12-07 06:30 Sao Paulo = 09:30 UTC (inside quiet hours 22:00-08:00)
+    final clock = _FakeClock(DateTime.utc(2026, 12, 7, 9, 30));
+    final prefs = _InMemoryPrefsStore();
+    final metrics = PersonaMetricsService.forTesting(
+      clock: clock.call,
+      userIdResolver: () async => 'u1',
+    );
+
+    var assistantSettings = ActiveAssistantSettings(
+      quietHoursEnabled: true,
+      quietHoursStartMinutes: 22 * 60,
+      quietHoursEndMinutes: 8 * 60,
+    );
+    var snoozeMap = <String, String>{};
+    String? suggestionsRaw;
+
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: clock.call,
+      loadSettings: () async => assistantSettings,
+      saveSettings: (s) async => assistantSettings = s,
+      loadStalledSnoozeMap: () async => snoozeMap,
+      saveStalledSnoozeMap: (m) async => snoozeMap = m,
+      loadPersonaSuggestionsRaw: () async => suggestionsRaw,
+      savePersonaSuggestionsRaw: (raw) async => suggestionsRaw = raw,
+      metricsService: metrics,
+    );
+
+    final generator = _FakeContentGenerator()
+      ..candidates = [
+        PersonaDailyContextCandidate(
+          factId: 'snoozed-task-1',
+          taskId: 'snoozed-task-1',
+          title: secretSnoozedTitle,
+          summary: secretSnoozedTitle,
+          timestamp: DateTime.utc(2026, 12, 6, 18, 0),
+        ),
+        PersonaDailyContextCandidate(
+          factId: 'dismissed-prop-1',
+          taskId: 'dismissed-prop-1',
+          title: secretDismissedTitle,
+          summary: secretDismissedTitle,
+          timestamp: DateTime.utc(2026, 12, 6, 17, 0),
+        ),
+        PersonaDailyContextCandidate(
+          factId: 'eligible-fact-1',
+          title: 'Eligible note',
+          summary: 'Eligible note summary',
+          timestamp: DateTime.utc(2026, 12, 6, 16, 0),
+        ),
+      ]
+      ..aiResponse = 'Oi! Vamos conversar sobre aquela nota?';
+
+    final service = PersonaDailyMessageService(
+      prefsStore: prefs,
+      notificationBackend: _FakeNotificationBackend(),
+      workScheduler: _FakeWorkScheduler(),
+      contentGenerator: generator,
+      historyWriter: _FakeHistoryWriter(),
+      characterResolver: _FakeCharacterResolver([aria]),
+      activeAssistantService: assistantService,
+      metricsService: metrics,
+      clock: clock.call,
+      languageCodeProvider: () => 'en',
+    );
+
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 6,
+        minute: 0,
+      ),
+    );
+
+    // 1. Quiet hours deferral + background worker retry 20 min later in same window.
+    expect(
+      await service.runScheduledCheck(
+        userId: 'u1',
+        deliveryContext: PersonaDeliveryContext.androidBackground,
+      ),
+      PersonaDailyRunOutcome.deferredSilenced,
+    );
+    clock.now = DateTime.utc(2026, 12, 7, 9, 50);
+    expect(
+      await service.runScheduledCheck(
+        userId: 'u1',
+        deliveryContext: PersonaDeliveryContext.androidBackground,
+      ),
+      PersonaDailyRunOutcome.deferredSilenced,
+    );
+
+    // 2. Temporary silence deferral outside quiet hours (10:00 Sao Paulo = 13:00 UTC).
+    clock.now = DateTime.utc(2026, 12, 7, 13, 0);
+    final silencedUntil = DateTime.utc(2026, 12, 7, 15, 0);
+    assistantSettings = ActiveAssistantSettings(
+      quietHoursEnabled: true,
+      silencedUntilIso: silencedUntil.toIso8601String(),
+    );
+    expect(
+      await service.runScheduledCheck(
+        userId: 'u1',
+        deliveryContext: PersonaDeliveryContext.androidBackground,
+      ),
+      PersonaDailyRunOutcome.deferredSilenced,
+    );
+
+    // 3. Silence ends: active snoozed task + dismissed suggestion are both excluded.
+    clock.now = silencedUntil;
+    final dismissedSuggestion = PersonaTaskSuggestion(
+      id: 'sug-dismissed-1',
+      characterId: 'aria',
+      characterName: 'Aria',
+      message: secretSuggestionBody,
+      proposal: TodoProposal(
+        id: 'dismissed-prop-1',
+        title: secretDismissedTitle,
+        dateState: TodoProposalDateState.unspecified,
+        timeState: TodoProposalTimeState.unspecified,
+      ),
+      createdAt: DateTime.utc(2026, 12, 6, 10, 0).toIso8601String(),
+      dismissed: true,
+      dismissedAt: DateTime.utc(2026, 12, 6, 12, 0).toIso8601String(),
+    );
+    snoozeMap = {
+      'snoozed-task-1': DateTime.utc(2026, 12, 10, 0, 0).toIso8601String(),
+    };
+    suggestionsRaw = jsonEncode([dismissedSuggestion.toJson()]);
+
+    expect(
+      await service.runScheduledCheck(
+        userId: 'u1',
+        deliveryContext: PersonaDeliveryContext.androidBackground,
+      ),
+      PersonaDailyRunOutcome.deliveredWithContext,
+    );
+
+    final report = await metrics.buildWeeklyReport(
+      userId: 'u1',
+      now: clock.now,
+    );
+    // preferenceChange: 1 quiet_hours (deduped) + 1 temporary_silence + 1 daily settings preference.
+    expect(
+      report.feedbackAdaptation.byType[FeedbackDirectiveType.preferenceChange]
+          ?.honoredCount,
+      3,
+    );
+    expect(
+      report.feedbackAdaptation.byType[FeedbackDirectiveType.snooze]
+          ?.honoredCount,
+      1,
+    );
+    expect(
+      report.feedbackAdaptation.byType[FeedbackDirectiveType.dismissal]
+          ?.honoredCount,
+      1,
+    );
+    expect(report.feedbackAdaptation.totalEvaluated, 5);
+    expect(report.feedbackAdaptation.totalHonored, 5);
+
+    // Privacy check: zero raw titles, bodies, or raw task/suggestion IDs in snapshot.
+    final snapshotJson =
+        jsonEncode((await metrics.loadSnapshot('u1')).toJson());
+    expect(snapshotJson, isNot(contains(secretSnoozedTitle)));
+    expect(snapshotJson, isNot(contains(secretDismissedTitle)));
+    expect(snapshotJson, isNot(contains(secretSuggestionBody)));
+    expect(snapshotJson, isNot(contains('snoozed-task-1')));
+    expect(snapshotJson, isNot(contains('sug-dismissed-1')));
+  });
 }
