@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:memex/data/services/native_photo_picker_service.dart';
+import 'package:memex/data/services/journal_map_service.dart';
 import 'package:memex/data/services/media_library_service.dart';
+import 'package:memex/domain/models/journal_map_entry.dart';
 import 'package:memex/domain/models/media_library_item.dart';
 import 'package:memex/domain/models/native_photo_selection.dart';
 import 'package:memex/data/services/photo_attachment_service.dart';
@@ -2840,6 +2842,18 @@ class MemexRouter {
       runResult(() async {
         await _ensureInitialized();
         return _mediaLibraryService.listAll();
+      });
+
+  // ---------------------------------------------------------------------------
+  // Journal map
+  // ---------------------------------------------------------------------------
+
+  late final JournalMapService _journalMapService = JournalMapService();
+
+  Future<Result<List<JournalMapEntry>>> fetchJournalMapEntries() =>
+      runResult(() async {
+        await _ensureInitialized();
+        return _journalMapService.listAll();
       });
 
   // ---------------------------------------------------------------------------

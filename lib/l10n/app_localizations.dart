@@ -11497,6 +11497,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load entries for this month.'**
   String get calendarMonthLoadError;
+
+  /// No description provided for @journalMapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get journalMapTitle;
+
+  /// No description provided for @journalMapEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No geotagged memories yet'**
+  String get journalMapEmptyTitle;
+
+  /// No description provided for @journalMapEmptyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Open any entry and add a location to see your memories pinned on the map.'**
+  String get journalMapEmptyDescription;
+
+  /// No description provided for @journalMapLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load map locations right now.'**
+  String get journalMapLoadError;
+
+  /// No description provided for @journalMapEntriesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry} other{{count} entries}}'**
+  String journalMapEntriesCount(int count);
+
+  /// No description provided for @journalMapPlacesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{entryCount, plural, =1{1 memory} other{{entryCount} memories}} · {placeCount, plural, =1{1 place} other{{placeCount} places}}'**
+  String journalMapPlacesSummary(int entryCount, int placeCount);
+
+  /// No description provided for @journalMapFitAllTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all pins'**
+  String get journalMapFitAllTooltip;
+
+  /// No description provided for @journalMapUnknownPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned location'**
+  String get journalMapUnknownPlace;
+
+  /// No description provided for @journalMapUntitledEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled entry'**
+  String get journalMapUntitledEntry;
+
+  /// No description provided for @journalMapPinSemanticLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{place}, {count, plural, =1{1 entry} other{{count} entries}}'**
+  String journalMapPinSemanticLabel(String place, int count);
 }
 
 class _AppLocalizationsDelegate

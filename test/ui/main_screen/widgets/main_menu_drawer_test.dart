@@ -30,6 +30,7 @@ void main() {
           onOpenChatHistory: () => calls.add('history'),
           onOpenTodo: () => calls.add('todo'),
           onOpenCalendar: () => calls.add('calendar'),
+          onOpenMap: () => calls.add('map'),
           onOpenTags: () => calls.add('tags'),
           onOpenTopics: () => calls.add('topics'),
           onOpenSavedViews: () => calls.add('views'),
@@ -54,6 +55,7 @@ void main() {
     expect(await openAndTap(tester, 'Linha do tempo'), ['tab0']);
     expect(await openAndTap(tester, 'Conhecimento'), ['tab1']);
     expect(await openAndTap(tester, 'Calendário'), ['calendar']);
+    expect(await openAndTap(tester, 'Mapa'), ['map']);
     expect(await openAndTap(tester, 'Tags'), ['tags']);
     expect(await openAndTap(tester, 'Tópicos e projetos'), ['topics']);
     expect(await openAndTap(tester, 'Visões salvas'), ['views']);

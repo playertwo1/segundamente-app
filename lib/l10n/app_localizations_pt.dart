@@ -6672,4 +6672,66 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get calendarMonthLoadError =>
       'Não foi possível carregar os registros deste mês.';
+
+  @override
+  String get journalMapTitle => 'Mapa';
+
+  @override
+  String get journalMapEmptyTitle => 'Nenhuma memória com localização ainda';
+
+  @override
+  String get journalMapEmptyDescription =>
+      'Abra qualquer registro e adicione uma localização para ver suas memórias no mapa.';
+
+  @override
+  String get journalMapLoadError =>
+      'Não foi possível carregar as localizações do mapa agora.';
+
+  @override
+  String journalMapEntriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registros',
+      one: '1 registro',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String journalMapPlacesSummary(int entryCount, int placeCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      entryCount,
+      locale: localeName,
+      other: '$entryCount memórias',
+      one: '1 memória',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      placeCount,
+      locale: localeName,
+      other: '$placeCount lugares',
+      one: '1 lugar',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String get journalMapFitAllTooltip => 'Mostrar todos os marcadores';
+
+  @override
+  String get journalMapUnknownPlace => 'Local marcado';
+
+  @override
+  String get journalMapUntitledEntry => 'Registro sem título';
+
+  @override
+  String journalMapPinSemanticLabel(String place, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registros',
+      one: '1 registro',
+    );
+    return '$place, $_temp0';
+  }
 }

@@ -2244,6 +2244,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             onOpenTodo: () => context.push(AppRoutes.todo),
             onOpenCalendar: () =>
                 context.push(AppRoutes.calendar, extra: DateTime.now()),
+            onOpenMap: () => context.push(AppRoutes.journalMap),
             onOpenTags: _openTagTree,
             onOpenTopics: () => context.push(AppRoutes.topics),
             onOpenSavedViews: _openSavedViews,

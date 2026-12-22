@@ -60,6 +60,9 @@ abstract final class AppRoutes {
   /// Calendar (push with extra: DateTime initialDate).
   static const String calendar = '/calendar';
 
+  /// Interactive journal map of geotagged entries.
+  static const String journalMap = '/map';
+
   /// Chat history (push with extra: Map with agentName, title).
   static const String chatHistory = '/chat-history';
 
