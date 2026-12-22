@@ -386,6 +386,46 @@ class TodoAlarmService {
   NotificationResponse? _launchResponse;
   TodoAlarmActionHandler? _actionHandler;
 
+  /// Acknowledges that the user tapped a reminder notification for [taskId].
+  ///
+  /// When a reminder is tapped before [synchronize] observes it in the Android
+  /// notification tray, Android removes it from `getActiveNotifications()`.
+  /// Calling this method loads persisted observations if needed, records the
+  /// delivery outcome if this occurrence has not yet been recorded, removes
+  /// [taskId] from pending observations so a later [synchronize] will not
+  /// misclassify it as `missed`, persists the observation snapshot, and returns
+  /// the matched `scheduledAt` timestamp so
+  /// [PersonaMetricsService.recordReminderTargetOpen] can correlate with the
+  /// same `occurrenceKey`.
+  Future<DateTime?> recordNotificationTapped({
+    required String taskId,
+    DateTime? observedAt,
+  }) async {
+    final trimmedId = taskId.trim();
+    if (trimmedId.isEmpty) return null;
+    await _ensureObservationsLoaded();
+    final scheduledAt = _pendingObservationDates.remove(trimmedId);
+    if (scheduledAt == null) return null;
+
+    final observed = observedAt ?? _now();
+    final observedUtc = observed.toUtc();
+    final occurrenceKey =
+        PersonaMetricsService.reminderOccurrenceKey(trimmedId, scheduledAt);
+    final metrics = _metricsService;
+    if (metrics != null &&
+        !_recordedOccurrenceTimestamps.containsKey(occurrenceKey)) {
+      _recordedOccurrenceTimestamps[occurrenceKey] = observedUtc;
+      await metrics.recordReminderDelivery(
+        taskId: trimmedId,
+        scheduledAt: scheduledAt,
+        observedAt: observed,
+        onTimeWindow: reminderOnTimeWindow,
+      );
+    }
+    await _persistObservations();
+    return scheduledAt;
+  }
+
   /// Cancels both pending alarms and displayed notifications for the given task IDs.
   Future<void> cancelNotificationsForTaskIds(Iterable<String> taskIds) async {
     if (!_backend.isSupported) return;

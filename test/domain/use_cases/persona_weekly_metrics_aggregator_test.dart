@@ -553,5 +553,82 @@ void main() {
         expect(markdown, contains('Baseline status: establishing'));
       },
     );
+
+    test(
+      'correlates onTimeAndCorrectTargetCount only for opens with a matching occurrenceKey',
+      () {
+        final scheduledAt = DateTime.utc(2026, 12, 17, 11, 0);
+        final occurrenceKey =
+            opaqueMetricHash('task-tap:${scheduledAt.millisecondsSinceEpoch}');
+        final deliveries = [
+          ReminderDeliveryMetricRecord(
+            occurrenceKey: occurrenceKey,
+            userId: userId,
+            taskIdHash: opaqueMetricHash('task-tap'),
+            scheduledAt: scheduledAt,
+            observedAt: DateTime.utc(2026, 12, 17, 11, 1),
+            status: ReminderDeliveryStatus.onTime,
+            latenessMs: 60000,
+          ),
+        ];
+
+        final correlatedReport = PersonaWeeklyMetricsAggregator.aggregate(
+          userId: userId,
+          now: now,
+          reminderDeliveries: deliveries,
+          reminderOpens: [
+            ReminderOpenMetricRecord(
+              userId: userId,
+              requestedTaskIdHash: opaqueMetricHash('task-tap'),
+              openedTaskIdHash: opaqueMetricHash('task-tap'),
+              occurrenceKey: occurrenceKey,
+              outcome: ReminderTargetOpenOutcome.openedCorrectTarget,
+              timestamp: DateTime.utc(2026, 12, 17, 11, 1),
+            ),
+          ],
+        );
+        expect(
+          correlatedReport.reminderReliability.tappedWithDeliveryStatusCount,
+          1,
+        );
+        expect(
+          correlatedReport.reminderReliability.onTimeAndCorrectTargetCount,
+          1,
+        );
+        expect(
+          correlatedReport.reminderReliability.combinedOnTimeAndCorrectOpenRate,
+          1.0,
+        );
+
+        final uncorrelatedReport = PersonaWeeklyMetricsAggregator.aggregate(
+          userId: userId,
+          now: now,
+          reminderDeliveries: deliveries,
+          reminderOpens: [
+            ReminderOpenMetricRecord(
+              userId: userId,
+              requestedTaskIdHash: opaqueMetricHash('task-tap'),
+              openedTaskIdHash: opaqueMetricHash('task-tap'),
+              occurrenceKey: null,
+              outcome: ReminderTargetOpenOutcome.openedCorrectTarget,
+              timestamp: DateTime.utc(2026, 12, 17, 11, 1),
+            ),
+          ],
+        );
+        expect(
+          uncorrelatedReport.reminderReliability.tappedWithDeliveryStatusCount,
+          0,
+        );
+        expect(
+          uncorrelatedReport.reminderReliability.onTimeAndCorrectTargetCount,
+          0,
+        );
+        expect(
+          uncorrelatedReport
+              .reminderReliability.combinedOnTimeAndCorrectOpenRate,
+          isNull,
+        );
+      },
+    );
   });
 }
