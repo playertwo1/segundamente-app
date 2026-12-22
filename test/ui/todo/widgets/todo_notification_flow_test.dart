@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/config/app_flavor.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/active_assistant_notifier.dart';
 import 'package:memex/data/services/active_assistant_service.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
+import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_item.dart';
@@ -17,6 +20,7 @@ import 'package:memex/ui/todo/widgets/todo_screen.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 class _FakeFlowRouter implements MemexRouter {
   _FakeFlowRouter(List<TodoItem> initial) : stored = [...initial];
@@ -659,4 +663,154 @@ void main() {
       hasLength(1),
     );
   });
+
+  testWidgets(
+      'tapping todoAlarm notification records reminder delivery and correlates target open occurrenceKey',
+      (tester) async {
+    const userId = 'u_screen_tap';
+    final scheduledAt = DateTime.utc(2026, 12, 1, 14, 0);
+    final tappedAt = DateTime.utc(2026, 12, 1, 14, 1);
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => tappedAt,
+      userIdResolver: () async => userId,
+    );
+    final observationStore = InMemoryTodoAlarmObservationStore();
+    await observationStore.save(
+      TodoAlarmObservationSnapshot(
+        pendingObservationDates: {
+          'task-alarm-1': scheduledAt,
+          'task-aa-future': DateTime.utc(2026, 12, 2, 14, 0),
+        },
+      ),
+    );
+    final alarmService = TodoAlarmService.forTesting(
+      backend: _NoopTodoAlarmBackend(),
+      now: () => tappedAt,
+      metricsService: metrics,
+      observationStore: observationStore,
+    );
+
+    final taskAlarm = _task('task-alarm-1', text: 'Ligar para cliente');
+    final taskAa = _task('task-aa-future', text: 'Revisar escopo');
+    final router = _FakeFlowRouter([taskAlarm, taskAa]);
+    final vm = TodoViewModel(
+      router: router,
+      activeAssistantService: assistantService(),
+      now: () => tappedAt,
+      autoSyncOnLoad: false,
+    );
+
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(payload: 'todoAlarm:task-alarm-1')!,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('pt'),
+        home: TodoScreen(
+          viewModel: vm,
+          alarmService: alarmService,
+          metricsService: metrics,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('todo_text')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('todo_dialog_cancel')));
+    await tester.pumpAndSettle();
+
+    // Tapping an activeAssistant notification must not consume a pending alarm
+    // observation for a future scheduled alarm.
+    TodoNotificationLaunch.askScreenTarget(
+      parseTodoNotificationIntent(payload: 'aa:task:task-aa-future')!,
+    );
+    await tester.pumpAndSettle();
+
+    final persisted = await observationStore.load();
+    expect(
+        persisted.pendingObservationDates.containsKey('task-alarm-1'), isFalse);
+    expect(
+      persisted.pendingObservationDates['task-aa-future'],
+      DateTime.utc(2026, 12, 2, 14, 0),
+    );
+
+    final report = await metrics.buildWeeklyReport(
+      userId: userId,
+      now: tappedAt,
+    );
+    expect(report.reminderReliability.onTimeCount, 1);
+    expect(report.reminderReliability.missedCount, 0);
+    expect(report.reminderReliability.tappedWithDeliveryStatusCount, 1);
+    expect(report.reminderReliability.onTimeAndCorrectTargetCount, 1);
+    expect(report.reminderReliability.combinedOnTimeAndCorrectOpenRate, 1.0);
+  });
+}
+
+class _NoopTodoAlarmBackend implements TodoAlarmBackend {
+  @override
+  bool get isSupported => false;
+
+  @override
+  Future<bool?> initialize({required TodoAlarmActionHandler onAction}) async =>
+      true;
+
+  @override
+  Future<NotificationAppLaunchDetails?>
+      getNotificationAppLaunchDetails() async =>
+          const NotificationAppLaunchDetails(false);
+
+  @override
+  Future<TodoAlarmStatus> readStatus({required String channelId}) async =>
+      TodoAlarmStatus.unsupported;
+
+  @override
+  Future<bool?> areNotificationsEnabled() async => null;
+
+  @override
+  Future<bool?> exactAlarmsEnabled() async => null;
+
+  @override
+  Future<bool?> channelEnabled({required String channelId}) async => null;
+
+  @override
+  Future<bool?> openAppNotificationSettings() async => null;
+
+  @override
+  Future<bool?> requestNotificationsPermission() async => null;
+
+  @override
+  Future<bool?> requestExactAlarmsPermission() async => null;
+
+  @override
+  Future<List<PendingNotificationRequest>>
+      pendingNotificationRequests() async => const [];
+
+  @override
+  Future<List<ActiveNotification>> getActiveNotifications() async => const [];
+
+  @override
+  Future<void> cancel({required int id}) async {}
+
+  @override
+  Future<void> show({
+    required int id,
+    required String title,
+    required String body,
+    required NotificationDetails notificationDetails,
+    required String payload,
+  }) async {}
+
+  @override
+  Future<void> zonedSchedule({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+    required NotificationDetails notificationDetails,
+    required AndroidScheduleMode androidScheduleMode,
+    required String payload,
+  }) async {}
 }

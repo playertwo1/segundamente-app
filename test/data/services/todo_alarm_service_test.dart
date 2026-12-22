@@ -4,6 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/reminder_diagnosis.dart';
@@ -965,6 +966,238 @@ void main() {
         now: fakeNow,
       );
       expect(report.reminderReliability.totalTrackedDeliveries, 0);
+    });
+
+    test(
+        'immediate notification tap before synchronize records on-time delivery, correlates open, and prevents missed after 15 minutes',
+        () async {
+      const userId = 'u_tap_before_sync';
+      fakeNow = DateTime.utc(2026, 12, 17, 10, 0);
+      final metrics = PersonaMetricsService.forTesting(
+        clock: () => fakeNow,
+        userIdResolver: () async => userId,
+      );
+      final store = InMemoryTodoAlarmObservationStore();
+
+      final task = _makeTask(
+        id: 'task-tap-immediate',
+        dueDate: '2026-12-17',
+        dueTime: '08:00', // 11:00 UTC in America/Sao_Paulo (UTC-3)
+        alertMinutes: 0,
+      );
+
+      // Process 1: schedule the alarm.
+      final service1 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: store,
+      );
+      await service1.synchronize([task]);
+      final notifId = backend.scheduledCalls.single.id;
+      final expectedScheduledAt = DateTime.utc(2026, 12, 17, 11, 0);
+
+      // Alarm fires at 11:00 UTC and user taps it immediately at 11:01 UTC,
+      // dismissing it from the tray before synchronize() ever runs.
+      fakeNow = DateTime.utc(2026, 12, 17, 11, 1);
+      backend.simulateFiredNotification(notifId, keepInTray: false);
+
+      // Process 2 (cold-start on notification tap before synchronize):
+      final service2 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: store,
+      );
+      final tappedScheduledAt = await service2.recordNotificationTapped(
+        taskId: task.id,
+      );
+      expect(tappedScheduledAt, expectedScheduledAt);
+
+      await metrics.recordReminderTargetOpen(
+        userId: userId,
+        requestedTaskId: task.id,
+        openedTaskId: task.id,
+        outcome: ReminderTargetOpenOutcome.openedCorrectTarget,
+        scheduledAt: tappedScheduledAt,
+      );
+
+      // Task stays open; 20 minutes later (> 15 min missed threshold),
+      // synchronize() runs on a fresh instance and must NOT emit `missed`.
+      fakeNow = DateTime.utc(2026, 12, 17, 11, 21);
+      final service3 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: store,
+      );
+      await service3.synchronize([task]);
+
+      final report = await metrics.buildWeeklyReport(
+        userId: userId,
+        now: fakeNow,
+      );
+      expect(report.reminderReliability.onTimeCount, 1);
+      expect(report.reminderReliability.lateCount, 0);
+      expect(report.reminderReliability.missedCount, 0);
+      expect(report.reminderReliability.duplicateCount, 0);
+      expect(report.reminderReliability.totalTrackedDeliveries, 1);
+      expect(report.reminderReliability.tappedCount, 1);
+      expect(report.reminderReliability.tappedWithDeliveryStatusCount, 1);
+      expect(report.reminderReliability.onTimeAndCorrectTargetCount, 1);
+      expect(
+        report.reminderReliability.combinedOnTimeAndCorrectOpenRate,
+        1.0,
+      );
+    });
+
+    test(
+        'tapping twice or after synchronize already observed avoids duplicate deliveries while keeping open correlation',
+        () async {
+      const userId = 'u_tap_dedup';
+      fakeNow = DateTime.utc(2026, 12, 17, 10, 0);
+      final metrics = PersonaMetricsService.forTesting(
+        clock: () => fakeNow,
+        userIdResolver: () async => userId,
+      );
+      final store = InMemoryTodoAlarmObservationStore();
+
+      final taskDoubleTap = _makeTask(
+        id: 'task-double-tap',
+        dueDate: '2026-12-17',
+        dueTime: '08:00', // 11:00 UTC
+        alertMinutes: 0,
+      );
+      final taskAfterSync = _makeTask(
+        id: 'task-after-sync',
+        dueDate: '2026-12-17',
+        dueTime: '08:00', // 11:00 UTC
+        alertMinutes: 0,
+      );
+
+      final service1 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: store,
+      );
+      await service1.synchronize([taskDoubleTap, taskAfterSync]);
+      final ids = TodoAlarmService.notificationIdsForTaskIds(
+        [taskDoubleTap.id, taskAfterSync.id],
+      );
+
+      // 1) Tap taskDoubleTap twice before synchronize.
+      fakeNow = DateTime.utc(2026, 12, 17, 11, 1);
+      backend.simulateFiredNotification(
+        ids[taskDoubleTap.id]!,
+        keepInTray: false,
+      );
+      final firstScheduledAt = await service1.recordNotificationTapped(
+        taskId: taskDoubleTap.id,
+      );
+      expect(firstScheduledAt, DateTime.utc(2026, 12, 17, 11, 0));
+      await metrics.recordReminderTargetOpen(
+        userId: userId,
+        requestedTaskId: taskDoubleTap.id,
+        openedTaskId: taskDoubleTap.id,
+        outcome: ReminderTargetOpenOutcome.openedCorrectTarget,
+        scheduledAt: firstScheduledAt,
+      );
+
+      final secondScheduledAt = await service1.recordNotificationTapped(
+        taskId: taskDoubleTap.id,
+      );
+      expect(secondScheduledAt, isNull);
+      await metrics.recordReminderTargetOpen(
+        userId: userId,
+        requestedTaskId: taskDoubleTap.id,
+        openedTaskId: taskDoubleTap.id,
+        outcome: ReminderTargetOpenOutcome.openedCorrectTarget,
+        scheduledAt: secondScheduledAt,
+      );
+
+      // 2) Observe taskAfterSync via synchronize() first, then tap it.
+      backend.simulateFiredNotification(
+        ids[taskAfterSync.id]!,
+        keepInTray: true,
+      );
+      await service1.synchronize([taskDoubleTap, taskAfterSync]);
+      final afterSyncScheduledAt = await service1.recordNotificationTapped(
+        taskId: taskAfterSync.id,
+      );
+      expect(afterSyncScheduledAt, isNull);
+      await metrics.recordReminderTargetOpen(
+        userId: userId,
+        requestedTaskId: taskAfterSync.id,
+        openedTaskId: taskAfterSync.id,
+        outcome: ReminderTargetOpenOutcome.openedCorrectTarget,
+        scheduledAt: afterSyncScheduledAt,
+      );
+
+      final report = await metrics.buildWeeklyReport(
+        userId: userId,
+        now: fakeNow,
+      );
+      expect(report.reminderReliability.onTimeCount, 2);
+      expect(report.reminderReliability.duplicateCount, 0);
+      expect(report.reminderReliability.missedCount, 0);
+      expect(report.reminderReliability.totalTrackedDeliveries, 2);
+      expect(report.reminderReliability.tappedCount, 3);
+      expect(report.reminderReliability.tappedWithDeliveryStatusCount, 3);
+      expect(report.reminderReliability.onTimeAndCorrectTargetCount, 3);
+      expect(
+        report.reminderReliability.combinedOnTimeAndCorrectOpenRate,
+        1.0,
+      );
+    });
+
+    test(
+        'late tap before synchronize records late delivery and prevents missed',
+        () async {
+      const userId = 'u_tap_late';
+      fakeNow = DateTime.utc(2026, 12, 17, 10, 0);
+      final metrics = PersonaMetricsService.forTesting(
+        clock: () => fakeNow,
+        userIdResolver: () async => userId,
+      );
+      final store = InMemoryTodoAlarmObservationStore();
+
+      final task = _makeTask(
+        id: 'task-tap-late',
+        dueDate: '2026-12-17',
+        dueTime: '08:00', // 11:00 UTC
+        alertMinutes: 0,
+      );
+
+      final service1 = TodoAlarmService.forTesting(
+        backend: backend,
+        now: () => fakeNow,
+        metricsService: metrics,
+        observationStore: store,
+      );
+      await service1.synchronize([task]);
+      final notifId = backend.scheduledCalls.single.id;
+
+      // User taps 8 minutes after scheduled time (> 5 min on-time window).
+      fakeNow = DateTime.utc(2026, 12, 17, 11, 8);
+      backend.simulateFiredNotification(notifId, keepInTray: false);
+      final scheduledAt = await service1.recordNotificationTapped(
+        taskId: task.id,
+      );
+      expect(scheduledAt, DateTime.utc(2026, 12, 17, 11, 0));
+
+      // Later synchronize after 15+ minutes must not emit missed.
+      fakeNow = DateTime.utc(2026, 12, 17, 11, 25);
+      await service1.synchronize([task]);
+
+      final report = await metrics.buildWeeklyReport(
+        userId: userId,
+        now: fakeNow,
+      );
+      expect(report.reminderReliability.lateCount, 1);
+      expect(report.reminderReliability.onTimeCount, 0);
+      expect(report.reminderReliability.missedCount, 0);
+      expect(report.reminderReliability.totalTrackedDeliveries, 1);
     });
   });
 }
