@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
@@ -37,10 +39,16 @@ class _JournalMapScreenState extends State<JournalMapScreen> {
   static const LatLng _fallbackCenter = LatLng(-23.5505, -46.6333);
   static const double _fallbackZoom = 4.0;
   static const double _singlePinZoom = 14.0;
+  static const Duration _tileErrorDebounceDuration =
+      Duration(milliseconds: 200);
 
   late final MapController _mapController;
   bool _mapReady = false;
   bool _hasFittedInitialBounds = false;
+  bool _wasLoading = false;
+  Timer? _tileErrorDebounceTimer;
+  bool _hasTileLoadError = false;
+  bool _offlineNoticeDismissed = false;
 
   AppLocalizations get _l10n =>
       AppLocalizations.of(context) ?? UserStorage.l10n;
@@ -49,6 +57,7 @@ class _JournalMapScreenState extends State<JournalMapScreen> {
   void initState() {
     super.initState();
     _mapController = MapController();
+    _wasLoading = widget.viewModel.isLoading;
     widget.viewModel.addListener(_onViewModelChanged);
     if (!widget.viewModel.hasLoaded && !widget.viewModel.isLoading) {
       widget.viewModel.load();
@@ -57,6 +66,7 @@ class _JournalMapScreenState extends State<JournalMapScreen> {
 
   @override
   void dispose() {
+    _tileErrorDebounceTimer?.cancel();
     widget.viewModel.removeListener(_onViewModelChanged);
     widget.viewModel.dispose();
     _mapController.dispose();
@@ -65,14 +75,54 @@ class _JournalMapScreenState extends State<JournalMapScreen> {
 
   void _onViewModelChanged() {
     if (!mounted) return;
-    if (_mapReady &&
-        !_hasFittedInitialBounds &&
-        widget.viewModel.pinGroups.isNotEmpty) {
+    final vm = widget.viewModel;
+    final reloadSucceeded =
+        _wasLoading && !vm.isLoading && vm.hasLoaded && vm.errorMessage == null;
+    _wasLoading = vm.isLoading;
+
+    if (reloadSucceeded &&
+        (_hasTileLoadError ||
+            _offlineNoticeDismissed ||
+            (_tileErrorDebounceTimer?.isActive ?? false))) {
+      _tileErrorDebounceTimer?.cancel();
+      _tileErrorDebounceTimer = null;
+      setState(() {
+        _hasTileLoadError = false;
+        _offlineNoticeDismissed = false;
+      });
+    }
+
+    if (_mapReady && !_hasFittedInitialBounds && vm.pinGroups.isNotEmpty) {
       _hasFittedInitialBounds = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _fitCameraToGroups(widget.viewModel.pinGroups);
         }
+      });
+    }
+  }
+
+  void _handleTileLoadError(
+    TileImage tile,
+    Object error,
+    StackTrace? stackTrace,
+  ) {
+    if (!mounted || _hasTileLoadError || _offlineNoticeDismissed) return;
+    if (_tileErrorDebounceTimer?.isActive ?? false) return;
+    _tileErrorDebounceTimer = Timer(_tileErrorDebounceDuration, () {
+      if (!mounted || _hasTileLoadError || _offlineNoticeDismissed) return;
+      setState(() {
+        _hasTileLoadError = true;
+      });
+    });
+  }
+
+  void _dismissOfflineNotice() {
+    _tileErrorDebounceTimer?.cancel();
+    _tileErrorDebounceTimer = null;
+    if (!_offlineNoticeDismissed) {
+      setState(() {
+        _offlineNoticeDismissed = true;
       });
     }
   }
@@ -155,6 +205,8 @@ class _JournalMapScreenState extends State<JournalMapScreen> {
         final l10n = _l10n;
         final vm = widget.viewModel;
         final groups = vm.pinGroups;
+        final showErrorBanner = vm.hasLoaded && vm.errorMessage != null;
+        final showOfflineNotice = _hasTileLoadError && !_offlineNoticeDismissed;
 
         final initialCenter = groups.isNotEmpty
             ? LatLng(groups.first.latitude, groups.first.longitude)
@@ -219,6 +271,28 @@ class _JournalMapScreenState extends State<JournalMapScreen> {
                     color: AppColors.textPrimary,
                   ),
                 ),
+              IconButton(
+                key: const ValueKey('journal_map_refresh_button'),
+                tooltip: l10n.journalMapRefreshTooltip,
+                onPressed: vm.isLoading ? null : vm.load,
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
+                icon: vm.isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.primary,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.refresh,
+                        color: AppColors.textPrimary,
+                      ),
+              ),
             ],
           ),
           body: Stack(
@@ -238,6 +312,7 @@ class _JournalMapScreenState extends State<JournalMapScreen> {
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.memexlab.memex',
                     tileProvider: widget.tileProvider,
+                    errorTileCallback: _handleTileLoadError,
                   ),
                   if (groups.isNotEmpty)
                     MarkerLayer(
@@ -259,6 +334,18 @@ class _JournalMapScreenState extends State<JournalMapScreen> {
                     ),
                 ],
               ),
+              if (vm.isLoading && vm.hasLoaded)
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: LinearProgressIndicator(
+                    key: ValueKey('journal_map_reload_progress'),
+                    minHeight: 3,
+                    color: AppColors.primary,
+                    backgroundColor: AppColors.surface,
+                  ),
+                ),
               if (vm.isLoading && !vm.hasLoaded)
                 const Center(
                   child: DecoratedBox(
@@ -275,18 +362,33 @@ class _JournalMapScreenState extends State<JournalMapScreen> {
                     ),
                   ),
                 ),
-              if (vm.hasLoaded && vm.errorMessage != null && groups.isEmpty)
+              if (showErrorBanner || showOfflineNotice)
                 Positioned(
+                  top: 12,
                   left: 16,
                   right: 16,
-                  bottom: 24,
-                  child: SafeArea(
-                    top: false,
-                    child: _MapErrorBanner(
-                      message: l10n.journalMapLoadError,
-                      retryLabel: l10n.retry,
-                      onRetry: vm.load,
-                    ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (showErrorBanner)
+                        _MapErrorBanner(
+                          message: l10n.journalMapLoadError,
+                          retryLabel: l10n.retry,
+                          onRetry: vm.load,
+                        ),
+                      if (showErrorBanner && showOfflineNotice)
+                        const SizedBox(height: 8),
+                      if (showOfflineNotice)
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: _OfflineTilesNotice(
+                            message: l10n.journalMapOfflineTilesNotice,
+                            dismissTooltip: l10n.close,
+                            onDismiss: _dismissOfflineNotice,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               if (vm.hasLoaded && vm.errorMessage == null && groups.isEmpty)
@@ -489,6 +591,70 @@ class _MapErrorBanner extends StatelessWidget {
             child: Text(retryLabel),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _OfflineTilesNotice extends StatelessWidget {
+  const _OfflineTilesNotice({
+    required this.message,
+    required this.dismissTooltip,
+    required this.onDismiss,
+  });
+
+  final String message;
+  final String dismissTooltip;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const ValueKey('journal_map_offline_notice'),
+        padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+        decoration: BoxDecoration(
+          color: AppColors.warningSurface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.warningBorder),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.cloud_off_outlined,
+              size: 16,
+              color: AppColors.warning,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('journal_map_offline_notice_dismiss'),
+              tooltip: dismissTooltip,
+              onPressed: onDismiss,
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(
+                minWidth: 36,
+                minHeight: 36,
+              ),
+              icon: const Icon(
+                Icons.close,
+                size: 16,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

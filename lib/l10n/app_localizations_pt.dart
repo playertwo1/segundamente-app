@@ -6719,6 +6719,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get journalMapFitAllTooltip => 'Mostrar todos os marcadores';
 
   @override
+  String get journalMapRefreshTooltip => 'Atualizar mapa';
+
+  @override
+  String get journalMapOfflineTilesNotice =>
+      'Mapa sem conexão. Seus marcadores continuam funcionando.';
+
+  @override
   String get journalMapUnknownPlace => 'Local marcado';
 
   @override

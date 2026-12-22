@@ -120,4 +120,49 @@ void main() {
     expect(vm.pinGroups.length, 1);
     expect(vm.pinGroups.single.placeName, 'Centro');
   });
+
+  test('failed reload preserves previously loaded entries and pin groups',
+      () async {
+    var shouldFail = false;
+    final router = _FakeMapRouter(() async {
+      if (shouldFail) {
+        return Error(Exception('transient reload error'));
+      }
+      return const Ok([
+        JournalMapEntry(
+          id: '2026/06/20.md#ts_1',
+          title: 'Morning coffee',
+          timestamp: 1781962800,
+          latitude: -23.5505,
+          longitude: -46.6333,
+          placeName: 'Centro',
+        ),
+      ]);
+    });
+
+    final vm = JournalMapViewModel(router: router);
+    addTearDown(vm.dispose);
+
+    await vm.load();
+    expect(vm.hasLoaded, isTrue);
+    expect(vm.errorMessage, isNull);
+    expect(vm.entries.length, 1);
+    expect(vm.pinGroups.length, 1);
+
+    shouldFail = true;
+    await vm.load();
+
+    expect(vm.hasLoaded, isTrue);
+    expect(vm.isLoading, isFalse);
+    expect(vm.errorMessage, isNotNull);
+    expect(vm.entries.length, 1);
+    expect(vm.pinGroups.length, 1);
+    expect(vm.pinGroups.single.placeName, 'Centro');
+
+    shouldFail = false;
+    await vm.load();
+
+    expect(vm.errorMessage, isNull);
+    expect(vm.pinGroups.length, 1);
+  });
 }
