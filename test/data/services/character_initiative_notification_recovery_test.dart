@@ -4,20 +4,27 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/app_action_service.dart';
 import 'package:memex/data/services/character_initiative_notification_recovery.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
+import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 import 'package:memex/main.dart' show handleNotificationResponseForTesting;
+import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    await UserStorage.setActiveAssistantSettings(
+      ActiveAssistantSettings(quietHoursEnabled: false),
+    );
     AppActionService.instance.consumeIfPending();
     AppActionService.instance.resetConsumed();
   });
@@ -597,5 +604,261 @@ void main() {
     expect(snapshot.deliveries.length, 1);
     expect(snapshot.deliveries.single.deliveredOnAndroid, isTrue);
     expect(snapshot.deliveries.single.kind, PersonaMessageKind.contextualNudge);
+  });
+
+  test(
+      'defers recovery during active quiet hours, preserves marker, records '
+      'compliance event, and posts once clock advances past nextUnsilencedAt',
+      () async {
+    // 23:00 in America/Sao_Paulo = 02:00 UTC next day.
+    var now = DateTime.utc(2026, 12, 21, 2, 0);
+    final settings = ActiveAssistantSettings(
+      quietHoursEnabled: true,
+      quietHoursStartMinutes: 22 * 60, // 22:00
+      quietHoursEndMinutes: 8 * 60, // 08:00
+    );
+    final expectedResumeAt = settings.nextUnsilencedAt(
+      now,
+      timeZone: 'America/Sao_Paulo',
+    );
+    expect(expectedResumeAt, isNotNull);
+
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => settings,
+    );
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final sent = <({String id, String name, String body})>[];
+
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      activeAssistantService: assistantService,
+      quietHoursTimeZone: 'America/Sao_Paulo',
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Quiet hours message'),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async {
+        sent.add((id: characterId, name: characterName, body: body));
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      episodeId: 'ep-quiet-hours',
+    );
+
+    // During quiet hours: must not post, must keep pending marker, must log compliance.
+    await recovery.recoverForUser('user-1');
+    expect(sent, isEmpty);
+    expect(await recovery.pendingCountForUser('user-1'), 1);
+    expect(complianceEvents.length, 1);
+    expect(
+      complianceEvents.single.channel,
+      PersonaOutreachChannel.characterInitiative,
+    );
+    expect(complianceEvents.single.gate, PersonaFeedbackGate.quietHours);
+    expect(
+      complianceEvents.single.status,
+      PersonaFeedbackComplianceStatus.respected,
+    );
+    expect(complianceEvents.single.characterId, 'yaoyao');
+    expect(complianceEvents.single.deferredUntil, expectedResumeAt);
+
+    // Advance clock to nextUnsilencedAt (08:00 America/Sao_Paulo = 11:00 UTC).
+    now = expectedResumeAt!;
+    await recovery.recoverForUser('user-1');
+    expect(sent, [(id: 'yaoyao', name: 'Yaoyao', body: 'Quiet hours message')]);
+    expect(await recovery.pendingCountForUser('user-1'), 0);
+  });
+
+  test(
+      'defers recovery during active temporary silence, preserves marker, '
+      'records compliance event, and posts once silence expires', () async {
+    var now =
+        DateTime.utc(2026, 12, 20, 15, 0); // 12:00 BRT (outside quiet hours)
+    final silencedUntil = now.add(const Duration(hours: 2));
+    final settings = ActiveAssistantSettings(
+      quietHoursEnabled: false,
+      silencedUntilIso: silencedUntil.toIso8601String(),
+    );
+    final expectedResumeAt = settings.nextUnsilencedAt(
+      now,
+      timeZone: 'America/Sao_Paulo',
+    );
+    expect(expectedResumeAt, silencedUntil);
+
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => settings,
+    );
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final sent = <({String id, String name, String body})>[];
+
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      activeAssistantService: assistantService,
+      quietHoursTimeZone: 'America/Sao_Paulo',
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Temporarily silenced msg'),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async {
+        sent.add((id: characterId, name: characterName, body: body));
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      episodeId: 'ep-temp-silence',
+    );
+
+    // During temporary silence: must not post, must keep pending marker.
+    await recovery.recoverForUser('user-1');
+    expect(sent, isEmpty);
+    expect(await recovery.pendingCountForUser('user-1'), 1);
+    expect(complianceEvents.length, 1);
+    expect(
+      complianceEvents.single.channel,
+      PersonaOutreachChannel.characterInitiative,
+    );
+    expect(
+      complianceEvents.single.gate,
+      PersonaFeedbackGate.temporarySilence,
+    );
+    expect(
+      complianceEvents.single.status,
+      PersonaFeedbackComplianceStatus.respected,
+    );
+    expect(complianceEvents.single.characterId, 'yaoyao');
+    expect(complianceEvents.single.deferredUntil, expectedResumeAt);
+
+    // Advance clock past silencedUntil.
+    now = expectedResumeAt!.add(const Duration(seconds: 1));
+    await recovery.recoverForUser('user-1');
+    expect(
+      sent,
+      [(id: 'yaoyao', name: 'Yaoyao', body: 'Temporarily silenced msg')],
+    );
+    expect(await recovery.pendingCountForUser('user-1'), 0);
+  });
+
+  test(
+      'expires stale markers and discards already-read messages even while '
+      'quiet hours are active', () async {
+    // 23:00 BRT = 02:00 UTC next day (inside quiet hours 22:00-08:00 BRT).
+    var now = DateTime.utc(2026, 12, 21, 2, 0);
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: true,
+        quietHoursStartMinutes: 22 * 60,
+        quietHoursEndMinutes: 8 * 60,
+      ),
+    );
+    var notifyCalls = 0;
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      activeAssistantService: assistantService,
+      quietHoursTimeZone: 'America/Sao_Paulo',
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+      messageLoader: (_, characterId, __) async {
+        if (characterId == 'char-read') {
+          return const ResolvedInitiativeMessage.alreadyRead();
+        }
+        return const ResolvedInitiativeMessage.message('Still unread');
+      },
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async {
+        notifyCalls++;
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'char-stale',
+      episodeId: 'ep-stale',
+    );
+
+    // Advance 25 hours so char-stale expires, still at 03:00 UTC (00:00 BRT, quiet hours).
+    now = now.add(const Duration(hours: 25));
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'char-read',
+      episodeId: 'ep-read-in-quiet',
+    );
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'char-unread',
+      episodeId: 'ep-unread-in-quiet',
+    );
+
+    await recovery.recoverForUser('user-1');
+
+    expect(notifyCalls, 0);
+    // char-stale expired and char-read was discarded; only char-unread remains.
+    expect(await recovery.pendingCountForUser('user-1'), 1);
+    expect(complianceEvents.length, 1);
+    expect(complianceEvents.single.characterId, 'char-unread');
+  });
+
+  test(
+      'falls back cleanly without crashing when loading ActiveAssistantSettings '
+      'throws', () async {
+    final now = DateTime.utc(2026, 12, 20, 15, 0);
+    final failingAssistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => throw StateError('storage error'),
+    );
+    final sent = <String>[];
+
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      activeAssistantService: failingAssistantService,
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Fallback delivery'),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async {
+        sent.add('$characterId:$body');
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      episodeId: 'ep-settings-error',
+    );
+
+    await recovery.recoverForUser('user-1');
+
+    expect(sent, ['yaoyao:Fallback delivery']);
+    expect(await recovery.pendingCountForUser('user-1'), 0);
   });
 }

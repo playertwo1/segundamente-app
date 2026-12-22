@@ -2,11 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
+import 'package:memex/data/services/persona_outreach_feedback_logger.dart';
+import 'package:memex/domain/models/active_assistant_settings.dart';
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
+import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -204,6 +209,9 @@ class CharacterInitiativeNotificationRecovery {
     InitiativeCharacterNameLoader? characterNameLoader,
     InitiativeMessageLoader? messageLoader,
     PersonaDailyMessageService? dailyMessageService,
+    ActiveAssistantService? activeAssistantService,
+    String quietHoursTimeZone = todoTimeZone,
+    PersonaFeedbackComplianceRecorder? feedbackRecorder,
     DateTime Function()? clock,
     Duration maxAge = const Duration(hours: 24),
   })  : _notify = notify ?? PersonaMessageNotifier.instance.notify,
@@ -213,6 +221,11 @@ class CharacterInitiativeNotificationRecovery {
         _messageLoader = messageLoader ?? _defaultMessageLoader,
         _dailyMessageService =
             dailyMessageService ?? PersonaDailyMessageService.instance,
+        _activeAssistantService =
+            activeAssistantService ?? ActiveAssistantService.instance,
+        _quietHoursTimeZone = quietHoursTimeZone,
+        _feedbackRecorder =
+            feedbackRecorder ?? PersonaOutreachFeedbackLogger.instance.record,
         _clock = clock ?? DateTime.now,
         _maxAge = maxAge;
 
@@ -226,6 +239,9 @@ class CharacterInitiativeNotificationRecovery {
     InitiativeCharacterNameLoader? characterNameLoader,
     InitiativeMessageLoader? messageLoader,
     PersonaDailyMessageService? dailyMessageService,
+    ActiveAssistantService? activeAssistantService,
+    String quietHoursTimeZone = todoTimeZone,
+    PersonaFeedbackComplianceRecorder? feedbackRecorder,
     DateTime Function()? clock,
     Duration maxAge = const Duration(hours: 24),
   }) {
@@ -235,6 +251,9 @@ class CharacterInitiativeNotificationRecovery {
       characterNameLoader: characterNameLoader,
       messageLoader: messageLoader,
       dailyMessageService: dailyMessageService,
+      activeAssistantService: activeAssistantService,
+      quietHoursTimeZone: quietHoursTimeZone,
+      feedbackRecorder: feedbackRecorder,
       clock: clock,
       maxAge: maxAge,
     );
@@ -250,6 +269,9 @@ class CharacterInitiativeNotificationRecovery {
   final InitiativeCharacterNameLoader _characterNameLoader;
   final InitiativeMessageLoader _messageLoader;
   final PersonaDailyMessageService _dailyMessageService;
+  final ActiveAssistantService _activeAssistantService;
+  final String _quietHoursTimeZone;
+  final PersonaFeedbackComplianceRecorder _feedbackRecorder;
   final DateTime Function() _clock;
   final Duration _maxAge;
   final Map<String, Future<void>> _userQueues = <String, Future<void>>{};
@@ -292,6 +314,23 @@ class CharacterInitiativeNotificationRecovery {
       var dirty = false;
       final characterIds = state.pending.keys.toList(growable: false);
 
+      ActiveAssistantSettings? assistantSettings;
+      try {
+        assistantSettings = await _activeAssistantService.loadSettings();
+      } catch (e, st) {
+        _logger.warning(
+          'Failed to load active assistant settings during initiative '
+          'notification recovery',
+          e,
+          st,
+        );
+      }
+      final isSilenced = assistantSettings != null &&
+          assistantSettings.isSilencedAt(
+            nowLocal,
+            timeZone: _quietHoursTimeZone,
+          );
+
       for (final characterId in characterIds) {
         final marker = state.pending[characterId];
         if (marker == null) continue;
@@ -316,6 +355,31 @@ class CharacterInitiativeNotificationRecovery {
           state.pending.remove(characterId);
           _markHandled(state.handledEpisodeIds, marker.episodeId);
           dirty = true;
+          continue;
+        }
+
+        if (isSilenced) {
+          final resumeAt = assistantSettings.nextUnsilencedAt(
+            nowLocal,
+            timeZone: _quietHoursTimeZone,
+          );
+          final gate = assistantSettings.isTemporarilySilencedAt(nowLocal)
+              ? PersonaFeedbackGate.temporarySilence
+              : PersonaFeedbackGate.quietHours;
+          await _recordFeedbackSafely(
+            PersonaFeedbackComplianceEvent(
+              channel: PersonaOutreachChannel.characterInitiative,
+              gate: gate,
+              status: PersonaFeedbackComplianceStatus.respected,
+              timestamp: nowLocal,
+              characterId: characterId,
+              deferredUntil: resumeAt,
+            ),
+          );
+          _logger.info(
+            'Deferring recovered initiative notification for $characterId: '
+            'quiet hours or temporary silence is active',
+          );
           continue;
         }
 
@@ -410,6 +474,20 @@ class CharacterInitiativeNotificationRecovery {
       }
     });
     return next;
+  }
+
+  Future<void> _recordFeedbackSafely(
+    PersonaFeedbackComplianceEvent event,
+  ) async {
+    try {
+      await _feedbackRecorder(event);
+    } catch (e, st) {
+      _logger.info(
+        'Failed to record initiative recovery feedback compliance event',
+        e,
+        st,
+      );
+    }
   }
 
   Future<String> _resolveCharacterNameSafely(
