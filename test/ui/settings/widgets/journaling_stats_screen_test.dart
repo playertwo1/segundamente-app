@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/user_stats_model.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/settings/view_models/journaling_stats_viewmodel.dart';
 import 'package:memex/ui/settings/widgets/journaling_stats_screen.dart';
 import 'package:memex/utils/result.dart';
@@ -300,6 +301,204 @@ void main() {
     );
     expect(find.text('Formatos de registro'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'range-switch failure hides previous 30d metrics, shows error state, and recovers on retry',
+      (tester) async {
+    var fail7d = true;
+    final router = _FakeStatsRouter(
+      onFetch: (range) async {
+        if (range.dayCount == 7) {
+          if (fail7d) return Error(Exception('storage read failed'));
+          return Ok(_populatedSnapshot(
+            range,
+            streak: 4,
+            activeDays: 5,
+            inputs: 9,
+            words: 1240,
+            textInputs: 6,
+            imageInputs: 2,
+            audioInputs: 1,
+            tags: const [UserStatsTopTag(label: 'reflection', count: 4)],
+          ));
+        }
+        return Ok(_populatedSnapshot(
+          range,
+          streak: 4,
+          activeDays: 14,
+          inputs: 26,
+          words: 4820,
+          textInputs: 18,
+          imageInputs: 5,
+          audioInputs: 3,
+          tags: const [UserStatsTopTag(label: 'journal', count: 11)],
+        ));
+      },
+    );
+    final vm = JournalingStatsViewModel(router: router, clock: () => fixedNow);
+
+    await tester.pumpWidget(
+      _buildTestApp(
+        locale: const Locale('en'),
+        child: JournalingStatsScreen(viewModel: vm),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 30-day metrics are loaded.
+    expect(find.text('4,820'), findsOneWidget);
+    expect(find.text('14 days'), findsOneWidget);
+
+    // Switch to 7-day range while storage read fails.
+    await tester.tap(find.byKey(const ValueKey('journaling_stats_range_7d')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('journaling_stats_error_message')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('journaling_stats_retry_button')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('journaling_stats_refresh_error_banner')),
+        findsNothing);
+    // Previous 30-day metrics must NOT be rendered under the 7-day pill.
+    expect(find.text('4,820'), findsNothing);
+    expect(find.text('14 days'), findsNothing);
+
+    // Recover on Retry.
+    fail7d = false;
+    await tester
+        .tap(find.byKey(const ValueKey('journaling_stats_retry_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('journaling_stats_error_message')),
+        findsNothing);
+    expect(find.text('1,240'), findsOneWidget);
+    expect(find.text('5 days'), findsOneWidget);
+  });
+
+  testWidgets(
+      'same-range pull-to-refresh failure shows inline AMOLED danger banner and recovers on retry',
+      (tester) async {
+    var shouldFail = false;
+    var words = 4820;
+    final router = _FakeStatsRouter(
+      onFetch: (range) async {
+        if (shouldFail) return Error(Exception('refresh failed'));
+        return Ok(_populatedSnapshot(
+          range,
+          streak: 4,
+          activeDays: 14,
+          inputs: 26,
+          words: words,
+          textInputs: 18,
+          imageInputs: 5,
+          audioInputs: 3,
+          tags: const [UserStatsTopTag(label: 'journal', count: 11)],
+        ));
+      },
+    );
+    final vm = JournalingStatsViewModel(router: router, clock: () => fixedNow);
+
+    await tester.pumpWidget(
+      _buildTestApp(
+        locale: const Locale('en'),
+        child: JournalingStatsScreen(viewModel: vm),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('4,820'), findsOneWidget);
+    expect(find.byKey(const ValueKey('journaling_stats_refresh_error_banner')),
+        findsNothing);
+
+    // Pull to refresh and fail.
+    shouldFail = true;
+    await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+    await tester.pumpAndSettle();
+
+    final bannerFinder =
+        find.byKey(const ValueKey('journaling_stats_refresh_error_banner'));
+    expect(bannerFinder, findsOneWidget);
+    expect(find.byKey(const ValueKey('journaling_stats_error_message')),
+        findsNothing);
+    // Existing 30-day data remains visible beneath the inline banner.
+    expect(find.text('4,820'), findsOneWidget);
+
+    final bannerContainer = tester.widget<Container>(bannerFinder);
+    final decoration = bannerContainer.decoration! as BoxDecoration;
+    expect(decoration.color, AppColors.dangerSurface);
+    expect(
+      (decoration.border! as Border).top.color,
+      AppColors.dangerBorder,
+    );
+
+    // Tap Retry inside the inline banner to recover.
+    shouldFail = false;
+    words = 5100;
+    await tester.tap(
+        find.byKey(const ValueKey('journaling_stats_banner_retry_button')));
+    await tester.pumpAndSettle();
+
+    expect(bannerFinder, findsNothing);
+    expect(find.text('5,100'), findsOneWidget);
+  });
+
+  testWidgets(
+      'activity bar chart exposes localized semantic summary and excludes decorative bars',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final router = _FakeStatsRouter(
+        onFetch: (range) async => Ok(_populatedSnapshot(
+          range,
+          streak: 4,
+          activeDays: 1,
+          inputs: 26,
+          words: 4820,
+          textInputs: 26,
+          imageInputs: 0,
+          audioInputs: 0,
+          tags: const [],
+        )),
+      );
+      final vm =
+          JournalingStatsViewModel(router: router, clock: () => fixedNow);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          locale: const Locale('en'),
+          child: JournalingStatsScreen(viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final chartFinder =
+          find.byKey(const ValueKey('journaling_stats_activity_chart'));
+      expect(chartFinder, findsOneWidget);
+
+      final dailyNode = tester.getSemantics(chartFinder);
+      expect(dailyNode.label, isNotEmpty);
+      expect(dailyNode.label, contains('Oct 22'));
+      expect(dailyNode.label, contains('Nov 20'));
+      expect(dailyNode.label, contains('1 of 30 active days'));
+      expect(dailyNode.label, contains('peak of 26 entries in a day'));
+      expect(dailyNode.childrenCount, 0);
+
+      // Switch to 90d weekly view and verify weekly summary semantics.
+      await tester
+          .tap(find.byKey(const ValueKey('journaling_stats_range_90d')));
+      await tester.pumpAndSettle();
+
+      final weeklyNode = tester.getSemantics(chartFinder);
+      expect(weeklyNode.label, isNotEmpty);
+      expect(weeklyNode.label, contains('Aug 23'));
+      expect(weeklyNode.label, contains('Nov 20'));
+      expect(weeklyNode.label, contains('1 of 13 active weeks'));
+      expect(weeklyNode.label, contains('peak of 26 entries in a week'));
+      expect(weeklyNode.childrenCount, 0);
+    } finally {
+      semantics.dispose();
+    }
   });
 }
 

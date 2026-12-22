@@ -81,7 +81,7 @@ class _JournalingStatsScreenState extends State<JournalingStatsScreen> {
           body: Column(
             children: [
               _buildRangeSelector(l10n, vm),
-              if (vm.isLoading && vm.snapshot != null)
+              if (vm.isLoading && vm.hasSnapshotForSelectedRange)
                 const LinearProgressIndicator(
                   minHeight: 2,
                   color: AppColors.primary,
@@ -89,6 +89,8 @@ class _JournalingStatsScreenState extends State<JournalingStatsScreen> {
                 )
               else
                 const Divider(height: 1, color: AppColors.divider),
+              if (vm.hasError && vm.hasSnapshotForSelectedRange)
+                _buildRefreshErrorBanner(l10n, vm),
               Expanded(
                 child: _buildBody(context, l10n, vm),
               ),
@@ -171,19 +173,72 @@ class _JournalingStatsScreenState extends State<JournalingStatsScreen> {
     );
   }
 
+  Widget _buildRefreshErrorBanner(
+    AppLocalizations l10n,
+    JournalingStatsViewModel vm,
+  ) {
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        key: const ValueKey('journaling_stats_refresh_error_banner'),
+        margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        decoration: BoxDecoration(
+          color: AppColors.dangerSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.dangerBorder),
+        ),
+        child: Row(
+          children: [
+            const ExcludeSemantics(
+              child: Icon(
+                Icons.error_outline,
+                color: AppColors.danger,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                l10n.journalingStatsRefreshError,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              key: const ValueKey('journaling_stats_banner_retry_button'),
+              onPressed: vm.isLoading ? null : vm.load,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.danger,
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              child: Text(l10n.retry),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildBody(
     BuildContext context,
     AppLocalizations l10n,
     JournalingStatsViewModel vm,
   ) {
-    if (vm.isLoading && vm.snapshot == null) {
+    if (vm.isLoading && !vm.hasSnapshotForSelectedRange) {
       return const Center(
         key: ValueKey('journaling_stats_loading'),
         child: AgentLogoLoading(),
       );
     }
 
-    if (vm.hasError && vm.snapshot == null) {
+    if (vm.hasError && !vm.hasSnapshotForSelectedRange) {
       return EditorialStateView(
         messageKey: const ValueKey('journaling_stats_error_message'),
         actionKey: const ValueKey('journaling_stats_retry_button'),
@@ -195,7 +250,7 @@ class _JournalingStatsScreenState extends State<JournalingStatsScreen> {
     }
 
     final snapshot = vm.snapshot;
-    if (snapshot == null || !vm.hasData) {
+    if (snapshot == null || !vm.hasSnapshotForSelectedRange || !vm.hasData) {
       return EditorialStateView(
         messageKey: const ValueKey('journaling_stats_empty_message'),
         message: l10n.journalingStatsEmptyMessage,
@@ -323,6 +378,29 @@ class _JournalingStatsScreenState extends State<JournalingStatsScreen> {
     final maxInputs = snapshot.maxTrendValueFor(UserStatsMetric.inputs);
     final dateFmt = DateFormat.MMMd(locale);
     const maxBarHeight = 76.0;
+    final String chartSemanticsLabel;
+    if (buckets.isEmpty) {
+      chartSemanticsLabel = l10n.journalingStatsActivitySection;
+    } else {
+      final startLabel = dateFmt.format(buckets.first.start);
+      final endLabel = dateFmt.format(buckets.last.end);
+      final activePeriods = buckets.where((b) => b.inputs > 0).length;
+      chartSemanticsLabel = isWeekly
+          ? l10n.journalingStatsActivityChartWeeklySemantics(
+              startLabel,
+              endLabel,
+              activePeriods,
+              buckets.length,
+              maxInputs,
+            )
+          : l10n.journalingStatsActivityChartDailySemantics(
+              startLabel,
+              endLabel,
+              activePeriods,
+              buckets.length,
+              maxInputs,
+            );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,35 +429,40 @@ class _JournalingStatsScreenState extends State<JournalingStatsScreen> {
           ],
         ),
         const SizedBox(height: 16),
-        SizedBox(
+        Semantics(
           key: const ValueKey('journaling_stats_activity_chart'),
-          height: maxBarHeight + 8,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: buckets.map((bucket) {
-              final value = bucket.inputs;
-              final ratio =
-                  maxInputs > 0 ? (value / maxInputs).clamp(0.0, 1.0) : 0.0;
-              final barHeight = value > 0
-                  ? (ratio * maxBarHeight).clamp(6.0, maxBarHeight)
-                  : 2.0;
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Container(
-                      height: barHeight,
-                      decoration: BoxDecoration(
-                        color:
-                            value > 0 ? AppColors.primary : AppColors.divider,
-                        borderRadius: BorderRadius.circular(2),
+          container: true,
+          excludeSemantics: true,
+          label: chartSemanticsLabel,
+          child: SizedBox(
+            height: maxBarHeight + 8,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: buckets.map((bucket) {
+                final value = bucket.inputs;
+                final ratio =
+                    maxInputs > 0 ? (value / maxInputs).clamp(0.0, 1.0) : 0.0;
+                final barHeight = value > 0
+                    ? (ratio * maxBarHeight).clamp(6.0, maxBarHeight)
+                    : 2.0;
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Container(
+                        height: barHeight,
+                        decoration: BoxDecoration(
+                          color:
+                              value > 0 ? AppColors.primary : AppColors.divider,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
-            }).toList(),
+                );
+              }).toList(),
+            ),
           ),
         ),
         if (buckets.isNotEmpty) ...[

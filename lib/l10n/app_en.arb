@@ -2667,9 +2667,50 @@
   "journalingStatsFirstDayNote": "A calm start — your first day in this window is recorded.",
   "journalingStatsEmptyMessage": "No journal entries in this period yet. When you write, your pace and habits will appear here quietly.",
   "journalingStatsLoadError": "Could not load your journaling stats right now.",
+  "journalingStatsRefreshError": "Could not refresh your journaling stats. Showing previously loaded data.",
   "journalingStatsActivitySection": "Activity",
   "journalingStatsActivityDailySubtitle": "Entries per day",
   "journalingStatsActivityWeeklySubtitle": "Entries per week",
+  "journalingStatsActivityChartDailySemantics": "Activity chart from {startDate} to {endDate}. {activeCount} of {totalCount} active days, peak of {peakCount} {peakCount, plural, =1{entry} other{entries}} in a day.",
+  "@journalingStatsActivityChartDailySemantics": {
+    "placeholders": {
+      "startDate": {
+        "type": "String"
+      },
+      "endDate": {
+        "type": "String"
+      },
+      "activeCount": {
+        "type": "int"
+      },
+      "totalCount": {
+        "type": "int"
+      },
+      "peakCount": {
+        "type": "int"
+      }
+    }
+  },
+  "journalingStatsActivityChartWeeklySemantics": "Activity chart from {startDate} to {endDate}. {activeCount} of {totalCount} active weeks, peak of {peakCount} {peakCount, plural, =1{entry} other{entries}} in a week.",
+  "@journalingStatsActivityChartWeeklySemantics": {
+    "placeholders": {
+      "startDate": {
+        "type": "String"
+      },
+      "endDate": {
+        "type": "String"
+      },
+      "activeCount": {
+        "type": "int"
+      },
+      "totalCount": {
+        "type": "int"
+      },
+      "peakCount": {
+        "type": "int"
+      }
+    }
+  },
   "journalingStatsSourcesSection": "Entry formats",
   "journalingStatsSourceText": "Text",
   "journalingStatsSourceImages": "Photos",
