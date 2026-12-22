@@ -113,11 +113,89 @@ void main() {
     await vm.load();
     expect(vm.hasError, isTrue);
     expect(vm.snapshot, isNull);
+    expect(vm.loadedRange, isNull);
+    expect(vm.hasSnapshotForSelectedRange, isFalse);
 
     shouldFail = false;
     await vm.load();
     expect(vm.hasError, isFalse);
+    expect(vm.loadedRange, JournalingStatsRange.days30);
+    expect(vm.hasSnapshotForSelectedRange, isTrue);
     expect(vm.snapshot?.summary.totalInputs, 4);
+  });
+
+  test(
+      'tracks loadedRange on range-switch failure so snapshot does not match selectedRange',
+      () async {
+    var fail7d = true;
+    final router = _FakeStatsRouter(
+      onFetch: (range) async {
+        if (range.dayCount == 7 && fail7d) {
+          return Error(Exception('read error'));
+        }
+        return Ok(_buildSnapshot(range, inputs: range.dayCount, streak: 3));
+      },
+    );
+    final vm = JournalingStatsViewModel(
+      router: router,
+      clock: () => fixedNow,
+    );
+
+    await vm.load();
+    expect(vm.loadedRange, JournalingStatsRange.days30);
+    expect(vm.hasSnapshotForSelectedRange, isTrue);
+    expect(vm.hasData, isTrue);
+
+    await vm.selectRange(JournalingStatsRange.days7);
+    expect(vm.selectedRange, JournalingStatsRange.days7);
+    expect(vm.loadedRange, JournalingStatsRange.days30);
+    expect(vm.hasError, isTrue);
+    expect(vm.hasSnapshotForSelectedRange, isFalse);
+    expect(vm.hasData, isFalse);
+
+    fail7d = false;
+    await vm.load();
+    expect(vm.selectedRange, JournalingStatsRange.days7);
+    expect(vm.loadedRange, JournalingStatsRange.days7);
+    expect(vm.hasError, isFalse);
+    expect(vm.hasSnapshotForSelectedRange, isTrue);
+    expect(vm.hasData, isTrue);
+    expect(vm.snapshot?.summary.totalInputs, 7);
+  });
+
+  test(
+      'preserves matching snapshot when same-range refresh fails and recovers on retry',
+      () async {
+    var shouldFail = false;
+    var inputs = 30;
+    final router = _FakeStatsRouter(
+      onFetch: (range) async {
+        if (shouldFail) return Error(Exception('refresh failed'));
+        return Ok(_buildSnapshot(range, inputs: inputs, streak: 3));
+      },
+    );
+    final vm = JournalingStatsViewModel(
+      router: router,
+      clock: () => fixedNow,
+    );
+
+    await vm.load();
+    expect(vm.hasSnapshotForSelectedRange, isTrue);
+    expect(vm.snapshot?.summary.totalInputs, 30);
+
+    shouldFail = true;
+    await vm.load();
+    expect(vm.hasError, isTrue);
+    expect(vm.loadedRange, JournalingStatsRange.days30);
+    expect(vm.hasSnapshotForSelectedRange, isTrue);
+    expect(vm.snapshot?.summary.totalInputs, 30);
+
+    shouldFail = false;
+    inputs = 35;
+    await vm.load();
+    expect(vm.hasError, isFalse);
+    expect(vm.hasSnapshotForSelectedRange, isTrue);
+    expect(vm.snapshot?.summary.totalInputs, 35);
   });
 }
 

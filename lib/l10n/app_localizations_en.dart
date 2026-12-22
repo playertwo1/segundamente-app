@@ -6516,6 +6516,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not load your journaling stats right now.';
 
   @override
+  String get journalingStatsRefreshError =>
+      'Could not refresh your journaling stats. Showing previously loaded data.';
+
+  @override
   String get journalingStatsActivitySection => 'Activity';
 
   @override
@@ -6523,6 +6527,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get journalingStatsActivityWeeklySubtitle => 'Entries per week';
+
+  @override
+  String journalingStatsActivityChartDailySemantics(String startDate,
+      String endDate, int activeCount, int totalCount, int peakCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      peakCount,
+      locale: localeName,
+      other: 'entries',
+      one: 'entry',
+    );
+    return 'Activity chart from $startDate to $endDate. $activeCount of $totalCount active days, peak of $peakCount $_temp0 in a day.';
+  }
+
+  @override
+  String journalingStatsActivityChartWeeklySemantics(String startDate,
+      String endDate, int activeCount, int totalCount, int peakCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      peakCount,
+      locale: localeName,
+      other: 'entries',
+      one: 'entry',
+    );
+    return 'Activity chart from $startDate to $endDate. $activeCount of $totalCount active weeks, peak of $peakCount $_temp0 in a week.';
+  }
 
   @override
   String get journalingStatsSourcesSection => 'Entry formats';
