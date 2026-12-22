@@ -564,6 +564,229 @@ void main() {
       );
     },
   );
+
+  test(
+    'computes full 10-day streak across 7-day and 30-day windows while scoping totals to range',
+    () async {
+      final fs = FileSystemService.instance;
+      final events = <Map<String, dynamic>>[];
+
+      // 10 continuous active days: 2026-05-11 through 2026-05-20.
+      for (var day = 11; day <= 20; day++) {
+        final date = DateTime(2026, 5, day, 9);
+        final factId = '2026/05/${day.toString().padLeft(2, '0')}.md#ts_1';
+        await fs.safeWriteCardFile(
+          userId,
+          factId,
+          CardData(
+            factId: factId,
+            timestamp: date.millisecondsSinceEpoch ~/ 1000,
+            status: 'completed',
+            tags: const ['journal'],
+            fact: 'Entry for May $day',
+            uiConfigs: const [
+              UiConfig(
+                templateId: 'classic_card',
+                data: {'title': 'Daily note'},
+              ),
+            ],
+          ),
+        );
+        events.add(
+          _event(
+            type: 'user_input',
+            time: date,
+            metadata: {
+              'fact_id': factId,
+              'has_text': true,
+              'has_images': false,
+              'has_audio': false,
+            },
+          ),
+        );
+      }
+      await _writeEvents(fs, userId, events);
+
+      final sevenDaySnapshot = await UserStatsService().fetchSnapshot(
+        userId: userId,
+        range: UserStatsDateRange(
+          start: DateTime(2026, 5, 14),
+          end: DateTime(2026, 5, 20),
+        ),
+      );
+      expect(sevenDaySnapshot.daily.length, 7);
+      expect(sevenDaySnapshot.summary.currentStreakDays, 10);
+      expect(sevenDaySnapshot.summary.activeDays, 7);
+      expect(sevenDaySnapshot.summary.totalInputs, 7);
+
+      final thirtyDaySnapshot = await UserStatsService().fetchSnapshot(
+        userId: userId,
+        range: UserStatsDateRange(
+          start: DateTime(2026, 4, 21),
+          end: DateTime(2026, 5, 20),
+        ),
+      );
+      expect(thirtyDaySnapshot.daily.length, 30);
+      expect(thirtyDaySnapshot.summary.currentStreakDays, 10);
+      expect(thirtyDaySnapshot.summary.activeDays, 10);
+      expect(thirtyDaySnapshot.summary.totalInputs, 10);
+    },
+  );
+
+  test(
+    'returns 0 streak when range end is inactive even with earlier continuous activity',
+    () async {
+      final fs = FileSystemService.instance;
+      final events = <Map<String, dynamic>>[];
+
+      for (var day = 11; day <= 19; day++) {
+        final date = DateTime(2026, 5, day, 9);
+        final factId = '2026/05/${day.toString().padLeft(2, '0')}.md#ts_1';
+        await fs.safeWriteCardFile(
+          userId,
+          factId,
+          CardData(
+            factId: factId,
+            timestamp: date.millisecondsSinceEpoch ~/ 1000,
+            status: 'completed',
+            tags: const [],
+            fact: 'Entry $day',
+            uiConfigs: const [],
+          ),
+        );
+        events.add(
+          _event(
+            type: 'user_input',
+            time: date,
+            metadata: {'fact_id': factId, 'has_text': true},
+          ),
+        );
+      }
+      await _writeEvents(fs, userId, events);
+
+      final snapshot = await UserStatsService().fetchSnapshot(
+        userId: userId,
+        range: UserStatsDateRange(
+          start: DateTime(2026, 5, 14),
+          end: DateTime(2026, 5, 20),
+        ),
+      );
+      expect(snapshot.summary.currentStreakDays, 0);
+      expect(snapshot.summary.activeDays, 6);
+    },
+  );
+
+  test(
+    'walks backward using card files when event logs are missing',
+    () async {
+      final fs = FileSystemService.instance;
+
+      // 10 continuous days of card files without any event logs.
+      for (var day = 11; day <= 20; day++) {
+        final date = DateTime(2026, 5, day, 9);
+        final factId = '2026/05/${day.toString().padLeft(2, '0')}.md#ts_1';
+        await fs.safeWriteCardFile(
+          userId,
+          factId,
+          CardData(
+            factId: factId,
+            timestamp: date.millisecondsSinceEpoch ~/ 1000,
+            status: 'completed',
+            tags: const [],
+            fact: 'Offline card $day',
+            uiConfigs: const [],
+          ),
+        );
+      }
+
+      final snapshot = await UserStatsService().fetchSnapshot(
+        userId: userId,
+        range: UserStatsDateRange(
+          start: DateTime(2026, 5, 14),
+          end: DateTime(2026, 5, 20),
+        ),
+      );
+      expect(snapshot.summary.currentStreakDays, 10);
+      expect(snapshot.summary.activeDays, 7);
+      expect(snapshot.summary.totalInputs, 7);
+    },
+  );
+
+  test(
+    'walks backward across month, year, and multiple lookback chunks',
+    () async {
+      final fs = FileSystemService.instance;
+
+      // 20 continuous days: 2025-12-17 through 2026-01-05.
+      for (var i = 0; i < 20; i++) {
+        final date = DateTime(2025, 12, 17 + i, 10);
+        final y = date.year.toString().padLeft(4, '0');
+        final m = date.month.toString().padLeft(2, '0');
+        final d = date.day.toString().padLeft(2, '0');
+        final factId = '$y/$m/$d.md#ts_1';
+        await fs.safeWriteCardFile(
+          userId,
+          factId,
+          CardData(
+            factId: factId,
+            timestamp: date.millisecondsSinceEpoch ~/ 1000,
+            status: 'completed',
+            tags: const [],
+            fact: 'Cross-year entry $i',
+            uiConfigs: const [],
+          ),
+        );
+      }
+
+      // Query only Jan 1..Jan 5 (5 days in range, 15 days before range start).
+      final snapshot = await UserStatsService().fetchSnapshot(
+        userId: userId,
+        range: UserStatsDateRange(
+          start: DateTime(2026, 1, 1),
+          end: DateTime(2026, 1, 5),
+        ),
+      );
+      expect(snapshot.summary.currentStreakDays, 20);
+      expect(snapshot.summary.activeDays, 5);
+      expect(snapshot.summary.totalInputs, 5);
+    },
+  );
+
+  test(
+    'does not extend streak through a deleted card before range start',
+    () async {
+      final fs = FileSystemService.instance;
+
+      // Active on May 12, deleted on May 13, active on May 14..May 20.
+      for (var day = 12; day <= 20; day++) {
+        final date = DateTime(2026, 5, day, 9);
+        final factId = '2026/05/${day.toString().padLeft(2, '0')}.md#ts_1';
+        await fs.safeWriteCardFile(
+          userId,
+          factId,
+          CardData(
+            factId: factId,
+            timestamp: date.millisecondsSinceEpoch ~/ 1000,
+            status: 'completed',
+            deleted: day == 13,
+            tags: const [],
+            fact: 'Card $day',
+            uiConfigs: const [],
+          ),
+        );
+      }
+
+      final snapshot = await UserStatsService().fetchSnapshot(
+        userId: userId,
+        range: UserStatsDateRange(
+          start: DateTime(2026, 5, 14),
+          end: DateTime(2026, 5, 20),
+        ),
+      );
+      expect(snapshot.summary.currentStreakDays, 7);
+      expect(snapshot.summary.activeDays, 7);
+    },
+  );
 }
 
 Map<String, dynamic> _event({
