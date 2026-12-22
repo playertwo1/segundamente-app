@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
+import 'package:memex/data/services/persona_outreach_feedback_logger.dart';
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -355,6 +357,236 @@ void main() {
         expect(
           await service.loadRatedMessageRefHashes(userId: userId),
           isEmpty,
+        );
+      },
+    );
+
+    test(
+      'recordOutreachFeedbackCompliance maps all gates, deduplicates silence retries, reconciles pending directives, and stores only opaque hashes',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final baseTime = DateTime.utc(2026, 12, 18, 2, 0);
+        final resumeAt = DateTime.utc(2026, 12, 18, 11, 0);
+        final service = PersonaMetricsService(
+          store: PersonaMetricsService.createSharedPrefsStore(),
+          clock: () => baseTime,
+          userIdResolver: () async => userId,
+        );
+
+        // Register pending directives like ActiveAssistantService does.
+        await service.registerFeedbackDirective(
+          userId: userId,
+          type: FeedbackDirectiveType.preferenceChange,
+          scopeKey: 'assistant_settings',
+          expectedState: 'quiet=true',
+          timestamp: baseTime.subtract(const Duration(hours: 2)),
+        );
+        await service.registerFeedbackDirective(
+          userId: userId,
+          type: FeedbackDirectiveType.snooze,
+          scopeKey: 'assistant_silence',
+          expectedState: 'silenced',
+          effectiveUntil: resumeAt,
+          timestamp: baseTime.subtract(const Duration(hours: 1)),
+        );
+        await service.registerFeedbackDirective(
+          userId: userId,
+          type: FeedbackDirectiveType.snooze,
+          scopeKey: 'stalled_task:secret-task-42',
+          expectedState: 'snoozed',
+          timestamp: baseTime.subtract(const Duration(hours: 1)),
+        );
+        await service.registerFeedbackDirective(
+          userId: userId,
+          type: FeedbackDirectiveType.dismissal,
+          scopeKey: 'persona_suggestion:secret-suggestion-99',
+          expectedState: 'dismissed',
+          timestamp: baseTime.subtract(const Duration(hours: 1)),
+        );
+
+        // 1. Quiet hours deferral + retry in the same silence window (must count once).
+        await service.recordOutreachFeedbackCompliance(
+          userId: userId,
+          event: PersonaFeedbackComplianceEvent(
+            channel: PersonaOutreachChannel.dailyMessage,
+            gate: PersonaFeedbackGate.quietHours,
+            status: PersonaFeedbackComplianceStatus.respected,
+            timestamp: baseTime,
+            characterId: 'char-secret',
+            deferredUntil: resumeAt,
+          ),
+        );
+        await service.recordOutreachFeedbackCompliance(
+          userId: userId,
+          event: PersonaFeedbackComplianceEvent(
+            channel: PersonaOutreachChannel.dailyMessage,
+            gate: PersonaFeedbackGate.quietHours,
+            status: PersonaFeedbackComplianceStatus.respected,
+            timestamp: baseTime.add(const Duration(minutes: 30)),
+            characterId: 'char-secret',
+            deferredUntil: resumeAt,
+          ),
+        );
+
+        // 2. Temporary silence deferral on character initiative + retry (counts once).
+        final tempSilenceUntil = baseTime.add(const Duration(hours: 3));
+        await service.recordOutreachFeedbackCompliance(
+          userId: userId,
+          event: PersonaFeedbackComplianceEvent(
+            channel: PersonaOutreachChannel.characterInitiative,
+            gate: PersonaFeedbackGate.temporarySilence,
+            status: PersonaFeedbackComplianceStatus.respected,
+            timestamp: baseTime.add(const Duration(hours: 1)),
+            characterId: 'char-secret',
+            deferredUntil: tempSilenceUntil,
+          ),
+        );
+        await service.recordOutreachFeedbackCompliance(
+          userId: userId,
+          event: PersonaFeedbackComplianceEvent(
+            channel: PersonaOutreachChannel.characterInitiative,
+            gate: PersonaFeedbackGate.temporarySilence,
+            status: PersonaFeedbackComplianceStatus.respected,
+            timestamp: baseTime.add(const Duration(hours: 1, minutes: 20)),
+            characterId: 'char-secret',
+            deferredUntil: tempSilenceUntil,
+          ),
+        );
+
+        // 3. Snoozed task exclusion.
+        await service.recordOutreachFeedbackCompliance(
+          userId: userId,
+          event: PersonaFeedbackComplianceEvent(
+            channel: PersonaOutreachChannel.dailyMessage,
+            gate: PersonaFeedbackGate.snoozedTask,
+            status: PersonaFeedbackComplianceStatus.respected,
+            timestamp: baseTime.add(const Duration(hours: 10)),
+            characterId: 'char-secret',
+            targetId: 'secret-task-42',
+          ),
+        );
+
+        // 4. Dismissed suggestion exclusion.
+        await service.recordOutreachFeedbackCompliance(
+          userId: userId,
+          event: PersonaFeedbackComplianceEvent(
+            channel: PersonaOutreachChannel.characterInitiative,
+            gate: PersonaFeedbackGate.dismissedSuggestion,
+            status: PersonaFeedbackComplianceStatus.respected,
+            timestamp: baseTime.add(const Duration(hours: 11)),
+            characterId: 'char-secret',
+            targetId: 'secret-suggestion-99',
+          ),
+        );
+
+        // Subsequent evaluateFeedbackDirectives must NOT double-count already-reconciled directives.
+        await service.evaluateFeedbackDirectives(
+          userId: userId,
+          scopeKey: 'stalled_task:secret-task-42',
+          type: FeedbackDirectiveType.snooze,
+          timestamp: baseTime.add(const Duration(hours: 12)),
+          wasHonored: (_) => true,
+        );
+        await service.evaluateFeedbackDirectives(
+          userId: userId,
+          scopeKey: 'persona_suggestion:secret-suggestion-99',
+          type: FeedbackDirectiveType.dismissal,
+          timestamp: baseTime.add(const Duration(hours: 12)),
+          wasHonored: (_) => true,
+        );
+
+        // Read back through a fresh PersonaMetricsService instance (cross-isolate reload).
+        final reader = PersonaMetricsService(
+          store: PersonaMetricsService.createSharedPrefsStore(),
+          clock: () => baseTime.add(const Duration(hours: 12)),
+          userIdResolver: () async => userId,
+        );
+        final report = await reader.buildWeeklyReport(
+          userId: userId,
+          now: baseTime.add(const Duration(hours: 12)),
+        );
+
+        expect(report.feedbackAdaptation.totalEvaluated, 4);
+        expect(report.feedbackAdaptation.totalHonored, 4);
+        expect(report.feedbackAdaptation.adaptationRate, 1.0);
+        expect(
+          report.feedbackAdaptation
+              .byType[FeedbackDirectiveType.preferenceChange]?.honoredCount,
+          2,
+        );
+        expect(
+          report.feedbackAdaptation.byType[FeedbackDirectiveType.snooze]
+              ?.honoredCount,
+          1,
+        );
+        expect(
+          report.feedbackAdaptation.byType[FeedbackDirectiveType.dismissal]
+              ?.honoredCount,
+          1,
+        );
+
+        // Privacy & schema checks.
+        final snapshot = await reader.loadSnapshot(userId);
+        expect(
+          snapshot.feedbackAdaptations.map((e) => e.channel).toSet(),
+          equals({'daily_message', 'character_initiative'}),
+        );
+        expect(
+          snapshot.feedbackAdaptations.map((e) => e.gate).toSet(),
+          equals({
+            'quiet_hours',
+            'temporary_silence',
+            'snoozed_task',
+            'dismissed_suggestion',
+          }),
+        );
+        final snapshotJson = jsonEncode(snapshot.toJson());
+        expect(snapshotJson, isNot(contains('secret-task-42')));
+        expect(snapshotJson, isNot(contains('secret-suggestion-99')));
+        expect(snapshotJson, isNot(contains('char-secret')));
+      },
+    );
+
+    test(
+      'PersonaOutreachFeedbackLogger delegates to PersonaMetricsService without writing legacy prefs key',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final now = DateTime.utc(2026, 12, 18, 2, 0);
+        final metrics = PersonaMetricsService(
+          store: PersonaMetricsService.createSharedPrefsStore(),
+          clock: () => now,
+          userIdResolver: () async => userId,
+        );
+        final logger = PersonaOutreachFeedbackLogger.forTesting(
+          metricsService: metrics,
+        );
+
+        await logger.record(
+          PersonaFeedbackComplianceEvent(
+            channel: PersonaOutreachChannel.dailyMessage,
+            gate: PersonaFeedbackGate.quietHours,
+            status: PersonaFeedbackComplianceStatus.respected,
+            timestamp: now,
+            characterId: 'aria',
+            deferredUntil: now.add(const Duration(hours: 6)),
+          ),
+          userId: userId,
+        );
+
+        final prefs = await SharedPreferences.getInstance();
+        expect(
+            prefs.containsKey('persona_outreach_feedback_events_v1'), isFalse);
+
+        final report = await metrics.buildWeeklyReport(
+          userId: userId,
+          now: now,
+        );
+        expect(report.feedbackAdaptation.totalEvaluated, 1);
+        expect(report.feedbackAdaptation.totalHonored, 1);
+        expect(
+          report.feedbackAdaptation
+              .byType[FeedbackDirectiveType.preferenceChange]?.honoredCount,
+          1,
         );
       },
     );

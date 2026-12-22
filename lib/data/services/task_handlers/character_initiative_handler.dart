@@ -12,6 +12,7 @@ import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/persona_outreach_feedback_logger.dart';
 import 'package:memex/data/services/task_handlers/llm_error_utils.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
@@ -108,6 +109,7 @@ class CharacterInitiativeTaskHandler {
     CharacterInitiativeNotifier? notifier,
     String quietHoursTimeZone = todoTimeZone,
     PersonaFeedbackComplianceRecorder? feedbackRecorder,
+    PersonaMetricsService? metricsService,
     PersonaDailyMessageService? dailyMessageService,
     CharacterInitiativeNotificationRecovery? notificationRecovery,
     CharacterInitiativeTraceRecorder? traceRecorder,
@@ -153,8 +155,8 @@ class CharacterInitiativeTaskHandler {
             activeAssistantService ?? ActiveAssistantService.instance,
         _notifier = notifier ?? PersonaMessageNotifier.instance.notify,
         _quietHoursTimeZone = quietHoursTimeZone,
-        _feedbackRecorder =
-            feedbackRecorder ?? PersonaOutreachFeedbackLogger.instance.record,
+        _feedbackRecorder = feedbackRecorder,
+        _metricsService = metricsService ?? PersonaMetricsService.instance,
         _dailyMessageService =
             dailyMessageService ?? PersonaDailyMessageService.instance,
         _notificationRecovery = notificationRecovery ??
@@ -177,7 +179,8 @@ class CharacterInitiativeTaskHandler {
   final ActiveAssistantService _activeAssistantService;
   final CharacterInitiativeNotifier _notifier;
   final String _quietHoursTimeZone;
-  final PersonaFeedbackComplianceRecorder _feedbackRecorder;
+  final PersonaFeedbackComplianceRecorder? _feedbackRecorder;
+  final PersonaMetricsService _metricsService;
   final PersonaDailyMessageService _dailyMessageService;
   final CharacterInitiativeNotificationRecovery _notificationRecovery;
   final CharacterInitiativeTraceRecorder _traceRecorder;
@@ -446,7 +449,8 @@ class CharacterInitiativeTaskHandler {
                 final gate = feedback.gateForExcludedId(suggestedTaskId) ??
                     PersonaFeedbackGate.snoozedTask;
                 await _recordFeedbackSafely(
-                  PersonaFeedbackComplianceEvent(
+                  userId: userId,
+                  event: PersonaFeedbackComplianceEvent(
                     channel: PersonaOutreachChannel.characterInitiative,
                     gate: gate,
                     status: PersonaFeedbackComplianceStatus.respected,
@@ -489,18 +493,33 @@ class CharacterInitiativeTaskHandler {
       }
 
       if (!feedback.isEmpty && !recordedFeedbackEvent) {
-        final gate = feedback.activeSnoozedTaskIds.isNotEmpty
-            ? PersonaFeedbackGate.snoozedTask
-            : PersonaFeedbackGate.dismissedSuggestion;
-        await _recordFeedbackSafely(
-          PersonaFeedbackComplianceEvent(
-            channel: PersonaOutreachChannel.characterInitiative,
-            gate: gate,
-            status: PersonaFeedbackComplianceStatus.respected,
-            timestamp: _clock(),
-            characterId: character.id,
-          ),
-        );
+        if (feedback.activeSnoozedTaskIds.isNotEmpty) {
+          final sortedSnoozed = feedback.activeSnoozedTaskIds.toList()..sort();
+          await _recordFeedbackSafely(
+            userId: userId,
+            event: PersonaFeedbackComplianceEvent(
+              channel: PersonaOutreachChannel.characterInitiative,
+              gate: PersonaFeedbackGate.snoozedTask,
+              status: PersonaFeedbackComplianceStatus.respected,
+              timestamp: _clock(),
+              characterId: character.id,
+              targetId: sortedSnoozed.first,
+            ),
+          );
+        }
+        if (feedback.recentDismissedSuggestions.isNotEmpty) {
+          await _recordFeedbackSafely(
+            userId: userId,
+            event: PersonaFeedbackComplianceEvent(
+              channel: PersonaOutreachChannel.characterInitiative,
+              gate: PersonaFeedbackGate.dismissedSuggestion,
+              status: PersonaFeedbackComplianceStatus.respected,
+              timestamp: _clock(),
+              characterId: character.id,
+              targetId: feedback.recentDismissedSuggestions.first.suggestionId,
+            ),
+          );
+        }
       }
 
       if (deferredForConversation) {
@@ -680,7 +699,8 @@ class CharacterInitiativeTaskHandler {
         ? PersonaFeedbackGate.temporarySilence
         : PersonaFeedbackGate.quietHours;
     await _recordFeedbackSafely(
-      PersonaFeedbackComplianceEvent(
+      userId: userId,
+      event: PersonaFeedbackComplianceEvent(
         channel: PersonaOutreachChannel.characterInitiative,
         gate: gate,
         status: PersonaFeedbackComplianceStatus.respected,
@@ -696,17 +716,33 @@ class CharacterInitiativeTaskHandler {
     return true;
   }
 
-  Future<void> _recordFeedbackSafely(
-    PersonaFeedbackComplianceEvent event,
-  ) async {
+  Future<void> _recordFeedbackSafely({
+    required String userId,
+    required PersonaFeedbackComplianceEvent event,
+  }) async {
     try {
-      await _feedbackRecorder(event);
+      await _metricsService.recordOutreachFeedbackCompliance(
+        userId: userId,
+        event: event,
+      );
     } catch (error, stackTrace) {
       _logger.info(
-        'Failed to record character initiative feedback compliance event',
+        'Failed to record character initiative feedback compliance metrics',
         error,
         stackTrace,
       );
+    }
+    final recorder = _feedbackRecorder;
+    if (recorder != null) {
+      try {
+        await recorder(event);
+      } catch (error, stackTrace) {
+        _logger.info(
+          'Failed to record character initiative feedback compliance event',
+          error,
+          stackTrace,
+        );
+      }
     }
   }
 

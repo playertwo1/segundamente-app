@@ -1,61 +1,62 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/domain/models/persona_outreach_feedback.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/utils/logger.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 typedef PersonaFeedbackComplianceRecorder = Future<void> Function(
   PersonaFeedbackComplianceEvent event,
 );
 
-/// Records privacy-safe feedback compliance events for persona outreach.
+/// Delegates privacy-safe persona outreach feedback compliance events directly
+/// to [PersonaMetricsService] and emits structured opaque logs.
 ///
-/// Only structured enum values, timestamps, and opaque IDs are logged or stored.
+/// Only structured enum values, timestamps, and opaque hashes are logged or
+/// persisted; no separate write-only preference key is maintained.
 class PersonaOutreachFeedbackLogger {
   PersonaOutreachFeedbackLogger._({
-    Future<SharedPreferences> Function()? getPrefs,
-  }) : _getPrefs = getPrefs ?? SharedPreferences.getInstance;
+    PersonaMetricsService? metricsService,
+  }) : _metricsService = metricsService ?? PersonaMetricsService.instance;
 
   @visibleForTesting
   factory PersonaOutreachFeedbackLogger.forTesting({
-    Future<SharedPreferences> Function()? getPrefs,
+    PersonaMetricsService? metricsService,
   }) =>
-      PersonaOutreachFeedbackLogger._(getPrefs: getPrefs);
+      PersonaOutreachFeedbackLogger._(metricsService: metricsService);
 
   static final PersonaOutreachFeedbackLogger instance =
       PersonaOutreachFeedbackLogger._();
 
-  static const String prefsKey = 'persona_outreach_feedback_events_v1';
-  static const int maxStoredEvents = 100;
-
-  final Future<SharedPreferences> Function() _getPrefs;
+  final PersonaMetricsService _metricsService;
   final _logger = getLogger('PersonaOutreachFeedbackLogger');
 
-  Future<void> record(PersonaFeedbackComplianceEvent event) async {
-    final encodedEvent = event.toJson();
-    _logger.info(jsonEncode(encodedEvent));
+  Future<void> record(
+    PersonaFeedbackComplianceEvent event, {
+    String? userId,
+  }) async {
+    _logger.info(
+      jsonEncode({
+        'channel': event.channel.wireValue,
+        'gate': event.gate.wireValue,
+        'status': event.status.wireValue,
+        'timestamp': event.timestamp.toUtc().toIso8601String(),
+        if (event.characterId != null && event.characterId!.trim().isNotEmpty)
+          'character_id_hash': opaqueMetricHash(event.characterId!),
+        if (event.targetId != null && event.targetId!.trim().isNotEmpty)
+          'target_id_hash': opaqueMetricHash(event.targetId!),
+        if (event.deferredUntil != null)
+          'deferred_until': event.deferredUntil!.toUtc().toIso8601String(),
+      }),
+    );
     try {
-      final prefs = await _getPrefs();
-      final existingRaw = prefs.getString(prefsKey);
-      final events = <Map<String, dynamic>>[];
-      if (existingRaw != null && existingRaw.isNotEmpty) {
-        final decoded = jsonDecode(existingRaw);
-        if (decoded is List) {
-          for (final item in decoded) {
-            if (item is Map) {
-              events.add(Map<String, dynamic>.from(item));
-            }
-          }
-        }
-      }
-      events.add(encodedEvent);
-      final bounded = events.length > maxStoredEvents
-          ? events.sublist(events.length - maxStoredEvents)
-          : events;
-      await prefs.setString(prefsKey, jsonEncode(bounded));
+      await _metricsService.recordOutreachFeedbackCompliance(
+        userId: userId,
+        event: event,
+      );
     } catch (_) {
-      // Best-effort local persistence; never fail outreach on log storage.
+      // Best-effort local persistence; never fail outreach on metrics storage.
     }
   }
 }

@@ -483,6 +483,8 @@ class FeedbackAdaptationRecord {
     required this.scopeKeyHash,
     required this.honored,
     required this.evaluatedAt,
+    this.channel,
+    this.gate,
   });
 
   final String directiveId;
@@ -491,6 +493,8 @@ class FeedbackAdaptationRecord {
   final String scopeKeyHash;
   final bool honored;
   final DateTime evaluatedAt;
+  final String? channel;
+  final String? gate;
 
   Map<String, dynamic> toJson() => {
         'directiveId': directiveId,
@@ -499,6 +503,8 @@ class FeedbackAdaptationRecord {
         'scopeKeyHash': scopeKeyHash,
         'honored': honored,
         'evaluatedAt': evaluatedAt.toUtc().toIso8601String(),
+        if (channel != null) 'channel': channel,
+        if (gate != null) 'gate': gate,
       };
 
   factory FeedbackAdaptationRecord.fromJson(Map<String, dynamic> json) {
@@ -510,6 +516,8 @@ class FeedbackAdaptationRecord {
       honored: json['honored'] == true,
       evaluatedAt: DateTime.tryParse(json['evaluatedAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      channel: json['channel'] as String?,
+      gate: json['gate'] as String?,
     );
   }
 }
