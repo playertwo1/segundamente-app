@@ -318,9 +318,91 @@ class ChatService {
     );
   }
 
+  /// Bounds for the earlier turns passed to the extra persona call.
+  static const _recentMaxMessages = 6;
+  static const _recentMaxChars = 1500;
+  static const _recentMaxLineChars = 400;
+
+  static final _systemReminderPattern = RegExp(
+    r'<system-reminders>[\s\S]*?</system-reminders>'
+    r'|<system-reminder>[\s\S]*?</system-reminder>',
+  );
+  static final _recentTagPattern =
+      RegExp(r'<(/?\s*recent_conversation\s*)>', caseSensitive: false);
+
+  static String _squash(String text) =>
+      text.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  /// Up to [_recentMaxMessages] earlier text turns, oldest first, within
+  /// [_recentMaxChars]. Tool results, system reminders, the current message and
+  /// the current reply are left out. Long turns are cut to size, and the oldest
+  /// turns are dropped first. Returns null when nothing is left.
+  static String? _recentConversationBlock({
+    required List<LLMMessage> history,
+    required String message,
+    required String reply,
+  }) {
+    String? userText(LLMMessage m) {
+      if (m is! UserMessage) return null;
+      final text = m.contents
+          .whereType<TextPart>()
+          .map((part) => part.text.replaceAll(_systemReminderPattern, ''))
+          .join('\n');
+      return _squash(text);
+    }
+
+    String? assistantText(LLMMessage m) {
+      if (m is! ModelMessage) return null;
+      return _squash(m.textOutput ?? '');
+    }
+
+    // The current turn starts at its user message; everything from there on
+    // (its tool work and its reply) is not earlier context.
+    final currentMessage = _squash(message);
+    var end = history.lastIndexWhere((m) => userText(m) == currentMessage);
+    if (end < 0) end = history.lastIndexWhere((m) => m is UserMessage);
+    if (end < 0) {
+      end = history.length;
+      if (end > 0 && assistantText(history.last) == _squash(reply)) end--;
+    }
+
+    final lines = <String>[]; // newest first, reversed below
+    var budget = _recentMaxChars;
+    for (var i = end - 1; i >= 0 && lines.length < _recentMaxMessages; i--) {
+      final isUser = history[i] is UserMessage;
+      final text = isUser ? userText(history[i]) : assistantText(history[i]);
+      if (text == null || text.isEmpty) continue;
+      if (budget < 21) break;
+      final safe = text.replaceAllMapped(
+        _recentTagPattern,
+        (match) => '&lt;${match[1]}&gt;',
+      );
+      final label = isUser ? 'user' : 'assistant';
+      final room = budget - 1; // keep room for the line's newline
+      final cap = room < _recentMaxLineChars ? room : _recentMaxLineChars;
+      final line = _truncateChars('$label: $safe', cap);
+      lines.add(line);
+      budget -= line.length + 1;
+    }
+    if (lines.isEmpty) return null;
+    return '<recent_conversation>\n'
+        '${lines.reversed.join('\n')}\n'
+        '</recent_conversation>';
+  }
+
+  static String _truncateChars(String text, int max) {
+    if (text.length <= max) return text;
+    if (max <= 1) return '';
+    var cut = max - 1;
+    // Never split a surrogate pair: that would leave a broken emoji.
+    if (cut > 0 && (text.codeUnitAt(cut - 1) & 0xFC00) == 0xD800) cut--;
+    return '${text.substring(0, cut)}…';
+  }
+
   /// The paragraph of [persona] to append when [reply] came back without it,
-  /// or null when it already spoke. Best effort: a failure never loses the
-  /// main reply.
+  /// or null when it already spoke. [history] feeds a bounded, untrusted
+  /// excerpt of earlier turns. Best effort: a failure never loses the main
+  /// reply.
   @visibleForTesting
   static Future<String?> missingPersonaParagraph({
     required LLMClient client,
@@ -328,6 +410,8 @@ class ChatService {
     required CharacterModel persona,
     required String message,
     required String reply,
+    List<LLMMessage> history = const [],
+    String userName = '',
     Duration timeout = const Duration(seconds: 30),
   }) async {
     final name = persona.name.trim();
@@ -336,16 +420,23 @@ class ChatService {
       return null;
     }
     try {
+      final recent = _recentConversationBlock(
+        history: history,
+        message: message,
+        reply: reply,
+      );
       final response = await client.generate(
         [
           SystemMessage(
             CharacterConversationSkill.buildMissingChatReplyPrompt(
               persona,
               UserStorage.l10n.chatLanguageInstruction,
+              userName: userName,
             ),
           ),
           UserMessage([
             TextPart(
+              '${recent == null ? '' : '$recent\n\n'}'
               '<user_message>\n$message\n</user_message>\n\n'
               '<assistant_reply>\n$reply\n</assistant_reply>',
             ),
@@ -851,6 +942,7 @@ class ChatService {
           final personaPrompt =
               CharacterConversationSkill.buildMainChatParticipationPrompt(
             answeringPersona,
+            userName: (await UserStorage.getUserId()) ?? userId,
           );
           additionalSystemPrompt = '$additionalSystemPrompt\n\n$personaPrompt';
         }
@@ -1385,6 +1477,8 @@ class ChatService {
           persona: answeringPersona,
           message: userMessage,
           reply: response,
+          history: event.agent.state.history.messages,
+          userName: (await UserStorage.getUserId()) ?? userId,
         );
         if (paragraph != null) {
           response += paragraph;
