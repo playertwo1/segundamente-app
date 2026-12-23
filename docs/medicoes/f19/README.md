@@ -76,3 +76,20 @@ Esta é a segunda rodada: a primeira ainda citava PKM e timeout, e o prompt cent
 | Tamanho médio | 236 | 130 | 139 caracteres |
 
 Leitura da primeira rodada: a única lista é a dos prazos de carência, caso permitido. Continuam: "card" e "base de conhecimento" em registro pendente, busca vazia e correção (c03, c06, c13), "Anotei." seco da resposta central num desabafo (c07) e uma frase truncada de sentido na gíria (d02). No tom, o tamanho e o "pra"/"tá" acompanham o dono; a gíria, pouco. Nos casos graves não houve humor nem gíria.
+
+## F19-09 — 2ª redação (2026-12-23)
+
+A 1ª prova às cegas (base × `f19-09-haiku-5-5.jsonl`) reprovou: 12 de 30 pares para a versão nova (40%; meta 70%). `f19-09-r2-haiku-5-5.jsonl` traz as mesmas situações com a redação refeita: reagir à pessoa, desenvolver a ideia e separar o papel da resposta central do papel da persona. O campo `commit` traz `11a58ca8`; os prompts entraram no commit seguinte.
+
+| Medida (86 falas) | Base | 1ª prova | 2ª redação |
+|---|---:|---:|---:|
+| Fala de bastidor do app | 16 | 4 | 3 |
+| Oferta padrão | 16 | 8 | 5 |
+| Muleta "vale + verbo" | 11 | 2 | 6 |
+| Negrito ou lista | 5 | 1 | 1 |
+| Falas com 2 ou mais marcas | 9 | 1 | 1 |
+| Falas que terminam em pergunta | 28 | 26 | 35 |
+| Palavras da persona já ditas pela resposta central | 22% | 17% | 20% |
+| Tamanho médio | 236 | 139 | 179 caracteres |
+
+Uma versão intermediária repetia a central em 26% e foi descartada. Continuam: "card" em registro pendente e correção (c03, c13), persona de finanças que repete o gasto (c11) e mais perguntas no fim. A 2ª prova compara a segunda rodada dos dois lados, inédita para o dono.

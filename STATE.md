@@ -13,13 +13,13 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 ## Fases em andamento
 
 - **F14 — Assistente ativo:** `REVIEW` (D-074). F14-01 a F14-03 com código e testes no celular; S25 `NOT_RUN`. Calendar (F13-04) e Lumen (F12-06) entram depois.
-- **F19 — Conversa natural:** `IN_PROGRESS`, autorizada em 2026-12-23. [F19-01 e F19-02](docs/roadmap/F19-conversa-natural.md) DONE; F19-03 a F19-08 em `REVIEW` (falta fechar no S25); F19-09 espera a prova às cegas.
+- **F19 — Conversa natural:** `IN_PROGRESS`, autorizada em 2026-12-23. [F19-01 e F19-02](docs/roadmap/F19-conversa-natural.md) DONE; F19-03 a F19-08 em `REVIEW` (falta fechar no S25); F19-09: 1ª prova às cegas reprovada (40%; meta 70%); redação refeita, 2ª prova com o dono.
 - **F15 — Widget e atalhos:** F15-02 a F15-08 com código na `main`. Bolha da versão pública em `REVIEW` (D-078). S25 `NOT_RUN`.
 - **F12 — Sync com o Lumen:** `IN_PROGRESS` (D-066). F12-02 a F12-05 DONE; F12-01 espera o dono ler o contrato; F12-06 e F12-07 READY.
 
 ## Próxima ação
 
-0. **F19-09:** o dono responde a prova às cegas; apurar com `tools/f19_voz/prova_cega.py`.
+0. **F19-09:** o dono responde a 2ª prova às cegas (`caf6b85e`); apurar com `tools/f19_voz/prova_cega.py`.
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
@@ -29,7 +29,6 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Pendências do dono
 
-- **F19-08:** decidir se 3–6 frases (D-045) vira teto em vez de meta.
 - **Melhorias do Memex (2026-11-29):** [plano registrado no backlog](docs/roadmap/melhorias-memex.md). A sequência proposta começa pela proteção de anexos e pela captura offline. Implementação, testes e medições no S25 estão `NOT_RUN`.
 
 - Criar o projeto Google Cloud em produção sem verificação (F13-01, D-055).
@@ -48,6 +47,12 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### F19-09: 1ª prova reprovada e 2ª redação (2026-12-23)
+
+- Prova `30775cc2`: o dono preferiu a versão nova em 12 de 30 pares (40%; meta 70%). Ficou seca em conquista, ideia, opinião e conversa direta.
+- 2ª redação medida com `claude-haiku-5-5`, 60/60 respostas: 179 caracteres por fala (era 139; base 236), bastidor 3, persona repete a central em 20%. [Comparação](docs/medicoes/f19/README.md).
+- `flutter test --no-pub` em `character_conversation_skill_test` e `conversation_voice_test`: `+10: All tests passed!`. A suíte completa não foi repetida depois da 2ª redação.
 
 ### F19-07, F19-08, remoção da F17 e suíte completa (2026-12-23)
 

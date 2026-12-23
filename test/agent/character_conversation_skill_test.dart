@@ -277,10 +277,14 @@ void main() {
 
       for (final prompt in [mainPrompt(character), missingPrompt(character)]) {
         expect(flat(prompt), contains('not facts or lines to copy'));
-        expect(flat(prompt), contains('one short sentence is enough'));
+        expect(flat(prompt), contains('angle of its own and develop it'));
         expect(flat(prompt), contains('Do not assume grief'));
       }
-      expect(flat(missingPrompt(character)), contains('an angle of its own'));
+      expect(flat(mainPrompt(character)), contains('Split the work'));
+      expect(
+        flat(missingPrompt(character)),
+        contains('Pick a side the assistant did not touch'),
+      );
     });
   });
 

@@ -2,7 +2,7 @@
 
 ## F19 — Conversa natural
 
-**Estado:** IN_PROGRESS (planejada e autorizada pelo dono em 2026-12-23). F19-01 e F19-02 DONE; F19-03 a F19-08 em `REVIEW`, com código e testes prontos e S25 em conferência. F19-09 espera a prova às cegas do dono.
+**Estado:** IN_PROGRESS (planejada e autorizada pelo dono em 2026-12-23). F19-01 e F19-02 DONE; F19-03 a F19-08 em `REVIEW`, com código e testes prontos e S25 em conferência. F19-09: a 1ª prova às cegas reprovou (40%); a redação mudou e a 2ª prova espera o dono.
 
 **Objetivo:** o assistente central e as personas escrevem como uma pessoa numa conversa, sem os vícios de texto de IA.
 
@@ -101,6 +101,8 @@ Na conversa direta aberta, mostrar os balões da mesma resposta um a um, com int
 #### F19-09 — Prova às cegas e conferência no S25
 Rodar as situações da F19-01 com o mesmo modelo, antes e depois. O dono compara os pares sem saber qual é o novo e marca qual parece mais com uma conversa. Conferir à parte fatos, segurança, custo e tempo de resposta. Repetir uma falha com outra redação antes de criar regra nova.
 **Aceite:** o dono prefere a versão nova em pelo menos 70% dos pares com preferência, nenhum fato alterado e as personas ainda reconhecíveis sem o nome. No S25: chat principal, conversa direta, comentário e mensagem diária.
-**Andamento (2026-12-23):** página e apuração em `tools/f19_voz/prova_cega.py`; prova `30775cc2` entregue ao dono, sem resposta ainda.
+**Andamento (2026-12-23):** página e apuração em `tools/f19_voz/prova_cega.py`; prova `30775cc2` respondida pelo dono.
+**1ª prova, reprovada:** 30 pares com preferência; versão nova em 12 (40%, meta 70%). A nova venceu em falhas, buscas e desabafos. Perdeu em conquista, ideia, opinião, saudação, luto e conversa direta (2 de 8): ficou seca demais.
+**2ª redação:** o bloco de voz pede reação à pessoa, com razão ou detalhe; o tamanho segue o assunto. No chat, a resposta central informa e a persona reage. [Medição](../medicoes/f19/README.md). A prova `caf6b85e` usa a segunda rodada de respostas, que o dono ainda não tinha visto; espera resposta.
 
 **Portão F19:** F19-01 a F19-06 e F19-09 com evidência em STATE.md. F19-07 e F19-08 são melhorias e não bloqueiam.
