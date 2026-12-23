@@ -2,7 +2,7 @@
 
 **20/12/2026 · Horizonte** — 15 artes substituídas sem mudar caminhos. [Plano e prompt V3](docs/v3/agy.md). Flutter test --no-pub via snapshot do SDK em character_service_default_seed_test, persona_avatar_button_test, avatar_widgets_test e persona_avatar_viewmodel_test passou com 30 testes. python docs/v3/verificar.py conferiu 115 entradas e 230 PNGs. Próximo passo visual é conferir recortes no S25 (NOT_RUN). Sem alteração de estado das fases.
 
-**Atualizado:** 2026-12-15 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.29 (2026-12-20, APK release local) · **Fase ativa:** F19 — Conversa natural (`IN_PROGRESS`); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
+**Atualizado:** 2026-12-23 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.29 (2026-12-20, APK release local) · **Fase ativa:** F19 — Conversa natural (`IN_PROGRESS`); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
 
 **20/12/2026 · Personas (QA consolidado F14 + Release 1.0.29)** — Implementação local de `F14-05` a `F14-08` em `REVIEW`; `F14-04` (diagnóstico físico) e `F14-09` seguem `NOT_RUN` (Galaxy S25 Ultra desconectado, apenas emuladores disponíveis). Validações no checkout compartilhado: `flutter analyze --no-pub` (código 0, `No issues found!`), suíte F14 em 13 arquivos sem duplicação (`flutter test --no-pub`, código 0, `+130: All tests passed!`), `git diff --check` (código 0), `python scripts/check_arb_key_parity.py` (código 0, `ARB key parity OK across 1 locales.`) e build release `1.0.29+165` (`segundamente_global_1.0.29_165.apk`, `130082619` bytes, SHA-256 `6d59fe4dc3962c70528d3eff78023bc36919a1ea6c182e8e440d06dd55cfb00b`, notas em [docs/releases/v1.0.29.md](docs/releases/v1.0.29.md)). Próxima ação: executar `F14-04` e `F14-09` no S25 conforme [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md).
 
@@ -13,7 +13,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 ## Fases em andamento
 
 - **F14 — Assistente ativo:** `REVIEW` (D-074). F14-01 a F14-03 com código e testes no celular; S25 `NOT_RUN`. Calendar (F13-04) e Lumen (F12-06) entram depois.
-- **F19 — Conversa natural:** `IN_PROGRESS`, autorizada em 2026-12-23. [F19-01 e F19-02](docs/roadmap/F19-conversa-natural.md) DONE; F19-03 a F19-06 em `REVIEW` (falta o S25).
+- **F19 — Conversa natural:** `IN_PROGRESS`, autorizada em 2026-12-23. [F19-01 e F19-02](docs/roadmap/F19-conversa-natural.md) DONE; F19-03 a F19-08 em `REVIEW` (falta fechar no S25); F19-09 espera a prova às cegas.
 - **F15 — Widget e atalhos:** F15-02 a F15-08 com código na `main`. Bolha da versão pública em `REVIEW` (D-078). S25 `NOT_RUN`.
 - **F12 — Sync com o Lumen:** `IN_PROGRESS` (D-066). F12-02 a F12-05 DONE; F12-01 espera o dono ler o contrato; F12-06 e F12-07 READY.
 
@@ -48,6 +48,19 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### F19-07, F19-08, remoção da F17 e suíte completa (2026-12-23)
+
+- **F19:** D-091 (3 a 6 frases como sugestão), regra que acompanha o jeito de escrever do dono, balões um a um e página da prova às cegas. [Medição](docs/medicoes/f19/README.md).
+- **F17:** removida do app e do roadmap (D-092). As chaves da placa são apagadas uma vez na abertura.
+- `dart analyze lib test` → `No issues found!`. `python scripts/check_arb_key_parity.py` → OK. `python -m unittest tests.tools.test_prova_cega tests.tools.test_contar_vicios` → 21 testes OK.
+- `flutter test --no-pub` em três partes → 2.950 passaram, 2 pulados, 17 falharam:
+  - 7 repetem na `main` (291fe9e0): três da recuperação de erro do chat, três de `pkm_single_pass_search_test` e um de Skills, os quatro últimos por `\` no caminho do Windows.
+  - 5 vêm do Horizonte (`96ef0633`): três do modelo de fala em `settings_page_test`, um do ditado em `agent_chat_dialog_test` e o do silêncio em `active_assistant_settings_test`, que espera 22:00 e o app usa 21:00. Não corrigidos.
+  - 4 falharam ao apagar pasta temporária no Windows (backup, persona, relatório e SuperAgent).
+  - 1 em `backup_restore_workspace_reset_test`: o backup listou um `AGENTS.md.tmp` que sumiu antes da leitura. Não se repetiu. É uma corrida possível também no app, sem correção ainda.
+- APK release `127950908` bytes, mesma assinatura, sem `esp32` no manifest. `flutter build apk --release` **sem** `--no-pub`: com ele, um plugin só de desenvolvimento entra no registro e o build quebra.
+- S25, com o APK anterior: atualização por cima, conversa principal e direta, comentários nos registros e chamada pelo nome sem `@` → PASS. Com o APK final: `NOT_RUN` (aparelho desconectado).
 
 ### F19-03 a F19-06: voz por superfície (2026-12-23)
 
