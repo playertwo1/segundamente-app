@@ -2372,16 +2372,17 @@ void main() {
       userId: 'u1',
       now: clock.now,
     );
-    // preferenceChange: 1 quiet_hours (deduped) + 1 temporary_silence + 1 daily settings preference.
+    // preferenceChange: 1 quiet_hours (deduped) + 1 daily settings preference.
+    // snooze: 1 temporary_silence + 1 snoozed_task.
     expect(
       report.feedbackAdaptation.byType[FeedbackDirectiveType.preferenceChange]
           ?.honoredCount,
-      3,
+      2,
     );
     expect(
       report.feedbackAdaptation.byType[FeedbackDirectiveType.snooze]
           ?.honoredCount,
-      1,
+      2,
     );
     expect(
       report.feedbackAdaptation.byType[FeedbackDirectiveType.dismissal]
