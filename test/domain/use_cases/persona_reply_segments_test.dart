@@ -28,6 +28,15 @@ void main() {
     );
   });
 
+  test('accepts a known name without bold, but not other plain labels', () {
+    expect(
+      splitPersonaReply('Curador: Isso lembra maio.\nPrazo: sexta.', names),
+      [(persona: 'Curador', text: 'Isso lembra maio.\nPrazo: sexta.')],
+    );
+    const text = 'Pergunte ao Curador: ele sabe.';
+    expect(splitPersonaReply(text, names), [(persona: null, text: text)]);
+  });
+
   test('unknown bold labels, mid-line names and empty paragraphs do not split',
       () {
     const text = '**Resumo:** tudo certo. Pergunte ao **Curador:** depois.';

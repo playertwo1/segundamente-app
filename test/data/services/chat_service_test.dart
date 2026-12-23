@@ -151,6 +151,7 @@ void main() {
           );
 
       expect(await paragraph('Ok.\n\n**Curador:** Boa.'), isNull);
+      expect(await paragraph('Curador: Boa.\n\nAnotei.'), isNull);
       expect(client.calls, 0);
       expect(await paragraph('Ok.'), '\n\n**Curador:** Isso lembra maio.');
       expect(client.calls, 1);
