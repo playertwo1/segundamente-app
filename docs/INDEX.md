@@ -100,5 +100,6 @@ Mapa de toda a documentação. Agentes: comecem pelo [AGENTS.md](../AGENTS.md).
 - [Medições F5-03](arquivadas/fases/F5-03-medicoes.md)
 - [Revisão F5](reviews/F5.md)
 - [Revisão F9](reviews/F9-2026-11-06.md)
+- [Revisão geral do app, 2026-12-23](reviews/2026-12-23-revisao-geral.md)
 - [Captura do S25 Ultra](imagens/s25_screenshot.png)
 - `docs/fases/EXTRACAO-DOCUMENTOS.md`: regras de leitura para atas e documentos, com fontes e o que foi aplicado nos prompts.
