@@ -43,7 +43,7 @@ class _TodoSearchScreenState extends State<TodoSearchScreen> {
       case TodoTaskAction.edit:
         await widget.onEdit(item);
       case TodoTaskAction.planToday:
-        widget.viewModel.togglePlannedForToday(item);
+        await widget.viewModel.togglePlannedForToday(item);
       case TodoTaskAction.delete:
         await widget.onDelete(item);
       case TodoTaskAction.calendar:

@@ -234,22 +234,22 @@ class TodoViewModel extends ChangeNotifier {
   /// Strictly separated from [TodoItem.due], [TodoItem.dueDate],
   /// [TodoItem.dueTime], and [TodoItem.alertMinutes]: planning never mutates
   /// the task's deadline or reminder.
-  void planForDay(TodoItem item, DateTime? day) {
+  Future<void> planForDay(TodoItem item, DateTime? day) async {
     final nextKey = day == null ? null : formatDayKey(localDayOnly(day));
     if (effectivePlannedDay(item) == nextKey) return;
+    // Shown at once; the stored value takes over after the reload.
     _plannedDayOverrides[item.id] = nextKey;
     notifyListeners();
+    await _change(_router.setTodoPlannedDay(id: item.id, day: nextKey));
+    if (_plannedDayOverrides[item.id] != nextKey) return;
+    _plannedDayOverrides.remove(item.id);
+    if (!_disposed) notifyListeners();
   }
 
   /// Toggles whether [item] is included in today's plan (02-02) without
   /// changing its deadline or reminder.
-  void togglePlannedForToday(TodoItem item) {
-    if (isPlannedForToday(item)) {
-      planForDay(item, null);
-    } else {
-      planForDay(item, _now());
-    }
-  }
+  Future<void> togglePlannedForToday(TodoItem item) =>
+      planForDay(item, isPlannedForToday(item) ? null : _now());
 
   bool hasOpenItemsForDay(DateTime day) {
     final key = formatDayKey(day);
@@ -1067,13 +1067,18 @@ class TodoViewModel extends ChangeNotifier {
       TodoPriority? priority,
       List<TodoSubtask>? subtasks,
       int? alertMinutes,
-      List<String>? attachments}) async {
+      List<String>? attachments,
+      bool onlyThisOccurrence = false}) async {
+    if (onlyThisOccurrence &&
+        !await _change(_router.separateTodoOccurrence(item.id))) {
+      return;
+    }
     await _change(_router.editTodo(
       id: item.id,
       text: text,
       due: due,
-      recurrence: recurrence,
-      clearRecurrence: clearRecurrence,
+      recurrence: onlyThisOccurrence ? null : recurrence,
+      clearRecurrence: onlyThisOccurrence || clearRecurrence,
       priority: priority,
       subtasks: subtasks,
       alertMinutes: alertMinutes,

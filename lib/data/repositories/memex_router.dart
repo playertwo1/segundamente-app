@@ -2031,6 +2031,27 @@ class MemexRouter {
   }
 
   /// Copies picked photos into the workspace; returns their `fs://` references.
+  Future<Result<void>> setTodoPlannedDay({
+    required String id,
+    required String? day,
+  }) =>
+      runResult(() async {
+        (await _todoRepository.setPlannedDay(
+          userId: await _reportUserId(),
+          id: id,
+          day: day,
+        ))
+            .valueOrThrow;
+      });
+
+  Future<Result<void>> separateTodoOccurrence(String id) => runResult(() async {
+        (await _todoRepository.separateOccurrence(
+          userId: await _reportUserId(),
+          id: id,
+        ))
+            .valueOrThrow;
+      });
+
   Future<Result<List<String>>> storeTodoPhotos(List<String> sourcePaths) =>
       runResult(() async => (await _todoRepository.storePhotos(
             userId: await _reportUserId(),

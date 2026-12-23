@@ -855,4 +855,76 @@ void main() {
     expect(loaded.dueDate, '2026-11-20');
     expect(loaded.hasAlarmTime, isFalse);
   });
+
+  test('the planned day survives a reload and leaves the version alone',
+      () async {
+    final item = await todos.add(
+      userId: userId,
+      text: 'Revisar pauta',
+      dueDate: '2026-11-20',
+    );
+
+    await todos.setPlannedDay(userId: userId, id: item.id, day: '2026-11-18');
+    final planned = (await TodoService().load(userId)).single;
+    expect(planned.plannedDay, '2026-11-18');
+    expect(planned.dueDate, '2026-11-20');
+    expect(planned.version, item.version);
+
+    await todos.setPlannedDay(userId: userId, id: item.id, day: null);
+    expect((await TodoService().load(userId)).single.plannedDay, isNull);
+    await expectLater(
+      todos.setPlannedDay(userId: userId, id: item.id, day: '2026-02-31'),
+      throwsArgumentError,
+    );
+  });
+
+  test('separating one occurrence keeps the series going from its next date',
+      () async {
+    final item = await todos.add(
+      userId: userId,
+      text: 'Enviar a proposta',
+      dueDate: '2026-11-13',
+      dueTime: '09:00',
+      priority: TodoPriority.high,
+      recurrence: TodoRecurrence.weekly([DateTime.friday]),
+    );
+    final now = DateTime.utc(2026, 11, 12, 15);
+
+    await todos.separateOccurrence(userId: userId, id: item.id, now: now);
+    // A retry must not create a second successor.
+    await todos.separateOccurrence(userId: userId, id: item.id, now: now);
+    await todos.edit(
+      userId: userId,
+      id: item.id,
+      text: 'Enviar a proposta revisada',
+      due: '2026-11-14 10:00',
+    );
+
+    var all = await todos.load(userId);
+    expect(all, hasLength(2));
+    final single = all.firstWhere((todo) => todo.id == item.id);
+    final next = all.firstWhere((todo) => todo.id != item.id);
+    expect(single.text, 'Enviar a proposta revisada');
+    expect(single.recurrence, isNull);
+    expect(single.seriesId, isNull);
+    expect(next.text, 'Enviar a proposta');
+    expect(next.due, '2026-11-20 09:00');
+    expect(next.priority, TodoPriority.high);
+    expect(next.recurrence?.frequency, TodoRepeatFrequency.weekly);
+
+    // The separated task is still open; the series must advance anyway.
+    await todos.setDone(
+      userId: userId,
+      id: next.id,
+      done: true,
+      now: DateTime.utc(2026, 11, 20, 15),
+    );
+    all = await todos.load(userId);
+    expect(all, hasLength(3));
+    expect(all.any((todo) => todo.due == '2026-11-27 09:00'), isTrue);
+
+    // Finishing the separated task creates nothing.
+    await todos.setDone(userId: userId, id: item.id, done: true, now: now);
+    expect(await todos.load(userId), hasLength(3));
+  });
 }

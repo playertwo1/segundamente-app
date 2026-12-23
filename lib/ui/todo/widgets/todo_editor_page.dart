@@ -30,6 +30,7 @@ typedef TodoDraft = ({
   List<TodoSubtask> subtasks,
   int alertMinutes,
   List<String> attachments,
+  bool onlyThisOccurrence,
 });
 
 /// Opens the full-screen task detail and editor shared by the task list,
@@ -240,7 +241,8 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
   bool _confirmedNoDate = false;
   bool _confirmedNoTime = false;
   bool _applyToEntireSeries = true;
-  late bool _plannedForToday = widget.item != null &&
+  late bool _plannedForToday = _initialPlannedForToday;
+  late final bool _initialPlannedForToday = widget.item != null &&
       widget.photos != null &&
       widget.photos!.isPlannedForToday(widget.item!);
 
@@ -258,6 +260,9 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
   }
 
   bool get _hasUnsavedChanges =>
+      _hasTaskChanges || _plannedForToday != _initialPlannedForToday;
+
+  bool get _hasTaskChanges =>
       _text.text.trim() != _initialText ||
       _due.text.trim() != _initialDue ||
       _time.text.trim() != _initialTimeText ||
@@ -664,25 +669,14 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                 _EditorLine(
                   key: const ValueKey('todo_planned_day_row'),
                   icon: Icons.wb_sunny_outlined,
-                  onTap: () {
-                    final item = widget.item!;
-                    widget.photos!.togglePlannedForToday(item);
-                    setState(() {
-                      _plannedForToday = widget.photos!.isPlannedForToday(item);
-                    });
-                  },
+                  onTap: () =>
+                      setState(() => _plannedForToday = !_plannedForToday),
                   trailing: Switch(
                     key: const ValueKey('todo_planned_day_switch'),
                     activeThumbColor: HorizonteTokens.copper,
                     value: _plannedForToday,
-                    onChanged: (_) {
-                      final item = widget.item!;
-                      widget.photos!.togglePlannedForToday(item);
-                      setState(() {
-                        _plannedForToday =
-                            widget.photos!.isPlannedForToday(item);
-                      });
-                    },
+                    onChanged: (value) =>
+                        setState(() => _plannedForToday = value),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1483,6 +1477,9 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
       setState(() => _scheduleError = l10n.todoRepeatRequiresDate);
       return;
     }
+    final onlyThisOccurrence = !_applyToEntireSeries &&
+        widget.item?.recurrence != null &&
+        _hasTaskChanges;
     setState(() => _saving = true);
     List<String> photos;
     try {
@@ -1494,6 +1491,10 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
       if (mounted) setState(() => _saving = false);
     }
     if (!mounted) return;
+    if (_plannedForToday != _initialPlannedForToday) {
+      await widget.photos!.togglePlannedForToday(widget.item!);
+      if (!mounted) return;
+    }
     Navigator.of(context).pop<TodoDraft>((
       text: _text.text,
       due: _combinedDue,
@@ -1502,6 +1503,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
       subtasks: List<TodoSubtask>.unmodifiable(_subtasks),
       alertMinutes: _alertMinutes,
       attachments: List<String>.unmodifiable(photos),
+      onlyThisOccurrence: onlyThisOccurrence,
     ));
   }
 

@@ -261,6 +261,112 @@ class TodoService {
     });
   }
 
+  /// Sets or clears the local-only planned day. It never syncs, so neither
+  /// the version nor the outbox changes.
+  Future<void> setPlannedDay({
+    required String userId,
+    required String id,
+    required String? day,
+  }) async {
+    if (day != null && _validDate(day) == null) {
+      throw ArgumentError.value(day, 'day', 'invalid calendar date');
+    }
+    await _storageLock.synchronized(() async {
+      final items = await _readAll(userId);
+      final index =
+          items.indexWhere((item) => item.id == id && !item.isTombstoned);
+      if (index < 0) throw StateError('todo item not found: $id');
+      items[index] =
+          items[index].copyWith(plannedDay: day, clearPlannedDay: day == null);
+      await _write(userId, items);
+    });
+  }
+
+  /// Takes one occurrence out of its series, so editing it leaves the others
+  /// alone. The series goes on from its next date.
+  Future<void> separateOccurrence({
+    required String userId,
+    required String id,
+    DateTime? now,
+  }) =>
+      _storageLock.synchronized(() async {
+        final items = await _readAll(userId);
+        final index =
+            items.indexWhere((item) => item.id == id && !item.isTombstoned);
+        if (index < 0) throw StateError('todo item not found: $id');
+        final item = items[index];
+        if (item.recurrence == null) return;
+        final next = _nextOccurrence(items, item, now ?? DateTime.now());
+        final separated = item.copyWith(
+          clearRecurrence: true,
+          clearSeriesId: true,
+          version: item.version + 1,
+        );
+        items[index] = separated;
+        if (next != null) items.add(next);
+        await _write(userId, items);
+        await _recordLocalSync(
+          userId,
+          [
+            (item: separated, baseVersion: item.version),
+            if (next != null) (item: next, baseVersion: 0),
+          ],
+          items,
+        );
+      });
+
+  /// The occurrence that follows [item], or null when the series already has
+  /// another open one.
+  TodoItem? _nextOccurrence(
+    List<TodoItem> items,
+    TodoItem item,
+    DateTime moment,
+  ) {
+    final dueDate = item.dueDate;
+    if (dueDate == null) {
+      throw StateError('a recurring Todo has no due date: ${item.id}');
+    }
+    final seriesId = item.seriesId ?? item.id;
+    final hasActiveSuccessor = items.any((candidate) =>
+        candidate.id != item.id &&
+        candidate.seriesId == seriesId &&
+        !candidate.done &&
+        !candidate.isTombstoned);
+    if (hasActiveSuccessor) return null;
+    final nextDate = TodoScheduleCalculator.nextUpcomingOccurrenceDate(
+      recurrence: item.recurrence!,
+      afterDate: DateTime.parse(dueDate),
+      now: moment,
+      timeZone: item.timeZone,
+      dueTime: item.dueTime,
+    );
+    final schedule = _schedule(
+      item.due,
+      dueDate: _dateOnly(nextDate),
+      dueTime: item.dueTime,
+    );
+    return TodoItem(
+      id: _uuid.v4(),
+      text: item.text,
+      due: schedule.label,
+      dueDate: schedule.date,
+      dueTime: schedule.time,
+      timeZone: item.timeZone,
+      alertMinutes: item.alertMinutes,
+      priority: item.priority,
+      subtasks: [
+        for (final subtask in item.subtasks)
+          TodoSubtask(id: _uuid.v4(), text: subtask.text),
+      ],
+      recurrence: item.recurrence,
+      seriesId: seriesId,
+      done: false,
+      createdAt: moment.toIso8601String(),
+      source: item.source,
+      sourceStale: item.sourceStale,
+    );
+  }
+
   Future<void> setDone({
     required String userId,
     required String id,
@@ -286,51 +392,8 @@ class TodoService {
       items[index] = updated;
       TodoItem? nextOccurrence;
       if (done && item.recurrence != null) {
-        final dueDate = item.dueDate;
-        if (dueDate == null) {
-          throw StateError('a recurring Todo has no due date: $id');
-        }
-        final seriesId = item.seriesId ?? item.id;
-        final hasActiveSuccessor = items.any((candidate) =>
-            candidate.id != item.id &&
-            candidate.seriesId == seriesId &&
-            !candidate.done &&
-            !candidate.isTombstoned);
-        if (!hasActiveSuccessor) {
-          final nextDate = TodoScheduleCalculator.nextUpcomingOccurrenceDate(
-            recurrence: item.recurrence!,
-            afterDate: DateTime.parse(dueDate),
-            now: moment,
-            timeZone: item.timeZone,
-            dueTime: item.dueTime,
-          );
-          final schedule = _schedule(
-            item.due,
-            dueDate: _dateOnly(nextDate),
-            dueTime: item.dueTime,
-          );
-          nextOccurrence = TodoItem(
-            id: _uuid.v4(),
-            text: item.text,
-            due: schedule.label,
-            dueDate: schedule.date,
-            dueTime: schedule.time,
-            timeZone: item.timeZone,
-            alertMinutes: item.alertMinutes,
-            priority: item.priority,
-            subtasks: [
-              for (final subtask in item.subtasks)
-                TodoSubtask(id: _uuid.v4(), text: subtask.text),
-            ],
-            recurrence: item.recurrence,
-            seriesId: seriesId,
-            done: false,
-            createdAt: moment.toIso8601String(),
-            source: item.source,
-            sourceStale: item.sourceStale,
-          );
-          items.add(nextOccurrence);
-        }
+        nextOccurrence = _nextOccurrence(items, item, moment);
+        if (nextOccurrence != null) items.add(nextOccurrence);
       }
       await _write(userId, items);
       await _recordLocalSync(

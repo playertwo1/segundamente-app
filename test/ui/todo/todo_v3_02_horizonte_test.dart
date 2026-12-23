@@ -25,7 +25,8 @@ class _StubTodoRouter implements MemexRouter {
   final List<({String id, bool done})> doneCalls = [];
 
   @override
-  Future<Result<List<TodoItem>>> loadTodos({bool includeDeleted = false}) async =>
+  Future<Result<List<TodoItem>>> loadTodos(
+          {bool includeDeleted = false}) async =>
       Ok(List.of(items));
 
   @override
@@ -68,6 +69,51 @@ class _StubTodoRouter implements MemexRouter {
         else
           item,
     ];
+    return const Ok.v();
+  }
+
+  bool failPlannedDay = false;
+  final List<String> writes = [];
+
+  @override
+  Future<Result<void>> setTodoPlannedDay({
+    required String id,
+    required String? day,
+  }) async {
+    if (failPlannedDay) return Error(StateError('disk full'));
+    writes.add('plan $day');
+    items = [
+      for (final item in items)
+        if (item.id == id)
+          item.copyWith(plannedDay: day, clearPlannedDay: day == null)
+        else
+          item,
+    ];
+    return const Ok.v();
+  }
+
+  @override
+  Future<Result<void>> separateTodoOccurrence(String id) async {
+    writes.add('separate');
+    return const Ok.v();
+  }
+
+  @override
+  Future<Result<void>> editTodo({
+    required String id,
+    required String text,
+    required String due,
+    String? dueDate,
+    String? dueTime,
+    String? timeZone,
+    TodoRecurrence? recurrence,
+    bool clearRecurrence = false,
+    TodoPriority? priority,
+    List<TodoSubtask>? subtasks,
+    int? alertMinutes,
+    List<String>? attachments,
+  }) async {
+    writes.add('edit $text ${recurrence == null} $clearRecurrence');
     return const Ok.v();
   }
 
@@ -176,6 +222,59 @@ void main() {
       expect(vm.isPlannedForToday(item), isFalse);
       expect(vm.plannedTodayCount, 0);
     });
+
+    test('the plan is stored, and a failed write is undone', () async {
+      final item = _makeItem(id: 't1', text: 'Revisar pauta');
+      final router = _StubTodoRouter([item]);
+      TodoViewModel create() {
+        final vm = TodoViewModel(
+          router: router,
+          now: () => DateTime(2026, 5, 12, 9, 0),
+          autoSyncOnLoad: false,
+        );
+        addTearDown(vm.dispose);
+        return vm;
+      }
+
+      await create().togglePlannedForToday(item);
+      final reopened = create();
+      await reopened.load();
+      expect(reopened.plannedTodayCount, 1);
+
+      router.failPlannedDay = true;
+      await reopened.togglePlannedForToday(reopened.allItems.single);
+      expect(reopened.plannedTodayCount, 1);
+      expect(reopened.errorMessage, contains('disk full'));
+    });
+
+    test('editing one occurrence separates it before the edit', () async {
+      final item = _makeItem(
+        id: 't1',
+        text: 'Revisar pauta',
+        recurrence: TodoRecurrence.daily(),
+      );
+      final router = _StubTodoRouter([item]);
+      final vm = TodoViewModel(router: router, autoSyncOnLoad: false);
+      addTearDown(vm.dispose);
+
+      await vm.edit(
+        item,
+        text: 'Outra',
+        due: item.due,
+        recurrence: item.recurrence,
+        onlyThisOccurrence: true,
+      );
+      expect(router.writes, ['separate', 'edit Outra true true']);
+
+      router.writes.clear();
+      await vm.edit(
+        item,
+        text: 'Outra',
+        due: item.due,
+        recurrence: item.recurrence,
+      );
+      expect(router.writes, ['edit Outra false false']);
+    });
   });
 
   group('02-03 · Repetição (next occurrence preview)', () {
@@ -226,6 +325,7 @@ void main() {
         addTearDown(vm.dispose);
         await vm.load();
 
+        Future<TodoDraft?>? draftFuture;
         await tester.pumpWidget(
           _wrapApp(
             locale: const Locale('pt'),
@@ -235,7 +335,7 @@ void main() {
                 body: Center(
                   child: TextButton(
                     key: const ValueKey('open'),
-                    onPressed: () => showTodoEditorDialog(
+                    onPressed: () => draftFuture = showTodoEditorDialog(
                       context: context,
                       settings: TodoShortcutSettings.defaults,
                       item: recurring,
@@ -283,6 +383,26 @@ void main() {
           find.text('Não altera o prazo nem o lembrete'),
           findsOneWidget,
         );
+
+        // The toggle is a draft: nothing is stored until Save.
+        final planSwitch =
+            find.byKey(const ValueKey('todo_planned_day_switch'));
+        await tester.ensureVisible(planSwitch);
+        await tester.pumpAndSettle();
+        await tester.tap(planSwitch);
+        await tester.pumpAndSettle();
+        expect(router.writes, isEmpty);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('todo_text')),
+          'Só desta vez',
+        );
+        await tester.tap(find.byKey(const ValueKey('todo_dialog_save')));
+        await tester.pumpAndSettle();
+        final draft = await draftFuture;
+        expect(draft?.text, 'Só desta vez');
+        expect(draft?.onlyThisOccurrence, isTrue);
+        expect(router.writes, ['plan 2026-05-12']);
       },
     );
   });

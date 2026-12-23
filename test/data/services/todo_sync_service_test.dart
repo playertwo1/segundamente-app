@@ -1167,7 +1167,8 @@ void main() {
     expect(item.toJson()['attachments'], ['fs://recibo_20261115.jpg']);
   });
 
-  test('a remote update keeps the photos this phone already has', () async {
+  test('a remote update keeps the photos and planned day this phone has',
+      () async {
     final pairing = _makeTestPairing();
     await savePairing(pairing);
     final relay = _FakeRelayMailbox(pairing);
@@ -1181,6 +1182,11 @@ void main() {
       text: 'Recibo do almoço',
       due: '2026-11-16 09:00',
       attachments: const ['fs://almoco_20261116.jpg'],
+    );
+    await todos.setPlannedDay(
+      userId: userId,
+      id: task.id,
+      day: '2026-11-15',
     );
     await sync.syncNow(userId: userId);
     relay.consumePcQueue();
@@ -1208,6 +1214,7 @@ void main() {
     final stored = (await todos.load(userId)).single;
     expect(stored.snoozedUntil, '2026-11-16T09:10:00Z');
     expect(stored.attachments, ['fs://almoco_20261116.jpg']);
+    expect(stored.plannedDay, '2026-11-15');
   });
 
   test('a remote update racing a local photo change keeps both photo sets',
@@ -1225,6 +1232,11 @@ void main() {
       text: 'Fotos da obra',
       due: '2026-11-16 09:00',
       attachments: const ['fs://obra_1.jpg'],
+    );
+    await todos.setPlannedDay(
+      userId: userId,
+      id: task.id,
+      day: '2026-11-15',
     );
     await sync.syncNow(userId: userId);
     relay.consumePcQueue();
@@ -1261,6 +1273,7 @@ void main() {
 
     final stored = (await todos.load(userId)).single;
     expect(stored.attachments, ['fs://obra_1.jpg', 'fs://obra_2.jpg']);
+    expect(stored.plannedDay, '2026-11-15');
   });
 
   test('10. reconcileThreeWay symmetric rules & pagination over 100 messages',

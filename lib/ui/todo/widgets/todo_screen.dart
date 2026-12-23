@@ -361,6 +361,7 @@ class _TodoScreenState extends State<TodoScreen>
               alertMinutes:
                   widget.viewModel.shortcutSettings.defaultAlertMinutes,
               attachments: const [],
+              onlyThisOccurrence: false,
             ),
           );
       }
@@ -395,6 +396,7 @@ class _TodoScreenState extends State<TodoScreen>
           due: saved.due,
           recurrence: saved.recurrence,
           clearRecurrence: saved.recurrence == null,
+          onlyThisOccurrence: saved.onlyThisOccurrence,
           priority: saved.priority,
           subtasks: saved.subtasks,
           alertMinutes: saved.alertMinutes,
@@ -466,7 +468,7 @@ class _TodoScreenState extends State<TodoScreen>
       case TodoTaskAction.edit:
         await _addOrEdit(item);
       case TodoTaskAction.planToday:
-        widget.viewModel.togglePlannedForToday(item);
+        await widget.viewModel.togglePlannedForToday(item);
       case TodoTaskAction.delete:
         await _remove(item);
       case TodoTaskAction.calendar:
