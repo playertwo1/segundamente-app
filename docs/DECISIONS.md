@@ -591,3 +591,12 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 - Em assunto substantivo, cerca de 3–6 frases é só referência. A persona usa menos ou mais conforme o que tem a dizer, e cada frase precisa acrescentar algo.
 - Saudação e comentário de passagem continuam com 1 ou 2 frases.
 - Vale para chat principal, chamada extra, conversa direta, iniciativa e comentários. Nenhum corte é feito no código.
+
+## D-092 — Remover a placa por MQTT, F17 (2026-12-23)
+
+**ACCEPTED.** O dono pediu para apagar tudo da F17. Substitui a D-082, a D-083, a D-084 e a D-085, que ficam aqui só como histórico.
+- Saem do app o cliente MQTT, a tela da placa, o encaminhamento de notificações do Android, os alertas de agentes do PC, o sync de tarefas pela placa e o monitor em `tools/mqtt_monitor`.
+- Na primeira abertura, o app apaga do aparelho as credenciais e preferências da placa. As tarefas do usuário não mudam.
+- O sync com o Lumen pelo relay (F12) não depende da F17 e continua.
+- Tópicos retidos no broker e o lado da placa e do Lumen não são alterados por este repositório.
+- O código e o documento da fase continuam no histórico do Git.

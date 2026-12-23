@@ -2,7 +2,7 @@
 
 ## F19 — Conversa natural
 
-**Estado:** IN_PROGRESS (planejada e autorizada pelo dono em 2026-12-23). F19-01 e F19-02 DONE; F19-03 a F19-06 em `REVIEW`, com código, testes e medição prontos e S25 pendente.
+**Estado:** IN_PROGRESS (planejada e autorizada pelo dono em 2026-12-23). F19-01 e F19-02 DONE; F19-03 a F19-08 em `REVIEW`, com código e testes prontos e S25 em conferência. F19-09 espera a prova às cegas do dono.
 
 **Objetivo:** o assistente central e as personas escrevem como uma pessoa numa conversa, sem os vícios de texto de IA.
 
@@ -37,9 +37,9 @@
 | F19-04 | Persona com a voz completa no chat principal | P1 | F19-02 | REVIEW |
 | F19-05 | Mensagem diária e saudações com voz própria | P1 | F19-02 | REVIEW |
 | F19-06 | Revisão dos perfis e exemplos das personas | P1 | F19-02 | REVIEW |
-| F19-07 | Acompanhar o jeito de escrever do dono | P2 | F19-03, F19-04 | BLOCKED |
-| F19-08 | Tamanho e ritmo dos balões | P2 | F19-04 | IN_PROGRESS |
-| F19-09 | Prova às cegas e conferência no S25 | P1 | F19-03 a F19-06 | BLOCKED |
+| F19-07 | Acompanhar o jeito de escrever do dono | P2 | F19-03, F19-04 | REVIEW |
+| F19-08 | Tamanho e ritmo dos balões | P2 | F19-04 | REVIEW |
+| F19-09 | Prova às cegas e conferência no S25 | P1 | F19-03 a F19-06 | IN_PROGRESS |
 
 #### F19-01 — Amostra de comparação e contador de vícios
 Montar cerca de 30 situações sintéticas em pt-BR: saudação, desabafo, vitória pequena, pergunta factual, pedido de tarefa, registro salvo, falha de ferramenta, discordância, assunto grave e mensagem só com gíria. Guardar as respostas atuais com modelo, versão do prompt e data. Um script em `tools/` conta marcas da lista da F19-02 por resposta. Ele só aponta; uma marca isolada não reprova.
@@ -90,14 +90,17 @@ Quem já usa o app só recebe a mudança por nova migração em `CharacterServic
 #### F19-07 — Acompanhar o jeito de escrever do dono
 Usar as mensagens recentes que já estão na conversa como referência de tamanho, formalidade e gíria. Servem só para o estilo: não viram fato, não são copiadas e não vão para a memória. A persona se aproxima sem imitar erros de digitação nem perder a própria voz. Nada além do que a conversa já envia ao modelo.
 **Aceite:** a mesma pergunta em tom curto e informal e em tom formal gera respostas adequadas a cada um; em assunto grave, o humor sai.
+**Resultado (2026-12-23):** o dono autorizou avançar a fase inteira antes do fechamento no S25. Regra no bloco de voz comum, sem envio nem gravação a mais. Na [medição](../medicoes/f19/README.md), o tamanho e o "pra"/"tá" acompanham; a gíria, pouco.
 
 #### F19-08 — Tamanho e ritmo dos balões
-**Decisão do dono (2026-12-23, D-091):** cerca de 3–6 frases em assunto substantivo é uma sugestão, nem teto nem meta. Os prompts já dizem isso. Falta o ritmo dos balões.
+**Decisão do dono (2026-12-23, D-091):** cerca de 3–6 frases em assunto substantivo é uma sugestão, nem teto nem meta. Os prompts já dizem isso.
 Na conversa direta aberta, mostrar os balões da mesma resposta um a um, com intervalo curto e indicador de digitação. Gravar tudo de uma vez, como hoje; o ritmo é só visual. Tocar na tela mostra o restante. Histórico, app reaberto e movimento reduzido aparecem na hora.
 **Aceite:** testes de widget para ordem, toque, reabertura no meio, nova mensagem do dono durante a exibição e movimento reduzido.
+**Resultado (2026-12-23):** os balões do mesmo turno aparecem um a um, com 600 a 1.800 ms entre eles conforme o tamanho. Leitor de tela e app em segundo plano também recebem tudo na hora.
 
 #### F19-09 — Prova às cegas e conferência no S25
 Rodar as situações da F19-01 com o mesmo modelo, antes e depois. O dono compara os pares sem saber qual é o novo e marca qual parece mais com uma conversa. Conferir à parte fatos, segurança, custo e tempo de resposta. Repetir uma falha com outra redação antes de criar regra nova.
 **Aceite:** o dono prefere a versão nova em pelo menos 70% dos pares com preferência, nenhum fato alterado e as personas ainda reconhecíveis sem o nome. No S25: chat principal, conversa direta, comentário e mensagem diária.
+**Andamento (2026-12-23):** página e apuração em `tools/f19_voz/prova_cega.py`; prova `30775cc2` entregue ao dono, sem resposta ainda.
 
 **Portão F19:** F19-01 a F19-06 e F19-09 com evidência em STATE.md. F19-07 e F19-08 são melhorias e não bloqueiam.
