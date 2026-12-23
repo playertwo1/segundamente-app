@@ -11,6 +11,7 @@ import 'package:memex/domain/models/card_model.dart';
 import 'package:memex/domain/models/session_report_export.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -102,7 +103,11 @@ class JournalPdfEntry {
   });
 }
 
+const _pdfCardReadBatchSize = 16;
+
 final RegExp _pdfDigitsOnlyRegex = RegExp(r'^\d+$');
+final RegExp _pdfYearDirRegex = RegExp(r'^\d{4}$');
+final RegExp _pdfMonthDirRegex = RegExp(r'^\d{2}$');
 final RegExp _pdfFactIdRegex = RegExp(r'(\d{4})/(\d{2})/(\d{2})\.md#ts_(\d+)$');
 final RegExp _pdfMarkdownFsImageRegex = RegExp(r'!\[[^\]]*\]\(fs://[^)]+\)');
 final RegExp _pdfMarkdownFsLinkRegex = RegExp(r'\[([^\]]+)\]\(fs://[^)]+\)');
@@ -243,6 +248,30 @@ class JournalPdfExportService {
       endDate: endDate,
       exportedAt: exportedAt ?? DateTime.now(),
     );
+  }
+
+  /// Exposes candidate `.yaml` file discovery for unit testing directory pruning.
+  @visibleForTesting
+  static Future<List<String>> collectCandidateCardFilesForTesting({
+    required String cardsPath,
+    JournalPdfExportOptions options = const JournalPdfExportOptions(),
+  }) async {
+    final cardsDir = Directory(cardsPath);
+    if (!await cardsDir.exists()) return const [];
+    final files = await _collectCandidateCardFiles(
+      cardsDir: cardsDir,
+      options: options,
+    );
+    return files.map((file) => file.path).toList(growable: false);
+  }
+
+  /// Exposes filtered entry collection for deterministic unit testing.
+  @visibleForTesting
+  static Future<List<JournalPdfEntry>> collectFilteredEntriesForTesting({
+    required String cardsPath,
+    JournalPdfExportOptions options = const JournalPdfExportOptions(),
+  }) {
+    return _collectFilteredEntries(cardsPath: cardsPath, options: options);
   }
 
   static Future<_PdfExportIsolateResult> _runExportInIsolate({
@@ -474,47 +503,26 @@ Future<List<JournalPdfEntry>> _collectFilteredEntries({
   final cardsDir = Directory(cardsPath);
   if (!await cardsDir.exists()) return const [];
 
+  final candidateFiles = await _collectCandidateCardFiles(
+    cardsDir: cardsDir,
+    options: options,
+  );
+  if (candidateFiles.isEmpty) return const [];
+
   final entries = <JournalPdfEntry>[];
-  await for (final entity
-      in cardsDir.list(recursive: true, followLinks: false)) {
-    if (entity is! File) continue;
-    final relative = p.relative(entity.path, from: cardsPath);
-    if (_hasHiddenSegment(relative)) continue;
-    if (p.extension(entity.path).toLowerCase() != '.yaml') continue;
-
-    final rawText = await entity.readAsString();
-    final parsed = _parseYamlMapSafe(rawText);
-    if (parsed.isEmpty) continue;
-
-    final card = CardData.fromJson(parsed);
-    if (card.deleted == true) continue;
-
-    final factId = card.factId.trim().isNotEmpty
-        ? card.factId.trim()
-        : (_factIdFromCardPath(entity.path) ??
-            p.basenameWithoutExtension(entity.path));
-    final effectiveDate = _resolveEntryDate(card, factId);
-    if (!options.includesDate(effectiveDate)) continue;
-
-    final title = _resolveEntryTitle(card, effectiveDate);
-    final rawBody = _resolveEntryBody(card);
-    final body = _sanitizeBodyForPdf(rawBody);
-    final tags = card.tags
-        .map((tag) => tag.trim())
-        .where((tag) => tag.isNotEmpty)
-        .toList(growable: false);
-    final location = _resolveEntryLocation(card);
-
-    entries.add(
-      JournalPdfEntry(
-        factId: factId,
-        effectiveDate: effectiveDate,
-        title: title,
-        body: body,
-        tags: tags,
-        location: location,
-      ),
+  for (var i = 0; i < candidateFiles.length; i += _pdfCardReadBatchSize) {
+    final end = i + _pdfCardReadBatchSize < candidateFiles.length
+        ? i + _pdfCardReadBatchSize
+        : candidateFiles.length;
+    final batch = candidateFiles.sublist(i, end);
+    final batchEntries = await Future.wait(
+      batch.map((file) => _readAndParseCardEntry(file, options)),
     );
+    for (final entry in batchEntries) {
+      if (entry != null) {
+        entries.add(entry);
+      }
+    }
   }
 
   entries.sort((a, b) {
@@ -528,6 +536,147 @@ Future<List<JournalPdfEntry>> _collectFilteredEntries({
   });
 
   return entries;
+}
+
+Future<List<File>> _collectCandidateCardFiles({
+  required Directory cardsDir,
+  required JournalPdfExportOptions options,
+}) async {
+  final candidates = <File>[];
+  if (options.startDate == null && options.endDate == null) {
+    await _collectYamlFilesRecursively(cardsDir, candidates);
+    return candidates;
+  }
+
+  // Pad inclusive calendar bounds by 1 day on each edge so UTC-vs-local
+  // timezone offsets across month or year boundaries never drop valid cards.
+  final paddedStart = options.startDate == null
+      ? null
+      : DateTime(
+          options.startDate!.year,
+          options.startDate!.month,
+          options.startDate!.day - 1,
+        );
+  final paddedEnd = options.endDate == null
+      ? null
+      : DateTime(
+          options.endDate!.year,
+          options.endDate!.month,
+          options.endDate!.day + 1,
+        );
+
+  final minYear = paddedStart?.year;
+  final maxYear = paddedEnd?.year;
+  final minYearMonth =
+      paddedStart == null ? null : paddedStart.year * 12 + paddedStart.month;
+  final maxYearMonth =
+      paddedEnd == null ? null : paddedEnd.year * 12 + paddedEnd.month;
+
+  await for (final entity
+      in cardsDir.list(recursive: false, followLinks: false)) {
+    final name = p.basename(entity.path);
+    if (name.startsWith('.')) continue;
+
+    if (entity is File) {
+      if (p.extension(entity.path).toLowerCase() == '.yaml') {
+        candidates.add(entity);
+      }
+      continue;
+    }
+
+    if (entity is! Directory) continue;
+
+    if (!_pdfYearDirRegex.hasMatch(name)) {
+      // Preserve fallback scanning for non-numeric/legacy subdirectories.
+      await _collectYamlFilesRecursively(entity, candidates);
+      continue;
+    }
+
+    final year = int.parse(name);
+    if (minYear != null && year < minYear) continue;
+    if (maxYear != null && year > maxYear) continue;
+
+    await for (final monthEntity
+        in entity.list(recursive: false, followLinks: false)) {
+      final monthName = p.basename(monthEntity.path);
+      if (monthName.startsWith('.')) continue;
+
+      if (monthEntity is File) {
+        if (p.extension(monthEntity.path).toLowerCase() == '.yaml') {
+          candidates.add(monthEntity);
+        }
+        continue;
+      }
+
+      if (monthEntity is! Directory) continue;
+
+      if (_pdfMonthDirRegex.hasMatch(monthName)) {
+        final month = int.parse(monthName);
+        if (month >= 1 && month <= 12) {
+          final yearMonth = year * 12 + month;
+          if (minYearMonth != null && yearMonth < minYearMonth) continue;
+          if (maxYearMonth != null && yearMonth > maxYearMonth) continue;
+          await _collectYamlFilesRecursively(monthEntity, candidates);
+          continue;
+        }
+      }
+
+      // Preserve fallback scanning for non-month subdirectories under YYYY/.
+      await _collectYamlFilesRecursively(monthEntity, candidates);
+    }
+  }
+
+  return candidates;
+}
+
+Future<void> _collectYamlFilesRecursively(
+  Directory dir,
+  List<File> out,
+) async {
+  await for (final entity in dir.list(recursive: true, followLinks: false)) {
+    if (entity is! File) continue;
+    final relative = p.relative(entity.path, from: dir.path);
+    if (_hasHiddenSegment(relative)) continue;
+    if (p.extension(entity.path).toLowerCase() != '.yaml') continue;
+    out.add(entity);
+  }
+}
+
+Future<JournalPdfEntry?> _readAndParseCardEntry(
+  File file,
+  JournalPdfExportOptions options,
+) async {
+  final rawText = await file.readAsString();
+  final parsed = _parseYamlMapSafe(rawText);
+  if (parsed.isEmpty) return null;
+
+  final card = CardData.fromJson(parsed);
+  if (card.deleted == true) return null;
+
+  final factId = card.factId.trim().isNotEmpty
+      ? card.factId.trim()
+      : (_factIdFromCardPath(file.path) ??
+          p.basenameWithoutExtension(file.path));
+  final effectiveDate = _resolveEntryDate(card, factId);
+  if (!options.includesDate(effectiveDate)) return null;
+
+  final title = _resolveEntryTitle(card, effectiveDate);
+  final rawBody = _resolveEntryBody(card);
+  final body = _sanitizeBodyForPdf(rawBody);
+  final tags = card.tags
+      .map((tag) => tag.trim())
+      .where((tag) => tag.isNotEmpty)
+      .toList(growable: false);
+  final location = _resolveEntryLocation(card);
+
+  return JournalPdfEntry(
+    factId: factId,
+    effectiveDate: effectiveDate,
+    title: title,
+    body: body,
+    tags: tags,
+    location: location,
+  );
 }
 
 Future<Uint8List> _compilePdfDocument({
