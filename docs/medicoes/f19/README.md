@@ -59,3 +59,20 @@ Continuam: "timeout" e "PKM" em falha e correção (c04, c13), persona que repet
 Esta é a segunda rodada: a primeira ainda citava PKM e timeout, e o prompt central ganhou exemplos de busca vazia e correção. Continuam: o Revisor chato fala em card e PKM (c13), "vale + verbo" quase não mudou e uma resposta ainda inventou contexto ("segundo ponto de cansaço seguido que aparece por aqui", d03).
 
 **Limites:** um modelo só, que pode não ser o usado no app; duas rodadas têm variação natural, então diferenças de uma ou duas marcas não significam nada. Uma rodada anterior foi descartada por citar dado da conta; nela saiu também uma resposta em inglês, que não se repetiu.
+
+## F19-07 e versão final (2026-12-23)
+
+`f19-09-haiku-5-5.jsonl`: mesmas 30 situações × 2 rodadas, com a D-091 (3 a 6 frases como sugestão), a fala só da persona convidada e o bloco que acompanha o jeito de escrever do dono. É o lado "depois" da prova às cegas. `f19-07-estilo-haiku-5-5.jsonl`: 8 situações de tom, 1 rodada.
+
+| Medida (86 falas) | Base | F19-06 | Final |
+|---|---:|---:|---:|
+| Fala de bastidor do app | 16 | 2 | 4 |
+| Oferta padrão | 16 | 5 | 8 |
+| Muleta "vale + verbo" | 11 | 7 | 2 |
+| Negrito ou lista | 5 | 0 | 1 |
+| Falas com 2 ou mais marcas | 9 | 1 | 1 |
+| Falas que terminam em pergunta | 28 | 30 | 26 |
+| Palavras da persona já ditas pela resposta central | 22% | 15% | 17% |
+| Tamanho médio | 236 | 130 | 139 caracteres |
+
+Leitura da primeira rodada: a única lista é a dos prazos de carência, caso permitido. Continuam: "card" e "base de conhecimento" em registro pendente, busca vazia e correção (c03, c06, c13), "Anotei." seco da resposta central num desabafo (c07) e uma frase truncada de sentido na gíria (d02). No tom, o tamanho e o "pra"/"tá" acompanham o dono; a gíria, pouco. Nos casos graves não houve humor nem gíria.
