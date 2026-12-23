@@ -17,10 +17,13 @@ class PersonaChatViewModel extends ChangeNotifier {
     this.initialMessageId,
     EventBusService? eventBus,
     Duration typingIndicatorDelay = defaultTypingIndicatorDelay,
+    Duration Function(PersonaChatMessageModel message)? bubbleRevealDelayFor,
   })  : _router = router,
         _currentCharacterId = initialCharacterId,
         _eventBus = eventBus ?? EventBusService.instance,
-        _typingIndicatorDelay = typingIndicatorDelay {
+        _typingIndicatorDelay = typingIndicatorDelay,
+        _bubbleRevealDelayFor =
+            bubbleRevealDelayFor ?? personaBubbleRevealDelay {
     _eventBus.addHandler(
       EventBusMessageType.personaChatMessageAdded,
       _onPersonaChatMessageAdded,
@@ -34,9 +37,18 @@ class PersonaChatViewModel extends ChangeNotifier {
   final int? initialMessageId;
   final EventBusService _eventBus;
   final Duration _typingIndicatorDelay;
+  final Duration Function(PersonaChatMessageModel message)
+      _bubbleRevealDelayFor;
 
   String _currentCharacterId;
   Timer? _typingIndicatorTimer;
+  // Bubbles of a reply still waiting to be shown, in arrival order. Visual only:
+  // they stay in `messages` and are just left out of `visibleMessages`.
+  final Map<int, PersonaChatMessageModel> _pendingReveal =
+      <int, PersonaChatMessageModel>{};
+  Timer? _revealTimer;
+  bool _reduceMotion = false;
+  bool _appInBackground = false;
   Future<void>? _refreshLatestFuture;
   bool _refreshLatestAgain = false;
   bool _replyPending = false;
@@ -57,6 +69,38 @@ class PersonaChatViewModel extends ChangeNotifier {
   final Set<int> _submittingRelevanceMessageIds = <int>{};
 
   String get currentCharacterId => _currentCharacterId;
+
+  /// What the screen draws: `messages` without the bubbles not yet revealed.
+  List<PersonaChatMessageModel> get visibleMessages => _pendingReveal.isEmpty
+      ? messages
+      : messages
+          .where((message) => !_pendingReveal.containsKey(message.id))
+          .toList(growable: false);
+
+  bool get isTypingIndicatorVisible => isReplying || _pendingReveal.isNotEmpty;
+
+  /// Shows every waiting bubble now (tap, owner message, app hidden).
+  void revealPendingBubbles() {
+    final hadPending = _pendingReveal.isNotEmpty;
+    _cancelPendingReveal();
+    if (hadPending) _notify();
+  }
+
+  /// Reported by the screen. While true, replies are not paced.
+  void setReduceMotion(bool value) {
+    if (_reduceMotion == value) return;
+    _reduceMotion = value;
+    // The screen calls this while building, so notify after the current frame.
+    if (value && _pendingReveal.isNotEmpty) {
+      scheduleMicrotask(revealPendingBubbles);
+    }
+  }
+
+  /// Reported by the screen. While hidden, replies are not paced.
+  void setAppInBackground(bool value) {
+    _appInBackground = value;
+    if (value) revealPendingBubbles();
+  }
 
   bool shouldShowRelevanceFeedback(PersonaChatMessageModel message) {
     return message.isFromCharacter &&
@@ -139,6 +183,8 @@ class PersonaChatViewModel extends ChangeNotifier {
   Future<bool> sendMessage(String content) async {
     final text = content.trim();
     if (text.isEmpty) return false;
+    // Everything still waiting must show before the owner's own message.
+    revealPendingBubbles();
     final characterId = _currentCharacterId;
     errorMessage = null;
     _notify();
@@ -204,8 +250,14 @@ class PersonaChatViewModel extends ChangeNotifier {
         if (characterId != _currentCharacterId || cursor != _newestCursor) {
           return;
         }
+        final knownIds = {for (final message in messages) message.id};
+        final fresh = page.messages
+            .where((message) => !knownIds.contains(message.id))
+            .toList()
+          ..sort((a, b) => a.id.compareTo(b.id));
         messages = _mergeMessages(messages, page.messages);
         _newestCursor = page.newestCursor;
+        _paceReply(fresh);
       },
       onError: (error, _) => errorMessage = error.toString(),
     );
@@ -263,6 +315,7 @@ class PersonaChatViewModel extends ChangeNotifier {
     _newestCursor = 0;
     isReplying = false;
     errorMessage = null;
+    _cancelPendingReveal();
     _notify();
     final result = await _router.switchPersonaChatCharacter(
       characterId,
@@ -287,7 +340,62 @@ class PersonaChatViewModel extends ChangeNotifier {
     );
   }
 
+  /// Holds back the tail of a fresh page so the bubbles of one reply (same
+  /// turn) appear one at a time. While something waits, anything newer queues
+  /// behind it, so the order never flips. [fresh] is oldest first.
+  void _paceReply(List<PersonaChatMessageModel> fresh) {
+    // The owner's message never waits, and neither does anything before it.
+    final lastOwn = fresh.lastIndexWhere((message) => !message.isFromCharacter);
+    if (lastOwn >= 0) _cancelPendingReveal();
+    final replies = fresh.sublist(lastOwn + 1);
+    if (replies.isEmpty || _reduceMotion || _appInBackground) return;
+    var from = 0;
+    if (_pendingReveal.isEmpty) {
+      final bubblesPerTurn = <String, int>{};
+      for (final message in replies) {
+        final turnId = _replyTurnId(message);
+        if (turnId != null) {
+          bubblesPerTurn[turnId] = (bubblesPerTurn[turnId] ?? 0) + 1;
+        }
+      }
+      from = replies.indexWhere(
+        (message) => (bubblesPerTurn[_replyTurnId(message)] ?? 0) > 1,
+      );
+      if (from < 0) return;
+    }
+    for (final message in replies.skip(from)) {
+      _pendingReveal[message.id] = message;
+    }
+    // Idle queue: the first bubble shows right away.
+    if (_revealTimer == null) _revealNextBubble();
+  }
+
+  String? _replyTurnId(PersonaChatMessageModel message) {
+    final turnId = message.turnId?.trim();
+    return turnId == null || turnId.isEmpty ? null : turnId;
+  }
+
+  void _revealNextBubble() {
+    _revealTimer = null;
+    if (_disposed || _pendingReveal.isEmpty) return;
+    _pendingReveal.remove(_pendingReveal.keys.first);
+    if (_pendingReveal.isNotEmpty) {
+      _revealTimer = Timer(
+        _bubbleRevealDelayFor(_pendingReveal.values.first),
+        _revealNextBubble,
+      );
+    }
+    _notify();
+  }
+
+  void _cancelPendingReveal() {
+    _revealTimer?.cancel();
+    _revealTimer = null;
+    _pendingReveal.clear();
+  }
+
   void _applyThread(PersonaChatThreadModel thread) {
+    _cancelPendingReveal();
     character = thread.character;
     userId = thread.userId;
     userAvatar = thread.userAvatar;
@@ -351,12 +459,21 @@ class PersonaChatViewModel extends ChangeNotifier {
     _disposed = true;
     _typingIndicatorTimer?.cancel();
     _typingIndicatorTimer = null;
+    _cancelPendingReveal();
     _eventBus.removeHandler(
       EventBusMessageType.personaChatMessageAdded,
       _onPersonaChatMessageAdded,
     );
     super.dispose();
   }
+}
+
+/// Pause before showing the next bubble of a reply: grows with the size of that
+/// bubble, between 600 ms and 1800 ms.
+Duration personaBubbleRevealDelay(PersonaChatMessageModel message) {
+  return Duration(
+    milliseconds: (600 + message.content.length * 20).clamp(600, 1800).toInt(),
+  );
 }
 
 /// Resolves a stable reference ID for privacy-safe metrics hashing, preferring

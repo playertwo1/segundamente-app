@@ -177,6 +177,277 @@ void main() {
       PersonaContextTargetKind.none,
     );
   });
+
+  group('reply bubble pacing (F19-08)', () {
+    const gap = Duration(milliseconds: 700);
+    const oneMs = Duration(milliseconds: 1);
+
+    late _LiveRouter router;
+    setUp(() => router = _LiveRouter());
+
+    PersonaChatViewModel build() => PersonaChatViewModel(
+          router: router,
+          initialCharacterId: 'character-1',
+          eventBus: eventBus,
+          bubbleRevealDelayFor: (_) => gap,
+        );
+
+    List<int> visible(PersonaChatViewModel viewModel) =>
+        [for (final message in viewModel.visibleMessages) message.id];
+
+    testWidgets('shows the bubbles of one reply one at a time, oldest first',
+        (tester) async {
+      final viewModel = build();
+      addTearDown(viewModel.dispose);
+      router.pages.add([_bubble(3), _bubble(1), _bubble(2)]);
+
+      await viewModel.refreshLatest();
+
+      // The stored list is complete; only the visible one is paced.
+      expect(viewModel.messages.map((message) => message.id), [3, 2, 1]);
+      expect(visible(viewModel), [1]);
+      expect(viewModel.isTypingIndicatorVisible, isTrue);
+
+      await tester.pump(gap - oneMs);
+      expect(visible(viewModel), [1]);
+      await tester.pump(oneMs);
+      expect(visible(viewModel), [2, 1]);
+      expect(viewModel.isTypingIndicatorVisible, isTrue);
+
+      await tester.pump(gap);
+      expect(visible(viewModel), [3, 2, 1]);
+      expect(viewModel.isTypingIndicatorVisible, isFalse);
+    });
+
+    test('the pause grows with the next bubble, between 600 and 1800 ms', () {
+      Duration delayFor(int length) =>
+          personaBubbleRevealDelay(_bubble(1, content: 'a' * length));
+
+      expect(delayFor(0), const Duration(milliseconds: 600));
+      expect(delayFor(30), const Duration(milliseconds: 1200));
+      expect(delayFor(500), const Duration(milliseconds: 1800));
+    });
+
+    testWidgets('by default the pause follows the bubble about to show',
+        (tester) async {
+      final viewModel = PersonaChatViewModel(
+        router: router,
+        initialCharacterId: 'character-1',
+        eventBus: eventBus,
+      );
+      addTearDown(viewModel.dispose);
+      router.pages.add([_bubble(1), _bubble(2, content: 'a' * 30)]);
+
+      await viewModel.refreshLatest();
+      await tester.pump(const Duration(milliseconds: 1199));
+      expect(visible(viewModel), [1]);
+      await tester.pump(oneMs);
+      expect(visible(viewModel), [2, 1]);
+    });
+
+    testWidgets('owner messages and lone bubbles are not paced',
+        (tester) async {
+      final viewModel = build();
+      addTearDown(viewModel.dispose);
+      router.pages.add([
+        _bubble(1, fromCharacter: false),
+        _bubble(2, turnId: 'a'),
+        _bubble(3, turnId: 'b'),
+        _bubble(4, turnId: null),
+        _bubble(5, turnId: null),
+      ]);
+
+      await viewModel.refreshLatest();
+
+      expect(visible(viewModel), [5, 4, 3, 2, 1]);
+      expect(viewModel.isTypingIndicatorVisible, isFalse);
+    });
+
+    testWidgets('a reply arriving mid-reveal waits for its turn',
+        (tester) async {
+      final viewModel = build();
+      addTearDown(viewModel.dispose);
+      router.pages
+        ..add([_bubble(1), _bubble(2)])
+        ..add([_bubble(3, turnId: 'turn-2'), _bubble(4, turnId: 'turn-2')])
+        ..add([_bubble(5, turnId: 'turn-3')]);
+
+      await viewModel.refreshLatest();
+      await viewModel.refreshLatest();
+      await viewModel.refreshLatest();
+      expect(visible(viewModel), [1]);
+
+      for (var newest = 2; newest <= 5; newest++) {
+        await tester.pump(gap);
+        expect(visible(viewModel), [for (var id = newest; id > 0; id--) id]);
+      }
+      expect(viewModel.isTypingIndicatorVisible, isFalse);
+    });
+
+    testWidgets('revealing on tap shows everything and stops the timer',
+        (tester) async {
+      final viewModel = build();
+      addTearDown(viewModel.dispose);
+      router.pages.add([_bubble(1), _bubble(2), _bubble(3)]);
+      await viewModel.refreshLatest();
+
+      viewModel.revealPendingBubbles();
+      expect(visible(viewModel), [3, 2, 1]);
+      expect(viewModel.isTypingIndicatorVisible, isFalse);
+
+      var notifications = 0;
+      viewModel.addListener(() => notifications++);
+      await tester.pump(gap * 3);
+      expect(notifications, 0);
+    });
+
+    testWidgets('the owner message comes after every waiting bubble',
+        (tester) async {
+      final viewModel = build();
+      addTearDown(viewModel.dispose);
+      router.pages
+        ..add([_bubble(1), _bubble(2), _bubble(3)])
+        ..add([_bubble(4, fromCharacter: false, turnId: null)]);
+      await viewModel.refreshLatest();
+      final shown = <List<int>>[];
+      viewModel.addListener(() => shown.add(visible(viewModel)));
+
+      expect(await viewModel.sendMessage('oi'), isTrue);
+
+      expect(shown.first, [3, 2, 1]);
+      expect(shown.last, [4, 3, 2, 1]);
+      expect(
+        shown.where((ids) => ids.contains(4)),
+        everyElement(containsAll([1, 2, 3])),
+      );
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('an owner message fetched late does not wait behind a reply',
+        (tester) async {
+      final viewModel = build();
+      addTearDown(viewModel.dispose);
+      router.pages
+        ..add([_bubble(1), _bubble(2), _bubble(3)])
+        ..add([
+          _bubble(4, fromCharacter: false, turnId: null),
+          _bubble(5, turnId: 'turn-2'),
+          _bubble(6, turnId: 'turn-2'),
+        ]);
+
+      await viewModel.refreshLatest();
+      await viewModel.refreshLatest();
+
+      // Everything up to the owner message is out; the newer reply is paced.
+      expect(visible(viewModel), [5, 4, 3, 2, 1]);
+      await tester.pump(gap);
+      expect(visible(viewModel), [6, 5, 4, 3, 2, 1]);
+    });
+
+    testWidgets('history, older pages and reopening are never paced',
+        (tester) async {
+      router.history = [_bubble(4), _bubble(3), _bubble(2)];
+      router.older = [_bubble(1)];
+      final viewModel = build();
+      addTearDown(viewModel.dispose);
+
+      await viewModel.init();
+      expect(visible(viewModel), [4, 3, 2]);
+      await viewModel.loadMoreHistory();
+      expect(visible(viewModel), [4, 3, 2, 1]);
+      expect(viewModel.isTypingIndicatorVisible, isFalse);
+    });
+
+    testWidgets('reopening in the middle of a reply shows all of it',
+        (tester) async {
+      final first = build();
+      router.pages.add([_bubble(1), _bubble(2), _bubble(3)]);
+      await first.refreshLatest();
+      expect(visible(first), [1]);
+      first.dispose();
+
+      router.history = [_bubble(3), _bubble(2), _bubble(1)];
+      final reopened = build();
+      addTearDown(reopened.dispose);
+      await reopened.init();
+
+      expect(visible(reopened), [3, 2, 1]);
+      expect(reopened.isTypingIndicatorVisible, isFalse);
+    });
+
+    testWidgets('reduced motion shows whole replies', (tester) async {
+      final viewModel = build();
+      addTearDown(viewModel.dispose);
+      router.pages
+        ..add([_bubble(1), _bubble(2)])
+        ..add([_bubble(3, turnId: 'turn-2'), _bubble(4, turnId: 'turn-2')])
+        ..add([_bubble(5, turnId: 'turn-3'), _bubble(6, turnId: 'turn-3')]);
+
+      await viewModel.refreshLatest();
+      viewModel.setReduceMotion(true);
+      await tester.pump();
+      expect(visible(viewModel), [2, 1]);
+
+      await viewModel.refreshLatest();
+      expect(visible(viewModel), [4, 3, 2, 1]);
+      expect(viewModel.isTypingIndicatorVisible, isFalse);
+
+      viewModel.setReduceMotion(false);
+      await viewModel.refreshLatest();
+      expect(visible(viewModel), [5, 4, 3, 2, 1]);
+      await tester.pump(gap);
+    });
+
+    testWidgets('a hidden app shows whole replies', (tester) async {
+      final viewModel = build();
+      addTearDown(viewModel.dispose);
+      router.pages
+        ..add([_bubble(1), _bubble(2)])
+        ..add([_bubble(3, turnId: 'turn-2'), _bubble(4, turnId: 'turn-2')])
+        ..add([_bubble(5, turnId: 'turn-3'), _bubble(6, turnId: 'turn-3')]);
+
+      await viewModel.refreshLatest();
+      viewModel.setAppInBackground(true);
+      expect(visible(viewModel), [2, 1]);
+
+      await viewModel.refreshLatest();
+      expect(visible(viewModel), [4, 3, 2, 1]);
+
+      viewModel.setAppInBackground(false);
+      await viewModel.refreshLatest();
+      expect(visible(viewModel), [5, 4, 3, 2, 1]);
+      await tester.pump(gap);
+    });
+
+    testWidgets('switching persona drops the waiting bubbles', (tester) async {
+      final viewModel = build();
+      addTearDown(viewModel.dispose);
+      router.pages.add([_bubble(1), _bubble(2), _bubble(3)]);
+      await viewModel.refreshLatest();
+
+      router.history = [_bubble(9, characterId: 'character-2')];
+      await viewModel.switchCharacter('character-2');
+      expect(visible(viewModel), [9]);
+      expect(viewModel.isTypingIndicatorVisible, isFalse);
+
+      var notifications = 0;
+      viewModel.addListener(() => notifications++);
+      await tester.pump(gap * 3);
+      expect(notifications, 0);
+      expect(visible(viewModel), [9]);
+    });
+
+    // testWidgets fails on a timer left pending, so this also proves it is gone.
+    testWidgets('dispose with a waiting bubble cancels its timer',
+        (tester) async {
+      final viewModel = build();
+      router.pages.add([_bubble(1), _bubble(2)]);
+      await viewModel.refreshLatest();
+      expect(viewModel.isTypingIndicatorVisible, isTrue);
+
+      viewModel.dispose();
+    });
+  });
 }
 
 class _FakeMemexRouter implements MemexRouter {
@@ -309,5 +580,101 @@ PersonaChatMessageModel _message(int id) {
     timestamp: DateTime.fromMillisecondsSinceEpoch(id * 1000),
     messageType: 'chat',
     origin: 'conversation',
+  );
+}
+
+class _LiveRouter implements MemexRouter {
+  List<PersonaChatMessageModel> history = [];
+  List<PersonaChatMessageModel> older = [];
+  final List<List<PersonaChatMessageModel>> pages = [];
+
+  Result<PersonaChatThreadModel> _thread(String characterId) => Ok(
+        PersonaChatThreadModel(
+          character: CharacterModel(
+            id: characterId,
+            name: 'Luna',
+            tags: const [],
+            persona: 'test persona',
+            enabled: true,
+          ),
+          userId: 'user-1',
+          messages: history,
+          olderCursor: older.isEmpty ? null : 100,
+          newestCursor: 200,
+        ),
+      );
+
+  @override
+  Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
+
+  @override
+  Future<Result<PersonaChatThreadModel>> loadPersonaChatThread(
+    String characterId, {
+    int limit = 30,
+  }) async =>
+      _thread(characterId);
+
+  @override
+  Future<Result<PersonaChatThreadModel>> switchPersonaChatCharacter(
+    String characterId, {
+    int limit = 30,
+  }) async =>
+      _thread(characterId);
+
+  @override
+  Future<Result<PersonaChatMessagePageModel>> fetchPersonaChatMessagePage(
+    String characterId, {
+    required int limit,
+    int? beforeCursor,
+  }) async =>
+      Ok(
+        PersonaChatMessagePageModel(
+          messages: older,
+          olderCursor: null,
+          newestCursor: 200,
+        ),
+      );
+
+  @override
+  Future<Result<PersonaChatMessagePageModel>> fetchNewPersonaChatMessages(
+    String characterId, {
+    required int afterCursor,
+  }) async =>
+      Ok(
+        PersonaChatMessagePageModel(
+          messages: pages.isEmpty ? const [] : pages.removeAt(0),
+          olderCursor: null,
+          newestCursor: afterCursor,
+        ),
+      );
+
+  @override
+  Future<Result<int>> sendPersonaChatMessage(
+    String characterId,
+    String content,
+  ) async =>
+      const Ok(4);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+PersonaChatMessageModel _bubble(
+  int id, {
+  String? turnId = 'turn-1',
+  bool fromCharacter = true,
+  String? content,
+  String characterId = 'character-1',
+}) {
+  return PersonaChatMessageModel(
+    id: id,
+    characterId: characterId,
+    isFromCharacter: fromCharacter,
+    content: content ?? 'message-$id',
+    isRead: true,
+    timestamp: DateTime.fromMillisecondsSinceEpoch(id * 1000),
+    messageType: 'chat',
+    origin: 'conversation',
+    turnId: turnId,
   );
 }

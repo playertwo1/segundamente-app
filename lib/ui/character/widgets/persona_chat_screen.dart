@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:go_router/go_router.dart';
@@ -78,13 +79,14 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
   final DateTime _openedAt = DateTime.now();
   final Set<int> _enteredMessageIds = {};
   bool _didScrollToInitialMessage = false;
+  Offset? _listPointerDown;
+  late final AppLifecycleListener _lifecycleListener;
 
   PersonaChatViewModel get _viewModel => widget.viewModel;
   String get _currentCharacterId => _viewModel.currentCharacterId;
   CharacterModel? get _character => _viewModel.character;
-  List<PersonaChatMessageModel> get _messages => _viewModel.messages;
+  List<PersonaChatMessageModel> get _messages => _viewModel.visibleMessages;
   bool get _isLoading => _viewModel.isLoading;
-  bool get _isReplying => _viewModel.isReplying;
   bool get _hasMoreHistory => _viewModel.hasMoreHistory;
   bool get _isLoadingMore => _viewModel.isLoadingMore;
 
@@ -92,8 +94,26 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
   void initState() {
     super.initState();
     _viewModel.addListener(_onViewModelChanged);
+    _viewModel.setAppInBackground(
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.hidden ||
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused,
+    );
+    _lifecycleListener = AppLifecycleListener(
+      onHide: () => _viewModel.setAppInBackground(true),
+      onShow: () => _viewModel.setAppInBackground(false),
+    );
     unawaited(_viewModel.init());
     _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A screen reader gets whole replies too, so no bubble slips past it.
+    _viewModel.setReduceMotion(
+      MediaQuery.disableAnimationsOf(context) ||
+          MediaQuery.accessibleNavigationOf(context),
+    );
   }
 
   void _onViewModelChanged() {
@@ -141,6 +161,7 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     _viewModel.removeListener(_onViewModelChanged);
     _viewModel.dispose();
     _scrollController.removeListener(_onScroll);
@@ -352,76 +373,95 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
   }
 
   Widget _buildMessageList() {
-    final showTypingIndicator = _isReplying;
+    final messages = _messages;
+    final showTypingIndicator = _viewModel.isTypingIndicatorVisible;
     final extraItems = showTypingIndicator ? 1 : 0;
     // Extra item at the tail (top of reversed list) for load-more indicator
     final loadMoreItem = (_hasMoreHistory || _isLoadingMore) ? 1 : 0;
-    final itemCount = _messages.length + extraItems + loadMoreItem;
+    final itemCount = messages.length + extraItems + loadMoreItem;
 
-    if (_messages.isEmpty && extraItems == 0) return _buildEmptyState();
+    if (messages.isEmpty && extraItems == 0) return _buildEmptyState();
 
-    return ListView.builder(
-      controller: _scrollController,
-      reverse: true,
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-      itemCount: itemCount,
-      itemBuilder: (context, index) {
-        // Typing indicator at the bottom (index 0 in reversed list).
-        if (extraItems == 1 && index == 0) {
-          return _buildTypingIndicator();
+    // A passive listener: it never competes with the taps and long presses of
+    // links, cards, menus or selectable text. A tap (not a drag) reveals.
+    return Listener(
+      onPointerDown: (event) => _listPointerDown = event.position,
+      onPointerUp: (event) {
+        final down = _listPointerDown;
+        if (down != null && (event.position - down).distance < kTouchSlop) {
+          _viewModel.revealPendingBubbles();
         }
-
-        // Load-more indicator at the top (last index in reversed list)
-        if (loadMoreItem == 1 && index == itemCount - 1) {
-          return _buildLoadMoreIndicator();
-        }
-
-        final messageIndex = _messageIndexForListIndex(
-          listIndex: index,
-          extraItems: extraItems,
-        );
-        final msg = _messages[messageIndex];
-        final showDate = _shouldShowDateDivider(
-          messageIndex,
-          _messages,
-        );
-        final olderMessage = messageIndex + 1 < _messages.length
-            ? _messages[messageIndex + 1]
-            : null;
-        final showCharacterAvatar =
-            msg.isFromCharacter && olderMessage?.isFromCharacter != true;
-
-        final isInitialTarget = _viewModel.initialMessageId != null &&
-            msg.id == _viewModel.initialMessageId;
-        return Column(
-          key: isInitialTarget ? _targetMessageKey : null,
-          children: [
-            if (showDate) _buildDateDivider(msg.timestamp),
-            ChatMessageEntrance(
-              key: ValueKey('persona_message_entrance_${msg.id}'),
-              animate: _shouldAnimateEntrance(msg),
-              alignment: msg.isFromCharacter
-                  ? Alignment.bottomLeft
-                  : Alignment.bottomRight,
-              child: switch (msg.messageType) {
-                PersonaChatMessageTypes.emoji => _buildEmojiMessage(
-                    emoji: msg.content,
-                    isCharacter: msg.isFromCharacter,
-                  ),
-                PersonaChatMessageTypes.action =>
-                  _buildActionMessage(text: msg.content),
-                _ => _buildBubble(
-                    message: msg,
-                    time: DateFormat('HH:mm', UserStorage.l10n.localeName)
-                        .format(msg.timestamp),
-                    showCharacterAvatar: showCharacterAvatar,
-                  ),
-              },
-            ),
-          ],
-        );
       },
+      child: ListView.builder(
+        controller: _scrollController,
+        reverse: true,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+        itemCount: itemCount,
+        // Rows keep their state (selection, taps in progress) when a new bubble
+        // pushes them up.
+        findChildIndexCallback: (key) {
+          if (key is! ValueKey<int>) return null;
+          final index = messages.indexWhere((m) => m.id == key.value);
+          return index < 0 ? null : index + extraItems;
+        },
+        itemBuilder: (context, index) {
+          // Typing indicator at the bottom (index 0 in reversed list).
+          if (extraItems == 1 && index == 0) {
+            return _buildTypingIndicator();
+          }
+
+          // Load-more indicator at the top (last index in reversed list)
+          if (loadMoreItem == 1 && index == itemCount - 1) {
+            return _buildLoadMoreIndicator();
+          }
+
+          final messageIndex = _messageIndexForListIndex(
+            listIndex: index,
+            extraItems: extraItems,
+          );
+          final msg = messages[messageIndex];
+          final showDate = _shouldShowDateDivider(
+            messageIndex,
+            messages,
+          );
+          final olderMessage = messageIndex + 1 < messages.length
+              ? messages[messageIndex + 1]
+              : null;
+          final showCharacterAvatar =
+              msg.isFromCharacter && olderMessage?.isFromCharacter != true;
+
+          final isInitialTarget = _viewModel.initialMessageId != null &&
+              msg.id == _viewModel.initialMessageId;
+          return Column(
+            key: isInitialTarget ? _targetMessageKey : ValueKey<int>(msg.id),
+            children: [
+              if (showDate) _buildDateDivider(msg.timestamp),
+              ChatMessageEntrance(
+                key: ValueKey('persona_message_entrance_${msg.id}'),
+                animate: _shouldAnimateEntrance(msg),
+                alignment: msg.isFromCharacter
+                    ? Alignment.bottomLeft
+                    : Alignment.bottomRight,
+                child: switch (msg.messageType) {
+                  PersonaChatMessageTypes.emoji => _buildEmojiMessage(
+                      emoji: msg.content,
+                      isCharacter: msg.isFromCharacter,
+                    ),
+                  PersonaChatMessageTypes.action =>
+                    _buildActionMessage(text: msg.content),
+                  _ => _buildBubble(
+                      message: msg,
+                      time: DateFormat('HH:mm', UserStorage.l10n.localeName)
+                          .format(msg.timestamp),
+                      showCharacterAvatar: showCharacterAvatar,
+                    ),
+                },
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
