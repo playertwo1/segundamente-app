@@ -11,10 +11,17 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_workspace.dart';
+import 'package:memex/utils/user_storage.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({'language': 'en'});
+    await UserStorage.initL10n();
+  });
 
   test('CharacterAgent transforms and finishes one observation', () async {
     final tempRoot = await Directory.systemTemp.createTemp('memex_char_agent_');
