@@ -2,7 +2,7 @@
 
 **20/12/2026 · Horizonte** — 15 artes substituídas sem mudar caminhos. [Plano e prompt V3](docs/v3/agy.md). Flutter test --no-pub via snapshot do SDK em character_service_default_seed_test, persona_avatar_button_test, avatar_widgets_test e persona_avatar_viewmodel_test passou com 30 testes. python docs/v3/verificar.py conferiu 115 entradas e 230 PNGs. Próximo passo visual é conferir recortes no S25 (NOT_RUN). Sem alteração de estado das fases.
 
-**Atualizado:** 2026-12-23 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.29 (2026-12-20, APK release local) · **Fase ativa:** F19 — Conversa natural (`IN_PROGRESS`); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
+**Atualizado:** 2026-12-23 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.29 (2026-12-20, APK release local) · **Fase ativa:** F19 — Conversa natural (`REVIEW`); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
 
 **20/12/2026 · Personas (QA consolidado F14 + Release 1.0.29)** — Implementação local de `F14-05` a `F14-08` em `REVIEW`; `F14-04` (diagnóstico físico) e `F14-09` seguem `NOT_RUN` (Galaxy S25 Ultra desconectado, apenas emuladores disponíveis). Validações no checkout compartilhado: `flutter analyze --no-pub` (código 0, `No issues found!`), suíte F14 em 13 arquivos sem duplicação (`flutter test --no-pub`, código 0, `+130: All tests passed!`), `git diff --check` (código 0), `python scripts/check_arb_key_parity.py` (código 0, `ARB key parity OK across 1 locales.`) e build release `1.0.29+165` (`segundamente_global_1.0.29_165.apk`, `130082619` bytes, SHA-256 `6d59fe4dc3962c70528d3eff78023bc36919a1ea6c182e8e440d06dd55cfb00b`, notas em [docs/releases/v1.0.29.md](docs/releases/v1.0.29.md)). Próxima ação: executar `F14-04` e `F14-09` no S25 conforme [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md).
 
@@ -13,13 +13,13 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 ## Fases em andamento
 
 - **F14 — Assistente ativo:** `REVIEW` (D-074). F14-01 a F14-03 com código e testes no celular; S25 `NOT_RUN`. Calendar (F13-04) e Lumen (F12-06) entram depois.
-- **F19 — Conversa natural:** `IN_PROGRESS`, autorizada em 2026-12-23. [F19-01 e F19-02](docs/roadmap/F19-conversa-natural.md) DONE; F19-03 a F19-08 em `REVIEW` (falta fechar no S25); F19-09: provas às cegas com 40% e, depois da redação refeita, 66,7% (meta 70%); os comentários foram refeitos e a 3ª prova, de 10 pares, deu 50% (empate).
-- **F15 — Widget e atalhos:** F15-02 a F15-08 com código na `main`. Bolha da versão pública em `REVIEW` (D-078). S25 `NOT_RUN`.
+- **F19 — Conversa natural:** `REVIEW`. O dono mandou fechar com os comentários empatados (D-094). [Só a F19-05](docs/roadmap/F19-conversa-natural.md) espera o S25. Auditoria: [F19.md](docs/reviews/F19.md).
+- **F15 — Widget e atalhos:** F15-02 a F15-08 com código na `main`. Bolha da versão pública em `REVIEW` (D-078). Widgets médio e grande e painel rápido conferidos no S25 em 2026-12-23; itens restantes no arquivo da fase.
 - **F12 — Sync com o Lumen:** `IN_PROGRESS` (D-066). F12-02 a F12-05 DONE; F12-01 espera o dono ler o contrato; F12-06 e F12-07 READY.
 
 ## Próxima ação
 
-0. **F19-09:** a 3ª prova, só de comentários (`768707a1`), deu 5 de 10; o dono decide se fecha a fase assim ou refaz os comentários. No S25, falta a mensagem diária das 9h e instalar o APK com `61295304`.
+0. **Mensagem diária no S25 (F14-09-B e F19-05):** desbloquear o aparelho, **não abrir a Segunda Mente** e conferir às 9h de 2026-12-24 a chegada, o toque, o histórico único e o tom do texto. Se passar, marcar a F19-05 como DONE e arquivar a F19.
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
@@ -47,6 +47,23 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### F14, F15 e silêncio no S25 (2026-12-23)
+
+APK release local com `a8b41d47`, instalado por cima. Dados de teste, widgets e painel rápido removidos ou restaurados no fim.
+
+| Item | Resultado |
+|---|---|
+| Widget médio: Anotar e Guardar | PASS |
+| Widget grande: concluir pelo círculo e atualizar a lista | PASS |
+| Painel rápido: "Conversar" sobre outro app | PASS; com tela bloqueada, `NOT_RUN` |
+| Botão "Registrar" cobria "Adicionar tarefa" na aba Tarefas | corrigido em `a8b41d47`, PASS |
+| Silêncio de 00:00 a 08:00 | ligado |
+| App fora dos recentes | 7 trabalhos continuam agendados |
+| Parada forçada | 0 trabalhos; voltam ao abrir o app |
+| Reinício às 19:04 | 0 trabalhos antes do desbloqueio; entrega das 9h `NOT_RUN` |
+
+Testes: `flutter analyze` sem problemas. Suíte em duas partes: 1.786 e 1.299 aprovados, com 5 e 8 falhas. Uma era o teste do silêncio às 21h, já corrigido; as outras 12 já eram conhecidas ou do ambiente Windows, sem relação com a F19 (lista em [F19.md](docs/reviews/F19.md)).
 
 ### F19 no S25: três correções conferidas (2026-12-23)
 

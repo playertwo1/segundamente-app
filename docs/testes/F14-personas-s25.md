@@ -1,6 +1,6 @@
 # Roteiro de teste no Galaxy S25 Ultra — F14-04 e F14-09 (Personas)
 
-> **Fase:** [F14 — Assistente ativo](../roadmap/F14-assistente-ativo.md#entrega-das-personas) · **Estado atual:** `F14-04-A` e `F14-04-B` **`PASS`** no S25 (2026-12-20, Artemis); cenários automáticos `F14-04-C/D` e `F14-09-A..G` seguem `NOT_RUN`.
+> **Fase:** [F14 — Assistente ativo](../roadmap/F14-assistente-ativo.md#entrega-das-personas) · **Estado atual:** `F14-04-A` e `F14-04-B` **`PASS`** no S25 (2026-12-20, Artemis); `F14-09-E` e `F14-09-F` conferidos em 2026-12-23 no agendamento; as entregas automáticas (`F14-04-C/D`, `F14-09-A..D` e `G`) seguem `NOT_RUN`.
 > **Autorização:** fila `F14-04` a `F14-09` priorizada e autorizada pelo dono em 2026-12-20 (`04 → 05 → 06 → 07 → 08 → 09`).
 
 Este roteiro cobre a investigação inicial (`F14-04`) e a comprovação física final (`F14-09`) dos dois fluxos no canal `persona_messages` (mensagem diária das personas e iniciativa espontânea).
@@ -77,12 +77,12 @@ Este roteiro cobre a investigação inicial (`F14-04`) e a comprovação física
 |---|---|---|---|---|---|---|---|
 | F14-04-A | Comparação de versão instalada vs. revisão | Ambos | — | `2026-12-20 08:31` | Versão / build | `PASS` | S25 estava em `1.0.28+164` (canal `persona_messages` inexistente; rotina `Rotina desligada`). Atualizado para `1.0.29+165` preservando dados. |
 | F14-04-B | Controle manual ("Testar aviso") | Controle | — | `2026-12-20 08:34` | Publicação / bandeja / toque | `PASS` | Artemis `f14-04-personas-settings` e `f14-04-tap-notification`: notificação `id=2000000007` no canal `persona_messages` (`importance=3`, `vis=PRIVATE`); toque abriu conversa da persona correta sem crash (`no_crashes`). |
-| F14-04-C | Primeira falha na mensagem diária automática | Diária | `09:00` | — | Execução / gravação / bandeja | `NOT_RUN` | Causa de não recebimento até aqui identificada na UI: rotina estava desligada (`Rotina desligada`, nenhuma mensagem diária registrada). Aguarda ativar rotina e testar disparo automático. |
+| F14-04-C | Primeira falha na mensagem diária automática | Diária | `09:00` | — | Execução / gravação / bandeja | `NOT_RUN` | A rotina está ligada, e a tela de Personas mostra o último aviso publicado em 2026-12-23. A chegada não foi acompanhada, então não conta como prova. |
 | F14-04-D | Primeira falha na iniciativa espontânea | Iniciativa | — | — | Wake / decisão / notificador | `NOT_RUN` | Aguarda janela real em segundo plano no S25. |
 | F14-09-A | Diária com tela bloqueada e app em segundo plano | Diária | — | — | Bandeja / toque / histórico | `NOT_RUN` | Aguarda F14-05..08 e S25 |
-| F14-09-B | Diária após reinício sem abrir o app | Diária | — | — | Boot / worker / bandeja | `NOT_RUN` | Aguarda F14-05..08 e S25 |
+| F14-09-B | Diária após reinício sem abrir o app | Diária | `2026-12-24 09:00` | — | Boot / worker / bandeja | `NOT_RUN` | S25 reiniciado em 2026-12-23 às 19:04. Antes do primeiro desbloqueio há 0 trabalhos agendados. Falta desbloquear, não abrir o app e conferir às 9h. |
 | F14-09-C | Diária no ciclo seguinte | Diária | — | — | Reagendamento / bandeja | `NOT_RUN` | Aguarda F14-05..08 e S25 |
 | F14-09-D | Iniciativa espontânea real em segundo plano | Iniciativa | — | — | Decisão / bandeja / histórico | `NOT_RUN` | Silêncio deliberado mantém `NOT_RUN` |
-| F14-09-E | Remoção dos recentes (separado de parada forçada) | Ambos | — | — | Sobrevivência / disparo | `NOT_RUN` | Aguarda F14-05..08 e S25 |
-| F14-09-F | Parada forçada no Android (registrado à parte) | Ambos | — | — | Limite do SO | `NOT_RUN` | Aguarda F14-05..08 e S25 |
+| F14-09-E | Remoção dos recentes (separado de parada forçada) | Ambos | — | `2026-12-23` | Sobrevivência / disparo | Agendamento `PASS`; disparo `NOT_RUN` | Fora dos recentes, os 7 trabalhos continuam agendados, incluindo o das 9h. |
+| F14-09-F | Parada forçada no Android (registrado à parte) | Ambos | — | `2026-12-23` | Limite do SO | `PASS` (limite registrado) | A parada forçada apaga os 7 trabalhos e nada chega até o app ser aberto. Ao abrir, os 7 voltam, com o das 9h. |
 | F14-09-G | Conferência final com o dono (bandeja, toque, sem duplicatas) | Ambos | — | — | Aceite final | `NOT_RUN` | Aguarda F14-05..08 e S25 |

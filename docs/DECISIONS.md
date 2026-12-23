@@ -613,4 +613,4 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 - Na 2ª prova, a versão nova ganhou 20 de 30 pares (66,7%). Sem os comentários em registros, foram 19 de 25 (76%).
 - Na 3ª, só de comentários refeitos, houve empate: 5 de 10. Desabafos e cansaço ficaram entre os pares perdidos.
 - Vale a redação atual dos comentários. Refazer exige novo pedido.
-- O silêncio dos avisos de 00:00 a 08:00 (D-093) deve ficar ligado no aparelho do dono, a pedido dele. Pendente: o S25 estava desconectado na hora da decisão.
+- O silêncio dos avisos de 00:00 a 08:00 (D-093) fica ligado no aparelho do dono, a pedido dele. Conferido no S25 em 2026-12-23.

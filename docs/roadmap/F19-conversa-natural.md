@@ -2,7 +2,7 @@
 
 ## F19 — Conversa natural
 
-**Estado:** IN_PROGRESS (planejada e autorizada pelo dono em 2026-12-23). F19-01 e F19-02 DONE; F19-03 a F19-08 em `REVIEW`, com código e testes prontos e S25 em conferência. F19-09: a 1ª prova às cegas reprovou (40%); a 2ª, com a redação refeita, deu 66,7% e também ficou abaixo da meta de 70%. O dono pediu para refazer só os comentários; a 3ª prova, de 10 pares, deu 50%. Falta o dono decidir se fecha ou refaz.
+**Estado:** REVIEW. O dono mandou fechar com os comentários empatados ([D-094](../DECISIONS.md)). F19-01 a F19-04 e F19-06 a F19-09 DONE. Falta só a F19-05: conferir no S25 o texto da mensagem diária das 9h de 2026-12-24. Auditoria em [F19.md](../reviews/F19.md).
 
 **Objetivo:** o assistente central e as personas escrevem como uma pessoa numa conversa, sem os vícios de texto de IA.
 
@@ -33,13 +33,13 @@
 |---|---|---:|---|---|
 | F19-01 | Amostra de comparação e contador de vícios | P1 | — | DONE |
 | F19-02 | Regras de voz num lugar só | P1 | F19-01 | DONE |
-| F19-03 | Assistente central sem cara de chatbot | P1 | F19-02 | REVIEW |
-| F19-04 | Persona com a voz completa no chat principal | P1 | F19-02 | REVIEW |
+| F19-03 | Assistente central sem cara de chatbot | P1 | F19-02 | DONE |
+| F19-04 | Persona com a voz completa no chat principal | P1 | F19-02 | DONE |
 | F19-05 | Mensagem diária e saudações com voz própria | P1 | F19-02 | REVIEW |
-| F19-06 | Revisão dos perfis e exemplos das personas | P1 | F19-02 | REVIEW |
-| F19-07 | Acompanhar o jeito de escrever do dono | P2 | F19-03, F19-04 | REVIEW |
-| F19-08 | Tamanho e ritmo dos balões | P2 | F19-04 | REVIEW |
-| F19-09 | Prova às cegas e conferência no S25 | P1 | F19-03 a F19-06 | IN_PROGRESS |
+| F19-06 | Revisão dos perfis e exemplos das personas | P1 | F19-02 | DONE |
+| F19-07 | Acompanhar o jeito de escrever do dono | P2 | F19-03, F19-04 | DONE |
+| F19-08 | Tamanho e ritmo dos balões | P2 | F19-04 | DONE |
+| F19-09 | Prova às cegas e conferência no S25 | P1 | F19-03 a F19-06 | DONE |
 
 #### F19-01 — Amostra de comparação e contador de vícios
 Montar cerca de 30 situações sintéticas em pt-BR: saudação, desabafo, vitória pequena, pergunta factual, pedido de tarefa, registro salvo, falha de ferramenta, discordância, assunto grave e mensagem só com gíria. Guardar as respostas atuais com modelo, versão do prompt e data. Um script em `tools/` conta marcas da lista da F19-02 por resposta. Ele só aponta; uma marca isolada não reprova.
@@ -106,7 +106,7 @@ Rodar as situações da F19-01 com o mesmo modelo, antes e depois. O dono compar
 **1ª prova, reprovada:** 30 pares com preferência; versão nova em 12 (40%, meta 70%). A nova venceu em falhas, buscas e desabafos. Perdeu em conquista, ideia, opinião, saudação, luto e conversa direta (2 de 8): ficou seca demais.
 **2ª redação:** o bloco de voz pede reação à pessoa, com razão ou detalhe; o tamanho segue o assunto. No chat, a resposta central informa e a persona reage. [Medição](../medicoes/f19/README.md). A prova `caf6b85e` usa a segunda rodada de respostas, que o dono ainda não tinha visto.
 **2ª prova, abaixo da meta:** versão nova em 20 de 30 pares (66,7%; meta 70%, ou 21). No chat principal, 12 de 13. Na conversa direta, 5 de 8. Nos comentários em registros, 1 de 5: é onde a versão antiga ainda agrada mais. 
-**3ª prova, só comentários (`768707a1`):** o dono pediu para refazer os comentários com 10 pares. A regra agora pede reagir primeiro e não avaliar o relato como prova. As dez situações são novas e não entraram no ajuste. Resultado: 5 de 10 (50%), abaixo da meta. A nova perdeu nos dois desabafos (`n03`, `n09`), no cansaço (`n06`), em um plano (`n05`) e em uma vitória pequena (`n08`). Fechar a fase com os comentários empatados ou fazer outra redação é decisão do dono.
+**3ª prova, só comentários (`768707a1`):** o dono pediu para refazer os comentários com 10 pares. A regra agora pede reagir primeiro e não avaliar o relato como prova. As dez situações são novas e não entraram no ajuste. Resultado: 5 de 10 (50%), abaixo da meta. A nova perdeu nos dois desabafos (`n03`, `n09`), no cansaço (`n06`), em um plano (`n05`) e em uma vitória pequena (`n08`). O dono decidiu fechar com o empate (D-094).
 **S25, APK do commit `7b942199` (2026-12-23):** chat principal (PASS: só a persona chamada fala, e o Curador responde à pergunta), conversa direta (PASS) e aviso de teste da mensagem diária publicado com texto neutro (PASS). Comentário em registro novo: duas personas reagiram com naturalidade (PASS no tom), mas as duas afirmaram que o móvel do registro estava de pé, o que o texto não dizia. Texto da mensagem diária gerado com a nova redação: `NOT_RUN`.
 
 **Portão F19:** F19-01 a F19-06 e F19-09 com evidência em STATE.md. F19-07 e F19-08 são melhorias e não bloqueiam.
