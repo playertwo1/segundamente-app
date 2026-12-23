@@ -2753,6 +2753,8 @@
     }
   },
   "journalMapFitAllTooltip": "Mostrar todos os marcadores",
+  "journalMapRefreshTooltip": "Atualizar mapa",
+  "journalMapOfflineTilesNotice": "Mapa sem conexão. Seus marcadores continuam funcionando.",
   "journalMapUnknownPlace": "Local marcado",
   "journalMapUntitledEntry": "Registro sem título",
   "journalMapPinSemanticLabel": "{place}, {count, plural, =1{1 registro} other{{count} registros}}",

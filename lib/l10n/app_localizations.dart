@@ -11540,6 +11540,18 @@ abstract class AppLocalizations {
   /// **'Show all pins'**
   String get journalMapFitAllTooltip;
 
+  /// No description provided for @journalMapRefreshTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh map'**
+  String get journalMapRefreshTooltip;
+
+  /// No description provided for @journalMapOfflineTilesNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Map tiles unavailable offline. Your pins still work.'**
+  String get journalMapOfflineTilesNotice;
+
   /// No description provided for @journalMapUnknownPlace.
   ///
   /// In en, this message translates to:
