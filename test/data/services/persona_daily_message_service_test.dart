@@ -972,6 +972,42 @@ void main() {
     expect(followUp, PersonaDailyRunOutcome.alreadyDeliveredToday);
   });
 
+  test('a failure waits for tomorrow once the retry window is over', () async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 8, 0));
+    final scheduler = _FakeWorkScheduler();
+    final history = _FakeHistoryWriter()..throwOnSave = true;
+    final service = createService(
+      clock: clock,
+      prefs: _InMemoryPrefsStore(),
+      notifications: _FakeNotificationBackend(),
+      scheduler: scheduler,
+      contentGenerator: _FakeContentGenerator(),
+      historyWriter: history,
+    );
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+
+    Future<Duration> delayAfterFailureAt(int hour, int minute) async {
+      clock.now = DateTime(2026, 12, 7, hour, minute);
+      scheduler.scheduledDelays.clear();
+      expect(
+        await service.runScheduledCheck(userId: 'u1'),
+        PersonaDailyRunOutcome.failed,
+      );
+      return scheduler.scheduledDelays.single;
+    }
+
+    expect(await delayAfterFailureAt(11, 59), const Duration(minutes: 15));
+    expect(await delayAfterFailureAt(12, 0), const Duration(hours: 21));
+  });
+
   test('cleans up in-flight guard after failure so later checks can succeed',
       () async {
     final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
@@ -1347,7 +1383,7 @@ void main() {
   });
 
   test(
-      'schedules tomorrow on best-effort fallback when check fails after loading enabled settings',
+      'retries today when the check fails after loading enabled settings',
       () async {
     final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
     final prefs = _InMemoryPrefsStore();
@@ -1376,7 +1412,7 @@ void main() {
     scheduler.scheduledDelays.clear();
 
     // Downstream failure after settings loaded -> returns false via
-    // runBackgroundTask, and schedules tomorrow (~23h55m) as a fallback.
+    // runBackgroundTask, and tries again in 15 minutes.
     final result = await PersonaDailyMessageService.runBackgroundTask(
       service: service,
       initL10n: () async {},
@@ -1387,7 +1423,7 @@ void main() {
     expect(scheduler.scheduledDelays.length, 1);
     expect(
       scheduler.scheduledDelays.single,
-      const Duration(hours: 23, minutes: 55),
+      const Duration(minutes: 15),
     );
 
     // Even if best-effort scheduling also throws, failure is returned cleanly.
@@ -1900,7 +1936,8 @@ void main() {
         await failingService.runScheduledCheck(userId: 'u1'),
         PersonaDailyRunOutcome.failed,
       );
-      expect(scheduler.scheduledDelays.length, 1);
+      // Still close to the chosen time: tries again today.
+      expect(scheduler.scheduledDelays, [const Duration(minutes: 15)]);
 
       // Immediately after failure (same timestamp), connB can acquire and succeed.
       history.throwOnSave = false;

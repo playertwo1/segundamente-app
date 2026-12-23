@@ -201,6 +201,9 @@ class PersonaDailyMessageService {
   /// Returns `false` for retryable initialization or check failures so Android
   /// WorkManager schedules a backoff retry, and `true` for terminal or
   /// non-retryable outcomes (including missing user profile).
+  static const _failureRetryDelay = Duration(minutes: 15);
+  static const _failureRetryWindow = Duration(hours: 3);
+
   static Future<bool> runBackgroundTask({
     PersonaDailyMessageService? service,
     Future<void> Function()? initL10n,
@@ -795,10 +798,10 @@ class PersonaDailyMessageService {
       );
       if (loadedSettings != null && loadedSettings.enabled) {
         try {
-          await _scheduleTomorrow(now, loadedSettings);
+          await _scheduleAfterFailure(now, loadedSettings);
         } catch (scheduleError, scheduleStackTrace) {
           _logger.warning(
-            'Best-effort schedule tomorrow fallback failed',
+            'Best-effort schedule after failure failed',
             scheduleError,
             scheduleStackTrace,
           );
@@ -1039,6 +1042,29 @@ class PersonaDailyMessageService {
       alreadyHandledToday: true,
     );
     await _workScheduler.scheduleNextRun(delay);
+  }
+
+  /// Retries a failed run today while it is still close to the chosen time;
+  /// later than that, waits for tomorrow.
+  Future<void> _scheduleAfterFailure(
+    DateTime now,
+    PersonaDailyMessageSettings settings,
+  ) async {
+    final late = now.difference(_scheduledTimeForDate(now, settings));
+    if (late.isNegative) {
+      await _workScheduler.scheduleNextRun(
+        PersonaDailyScheduler.nextTriggerDelay(
+          now,
+          settings.hour,
+          settings.minute,
+          alreadyHandledToday: false,
+        ),
+      );
+    } else if (late < _failureRetryWindow) {
+      await _workScheduler.scheduleNextRun(_failureRetryDelay);
+    } else {
+      await _scheduleTomorrow(now, settings);
+    }
   }
 
   static String _preferenceScopeKey(String userId) => 'daily_persona:$userId';
