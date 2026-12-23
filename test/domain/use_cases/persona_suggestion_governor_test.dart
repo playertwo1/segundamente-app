@@ -152,10 +152,26 @@ void main() {
       );
     });
 
-    test('returns false during default quiet hours 21:00–08:00', () {
+    test('returns false during default quiet hours 00:00–08:00', () {
       final settings = ActiveAssistantSettings.defaults;
-      expect(settings.quietHoursStartMinutes, 1260);
+      expect(settings.quietHoursStartMinutes, 0);
       expect(settings.quietHoursEndMinutes, 480);
+
+      bool allowedAt(DateTime utc) => PersonaSuggestionGovernor.canSuggestNow(
+            now: utc,
+            settings: settings,
+            recentSuggestionTimestamps: const [],
+          );
+      // Local time is UTC-3.
+      expect(allowedAt(DateTime.utc(2026, 11, 17, 2, 59)), isTrue); // 23:59
+      expect(allowedAt(DateTime.utc(2026, 11, 17, 3, 0)), isFalse); // 00:00
+      expect(allowedAt(DateTime.utc(2026, 11, 17, 10, 59)), isFalse); // 07:59
+      expect(allowedAt(DateTime.utc(2026, 11, 17, 11, 0)), isTrue); // 08:00
+    });
+
+    test('returns false during quiet hours that cross midnight', () {
+      final settings = ActiveAssistantSettings.defaults
+          .copyWith(quietHoursStartMinutes: 1260);
 
       // 20:59 local time = 23:59 UTC (just before quiet hours)
       final beforeQuiet = DateTime.utc(2026, 11, 16, 23, 59);

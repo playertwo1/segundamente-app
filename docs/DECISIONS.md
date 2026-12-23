@@ -606,3 +606,11 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 **ACCEPTED.** O dono escolheu 00:00. O padrão do Assistente Ativo passa de 21:00–08:00 para 00:00–08:00.
 - Vale para quem nunca salvou essas configurações. Horário já salvo no aparelho não muda sozinho: ajusta-se em Todo → Assistente ativo.
 - Os horários da mensagem diária das personas são outra configuração e não mudam.
+
+## D-094 — Fechar a F19 com os comentários empatados (2026-12-23)
+
+**ACCEPTED.** O dono decidiu fechar a F19 mesmo sem a meta de 70% na prova às cegas.
+- Na 2ª prova, a versão nova ganhou 20 de 30 pares (66,7%). Sem os comentários em registros, foram 19 de 25 (76%).
+- Na 3ª, só de comentários refeitos, houve empate: 5 de 10. Desabafos e cansaço ficaram entre os pares perdidos.
+- Vale a redação atual dos comentários. Refazer exige novo pedido.
+- O silêncio dos avisos de 00:00 a 08:00 (D-093) deve ficar ligado no aparelho do dono, a pedido dele. Pendente: o S25 estava desconectado na hora da decisão.

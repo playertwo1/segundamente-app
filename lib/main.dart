@@ -2445,7 +2445,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
               if (_homeClipboardCandidate != null) _buildHomeClipboardPreview(),
 
-              _buildCaptureButton(),
+              // The tasks tab has its own + in this corner.
+              if (_currentTab != HorizonteBottomNavBar.tasksIndex)
+                _buildCaptureButton(),
 
               const Positioned(
                 bottom: 92,
