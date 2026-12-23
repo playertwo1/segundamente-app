@@ -580,7 +580,7 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 ## D-090 — Personas sempre respondem ao dono (2026-12-22)
 
 **ACCEPTED.** O dono relatou que as personas não respondiam ("As personas ainda nao estao me respondendo resolva isso"). Substitui a D-045 no critério de participação.
-- **Chat principal:** toda mensagem com texto recebe a fala de uma persona ativa: a mencionada com `@`, a de maior afinidade (mesmo sem folga), a principal, a Escuta Atenta ou a primeira ativa. Se o modelo devolver a resposta sem a fala, o app faz **uma chamada extra** ao modelo só para ela. Consulta rápida e outras cenas seguem fora.
+- **Chat principal:** toda mensagem com texto recebe a fala de uma persona ativa: a mencionada com `@` ou chamada pelo nome escrito (complemento de 2026-12-23), a de maior afinidade (mesmo sem folga), a principal, a Escuta Atenta ou a primeira ativa. Se o modelo devolver a resposta sem a fala, o app faz **uma chamada extra** ao modelo só para ela. Consulta rápida e outras cenas seguem fora.
 - **Comentários:** com os comentários automáticos ligados, ao menos uma persona comenta cada registro. As demais ainda podem se abster. Falha na percepção privada da persona principal deixa de cancelar os comentários.
 - **Conversa direta:** a persona não pode mais adiar nem ficar em silêncio diante de uma mensagem do dono.
 - Custo: até uma chamada a mais por mensagem no chat e menos abstenções por registro.

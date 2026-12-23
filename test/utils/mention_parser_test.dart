@@ -41,4 +41,34 @@ void main() {
       );
     });
   });
+
+  group('firstCalledByName', () {
+    String? call(String text) => firstCalledByName<String>(
+          text,
+          ['Advogado do diabo', 'Curador', 'Memória do projeto'],
+          nameOf: (name) => name,
+        );
+
+    test('finds a full name anywhere, ignoring case and accents', () {
+      expect(call('o que o advogado do diabo diria?'), 'Advogado do diabo');
+      expect(call('memoria do projeto, o que decidi?'), 'Memória do projeto');
+    });
+
+    test('takes a one-word name only when it is addressed', () {
+      expect(call('Curador, o que leio hoje?'), 'Curador');
+      expect(call('ei curador, tudo bem?'), 'Curador');
+      expect(call('o que leio hoje, curador?'), 'Curador');
+      expect(call('o curador do museu ligou'), isNull);
+      expect(call('falei com o curador'), isNull);
+    });
+
+    test('ignores partial names and picks the first one called', () {
+      expect(call('falei com o advogado hoje'), isNull);
+      expect(call('advogado do diabolô'), isNull);
+      expect(
+        call('Memória do projeto e Advogado do diabo, opinem'),
+        'Memória do projeto',
+      );
+    });
+  });
 }

@@ -51,8 +51,8 @@ class CharacterSelectionService {
   }
 
   /// Picks the persona that answers a message (D-090). Every message gets one
-  /// while any persona is enabled: an `@mention`, then the best affinity (even
-  /// a narrow one), the primary companion, the listener, and any enabled one.
+  /// while any persona is enabled: an `@mention`, then a persona called by its
+  /// written name, the best affinity (even a narrow one), the primary companion, the listener, and any enabled one.
   static Future<CharacterModel?> selectAnsweringCharacter({
     required String userId,
     required String inputContent,
@@ -70,6 +70,13 @@ class CharacterSelectionService {
       nameOf: (c) => c.name,
     );
     if (mentioned.isNotEmpty) return mentioned.first;
+
+    final called = firstCalledByName<CharacterModel>(
+      content,
+      enabled,
+      nameOf: (c) => c.name,
+    );
+    if (called != null) return called;
 
     final primary = _primaryCompanion(enabled);
     var topScore = 0.0;

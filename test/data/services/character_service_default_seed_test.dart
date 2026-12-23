@@ -632,6 +632,22 @@ enabled: true
     expect(selected?.id, 'curador');
   });
 
+  test('a persona called by its written name answers without the @', () async {
+    final userId = 'called_user_${DateTime.now().microsecondsSinceEpoch}';
+    for (final (message, id) in [
+      // Seen on the owner's phone: the listener answered in its place.
+      ("Devil's advocate, should I study only with an app?", 'advogado_diabo'),
+      ("I am tired, what would the devil's advocate say?", 'advogado_diabo'),
+      ('hi Curator, I am tired', 'curador'),
+    ]) {
+      final selected = await CharacterSelectionService.selectAnsweringCharacter(
+        userId: userId,
+        inputContent: message,
+      );
+      expect(selected?.id, id, reason: message);
+    }
+  });
+
   test('no affinity returns no character unless a primary companion is set',
       () async {
     final userId = 'no_affinity_user_${DateTime.now().microsecondsSinceEpoch}';
