@@ -407,7 +407,13 @@ class CharacterService {
               in previousDefaultTextHashes.entries) {
             if (!hashes[id]![field]!.contains(hash)) continue;
             final data = current[language]!.firstWhere((c) => c['id'] == id);
-            updated[field] = _buildDefaultCharacterYaml(data)[field];
+            // The file may keep an older default name or one the user chose;
+            // the new text must speak as that name.
+            final name = charData['name']?.toString().trim() ?? '';
+            final text = _buildDefaultCharacterYaml(data)[field] as String;
+            updated[field] = name.isEmpty
+                ? text
+                : text.replaceAll(data['name'] as String, name);
           }
         }
         if (updated.keys.every((key) => updated[key] == charData[key])) {

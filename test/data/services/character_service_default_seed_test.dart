@@ -119,7 +119,11 @@ void main() {
 
       final edited = await load(userId, 'escuta_atenta');
       expect(edited!.mesExample, 'Usuário: oi\nMinha escuta: fala.');
-      expect(edited.persona, _persona(pt['escuta_atenta']!));
+      expect(
+        edited.persona,
+        _persona(pt['escuta_atenta']!)
+            .replaceAll('Escuta atenta', 'Minha escuta'),
+      );
       expect(edited.name, 'Minha escuta');
       expect(edited.enabled, isFalse);
       expect(edited.isPrimaryCompanion, isTrue);
@@ -133,6 +137,21 @@ void main() {
         (await load(userId, 'provocador_criativo'))!.mesExample,
         pt['provocador_criativo']!['example_dialogue'],
       );
+    });
+
+    test('refreshed texts speak as the name kept in the file', () async {
+      final (userId, _) = await install({
+        'provocador_criativo': {
+          ..._profile(_oldPt['provocador_criativo']!),
+          'name': 'Provocador antigo',
+        },
+      });
+
+      final character = await load(userId, 'provocador_criativo');
+      expect(character!.name, 'Provocador antigo');
+      expect(character.mesExample, contains('Provocador antigo: '));
+      expect(character.mesExample, isNot(contains('Provocador criativo')));
+      expect(character.persona, isNot(contains('Provocador criativo')));
     });
 
     test(
@@ -826,7 +845,8 @@ Map<String, Map<String, dynamic>> _defaultsById(
     {for (final data in defaults) data['id'] as String: data};
 
 Map<String, dynamic> _profile(Map<String, String> texts) => {
-      'name': 'Persona',
+      // The default name is whoever answers in the example.
+      'name': RegExp(r'\n([^:\n]+):').firstMatch(texts['mes_example']!)![1]!,
       'tags': ['t'],
       'enabled': true,
       ...texts,
