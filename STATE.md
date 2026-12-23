@@ -13,6 +13,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 ## Fases em andamento
 
 - **F14 — Assistente ativo:** `REVIEW` (D-074). F14-01 a F14-03 com código e testes no celular; S25 `NOT_RUN`. Calendar (F13-04) e Lumen (F12-06) entram depois.
+- **F19 — Conversa natural:** `IN_PROGRESS`, autorizada em 2026-12-23. [F19-01](docs/roadmap/F19-conversa-natural.md) DONE; próxima F19-02 (`READY`).
 - **F17 — Placa por MQTT:** `IN_PROGRESS` (D-082, D-084). F17-01 a F17-06 DONE em 2026-11-27 (código, testes e APK sem Bluetooth). F17-07 (ponta a ponta no S25) espera o broker do dono. F17-08 (alerta de agentes, D-083) em `REVIEW`: código e testes com transporte falso; S25 e Lumen `NOT_RUN` (o Lumen ainda não publica os tópicos, L11.5). F17-09 DONE: o dono escolheu a opção (a), só com o app aberto (D-085, `ACCEPTED`). O alerta não chega com o app fechado, só aparece ao abrir o app enquanto o pedido não vence. Não houve código novo. A F16 (BLE) está `CANCELLED` e o código BLE saiu do app.
 - **F15 — Widget e atalhos:** F15-02 a F15-08 com código na `main`. Bolha da versão pública em `REVIEW` (D-078). S25 `NOT_RUN`.
 - **F12 — Sync com o Lumen:** `IN_PROGRESS` (D-066). F12-02 a F12-05 DONE; F12-01 espera o dono ler o contrato; F12-06 e F12-07 READY.
@@ -29,6 +30,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Pendências do dono
 
+- **F19-08:** decidir se 3–6 frases (D-045) vira teto em vez de meta.
 - **Melhorias do Memex (2026-11-29):** [plano registrado no backlog](docs/roadmap/melhorias-memex.md). A sequência proposta começa pela proteção de anexos e pela captura offline. Implementação, testes e medições no S25 estão `NOT_RUN`.
 
 - Criar o projeto Google Cloud em produção sem verificação (F13-01, D-055).
@@ -47,6 +49,12 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### F19-01: linha de base da voz (2026-12-23)
+
+- 30 situações sintéticas × 2 rodadas com `claude-haiku-5-5`: 60/60 respostas, sem dado pessoal (busca por nome, apelido e `@`: 0). [Resultado e limites](docs/medicoes/f19/README.md).
+- `flutter test --no-pub tools/f19_voz/exportar_prompts_test.dart`: `+1: All tests passed!`. `python -m unittest discover -s tests -p "test_*.py"`: suíte Python inteira OK, com 6 testes novos do contador.
+- Nenhum código do app mudou. `NOT_RUN`: modelo usado pelo dono no app, chamada extra da D-090 e S25.
 
 ### F18-00: F15 no S25 e microfone preso (2026-12-16)
 

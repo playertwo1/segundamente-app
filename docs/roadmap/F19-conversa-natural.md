@@ -1,0 +1,98 @@
+> Parte do [ROADMAP](../../ROADMAP.md): regras, estados, ordem de trabalho e mapa das fases. Estado atual e próxima ação: [STATE.md](../../STATE.md).
+
+## F19 — Conversa natural
+
+**Estado:** IN_PROGRESS (planejada e autorizada pelo dono em 2026-12-23). F19-01 DONE; mudanças no app `NOT_RUN`.
+
+**Objetivo:** o assistente central e as personas escrevem como uma pessoa numa conversa, sem os vícios de texto de IA.
+
+**Fonte:** [blader/humanizer](https://github.com/blader/humanizer) 5.0.2 (commit `772ddef`, MIT), lida por inteiro. É um prompt com 26 padrões para reescrever rascunhos em inglês. Aqui os padrões viram regras para quem escreve a primeira versão, adaptadas para chat em pt-BR. O próprio projeto diz que só cobre inglês, então os exemplos em português são nossos e precisam da prova da F19-01. Se algum trecho for copiado, manter o aviso da licença MIT.
+
+**Limites**
+- Soar natural não é fingir ser gente. A persona continua dizendo a verdade se perguntarem se é IA e não inventa corpo, rotina nem lembrança.
+- Fatos, números, datas, citações, incerteza e avisos de falha não mudam por estilo.
+- Cada persona mantém a própria voz. As regras gerais cortam vícios e não deixam todas iguais.
+- Sem segunda chamada ao modelo para "humanizar" a resposta: dobra custo e espera e pode mudar um fato. A correção fica no prompt e nos exemplos.
+- Fora do escopo: cartões, PKM, relatórios, insights e textos do dono. Enganar detector de IA não é objetivo.
+
+### O que o código mostra hoje
+
+| Achado | Onde |
+|---|---|
+| As regras de estilo estão repetidas com redações diferentes na conversa direta, na iniciativa e nos comentários. O assistente central só tem "concise, warm, and direct" | `character_conversation_skill.dart`, `character_initiative_skill.dart`, `lib/agent/prompts.dart`, `super_agent/prompts.dart` |
+| No chat principal, a persona recebe só `persona`. Os exemplos de fala e a instrução final do perfil ficam de fora, inclusive na chamada extra da D-090 | `buildMainChatParticipationPrompt`, `buildMissingChatReplyPrompt` |
+| Essa chamada extra vê só a última mensagem e a resposta central, sem a conversa anterior | `ChatService.missingPersonaParagraph` |
+| A mensagem diária envia ao modelo só o **nome** da persona. O pedido de citar o item, dizer por que importa e convidar a revisitar dá sempre o mesmo formato | `PersonaDailyContextRanker.buildContextPrompt` |
+| Sem contexto ou sem IA, a saudação diária é sempre a mesma frase, para todas as personas | `PersonaDailyScheduler.localFallbackGreeting` |
+| Exemplos contradizem as regras: a Escuta atenta abre com "Parece que…" (o prompt de comentários proíbe "It sounds like") e o Provocador criativo começa os dois exemplos com "E se" (o guia dele manda evitar) | `app_localizations_ext_pt.dart` |
+| Os balões de uma mesma resposta são gravados juntos, com um único aviso à tela no fim | `character_conversation_handler.dart` |
+
+### Fatias
+
+| ID | Entrega verificável | Prio | Depende de | Estado |
+|---|---|---:|---|---|
+| F19-01 | Amostra de comparação e contador de vícios | P1 | — | DONE |
+| F19-02 | Regras de voz num lugar só | P1 | F19-01 | READY |
+| F19-03 | Assistente central sem cara de chatbot | P1 | F19-02 | BLOCKED |
+| F19-04 | Persona com a voz completa no chat principal | P1 | F19-02 | BLOCKED |
+| F19-05 | Mensagem diária e saudações com voz própria | P1 | F19-02 | BLOCKED |
+| F19-06 | Revisão dos perfis e exemplos das personas | P1 | F19-02 | BLOCKED |
+| F19-07 | Acompanhar o jeito de escrever do dono | P2 | F19-03, F19-04 | BLOCKED |
+| F19-08 | Tamanho e ritmo dos balões | P2 | F19-04 e decisão do dono | BLOCKED |
+| F19-09 | Prova às cegas e conferência no S25 | P1 | F19-03 a F19-06 | BLOCKED |
+
+#### F19-01 — Amostra de comparação e contador de vícios
+Montar cerca de 30 situações sintéticas em pt-BR: saudação, desabafo, vitória pequena, pergunta factual, pedido de tarefa, registro salvo, falha de ferramenta, discordância, assunto grave e mensagem só com gíria. Guardar as respostas atuais com modelo, versão do prompt e data. Um script em `tools/` conta marcas da lista da F19-02 por resposta. Ele só aponta; uma marca isolada não reprova.
+**Aceite:** linha de base salva em `docs/medicoes/`, sem dado pessoal, e teste do contador com casos que devem e que não devem ser marcados.
+**Resultado (2026-12-23):** [linha de base](../medicoes/f19/README.md) com 60 respostas e ferramentas em [tools/f19_voz](../../tools/f19_voz/README.md). Os vícios mais comuns são falar dos bastidores do app, oferta padrão, "vale + verbo" e persona repetindo a resposta central.
+
+#### F19-02 — Regras de voz num lugar só
+Criar um bloco compartilhado em `lib/agent/` e usá-lo no assistente central, na conversa direta, na iniciativa, nos comentários, na mensagem diária e na chamada extra. Remover as versões repetidas. Manter o bloco curto, porque ele entra em toda chamada. Conteúdo, com o número do padrão de origem:
+
+| Regra | Evitar em pt-BR | Origem |
+|---|---|---|
+| Não contar bastidores do app; dizer o resultado para a pessoa | "salvo no PKM", "o card", "deu timeout" | F19-01 |
+| Persona acrescenta algo ou fala pouco; não refaz a resposta central | mesma explicação com outras palavras | F19-01, 26 |
+| Começar pelo que importa, sem anúncio nem elogio à pergunta | "Ótima pergunta!", "Vamos lá", "A verdade é que" | 4, 22 |
+| Parar quando acabou, sem moral nem oferta padrão | "E isso é o que importa", "No fim das contas", "Se quiser, posso…" sem utilidade real, "Vale notar…" | 2, 22 |
+| Dizer a coisa direto, sem negar algo que ninguém disse | "Não é só X, é Y", "Mais do que X, é Y" | 1, 5 |
+| Não aumentar o que é pequeno nem fazer frase de efeito | "um passo importante", "um marco", "no fundo, é sobre…" | 3, 13 |
+| Não repetir o que a pessoa acabou de contar | "Você passou o dia todo tentando…" | 26 |
+| Usar palavra comum; listar três itens só se forem três | "crucial", "jornada", "potencializar", "foco, clareza e propósito" | 6, 12 |
+| Escrever como mensagem: sem título, negrito ou lista em conversa comum, e sem travessão ligando toda frase | "**Resumo:**", "cansaço — mas também alívio —" | 8, 19, 20 |
+| Variar abertura e formato entre uma resposta e outra | "Parece que…" e pergunta no fim em todo turno | 2, 7 |
+
+Exceções no próprio bloco: correção verdadeira, contraste útil, incerteza real, citação literal, passos ou comparação que ficam melhores em lista e marca de fala definida no perfil da persona.
+**Aceite:** testes confirmam o bloco uma única vez em cada um dos seis prompts, em PT e EN, com as regras de verdade, segurança e privacidade intactas.
+
+#### F19-03 — Assistente central sem cara de chatbot
+Ajustar `superAgentSystemPrompt`: confirmar registro em uma frase, responder antes de explicar e não narrar etapas internas. Exemplo: "Anotei. A consulta ficou para sexta, mas falta o horário." Falhas e pendências continuam explícitas.
+**Aceite:** testes do prompt e as situações da F19-01 que usam ferramentas, sem perda de fato nem confirmação falsa.
+
+#### F19-04 — Persona com a voz completa no chat principal
+Incluir os exemplos e a instrução final do perfil em `buildMainChatParticipationPrompt` e `buildMissingChatReplyPrompt`. Dar à chamada extra um trecho curto e limitado da conversa recente. O perfil segue como orientação de estilo, abaixo das regras de segurança. Manter o rótulo `**Nome:**`, usado para separar as falas, e a garantia de resposta da D-090.
+**Aceite:** testes com perfil completo, perfil sem exemplos e perfil importado com instrução maliciosa; registrar o aumento de tokens por mensagem.
+
+#### F19-05 — Mensagem diária e saudações com voz própria
+Passar a voz da persona ao prompt diário e deixar que ela escolha como puxar o assunto, sem exigir explicação, pergunta e convite juntos. Trocar a saudação única por algumas variações locais, sem repetir a do dia anterior e sem inventar motivo. Incluir a instrução de idioma no prompt da iniciativa, que hoje não a traz.
+**Aceite:** testes PT/EN com relógio fixo, limite de duas frases mantido e funcionamento offline sem chamada de IA.
+
+#### F19-06 — Revisão dos perfis e exemplos das personas
+Rever em PT e EN `example_dialogue`, `first_message` e `style_guide` das personas padrão. Os exemplos ensinam mais que as regras, então precisam variar abertura, tamanho e final. Corrigir as contradições da tabela acima.
+Quem já usa o app só recebe a mudança por nova migração em `CharacterService` (`_currentSeedVersion` está em 6). Atualizar um campo apenas se ele ainda for igual ao padrão antigo; perfil editado pelo dono não muda.
+**Aceite:** testes de migração com perfil intacto, editado e importado, preservando estado ativo, principal, avatar e fundo. Verificar também se o `AGENTS.md` já gerado no workspace da persona fica com o exemplo antigo.
+
+#### F19-07 — Acompanhar o jeito de escrever do dono
+Usar as mensagens recentes que já estão na conversa como referência de tamanho, formalidade e gíria. Servem só para o estilo: não viram fato, não são copiadas e não vão para a memória. A persona se aproxima sem imitar erros de digitação nem perder a própria voz. Nada além do que a conversa já envia ao modelo.
+**Aceite:** a mesma pergunta em tom curto e informal e em tom formal gera respostas adequadas a cada um; em assunto grave, o humor sai.
+
+#### F19-08 — Tamanho e ritmo dos balões
+**Decisão do dono, antes de começar:** a D-045 atendeu ao pedido de respostas mais desenvolvidas, com cerca de 3–6 frases em assunto substantivo. Recomendação: manter o espaço, mas tratar esse número como teto comum e não como meta, para a persona não encher linguiça. Registrar a escolha em `docs/DECISIONS.md`.
+Depois, na conversa direta aberta, mostrar os balões da mesma resposta um a um, com intervalo curto e indicador de digitação. Gravar tudo de uma vez, como hoje; o ritmo é só visual. Tocar na tela mostra o restante. Histórico, app reaberto e movimento reduzido aparecem na hora.
+**Aceite:** testes de widget para ordem, toque, reabertura no meio, nova mensagem do dono durante a exibição e movimento reduzido.
+
+#### F19-09 — Prova às cegas e conferência no S25
+Rodar as situações da F19-01 com o mesmo modelo, antes e depois. O dono compara os pares sem saber qual é o novo e marca qual parece mais com uma conversa. Conferir à parte fatos, segurança, custo e tempo de resposta. Repetir uma falha com outra redação antes de criar regra nova.
+**Aceite:** o dono prefere a versão nova em pelo menos 70% dos pares com preferência, nenhum fato alterado e as personas ainda reconhecíveis sem o nome. No S25: chat principal, conversa direta, comentário e mensagem diária.
+
+**Portão F19:** F19-01 a F19-06 e F19-09 com evidência em STATE.md. F19-07 e F19-08 são melhorias e não bloqueiam.
