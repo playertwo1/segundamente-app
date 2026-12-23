@@ -13,13 +13,13 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 ## Fases em andamento
 
 - **F14 — Assistente ativo:** `REVIEW` (D-074). F14-01 a F14-03 com código e testes no celular; S25 `NOT_RUN`. Calendar (F13-04) e Lumen (F12-06) entram depois.
-- **F19 — Conversa natural:** `IN_PROGRESS`, autorizada em 2026-12-23. [F19-01 e F19-02](docs/roadmap/F19-conversa-natural.md) DONE; F19-03 a F19-08 em `REVIEW` (falta fechar no S25); F19-09: provas às cegas com 40% e, depois da redação refeita, 66,7% (meta 70%); os comentários foram refeitos e a 3ª prova, de 10 pares, está com o dono.
+- **F19 — Conversa natural:** `IN_PROGRESS`, autorizada em 2026-12-23. [F19-01 e F19-02](docs/roadmap/F19-conversa-natural.md) DONE; F19-03 a F19-08 em `REVIEW` (falta fechar no S25); F19-09: provas às cegas com 40% e, depois da redação refeita, 66,7% (meta 70%); os comentários foram refeitos e a 3ª prova, de 10 pares, deu 50% (empate).
 - **F15 — Widget e atalhos:** F15-02 a F15-08 com código na `main`. Bolha da versão pública em `REVIEW` (D-078). S25 `NOT_RUN`.
 - **F12 — Sync com o Lumen:** `IN_PROGRESS` (D-066). F12-02 a F12-05 DONE; F12-01 espera o dono ler o contrato; F12-06 e F12-07 READY.
 
 ## Próxima ação
 
-0. **F19-09:** o dono responde a 3ª prova às cegas, só de comentários (`768707a1`); no S25, falta só o comentário em um registro novo e a mensagem diária das 9h.
+0. **F19-09:** a 3ª prova, só de comentários (`768707a1`), deu 5 de 10; o dono decide se fecha a fase assim ou refaz os comentários. No S25, falta só o comentário em um registro novo e a mensagem diária das 9h.
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
