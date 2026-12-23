@@ -384,6 +384,8 @@ Future<bool> deleteCardEndpoint(String cardId) async {
     final success = await _fileSystemService.deleteCard(userId, cardId);
     if (!success) {
       _logger.warning('Failed to delete card: $cardId');
+    } else {
+      emitTimelineCardRemoved(cardId: cardId);
     }
     return success;
   } catch (e) {
