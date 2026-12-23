@@ -116,6 +116,11 @@ class ProvaCegaTest(unittest.TestCase):
         self.assertNotIn("---<", pagina)
         self.assertIn('<div class="balao"><p>Puxa.</p></div><div class="balao">', pagina)
 
+    def test_aceita_situacoes_de_outro_corpus(self):
+        corpus = _prova["ler_corpus"]()
+        self.assertEqual(corpus["n01"]["superficie"], "comentario")
+        self.assertIn("c01", corpus)
+
     def test_mostra_o_historico_da_situacao(self):
         antes, depois = self.par(antes=[linha("d05", "um")], depois=[linha("d05", "dois")])
         pagina, _ = montar_prova(antes, depois, semente=1)

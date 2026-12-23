@@ -13,7 +13,7 @@ class ActiveAssistantSettings {
     this.personaSuggestionsEnabled = true,
     this.maxPersonaSuggestionsPerDay = 2,
     this.quietHoursEnabled = true,
-    this.quietHoursStartMinutes = 1260,
+    this.quietHoursStartMinutes = 0,
     this.quietHoursEndMinutes = 480,
     String? silencedUntilIso,
     this.consecutiveDismissals = 0,
@@ -263,7 +263,7 @@ class ActiveAssistantSettings {
         personaSuggestionsEnabled: rawPersonaEnabled as bool? ?? true,
         maxPersonaSuggestionsPerDay: (rawMaxSuggestions as num?)?.toInt() ?? 2,
         quietHoursEnabled: rawQuietEnabled as bool? ?? true,
-        quietHoursStartMinutes: (rawQuietStart as num?)?.toInt() ?? 1260,
+        quietHoursStartMinutes: (rawQuietStart as num?)?.toInt() ?? 0,
         quietHoursEndMinutes: (rawQuietEnd as num?)?.toInt() ?? 480,
         silencedUntilIso: rawSilenced as String?,
         consecutiveDismissals:

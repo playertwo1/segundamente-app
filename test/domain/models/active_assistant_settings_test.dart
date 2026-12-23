@@ -14,7 +14,7 @@ void main() {
       expect(settings.personaSuggestionsEnabled, isTrue);
       expect(settings.maxPersonaSuggestionsPerDay, 2);
       expect(settings.quietHoursEnabled, isTrue);
-      expect(settings.quietHoursStartMinutes, 1320); // 22:00
+      expect(settings.quietHoursStartMinutes, 0); // 00:00 (D-093)
       expect(settings.quietHoursEndMinutes, 480); // 08:00
       expect(settings.silencedUntilIso, isNull);
     });
@@ -131,17 +131,16 @@ void main() {
       expect(settings.silencedUntilIso, isNull);
     });
 
-    test(
-        'fromJson throws FormatException on invalid bounds or malformed types',
+    test('fromJson throws FormatException on invalid bounds or malformed types',
         () {
       expect(
-        () =>
-            ActiveAssistantSettings.fromJson({'morning_briefing_minutes': 9999}),
+        () => ActiveAssistantSettings.fromJson(
+            {'morning_briefing_minutes': 9999}),
         throwsFormatException,
       );
       expect(
-        () =>
-            ActiveAssistantSettings.fromJson({'morning_briefing_minutes': 'nine'}),
+        () => ActiveAssistantSettings.fromJson(
+            {'morning_briefing_minutes': 'nine'}),
         throwsFormatException,
       );
       expect(
@@ -153,8 +152,8 @@ void main() {
         throwsFormatException,
       );
       expect(
-        () =>
-            ActiveAssistantSettings.fromJson({'silenced_until_iso': 'bad-date'}),
+        () => ActiveAssistantSettings.fromJson(
+            {'silenced_until_iso': 'bad-date'}),
         throwsFormatException,
       );
     });
@@ -227,8 +226,7 @@ void main() {
           quietHoursEnabled: true,
           quietHoursStartMinutes: 1320,
           quietHoursEndMinutes: 480,
-          silencedUntilIso:
-              DateTime.utc(2026, 11, 16, 16, 0).toIso8601String(),
+          silencedUntilIso: DateTime.utc(2026, 11, 16, 16, 0).toIso8601String(),
         );
 
         expect(settings.isSilencedAt(now), isTrue);
@@ -240,8 +238,7 @@ void main() {
           quietHoursEnabled: true,
           quietHoursStartMinutes: 1320,
           quietHoursEndMinutes: 480,
-          silencedUntilIso:
-              DateTime.utc(2026, 11, 16, 14, 0).toIso8601String(),
+          silencedUntilIso: DateTime.utc(2026, 11, 16, 14, 0).toIso8601String(),
         );
 
         expect(settings.isSilencedAt(now), isFalse);

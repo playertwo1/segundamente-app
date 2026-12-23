@@ -13,13 +13,13 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 ## Fases em andamento
 
 - **F14 — Assistente ativo:** `REVIEW` (D-074). F14-01 a F14-03 com código e testes no celular; S25 `NOT_RUN`. Calendar (F13-04) e Lumen (F12-06) entram depois.
-- **F19 — Conversa natural:** `IN_PROGRESS`, autorizada em 2026-12-23. [F19-01 e F19-02](docs/roadmap/F19-conversa-natural.md) DONE; F19-03 a F19-08 em `REVIEW` (falta fechar no S25); F19-09: provas às cegas com 40% e, depois da redação refeita, 66,7% (meta 70%); falta o dono decidir.
+- **F19 — Conversa natural:** `IN_PROGRESS`, autorizada em 2026-12-23. [F19-01 e F19-02](docs/roadmap/F19-conversa-natural.md) DONE; F19-03 a F19-08 em `REVIEW` (falta fechar no S25); F19-09: provas às cegas com 40% e, depois da redação refeita, 66,7% (meta 70%); os comentários foram refeitos e a 3ª prova, de 10 pares, está com o dono.
 - **F15 — Widget e atalhos:** F15-02 a F15-08 com código na `main`. Bolha da versão pública em `REVIEW` (D-078). S25 `NOT_RUN`.
 - **F12 — Sync com o Lumen:** `IN_PROGRESS` (D-066). F12-02 a F12-05 DONE; F12-01 espera o dono ler o contrato; F12-06 e F12-07 READY.
 
 ## Próxima ação
 
-0. **F19-09:** o dono decide entre aceitar os 66,7% da 2ª prova e refazer só os comentários em registros; conferir no S25 a correção das personas.
+0. **F19-09:** o dono responde a 3ª prova às cegas, só de comentários (`768707a1`); conferir no S25 a correção das personas.
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
@@ -52,6 +52,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 - Prova `30775cc2`: o dono preferiu a versão nova em 12 de 30 pares (40%; meta 70%). Ficou seca em conquista, ideia, opinião e conversa direta.
 - Prova `caf6b85e`, com a 2ª redação: 20 de 30 pares (66,7%), um a menos que a meta. Chat principal 12 de 13; conversa direta 5 de 8; comentários em registros 1 de 5.
+- Comentários refeitos a pedido do dono e silêncio do Assistente Ativo a partir de 00:00 (D-093). Testes de agentes, Todo e Assistente Ativo com `flutter test --no-pub`: `+400: All tests passed!`.
 - 2ª redação medida com `claude-haiku-5-5`, 60/60 respostas: 179 caracteres por fala (era 139; base 236), bastidor 3, persona repete a central em 20%. [Comparação](docs/medicoes/f19/README.md).
 - `flutter test --no-pub` em `character_conversation_skill_test` e `conversation_voice_test`: `+10: All tests passed!`. A suíte completa não foi repetida depois da 2ª redação.
 - S25 com o APK da 2ª redação: atualização por cima e pergunta sobre prazo → PASS. Com `@Advogado do diabo`, outra persona falou junto, e em "Curador, …" a resposta central respondeu no lugar dele → FAIL. Corrigido: o app corta a fala de persona não convidada e o prompt afirma quando a persona foi chamada. Conferência da correção no S25: `NOT_RUN`.

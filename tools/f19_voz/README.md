@@ -44,4 +44,5 @@ python -m unittest tests.tools.test_prova_cega
 - Os dois arquivos precisam do mesmo modelo e dos mesmos ids. Entra uma rodada por prova (`--rodada`, padrão 1).
 - `--semente` repete o sorteio; sem ela, a semente é aleatória e fica no gabarito.
 - A meta da F19-09 é o "depois" com pelo menos 70% dos pares com preferência. "Tanto faz" fica fora da conta.
+- As situações podem vir de qualquer `corpus*.json` desta pasta, como `corpus_comentarios.json` (dez comentários em registros).
 - A apuração não confere fatos, segurança, custo nem tempo de resposta.

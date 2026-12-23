@@ -600,3 +600,9 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 - O sync com o Lumen pelo relay (F12) não depende da F17 e continua.
 - Tópicos retidos no broker e o lado da placa e do Lumen não são alterados por este repositório.
 - O código e o documento da fase continuam no histórico do Git.
+
+## D-093 — Silêncio dos avisos começa à meia-noite (2026-12-23)
+
+**ACCEPTED.** O dono escolheu 00:00. O padrão do Assistente Ativo passa de 21:00–08:00 para 00:00–08:00.
+- Vale para quem nunca salvou essas configurações. Horário já salvo no aparelho não muda sozinho: ajusta-se em Todo → Assistente ativo.
+- Os horários da mensagem diária das personas são outra configuração e não mudam.

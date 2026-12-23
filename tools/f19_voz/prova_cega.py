@@ -19,7 +19,7 @@ import re
 import secrets
 import sys
 
-CORPUS = pathlib.Path(__file__).resolve().parent / "corpus.json"
+PASTA = pathlib.Path(__file__).resolve().parent
 LADOS = ("antes", "depois")
 META = 70  # percentual mínimo para o depois, sobre os pares com preferência
 SEPARADOR = re.compile(r"^[ \t]*---[ \t]*$", re.M)  # separa balões na sonda
@@ -46,11 +46,18 @@ def _lista(itens):
 
 
 def ler_corpus():
-    try:
-        itens = json.loads(CORPUS.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as erro:
-        raise ErroProva(f"não consegui ler corpus.json: {erro}")
-    return {item["id"]: item for item in itens}
+    """Junta todos os corpus*.json da pasta; um id só pode existir em um deles."""
+    corpus = {}
+    for caminho in sorted(PASTA.glob("corpus*.json")):
+        try:
+            itens = json.loads(caminho.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as erro:
+            raise ErroProva(f"não consegui ler {caminho.name}: {erro}")
+        for item in itens:
+            if item["id"] in corpus:
+                raise ErroProva(f"id {item['id']} repetido em {caminho.name}")
+            corpus[item["id"]] = item
+    return corpus
 
 
 def ler_respostas(caminho, nome):
@@ -130,7 +137,7 @@ def montar_prova(antes_jsonl, depois_jsonl, rodada=1, semente=None):
     ids = sorted(a)
     for id_ in ids:
         if id_ not in corpus:
-            raise ErroProva(f"id {id_} não existe em corpus.json")
+            raise ErroProva(f"id {id_} não existe em nenhum corpus*.json")
     itens = []
     for id_, (lado_a, lado_b) in sortear(ids, semente):
         textos = {"antes": a[id_], "depois": d[id_]}

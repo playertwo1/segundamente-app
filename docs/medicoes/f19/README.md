@@ -93,3 +93,7 @@ A 1ª prova às cegas (base × `f19-09-haiku-5-5.jsonl`) reprovou: 12 de 30 pare
 | Tamanho médio | 236 | 139 | 179 caracteres |
 
 Uma versão intermediária repetia a central em 26% e foi descartada. Continuam: "card" em registro pendente e correção (c03, c13), persona de finanças que repete o gasto (c11) e mais perguntas no fim. A 2ª prova compara a segunda rodada dos dois lados, inédita para o dono.
+
+## F19-09 — comentários (2026-12-23)
+
+`base-comentarios-haiku-5-5.jsonl` e `f19-09-comentarios-haiku-5-5.jsonl`: dez situações novas de comentário (`corpus_comentarios.json`), uma rodada. A base usa os prompts do commit `2276c9a2`, anteriores às regras da F19. O lado novo traz `4a911651` no campo `commit`; a regra de comentários entrou no commit seguinte. O ajuste usou só as situações m01 a m05 e estas respostas não foram retocadas. O Observador de progresso continua analítico, como pede o perfil dele.
