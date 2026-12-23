@@ -2,7 +2,7 @@
 
 ## F19 — Conversa natural
 
-**Estado:** IN_PROGRESS (planejada e autorizada pelo dono em 2026-12-23). F19-01 e F19-02 DONE; F19-03 a F19-08 em `REVIEW`, com código e testes prontos e S25 em conferência. F19-09: a 1ª prova às cegas reprovou (40%); a redação mudou e a 2ª prova espera o dono.
+**Estado:** IN_PROGRESS (planejada e autorizada pelo dono em 2026-12-23). F19-01 e F19-02 DONE; F19-03 a F19-08 em `REVIEW`, com código e testes prontos e S25 em conferência. F19-09: a 1ª prova às cegas reprovou (40%); a 2ª, com a redação refeita, deu 66,7% e também ficou abaixo da meta de 70%. Falta o dono decidir.
 
 **Objetivo:** o assistente central e as personas escrevem como uma pessoa numa conversa, sem os vícios de texto de IA.
 
@@ -103,6 +103,7 @@ Rodar as situações da F19-01 com o mesmo modelo, antes e depois. O dono compar
 **Aceite:** o dono prefere a versão nova em pelo menos 70% dos pares com preferência, nenhum fato alterado e as personas ainda reconhecíveis sem o nome. No S25: chat principal, conversa direta, comentário e mensagem diária.
 **Andamento (2026-12-23):** página e apuração em `tools/f19_voz/prova_cega.py`; prova `30775cc2` respondida pelo dono.
 **1ª prova, reprovada:** 30 pares com preferência; versão nova em 12 (40%, meta 70%). A nova venceu em falhas, buscas e desabafos. Perdeu em conquista, ideia, opinião, saudação, luto e conversa direta (2 de 8): ficou seca demais.
-**2ª redação:** o bloco de voz pede reação à pessoa, com razão ou detalhe; o tamanho segue o assunto. No chat, a resposta central informa e a persona reage. [Medição](../medicoes/f19/README.md). A prova `caf6b85e` usa a segunda rodada de respostas, que o dono ainda não tinha visto; espera resposta.
+**2ª redação:** o bloco de voz pede reação à pessoa, com razão ou detalhe; o tamanho segue o assunto. No chat, a resposta central informa e a persona reage. [Medição](../medicoes/f19/README.md). A prova `caf6b85e` usa a segunda rodada de respostas, que o dono ainda não tinha visto.
+**2ª prova, abaixo da meta:** versão nova em 20 de 30 pares (66,7%; meta 70%, ou 21). No chat principal, 12 de 13. Na conversa direta, 5 de 8. Nos comentários em registros, 1 de 5: é onde a versão antiga ainda agrada mais. O dono decide entre aceitar e refazer só os comentários.
 
 **Portão F19:** F19-01 a F19-06 e F19-09 com evidência em STATE.md. F19-07 e F19-08 são melhorias e não bloqueiam.
