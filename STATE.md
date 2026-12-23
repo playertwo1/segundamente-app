@@ -19,7 +19,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Próxima ação
 
-0. **Mensagem diária no S25 (F14-09-B e F19-05):** desbloquear o aparelho, **não abrir a Segunda Mente** e conferir às 9h de 2026-12-24 a chegada, o toque, o histórico único e o tom do texto. Se passar, marcar a F19-05 como DONE e arquivar a F19.
+0. **Mensagem diária no S25 (F14-09-B e F19-05):** o aviso está agendado após o reinício; **não abrir a Segunda Mente** e conferir às 9h de 2026-12-24 a chegada, o toque, o histórico único e o tom do texto. Se passar, marcar a F19-05 como DONE e arquivar a F19.
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
@@ -61,7 +61,7 @@ APK release local com `a8b41d47`, instalado por cima. Dados de teste, widgets e 
 | Silêncio de 00:00 a 08:00 | ligado |
 | App fora dos recentes | 7 trabalhos continuam agendados |
 | Parada forçada | 0 trabalhos; voltam ao abrir o app |
-| Reinício às 19:04 | 0 trabalhos antes do desbloqueio; entrega das 9h `NOT_RUN` |
+| Reinício às 19:04 | após o desbloqueio e sem abrir o app, os 7 trabalhos voltaram, com o das 9h (PASS); entrega `NOT_RUN` |
 
 Testes: `flutter analyze` sem problemas. Suíte em duas partes: 1.786 e 1.299 aprovados, com 5 e 8 falhas. Uma era o teste do silêncio às 21h, já corrigido; as outras 12 já eram conhecidas ou do ambiente Windows, sem relação com a F19 (lista em [F19.md](docs/reviews/F19.md)).
 
