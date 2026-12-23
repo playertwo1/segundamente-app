@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -27,6 +28,8 @@ class _MemoryTileProvider extends TileProvider {
     return MemoryImage(_darkTileBytes);
   }
 }
+
+class _FakeTileImage extends Fake implements TileImage {}
 
 class _FakeMapRouter implements MemexRouter {
   _FakeMapRouter(this._loader);
@@ -287,5 +290,238 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('1 memory · 1 place'), findsOneWidget);
+  });
+
+  testWidgets(
+      'reload error after initial pin load shows retryable top banner without hiding existing pins',
+      (tester) async {
+    var shouldFail = false;
+    const initialEntries = [
+      JournalMapEntry(
+        id: '2026/06/18.md#ts_1',
+        title: 'Espresso in Pinheiros',
+        timestamp: 1781790000,
+        latitude: -23.5667,
+        longitude: -46.6908,
+        placeName: 'Pinheiros, São Paulo',
+      ),
+    ];
+
+    final vm = JournalMapViewModel(
+      router: _FakeMapRouter(() async {
+        if (shouldFail) {
+          return Error(Exception('reload failed'));
+        }
+        return const Ok(initialEntries);
+      }),
+    );
+
+    await tester.pumpWidget(
+      _buildTestApp(
+        home: JournalMapScreen(
+          viewModel: vm,
+          tileProvider: _MemoryTileProvider(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final pinKey = ValueKey(
+      'journal_map_pin_${coordinateGroupKey(-23.5667, -46.6908)}',
+    );
+    expect(find.byKey(pinKey), findsOneWidget);
+    expect(find.text('Could not load map locations right now.'), findsNothing);
+
+    // Trigger a failing reload after pins are already loaded.
+    shouldFail = true;
+    await tester.tap(find.byKey(const ValueKey('journal_map_refresh_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(pinKey), findsOneWidget);
+    expect(
+        find.text('Could not load map locations right now.'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+
+    // Retrying clears the banner and keeps pins visible.
+    shouldFail = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(pinKey), findsOneWidget);
+    expect(find.text('Could not load map locations right now.'), findsNothing);
+  });
+
+  testWidgets(
+      'AppBar refresh action has tooltip, triggers reload, and shows progress while loading',
+      (tester) async {
+    var fetchCount = 0;
+    Completer<Result<List<JournalMapEntry>>>? pendingReload;
+    const entries = [
+      JournalMapEntry(
+        id: '2026/06/18.md#ts_1',
+        title: 'Morning walk',
+        timestamp: 1781790000,
+        latitude: -23.5505,
+        longitude: -46.6333,
+        placeName: 'Centro',
+      ),
+    ];
+
+    final vm = JournalMapViewModel(
+      router: _FakeMapRouter(() {
+        fetchCount++;
+        if (fetchCount == 1) {
+          return Future.value(const Ok(entries));
+        }
+        pendingReload = Completer<Result<List<JournalMapEntry>>>();
+        return pendingReload!.future;
+      }),
+    );
+
+    await tester.pumpWidget(
+      _buildTestApp(
+        home: JournalMapScreen(
+          viewModel: vm,
+          tileProvider: _MemoryTileProvider(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(fetchCount, 1);
+    final refreshFinder =
+        find.byKey(const ValueKey('journal_map_refresh_button'));
+    expect(refreshFinder, findsOneWidget);
+    expect(find.byTooltip('Refresh map'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('journal_map_reload_progress')),
+      findsNothing,
+    );
+
+    // Tap refresh -> starts reload and shows both AppBar spinner and top linear progress bar.
+    await tester.tap(refreshFinder);
+    await tester.pump();
+
+    expect(fetchCount, 2);
+    expect(
+      find.byKey(const ValueKey('journal_map_reload_progress')),
+      findsOneWidget,
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    final disabledButton = tester.widget<IconButton>(refreshFinder);
+    expect(disabledButton.onPressed, isNull);
+
+    // Complete reload -> progress indicators hide and button re-enables.
+    pendingReload!.complete(const Ok(entries));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('journal_map_reload_progress')),
+      findsNothing,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    final enabledButton = tester.widget<IconButton>(refreshFinder);
+    expect(enabledButton.onPressed, isNotNull);
+  });
+
+  testWidgets(
+      'TileLayer errorTileCallback debounces failures, shows dismissible offline notice without hiding pins, and clears on successful reload',
+      (tester) async {
+    const entries = [
+      JournalMapEntry(
+        id: '2026/06/18.md#ts_1',
+        title: 'Offline pin',
+        timestamp: 1781790000,
+        latitude: -23.5667,
+        longitude: -46.6908,
+        placeName: 'Pinheiros',
+      ),
+    ];
+
+    final vm = JournalMapViewModel(
+      router: _FakeMapRouter(() async => const Ok(entries)),
+    );
+
+    await tester.pumpWidget(
+      _buildTestApp(
+        home: JournalMapScreen(
+          viewModel: vm,
+          tileProvider: _MemoryTileProvider(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final pinKey = ValueKey(
+      'journal_map_pin_${coordinateGroupKey(-23.5667, -46.6908)}',
+    );
+    expect(find.byKey(pinKey), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('journal_map_offline_notice')),
+      findsNothing,
+    );
+
+    final tileLayer = tester.widget<TileLayer>(find.byType(TileLayer));
+    expect(tileLayer.errorTileCallback, isNotNull);
+
+    // Trigger multiple rapid tile errors; debounce prevents immediate rebuild.
+    final fakeTile = _FakeTileImage();
+    for (var i = 0; i < 5; i++) {
+      tileLayer.errorTileCallback!(fakeTile, Exception('offline $i'), null);
+    }
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(
+      find.byKey(const ValueKey('journal_map_offline_notice')),
+      findsNothing,
+    );
+
+    // After the debounce window elapses, the notice renders once without hiding pins.
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(
+      find.byKey(const ValueKey('journal_map_offline_notice')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Map tiles unavailable offline. Your pins still work.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(pinKey), findsOneWidget);
+
+    // Dismissing hides the notice.
+    await tester.tap(
+      find.byKey(const ValueKey('journal_map_offline_notice_dismiss')),
+    );
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('journal_map_offline_notice')),
+      findsNothing,
+    );
+
+    // Subsequent tile errors stay dismissed until a reload succeeds.
+    tileLayer.errorTileCallback!(fakeTile, Exception('still offline'), null);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      find.byKey(const ValueKey('journal_map_offline_notice')),
+      findsNothing,
+    );
+
+    // A successful reload resets the offline state, so future tile errors can surface again.
+    await tester.tap(find.byKey(const ValueKey('journal_map_refresh_button')));
+    await tester.pumpAndSettle();
+
+    tileLayer.errorTileCallback!(fakeTile, Exception('offline again'), null);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      find.byKey(const ValueKey('journal_map_offline_notice')),
+      findsOneWidget,
+    );
+
+    // Another successful reload automatically clears the visible offline notice.
+    await tester.tap(find.byKey(const ValueKey('journal_map_refresh_button')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('journal_map_offline_notice')),
+      findsNothing,
+    );
   });
 }

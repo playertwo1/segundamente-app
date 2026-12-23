@@ -6706,6 +6706,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get journalMapFitAllTooltip => 'Show all pins';
 
   @override
+  String get journalMapRefreshTooltip => 'Refresh map';
+
+  @override
+  String get journalMapOfflineTilesNotice =>
+      'Map tiles unavailable offline. Your pins still work.';
+
+  @override
   String get journalMapUnknownPlace => 'Pinned location';
 
   @override

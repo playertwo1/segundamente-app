@@ -2783,6 +2783,8 @@
     }
   },
   "journalMapFitAllTooltip": "Show all pins",
+  "journalMapRefreshTooltip": "Refresh map",
+  "journalMapOfflineTilesNotice": "Map tiles unavailable offline. Your pins still work.",
   "journalMapUnknownPlace": "Pinned location",
   "journalMapUntitledEntry": "Untitled entry",
   "journalMapPinSemanticLabel": "{place}, {count, plural, =1{1 entry} other{{count} entries}}",

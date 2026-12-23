@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:math' show min;
 
 import 'package:memex/data/services/asset_reference_service.dart';
 import 'package:memex/data/services/character_service.dart';
@@ -27,16 +29,19 @@ class ThreadDocumentService {
   final Future<ReportExportFonts> Function() _loadFonts;
   final _logger = getLogger('ThreadDocumentService');
   static final _locks = <String, Future<void>>{};
+  static const _indexFileName = 'index.json';
+  static const _maxConcurrency = 16;
+  static var _tempCounter = 0;
 
   Directory _dir(String userId, String id) {
-    if (id.isEmpty ||
-        id.contains('/') ||
-        id.contains('\\') ||
-        id.startsWith('.')) {
+    if (!_isValidDocumentId(id)) {
       throw ArgumentError.value(id, 'id', 'invalid document id');
     }
     return Directory(p.join(_files.getThreadDocumentsPath(userId), id));
   }
+
+  File _indexFile(String userId) =>
+      File(p.join(_files.getThreadDocumentsPath(userId), _indexFileName));
 
   Future<T> _exclusive<T>(String key, Future<T> Function() action) async {
     final previous = _locks[key] ?? Future<void>.value();
@@ -63,24 +68,45 @@ class ThreadDocumentService {
   Future<List<ThreadDocument>> listAll(String userId) async {
     final root = Directory(_files.getThreadDocumentsPath(userId));
     if (!await root.exists()) return const [];
-    final docs = <ThreadDocument>[];
-    await for (final entity in root.list()) {
-      if (entity is! Directory) continue;
-      final doc = await load(userId, p.basename(entity.path));
-      if (doc != null) docs.add(doc);
-    }
-    docs.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    return docs;
+    final scanned = await _scanInBackground(root.path);
+    return scanned.documents;
   }
 
   Future<List<ThreadDocument>> listForCard(
     String userId,
     String cardId,
-  ) async =>
-      [
-        for (final d in await listAll(userId))
-          if (d.cardId == cardId) d
-      ];
+  ) async {
+    final index = await _loadOrRebuildIndex(userId);
+    final matchingIds = [
+      for (final entry in index.entries)
+        if (entry.value.cardId == cardId) entry.key,
+    ];
+    if (matchingIds.isEmpty) return const [];
+
+    var missingAny = false;
+    final loaded = await _mapWithConcurrency(
+      matchingIds,
+      _maxConcurrency,
+      (id) async {
+        final doc = await load(userId, id);
+        if (doc == null) {
+          missingAny = true;
+          return null;
+        }
+        return doc;
+      },
+    );
+    if (missingAny) {
+      await _rebuildIndexLocked(userId);
+    }
+
+    final docs = [
+      for (final doc in loaded)
+        if (doc != null && doc.cardId == cardId) doc,
+    ];
+    docs.sort(_compareDocuments);
+    return docs;
+  }
 
   /// Creates the first version. A repeated [requestId] (a retry after a
   /// restart) returns the document already made instead of a second one.
@@ -96,8 +122,19 @@ class ThreadDocumentService {
     List<String> warnings = const [],
   }) {
     return _exclusive('$userId/create', () async {
-      for (final d in await listAll(userId)) {
-        if (d.requestId == requestId) return d;
+      final index = await _loadOrRebuildIndex(userId);
+      final existingId = _findDocumentIdByRequestId(index, requestId);
+      if (existingId != null) {
+        final existing = await load(userId, existingId);
+        if (existing != null && existing.requestId == requestId) {
+          return existing;
+        }
+        final rebuilt = await _rebuildIndexLocked(userId);
+        final rebuiltId = _findDocumentIdByRequestId(rebuilt, requestId);
+        if (rebuiltId != null) {
+          final doc = await load(userId, rebuiltId);
+          if (doc != null && doc.requestId == requestId) return doc;
+        }
       }
       final doc = ThreadDocument(
         id: 'doc_${now.microsecondsSinceEpoch}',
@@ -118,6 +155,7 @@ class ThreadDocumentService {
         ],
       );
       await _write(userId, doc);
+      await _upsertIndexEntry(userId, doc);
       return doc;
     });
   }
@@ -181,8 +219,9 @@ class ThreadDocumentService {
       warnings: userEditWarnings(
         content,
         previous: base?.warnings ?? const [],
-        recordImages:
-            card == null ? const {} : (await recordPhotos(userId, card)).toSet(),
+        recordImages: card == null
+            ? const {}
+            : (await recordPhotos(userId, card)).toSet(),
       ),
     );
   }
@@ -214,6 +253,7 @@ class ThreadDocumentService {
       _exclusive('$userId/$id', () async {
         final dir = _dir(userId, id);
         if (await dir.exists()) await dir.delete(recursive: true);
+        await _removeIndexEntry(userId, id);
       });
 
   /// The document text with its charts and record photos drawn in.
@@ -358,4 +398,271 @@ class ThreadDocumentService {
     await temp.writeAsString(doc.toJsonString(), flush: true);
     await temp.rename(file.path);
   }
+
+  String? _findDocumentIdByRequestId(
+    Map<String, _ThreadDocumentIndexEntry> index,
+    String requestId,
+  ) {
+    for (final entry in index.entries) {
+      if (entry.value.requestId == requestId) return entry.key;
+    }
+    return null;
+  }
+
+  Future<Map<String, _ThreadDocumentIndexEntry>> _loadOrRebuildIndex(
+    String userId,
+  ) async {
+    final root = Directory(_files.getThreadDocumentsPath(userId));
+    if (!await root.exists()) return const {};
+    final existing = await _tryReadIndexFile(_indexFile(userId));
+    if (existing != null) return existing;
+
+    return _exclusive('$userId/index', () async {
+      if (!await root.exists()) return const {};
+      final rechecked = await _tryReadIndexFile(_indexFile(userId));
+      if (rechecked != null) return rechecked;
+      return _rebuildIndexUnlocked(userId);
+    });
+  }
+
+  Future<Map<String, _ThreadDocumentIndexEntry>> _rebuildIndexLocked(
+    String userId,
+  ) =>
+      _exclusive('$userId/index', () => _rebuildIndexUnlocked(userId));
+
+  Future<Map<String, _ThreadDocumentIndexEntry>> _rebuildIndexUnlocked(
+    String userId,
+  ) async {
+    final root = Directory(_files.getThreadDocumentsPath(userId));
+    if (!await root.exists()) return const {};
+    final scanned = await _scanInBackground(root.path);
+    final entries = <String, _ThreadDocumentIndexEntry>{
+      for (final doc in scanned.documents)
+        doc.id: _ThreadDocumentIndexEntry.fromDocument(doc),
+    };
+    await _writeIndexFile(userId, entries);
+    return entries;
+  }
+
+  Future<void> _upsertIndexEntry(String userId, ThreadDocument doc) =>
+      _exclusive('$userId/index', () async {
+        final existing = await _tryReadIndexFile(_indexFile(userId));
+        final entries = existing != null
+            ? Map<String, _ThreadDocumentIndexEntry>.of(existing)
+            : Map<String, _ThreadDocumentIndexEntry>.of(
+                await _rebuildIndexUnlocked(userId),
+              );
+        entries[doc.id] = _ThreadDocumentIndexEntry.fromDocument(doc);
+        await _writeIndexFile(userId, entries);
+      });
+
+  Future<void> _removeIndexEntry(String userId, String id) =>
+      _exclusive('$userId/index', () async {
+        final root = Directory(_files.getThreadDocumentsPath(userId));
+        if (!await root.exists()) return;
+        final indexFile = _indexFile(userId);
+        if (!await indexFile.exists()) return;
+        final existing = await _tryReadIndexFile(indexFile);
+        if (existing == null) {
+          await _rebuildIndexUnlocked(userId);
+          return;
+        }
+        final updated = Map<String, _ThreadDocumentIndexEntry>.of(existing);
+        if (updated.remove(id) != null) {
+          await _writeIndexFile(userId, updated);
+        }
+      });
+
+  Future<Map<String, _ThreadDocumentIndexEntry>?> _tryReadIndexFile(
+    File file,
+  ) async {
+    if (!await file.exists()) return null;
+    try {
+      return _parseIndex(await file.readAsString());
+    } on FormatException catch (e, st) {
+      _logger.warning('Corrupt thread document index, rebuilding', e, st);
+      return null;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  Future<void> _writeIndexFile(
+    String userId,
+    Map<String, _ThreadDocumentIndexEntry> entries,
+  ) async {
+    final file = _indexFile(userId);
+    await file.parent.create(recursive: true);
+    final temp = File(
+      '${file.path}.tmp-${DateTime.now().microsecondsSinceEpoch}-${_tempCounter++}',
+    );
+    final encoded = jsonEncode({
+      for (final entry in entries.entries) entry.key: entry.value.toJson(),
+    });
+    await temp.writeAsString(encoded, flush: true);
+    await temp.rename(file.path);
+  }
+
+  Future<_ScannedThreadDocuments> _scanInBackground(String rootPath) async {
+    final scanned = await Isolate.run(() => _scanDocumentsInIsolate(rootPath));
+    for (final corrupt in scanned.corrupt) {
+      _logger.severe('Unreadable document ${corrupt.id}', corrupt.error);
+    }
+    return scanned;
+  }
+}
+
+class _ThreadDocumentIndexEntry {
+  const _ThreadDocumentIndexEntry({
+    required this.cardId,
+    required this.requestId,
+    required this.createdAt,
+  });
+
+  factory _ThreadDocumentIndexEntry.fromDocument(ThreadDocument doc) =>
+      _ThreadDocumentIndexEntry(
+        cardId: doc.cardId,
+        requestId: doc.requestId,
+        createdAt: doc.createdAt,
+      );
+
+  final String cardId;
+  final String requestId;
+  final String createdAt;
+
+  Map<String, String> toJson() => {
+        'card_id': cardId,
+        'request_id': requestId,
+        'created_at': createdAt,
+      };
+
+  static _ThreadDocumentIndexEntry fromJson(Object? raw) {
+    if (raw is! Map) {
+      throw const FormatException('index entry is not an object');
+    }
+    final cardId = raw['card_id'];
+    final requestId = raw['request_id'];
+    final createdAt = raw['created_at'];
+    if (cardId is! String || requestId is! String || createdAt is! String) {
+      throw const FormatException('index entry has invalid fields');
+    }
+    return _ThreadDocumentIndexEntry(
+      cardId: cardId,
+      requestId: requestId,
+      createdAt: createdAt,
+    );
+  }
+}
+
+typedef _CorruptThreadDocument = ({String id, String error});
+
+typedef _ScannedThreadDocuments = ({
+  List<ThreadDocument> documents,
+  List<_CorruptThreadDocument> corrupt,
+});
+
+bool _isValidDocumentId(String id) =>
+    id.isNotEmpty &&
+    !id.contains('/') &&
+    !id.contains('\\') &&
+    !id.startsWith('.');
+
+int _compareDocuments(ThreadDocument a, ThreadDocument b) {
+  final byDate = a.createdAt.compareTo(b.createdAt);
+  if (byDate != 0) return byDate;
+  return a.id.compareTo(b.id);
+}
+
+Map<String, _ThreadDocumentIndexEntry> _parseIndex(String content) {
+  final decoded = jsonDecode(content);
+  if (decoded is! Map) {
+    throw const FormatException('index root is not an object');
+  }
+  final entries = <String, _ThreadDocumentIndexEntry>{};
+  for (final entry in decoded.entries) {
+    final key = entry.key;
+    if (key is! String || !_isValidDocumentId(key)) {
+      throw const FormatException('index contains invalid document id');
+    }
+    entries[key] = _ThreadDocumentIndexEntry.fromJson(entry.value);
+  }
+  return entries;
+}
+
+Future<List<R>> _mapWithConcurrency<T, R>(
+  List<T> items,
+  int maxConcurrency,
+  Future<R> Function(T item) task,
+) async {
+  if (items.isEmpty) return <R>[];
+  final workerCount = min(maxConcurrency, items.length);
+  final results = List<R?>.filled(items.length, null);
+  var nextIndex = 0;
+
+  Future<void> worker() async {
+    while (true) {
+      final index = nextIndex++;
+      if (index >= items.length) return;
+      results[index] = await task(items[index]);
+    }
+  }
+
+  await Future.wait([for (var i = 0; i < workerCount; i++) worker()]);
+  return [for (final r in results) r as R];
+}
+
+Future<_ScannedThreadDocuments> _scanDocumentsInIsolate(
+  String rootPath,
+) async {
+  final root = Directory(rootPath);
+  if (!await root.exists()) {
+    return (
+      documents: const <ThreadDocument>[],
+      corrupt: const <_CorruptThreadDocument>[],
+    );
+  }
+  final dirs = <Directory>[];
+  await for (final entity in root.list()) {
+    if (entity is! Directory) continue;
+    if (!_isValidDocumentId(p.basename(entity.path))) continue;
+    dirs.add(entity);
+  }
+  if (dirs.isEmpty) {
+    return (
+      documents: const <ThreadDocument>[],
+      corrupt: const <_CorruptThreadDocument>[],
+    );
+  }
+
+  final corrupt = <_CorruptThreadDocument>[];
+  final loaded = await _mapWithConcurrency<Directory, ThreadDocument?>(
+    dirs,
+    ThreadDocumentService._maxConcurrency,
+    (dir) async {
+      final id = p.basename(dir.path);
+      final file = File(p.join(dir.path, 'document.json'));
+      if (!await file.exists()) return null;
+      try {
+        return ThreadDocument.fromJson(jsonDecode(await file.readAsString()));
+      } on FormatException catch (e) {
+        final bad = File(
+          '${file.path}.corrupt-${DateTime.now().microsecondsSinceEpoch}',
+        );
+        try {
+          await file.rename(bad.path);
+        } on FileSystemException {
+          // Best-effort quarantine if the file disappeared concurrently.
+        }
+        corrupt.add((id: id, error: e.toString()));
+        return null;
+      }
+    },
+  );
+
+  final docs = [
+    for (final d in loaded)
+      if (d != null) d
+  ];
+  docs.sort(_compareDocuments);
+  return (documents: docs, corrupt: corrupt);
 }
