@@ -58,7 +58,7 @@ Cobertura parcial: arquivos pequenos de tela, `lib/domain/use_cases`, parte de `
 | Seis telas usadas só por testes (quatro `horizonte_v3_*`, `persona_why_received_sheet`, `persona_weekly_metrics_card`) | 1.464 |
 | Código desligado no chat e na linha do tempo (sugestão de fotos, modo de execução, banner de saúde); estimativa do revisor | ~425 |
 | `icon_map.dart`, com um único consumidor: trocar por lista curada | ~8.800 |
-| Métodos do `MemexRouter` sem chamador: 14 confirmados por contagem | a medir |
+| Métodos do `MemexRouter` sem chamador: 13 confirmados por contagem | a medir |
 | Textos sem uso: 86 de 1.873 chaves | a medir |
 
 O ganho do `icon_map.dart` é mais de código que de APK: a fonte de ícones ocupa 0,47 MB. Uma lista curada pode fazer cartões antigos caírem no ícone neutro; conferir os nomes já usados antes.
