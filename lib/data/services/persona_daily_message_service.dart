@@ -638,12 +638,14 @@ class PersonaDailyMessageService {
             content = PersonaDailyScheduler.localFallbackGreeting(
               characterName: character.name,
               languageCode: languageCode,
+              date: now,
             );
           }
         } else {
           content = PersonaDailyScheduler.localFallbackGreeting(
             characterName: character.name,
             languageCode: languageCode,
+            date: now,
           );
         }
 

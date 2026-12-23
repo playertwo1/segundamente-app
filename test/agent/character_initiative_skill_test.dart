@@ -21,6 +21,8 @@ void main() {
   setUp(() async {
     tempRoot = await Directory.systemTemp.createTemp('memex_initiative_skill_');
     await FileSystemService.init(tempRoot.path);
+    SharedPreferences.setMockInitialValues({});
+    await UserStorage.initL10n();
     character = CharacterModel(
       id: 'yaoyao',
       name: '瑶瑶',
@@ -97,6 +99,40 @@ void main() {
       expect(prompt, contains('answer truthfully'));
       expect(prompt, contains('safety, truthfulness, privacy'));
       expect(prompt, contains('offline life'));
+    }
+  });
+
+  test('initiative prompt states the output language before the voice rules',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    await UserStorage.initL10n();
+    final original = await UserStorage.getLocale();
+    addTearDown(() => UserStorage.setLocale(original));
+
+    const expectedByTag = {
+      'pt': 'Portuguese (pt)',
+      'en': 'English language',
+    };
+    for (final entry in expectedByTag.entries) {
+      await UserStorage.setLocale(Locale(entry.key));
+      final prompt = CharacterInitiativeSkill.buildSystemPrompt(
+        character,
+        CharacterInitiativeContext(
+          sourceEventId: 'event-language',
+          now: DateTime.parse('2026-07-13T21:00:00+08:00'),
+        ),
+        'Rafael',
+      );
+      final languageLine =
+          'Language: ${UserStorage.l10n.commentLanguageInstruction}';
+
+      expect(prompt, contains(languageLine), reason: entry.key);
+      expect(prompt, contains(entry.value), reason: entry.key);
+      expect(
+        prompt.indexOf(languageLine),
+        lessThan(prompt.indexOf(conversationVoiceRules)),
+        reason: entry.key,
+      );
     }
   });
 

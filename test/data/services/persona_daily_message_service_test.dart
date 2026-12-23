@@ -503,6 +503,7 @@ void main() {
       PersonaDailyScheduler.localFallbackGreeting(
         characterName: 'Aria',
         languageCode: 'pt',
+        date: clock.now,
       ),
     );
     expect(notifications.posted.length, 2);
@@ -1086,6 +1087,49 @@ void main() {
       PersonaDailyScheduler.localFallbackGreeting(
         characterName: 'Aria',
         languageCode: 'pt',
+        date: clock.now,
+      ),
+    );
+  });
+
+  test('offline fallback makes no AI call and writes the local-day greeting',
+      () async {
+    final clock = _FakeClock(DateTime(2026, 12, 31, 9, 0));
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final generator = _FakeContentGenerator();
+    final history = _FakeHistoryWriter();
+    final service = createService(
+      clock: clock,
+      prefs: prefs,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+    );
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+    generator.candidate = null;
+
+    final outcome = await service.runScheduledCheck(userId: 'u1');
+
+    expect(outcome, PersonaDailyRunOutcome.deliveredWithFallback);
+    expect(generator.generateCalls, 0);
+    expect(history.saved.single.factId, isNull);
+    expect(
+      history.saved.single.content,
+      PersonaDailyScheduler.localFallbackGreeting(
+        characterName: 'Aria',
+        languageCode: 'pt',
+        date: clock.now,
       ),
     );
   });

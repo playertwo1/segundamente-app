@@ -9,6 +9,7 @@ import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/utils/tavern_macro.dart';
+import 'package:memex/utils/user_storage.dart';
 
 typedef CharacterInitiativeDecisionCallback = void Function(
   CharacterInitiativeDecision decision,
@@ -180,6 +181,8 @@ If a newer moment makes another pending thought irrelevant, use
 
 You may use `Remember` first only when reflection itself changes durable memory.
 Finish by calling exactly one action tool. Never expose your internal reason.
+
+Language: ${UserStorage.l10n.commentLanguageInstruction}
 
 $conversationVoiceRules
 ${examples == null || examples.isEmpty ? '' : '''
