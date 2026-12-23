@@ -20,6 +20,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 ## Próxima ação
 
 0. **Mensagem diária no S25 (F14-09-B e F19-05):** o aviso está agendado após o reinício; **não abrir a Segunda Mente** e conferir às 9h de 2026-12-24 a chegada, o toque, o histórico único e o tom do texto. Se passar, marcar a F19-05 como DONE e arquivar a F19.
+   Depois, instalar o APK release com as correções da revisão geral e conferir "Planejar para hoje" (continua após fechar o app) e "Só esta ocorrência". Próximas correções propostas: N1, N3, N4 e N8, aguardando o dono.
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
@@ -47,6 +48,14 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### Correções da revisão geral (2026-12-23)
+
+D1 a D4, B1 e B2 de [2026-12-23-revisao-geral.md](docs/reviews/2026-12-23-revisao-geral.md) corrigidos em `8db5948a`, `6af033f0`, `b6f57a84` e `be8ee5e5`.
+
+- `flutter analyze --no-pub`: `No issues found!` (antes de um último ajuste, só em arquivo de teste).
+- `flutter test --no-pub`: suíte rodada em partes; os testes novos passaram. Restam falhas já conhecidas do ambiente Windows (`pkm_single_pass_search_test`, `agent_chat_dialog_error_recovery_test`, ditado em `agent_chat_dialog_test`, `settings_page_test`, `skills_management_page_test`). A de `backup_service_test` (`fresh-install null-user`) também ocorre no código anterior. `agent_tool_error_result_test` e `media_library_cache_regression_test` falharam com a máquina carregada e passaram duas vezes isolados. `character_initiative_background_worker_test` falhou uma vez e passou na repetição.
+- S25: `NOT_RUN`. Instalar só depois das 9h de 2026-12-24, para não atrapalhar o teste da mensagem diária.
 
 ### F14, F15 e silêncio no S25 (2026-12-23)
 
