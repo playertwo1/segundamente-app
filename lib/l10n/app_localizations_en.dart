@@ -2372,6 +2372,58 @@ class AppLocalizationsEn extends AppLocalizations {
       'Packing Markdown archive...';
 
   @override
+  String get exportAsPdf => 'Export as PDF';
+
+  @override
+  String get exportAsPdfDescription =>
+      'Generate a readable PDF book of your journal entries for archiving, printing, or sharing.';
+
+  @override
+  String get exportPdfDialogTitle => 'Export journal as PDF';
+
+  @override
+  String get exportPdfRangeAll => 'All entries';
+
+  @override
+  String get exportPdfRangeLast30Days => 'Last 30 days';
+
+  @override
+  String get exportPdfRangeThisYear => 'This year';
+
+  @override
+  String get exportPdfRangeCustom => 'Custom date range';
+
+  @override
+  String get exportPdfStartDate => 'Start date';
+
+  @override
+  String get exportPdfEndDate => 'End date';
+
+  @override
+  String get exportPdfAction => 'Export PDF';
+
+  @override
+  String get exportPdfComplete => 'PDF export ready';
+
+  @override
+  String get exportPdfEmpty =>
+      'No journal entries found for the selected period.';
+
+  @override
+  String exportPdfFailed(Object error) {
+    return 'PDF export failed: $error';
+  }
+
+  @override
+  String get exportPdfProgressScanningEntries => 'Reading journal entries...';
+
+  @override
+  String get exportPdfProgressCompilingPdf => 'Generating PDF book...';
+
+  @override
+  String get exportPdfProgressWritingFile => 'Saving PDF file...';
+
+  @override
   String get dataStorage => 'Data Storage';
 
   @override

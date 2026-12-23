@@ -11,6 +11,7 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/journal_markdown_export_service.dart';
+import 'package:memex/data/services/journal_pdf_export_service.dart';
 import 'package:memex/main.dart' show rootShellKey;
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
@@ -43,6 +44,11 @@ typedef MarkdownArchiveExporter = Future<JournalMarkdownExportResult> Function({
   JournalMarkdownExportProgressCallback? onProgress,
 });
 
+typedef PdfBookExporter = Future<JournalPdfExportResult> Function({
+  JournalPdfExportOptions options,
+  JournalPdfExportProgressCallback? onProgress,
+});
+
 typedef ExportedFileSharer = Future<void> Function(
   String filePath, {
   required String mimeType,
@@ -59,7 +65,9 @@ class BackupRestorePage extends StatefulWidget {
   final BackupFileRestorer? restoreBackup;
   final StoredBackupRestorer? restoreStoredBackup;
   final MarkdownArchiveExporter? exportMarkdownArchive;
+  final PdfBookExporter? exportPdfBook;
   final ExportedFileSharer? shareExportedFile;
+  final DateTime Function()? now;
   final VoidCallback? onResetRootShell;
   final Future<void> Function()? pruneAutoBackups;
   final Future<void> Function()? useDefaultBackupDirectory;
@@ -77,7 +85,9 @@ class BackupRestorePage extends StatefulWidget {
     this.restoreBackup,
     this.restoreStoredBackup,
     this.exportMarkdownArchive,
+    this.exportPdfBook,
     this.shareExportedFile,
+    this.now,
     this.onResetRootShell,
     this.pruneAutoBackups,
     this.useDefaultBackupDirectory,
@@ -94,6 +104,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
   final Logger _logger = getLogger('BackupRestorePage');
   bool _isBackingUp = false;
   bool _isExportingMarkdown = false;
+  bool _isExportingPdf = false;
   bool _isRestoring = false;
   bool _isCreatingSnapshot = false;
   bool _isPickingLocation = false;
@@ -138,6 +149,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
   bool get _isBusy =>
       _isBackingUp ||
       _isExportingMarkdown ||
+      _isExportingPdf ||
       _isRestoring ||
       _isCreatingSnapshot ||
       _isPickingLocation ||
@@ -347,6 +359,310 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         ToastHelper.showError(
           context,
           UserStorage.l10n.exportMarkdownFailed(e.toString()),
+        );
+      }
+    }
+  }
+
+  Future<void> _startPdfExport() async {
+    if (_isExportingPdf || _isBusy) return;
+    final options = await _showPdfExportRangeDialog();
+    if (options == null || !mounted) return;
+    await _exportPdf(options);
+  }
+
+  Future<JournalPdfExportOptions?> _showPdfExportRangeDialog() {
+    final now = (widget.now ?? DateTime.now)();
+    final today = DateTime(now.year, now.month, now.day);
+    var selectedPreset = JournalPdfDateRangePreset.all;
+    var customStart = today.subtract(const Duration(days: 29));
+    var customEnd = today;
+
+    String formatDate(DateTime date) {
+      return DateFormat.yMd(UserStorage.l10n.localeName).format(date);
+    }
+
+    return showDialog<JournalPdfExportOptions>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final l10n = UserStorage.l10n;
+
+            Future<void> pickStartDate() async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: customStart,
+                firstDate: DateTime(2000),
+                lastDate: today,
+              );
+              if (picked == null) return;
+              setDialogState(() {
+                customStart = DateTime(picked.year, picked.month, picked.day);
+                if (customStart.isAfter(customEnd)) {
+                  customEnd = customStart;
+                }
+              });
+            }
+
+            Future<void> pickEndDate() async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: customEnd,
+                firstDate: DateTime(2000),
+                lastDate: today,
+              );
+              if (picked == null) return;
+              setDialogState(() {
+                customEnd = DateTime(picked.year, picked.month, picked.day);
+                if (customEnd.isBefore(customStart)) {
+                  customStart = customEnd;
+                }
+              });
+            }
+
+            Widget presetTile({
+              required Key key,
+              required JournalPdfDateRangePreset preset,
+              required String title,
+            }) {
+              final selected = selectedPreset == preset;
+              return InkWell(
+                key: key,
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => setDialogState(() => selectedPreset = preset),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        selected
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_off,
+                        size: 20,
+                        color: selected
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            JournalPdfExportOptions buildOptions() {
+              return switch (selectedPreset) {
+                JournalPdfDateRangePreset.all =>
+                  const JournalPdfExportOptions(),
+                JournalPdfDateRangePreset.last30Days => JournalPdfExportOptions(
+                    startDate: today.subtract(const Duration(days: 29)),
+                    endDate: today,
+                  ),
+                JournalPdfDateRangePreset.thisYear => JournalPdfExportOptions(
+                    startDate: DateTime(today.year, 1, 1),
+                    endDate: today,
+                  ),
+                JournalPdfDateRangePreset.custom => JournalPdfExportOptions(
+                    startDate: customStart,
+                    endDate: customEnd,
+                  ),
+              };
+            }
+
+            return AlertDialog(
+              backgroundColor: AppColors.cardBackground,
+              title: Text(
+                l10n.exportPdfDialogTitle,
+                style: const TextStyle(color: AppColors.textPrimary),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    presetTile(
+                      key: const ValueKey('export-pdf-range-all'),
+                      preset: JournalPdfDateRangePreset.all,
+                      title: l10n.exportPdfRangeAll,
+                    ),
+                    presetTile(
+                      key: const ValueKey('export-pdf-range-30d'),
+                      preset: JournalPdfDateRangePreset.last30Days,
+                      title: l10n.exportPdfRangeLast30Days,
+                    ),
+                    presetTile(
+                      key: const ValueKey('export-pdf-range-year'),
+                      preset: JournalPdfDateRangePreset.thisYear,
+                      title: l10n.exportPdfRangeThisYear,
+                    ),
+                    presetTile(
+                      key: const ValueKey('export-pdf-range-custom'),
+                      preset: JournalPdfDateRangePreset.custom,
+                      title: l10n.exportPdfRangeCustom,
+                    ),
+                    if (selectedPreset == JournalPdfDateRangePreset.custom) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              key: const ValueKey('export-pdf-custom-start'),
+                              onPressed: pickStartDate,
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(
+                                  color: AppColors.divider,
+                                ),
+                                foregroundColor: AppColors.textPrimary,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    l10n.exportPdfStartDate,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(formatDate(customStart)),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton(
+                              key: const ValueKey('export-pdf-custom-end'),
+                              onPressed: pickEndDate,
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(
+                                  color: AppColors.divider,
+                                ),
+                                foregroundColor: AppColors.textPrimary,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    l10n.exportPdfEndDate,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(formatDate(customEnd)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: Text(l10n.cancel),
+                ),
+                TextButton(
+                  key: const ValueKey('export-pdf-confirm'),
+                  onPressed: () =>
+                      Navigator.of(dialogContext).pop(buildOptions()),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                  ),
+                  child: Text(l10n.exportPdfAction),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _exportPdf(JournalPdfExportOptions options) async {
+    if (_isExportingPdf) return;
+    setState(() {
+      _isExportingPdf = true;
+      _statusText = localizedPdfExportProgressStage(
+        JournalPdfExportProgressStage.scanningEntries,
+      );
+    });
+
+    try {
+      final exporter =
+          widget.exportPdfBook ?? JournalPdfExportService.exportPdf;
+      final result = await exporter(
+        options: options,
+        onProgress: (stage) {
+          if (mounted) {
+            setState(
+              () => _statusText = localizedPdfExportProgressStage(stage),
+            );
+          }
+        },
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _isExportingPdf = false;
+        _statusText = UserStorage.l10n.exportPdfComplete;
+      });
+
+      if (widget.shareExportedFile != null) {
+        await widget.shareExportedFile!(
+          result.pdfPath,
+          mimeType: JournalPdfExportService.pdfMimeType,
+        );
+      } else {
+        final xFile = XFile(
+          result.pdfPath,
+          mimeType: JournalPdfExportService.pdfMimeType,
+        );
+        final box = context.findRenderObject() as RenderBox?;
+        await Share.shareXFiles(
+          [xFile],
+          sharePositionOrigin: box != null
+              ? box.localToGlobal(Offset.zero) & box.size
+              : const Rect.fromLTWH(0, 0, 100, 100),
+        );
+      }
+    } on EmptyJournalExportException {
+      if (mounted) {
+        setState(() {
+          _isExportingPdf = false;
+          _statusText = '';
+        });
+        ToastHelper.showInfo(context, UserStorage.l10n.exportPdfEmpty);
+      }
+    } catch (e, stack) {
+      _logger.severe('PDF export failed: $e', e, stack);
+      if (mounted) {
+        setState(() {
+          _isExportingPdf = false;
+          _statusText = '';
+        });
+        ToastHelper.showError(
+          context,
+          UserStorage.l10n.exportPdfFailed(e.toString()),
         );
       }
     }
@@ -1106,6 +1422,27 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                 color: AppColors.textSecondary,
               ),
         onTap: isBusy ? null : _exportMarkdown,
+      ),
+      EditorialRow(
+        key: const ValueKey('export-pdf-row'),
+        leading: const Icon(
+          Icons.picture_as_pdf_outlined,
+          color: AppColors.textSecondary,
+        ),
+        title: UserStorage.l10n.exportAsPdf,
+        subtitle: UserStorage.l10n.exportAsPdfDescription,
+        trailing: _isExportingPdf
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
+        onTap: isBusy ? null : _startPdfExport,
       ),
     ];
   }

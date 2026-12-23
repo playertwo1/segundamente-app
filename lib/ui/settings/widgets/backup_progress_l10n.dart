@@ -1,7 +1,25 @@
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/journal_markdown_export_service.dart';
+import 'package:memex/data/services/journal_pdf_export_service.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/utils/user_storage.dart';
+
+/// Maps a typed [JournalPdfExportProgressStage] emitted by
+/// [JournalPdfExportService] to a localized user-facing label.
+String localizedPdfExportProgressStage(
+  JournalPdfExportProgressStage stage, {
+  AppLocalizations? l10n,
+}) {
+  final strings = l10n ?? UserStorage.l10n;
+  return switch (stage) {
+    JournalPdfExportProgressStage.scanningEntries =>
+      strings.exportPdfProgressScanningEntries,
+    JournalPdfExportProgressStage.compilingPdf =>
+      strings.exportPdfProgressCompilingPdf,
+    JournalPdfExportProgressStage.writingFile =>
+      strings.exportPdfProgressWritingFile,
+  };
+}
 
 /// Maps a typed [JournalMarkdownExportProgressStage] emitted by
 /// [JournalMarkdownExportService] to a localized user-facing label.

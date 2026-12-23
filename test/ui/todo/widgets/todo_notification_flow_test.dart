@@ -747,6 +747,146 @@ void main() {
     expect(report.reminderReliability.onTimeAndCorrectTargetCount, 1);
     expect(report.reminderReliability.combinedOnTimeAndCorrectOpenRate, 1.0);
   });
+
+  testWidgets(
+      'TodoNotificationGate records alarm tap before completeTask and snoozeAlarm, skips activeAssistant, and tolerates telemetry errors',
+      (tester) async {
+    final callOrder = <String>[];
+    final taskComplete = _task('task-complete-1', text: 'Pagar boleto');
+    final taskSnooze = _task('task-snooze-1', text: 'Reunião semanal');
+    final taskAssistant = _task('task-aa-1', text: 'Revisar proposta');
+    final taskTelemetryFail = _task('task-fail-1', text: 'Enviar contrato');
+    final router = _OrderedFakeFlowRouter(
+      [taskComplete, taskSnooze, taskAssistant, taskTelemetryFail],
+      callOrder: callOrder,
+    );
+    final messengerKey = GlobalKey<ScaffoldMessengerState>();
+    var throwOnRecordTap = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        scaffoldMessengerKey: messengerKey,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('pt'),
+        home: AppActionReadiness(
+          canHandleActions: true,
+          child: TodoNotificationGate(
+            router: router,
+            scaffoldMessengerKey: messengerKey,
+            onOpenTodoScreen: () {},
+            cancelNotice: (_) async {},
+            ensureInitialized: false,
+            recordNotificationTapped: ({required taskId}) async {
+              callOrder.add('recordTap:$taskId');
+              if (throwOnRecordTap) {
+                throw StateError('synthetic telemetry failure');
+              }
+            },
+            child: const Scaffold(body: SizedBox.shrink()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Alarm Complete action records tap before mutating the task.
+    TodoNotificationLaunch.enqueue(
+      parseTodoNotificationIntent(
+        payload: 'todoAlarm:task-complete-1',
+        actionId: 'complete',
+      )!,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      callOrder,
+      ['recordTap:task-complete-1', 'setTodoDone:task-complete-1'],
+    );
+    expect(
+      router.stored.singleWhere((t) => t.id == 'task-complete-1').done,
+      isTrue,
+    );
+
+    // 2. Alarm Snooze action records tap before calling snoozeTodo.
+    callOrder.clear();
+    TodoNotificationLaunch.enqueue(
+      parseTodoNotificationIntent(
+        payload: 'todoAlarm:task-snooze-1',
+        actionId: 'snooze',
+      )!,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      callOrder,
+      ['recordTap:task-snooze-1', 'snoozeTodo:task-snooze-1'],
+    );
+    expect(router.snoozeCalls, ['task-snooze-1']);
+
+    // 3. ActiveAssistant Complete action does NOT call recordNotificationTapped.
+    callOrder.clear();
+    TodoNotificationLaunch.enqueue(
+      parseTodoNotificationIntent(
+        payload: 'aa:task:task-aa-1',
+        actionId: 'complete',
+      )!,
+    );
+    await tester.pumpAndSettle();
+
+    expect(callOrder, ['setTodoDone:task-aa-1']);
+    expect(
+      router.stored.singleWhere((t) => t.id == 'task-aa-1').done,
+      isTrue,
+    );
+
+    // 4. Telemetry failure must not block task completion.
+    callOrder.clear();
+    throwOnRecordTap = true;
+    TodoNotificationLaunch.enqueue(
+      parseTodoNotificationIntent(
+        payload: 'todoAlarm:task-fail-1',
+        actionId: 'complete',
+      )!,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      callOrder,
+      ['recordTap:task-fail-1', 'setTodoDone:task-fail-1'],
+    );
+    expect(
+      router.stored.singleWhere((t) => t.id == 'task-fail-1').done,
+      isTrue,
+    );
+  });
+}
+
+class _OrderedFakeFlowRouter extends _FakeFlowRouter {
+  _OrderedFakeFlowRouter(
+    super.initial, {
+    required this.callOrder,
+  });
+
+  final List<String> callOrder;
+
+  @override
+  Future<Result<void>> setTodoDone({
+    required String id,
+    required bool done,
+  }) async {
+    callOrder.add('setTodoDone:$id');
+    return super.setTodoDone(id: id, done: done);
+  }
+
+  @override
+  Future<Result<void>> snoozeTodo(
+    String id, {
+    int minutes = todoAlarmSnoozeMinutes,
+  }) async {
+    callOrder.add('snoozeTodo:$id');
+    return super.snoozeTodo(id, minutes: minutes);
+  }
 }
 
 class _NoopTodoAlarmBackend implements TodoAlarmBackend {

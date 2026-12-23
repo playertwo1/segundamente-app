@@ -5,6 +5,7 @@ import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_chat.dart';
 import 'package:memex/ui/character/view_models/persona_avatar_viewmodel.dart';
 import 'package:memex/ui/character/widgets/persona_avatar_button.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -113,6 +114,66 @@ void main() {
     expect(tester.getSize(find.byType(PersonaAvatarButton)),
         const Size.square(48));
     handle.dispose();
+  });
+
+  testWidgets(
+      'uses AMOLED contrast tokens without BoxShadow on companion avatar and unread badge',
+      (tester) async {
+    final character = CharacterModel(
+      id: 'friend',
+      name: 'Clara',
+      tags: const [],
+      persona: 'Companion',
+      enabled: true,
+    );
+    final viewModel = PersonaAvatarViewModel(
+      router: _FakeMemexRouter(PersonaAvatarSummary(
+        character: character,
+        unreadCount: 5,
+      )),
+    );
+    addTearDown(viewModel.dispose);
+    await viewModel.refresh();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: PersonaAvatarButton(
+            viewModel: viewModel,
+            onTap: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    final forumIcon = tester.widget<Icon>(find.byIcon(Icons.forum_rounded));
+    expect(forumIcon.color, AppColors.onPrimary);
+
+    final avatarFrameContainer = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.byIcon(Icons.forum_rounded),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final avatarDecoration = avatarFrameContainer.decoration as BoxDecoration;
+    expect(avatarDecoration.color, AppColors.primary);
+    expect(avatarDecoration.boxShadow, isNull);
+
+    final badgeText = tester.widget<Text>(find.text('5'));
+    expect(badgeText.style?.color, AppColors.onPrimary);
+
+    final badgeContainer = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.text('5'),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final badgeDecoration = badgeContainer.decoration as BoxDecoration;
+    expect(badgeDecoration.color, AppColors.danger);
   });
 }
 

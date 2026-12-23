@@ -116,9 +116,8 @@ class _TaskCardState extends State<TaskCard> {
                 key: widget.cardId == null
                     ? null
                     : ValueKey('task_card_toggle_${widget.cardId}'),
-                semanticLabel: _isCompleted
-                    ? l10n.todoReopenTask
-                    : l10n.todoMarkDone,
+                semanticLabel:
+                    _isCompleted ? l10n.todoReopenTask : l10n.todoMarkDone,
                 checked: _isCompleted,
                 onTap: _toggleCompletion,
                 child: Container(
@@ -134,7 +133,11 @@ class _TaskCardState extends State<TaskCard> {
                         _isCompleted ? AppColors.primary : Colors.transparent,
                   ),
                   child: _isCompleted
-                      ? const Icon(Icons.check, size: 12, color: Colors.white)
+                      ? const Icon(
+                          Icons.check,
+                          size: 12,
+                          color: AppColors.onPrimary,
+                        )
                       : null,
                 ),
               ),
@@ -176,9 +179,8 @@ class _TaskCardState extends State<TaskCard> {
                         : ValueKey(
                             'task_card_subtask_${widget.cardId}_$index',
                           ),
-                    semanticLabel: done
-                        ? l10n.todoReopenTask
-                        : l10n.todoMarkDone,
+                    semanticLabel:
+                        done ? l10n.todoReopenTask : l10n.todoMarkDone,
                     checked: done,
                     onTap: () => _toggleSubtask(index),
                     child: Icon(

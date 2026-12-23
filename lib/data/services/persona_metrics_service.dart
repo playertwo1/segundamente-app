@@ -649,10 +649,10 @@ class PersonaMetricsService {
 
   static FeedbackDirectiveType _directiveTypeForGate(PersonaFeedbackGate gate) {
     return switch (gate) {
-      PersonaFeedbackGate.quietHours ||
-      PersonaFeedbackGate.temporarySilence =>
-        FeedbackDirectiveType.preferenceChange,
-      PersonaFeedbackGate.snoozedTask => FeedbackDirectiveType.snooze,
+      PersonaFeedbackGate.quietHours => FeedbackDirectiveType.preferenceChange,
+      PersonaFeedbackGate.temporarySilence ||
+      PersonaFeedbackGate.snoozedTask =>
+        FeedbackDirectiveType.snooze,
       PersonaFeedbackGate.dismissedSuggestion =>
         FeedbackDirectiveType.dismissal,
     };

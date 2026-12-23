@@ -512,12 +512,12 @@ void main() {
         expect(
           report.feedbackAdaptation
               .byType[FeedbackDirectiveType.preferenceChange]?.honoredCount,
-          2,
+          1,
         );
         expect(
           report.feedbackAdaptation.byType[FeedbackDirectiveType.snooze]
               ?.honoredCount,
-          1,
+          2,
         );
         expect(
           report.feedbackAdaptation.byType[FeedbackDirectiveType.dismissal]
@@ -527,6 +527,11 @@ void main() {
 
         // Privacy & schema checks.
         final snapshot = await reader.loadSnapshot(userId);
+        final temporarySilenceRecord = snapshot.feedbackAdaptations.singleWhere(
+          (record) =>
+              record.gate == PersonaFeedbackGate.temporarySilence.wireValue,
+        );
+        expect(temporarySilenceRecord.type, FeedbackDirectiveType.snooze);
         expect(
           snapshot.feedbackAdaptations.map((e) => e.channel).toSet(),
           equals({'daily_message', 'character_initiative'}),
