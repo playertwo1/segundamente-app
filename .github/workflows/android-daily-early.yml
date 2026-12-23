@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: android-daily-early
+  cancel-in-progress: false
+
 env:
   EARLY_RELEASES_TO_KEEP: "14"
 
