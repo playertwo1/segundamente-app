@@ -4257,6 +4257,102 @@ abstract class AppLocalizations {
   /// **'Packing Markdown archive...'**
   String get exportMarkdownProgressPackingArchive;
 
+  /// No description provided for @exportAsPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as PDF'**
+  String get exportAsPdf;
+
+  /// No description provided for @exportAsPdfDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate a readable PDF book of your journal entries for archiving, printing, or sharing.'**
+  String get exportAsPdfDescription;
+
+  /// No description provided for @exportPdfDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export journal as PDF'**
+  String get exportPdfDialogTitle;
+
+  /// No description provided for @exportPdfRangeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All entries'**
+  String get exportPdfRangeAll;
+
+  /// No description provided for @exportPdfRangeLast30Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get exportPdfRangeLast30Days;
+
+  /// No description provided for @exportPdfRangeThisYear.
+  ///
+  /// In en, this message translates to:
+  /// **'This year'**
+  String get exportPdfRangeThisYear;
+
+  /// No description provided for @exportPdfRangeCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom date range'**
+  String get exportPdfRangeCustom;
+
+  /// No description provided for @exportPdfStartDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Start date'**
+  String get exportPdfStartDate;
+
+  /// No description provided for @exportPdfEndDate.
+  ///
+  /// In en, this message translates to:
+  /// **'End date'**
+  String get exportPdfEndDate;
+
+  /// No description provided for @exportPdfAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export PDF'**
+  String get exportPdfAction;
+
+  /// No description provided for @exportPdfComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF export ready'**
+  String get exportPdfComplete;
+
+  /// No description provided for @exportPdfEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No journal entries found for the selected period.'**
+  String get exportPdfEmpty;
+
+  /// No description provided for @exportPdfFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF export failed: {error}'**
+  String exportPdfFailed(Object error);
+
+  /// No description provided for @exportPdfProgressScanningEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading journal entries...'**
+  String get exportPdfProgressScanningEntries;
+
+  /// No description provided for @exportPdfProgressCompilingPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Generating PDF book...'**
+  String get exportPdfProgressCompilingPdf;
+
+  /// No description provided for @exportPdfProgressWritingFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving PDF file...'**
+  String get exportPdfProgressWritingFile;
+
   /// No description provided for @dataStorage.
   ///
   /// In en, this message translates to:

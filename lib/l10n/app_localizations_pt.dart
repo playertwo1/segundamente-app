@@ -2393,6 +2393,58 @@ class AppLocalizationsPt extends AppLocalizations {
       'Empacotando arquivo Markdown...';
 
   @override
+  String get exportAsPdf => 'Exportar como PDF';
+
+  @override
+  String get exportAsPdfDescription =>
+      'Gere um livro em PDF legível com os registros do seu diário para arquivar, imprimir ou compartilhar.';
+
+  @override
+  String get exportPdfDialogTitle => 'Exportar diário em PDF';
+
+  @override
+  String get exportPdfRangeAll => 'Todos os registros';
+
+  @override
+  String get exportPdfRangeLast30Days => 'Últimos 30 dias';
+
+  @override
+  String get exportPdfRangeThisYear => 'Este ano';
+
+  @override
+  String get exportPdfRangeCustom => 'Período personalizado';
+
+  @override
+  String get exportPdfStartDate => 'Data inicial';
+
+  @override
+  String get exportPdfEndDate => 'Data final';
+
+  @override
+  String get exportPdfAction => 'Exportar PDF';
+
+  @override
+  String get exportPdfComplete => 'Exportação em PDF concluída';
+
+  @override
+  String get exportPdfEmpty =>
+      'Nenhum registro do diário encontrado no período selecionado.';
+
+  @override
+  String exportPdfFailed(Object error) {
+    return 'Falha ao exportar PDF: $error';
+  }
+
+  @override
+  String get exportPdfProgressScanningEntries => 'Lendo registros do diário...';
+
+  @override
+  String get exportPdfProgressCompilingPdf => 'Gerando livro em PDF...';
+
+  @override
+  String get exportPdfProgressWritingFile => 'Salvando arquivo PDF...';
+
+  @override
   String get dataStorage => 'Armazenamento de dados';
 
   @override

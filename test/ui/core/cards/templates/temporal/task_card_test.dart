@@ -1,8 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/ui/core/cards/templates/temporal/task_card.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 
 void main() {
+  testWidgets(
+      'completed task checkbox renders AppColors.onPrimary checkmark on AppColors.primary',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TaskCard(
+            cardId: 'task-done',
+            configIndex: 0,
+            data: const {
+              'title': 'File tax return',
+              'is_completed': true,
+            },
+            onUpdate: (_, __, ___) {},
+          ),
+        ),
+      ),
+    );
+
+    final checkIcon = tester.widget<Icon>(find.byIcon(Icons.check));
+    expect(checkIcon.color, AppColors.onPrimary);
+
+    final checkboxContainer = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.byIcon(Icons.check),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final decoration = checkboxContainer.decoration as BoxDecoration;
+    expect(decoration.color, AppColors.primary);
+  });
   testWidgets('parent completion updates every grouped subtask', (
     tester,
   ) async {
@@ -102,7 +136,8 @@ void main() {
         ),
       );
 
-      final toggleFinder = find.byKey(const ValueKey('task_card_toggle_task-a11y'));
+      final toggleFinder =
+          find.byKey(const ValueKey('task_card_toggle_task-a11y'));
       final toggleSize = tester.getSize(toggleFinder);
       expect(toggleSize.width, greaterThanOrEqualTo(48));
       expect(toggleSize.height, greaterThanOrEqualTo(48));

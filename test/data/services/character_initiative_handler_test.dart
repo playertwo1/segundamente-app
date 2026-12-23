@@ -2218,15 +2218,16 @@ void main() {
     );
     expect(report.feedbackAdaptation.totalEvaluated, 4);
     expect(report.feedbackAdaptation.totalHonored, 4);
+    // preferenceChange: 1 quiet_hours (deduped); snooze: 1 temporary_silence + 1 snoozed_task.
     expect(
       report.feedbackAdaptation.byType[FeedbackDirectiveType.preferenceChange]
           ?.honoredCount,
-      2,
+      1,
     );
     expect(
       report.feedbackAdaptation.byType[FeedbackDirectiveType.snooze]
           ?.honoredCount,
-      1,
+      2,
     );
     expect(
       report.feedbackAdaptation.byType[FeedbackDirectiveType.dismissal]

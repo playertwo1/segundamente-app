@@ -90,7 +90,7 @@ class _AssetHeaderGalleryState extends State<AssetHeaderGallery> {
       return Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF475569), AppColors.textPrimary],
+            colors: [AppColors.surface, AppColors.background],
           ),
         ),
       );
@@ -136,7 +136,7 @@ class _AssetHeaderGalleryState extends State<AssetHeaderGallery> {
                       height: double.infinity,
                       alignment: Alignment.center,
                       errorBuilder: (context, error, stackTrace) {
-                        return Container(color: AppColors.textPrimary);
+                        return Container(color: AppColors.surface);
                       },
                     ),
                   );
@@ -190,15 +190,14 @@ class _AssetHeaderGalleryState extends State<AssetHeaderGallery> {
                       height: double.infinity,
                       alignment: Alignment.center,
                       errorBuilder: (context, error, stackTrace) {
-                        return Container(color: AppColors.textPrimary);
+                        return Container(color: AppColors.surface);
                       },
                     ),
                   ),
                 );
               } else if (asset.isAudio) {
                 return Container(
-                  color:
-                      AppColors.textPrimary, // Slate 800 background for audio
+                  color: AppColors.background,
                   child: Center(
                     child: AudioPlayerWidget(url: asset.url),
                   ),
@@ -297,17 +296,9 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
       padding: const EdgeInsets.all(24),
       margin: const EdgeInsets.symmetric(horizontal: 32),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.1),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-        // Glassmorphism effect
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: AppColors.divider),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -316,7 +307,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
           const Icon(
             Icons.music_note_rounded,
             size: 48,
-            color: Colors.white,
+            color: AppColors.textPrimary,
           ),
           const SizedBox(height: 24),
 
@@ -326,10 +317,10 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
               trackHeight: 4,
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-              activeTrackColor: Colors.white,
-              inactiveTrackColor: Colors.white.withValues(alpha: 0.3),
-              thumbColor: Colors.white,
-              overlayColor: Colors.white.withValues(alpha: 0.1),
+              activeTrackColor: AppColors.primary,
+              inactiveTrackColor: AppColors.divider,
+              thumbColor: AppColors.primary,
+              overlayColor: AppColors.primary.withValues(alpha: 0.16),
             ),
             child: Slider(
               value: _position.inMilliseconds.toDouble(),
@@ -350,18 +341,18 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
               children: [
                 Text(
                   _formatDuration(_position),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
                     fontSize: 12,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
                 Text(
                   _formatDuration(_duration),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
                     fontSize: 12,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -383,7 +374,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
                   _isPlaying
                       ? Icons.pause_circle_filled_rounded
                       : Icons.play_circle_fill_rounded,
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                 ),
                 onPressed: _togglePlay,
               ),

@@ -1090,6 +1090,27 @@
   "exportMarkdownProgressScanningEntries": "Reading journal entries...",
   "exportMarkdownProgressScanningKnowledge": "Reading knowledge notes...",
   "exportMarkdownProgressPackingArchive": "Packing Markdown archive...",
+  "exportAsPdf": "Export as PDF",
+  "exportAsPdfDescription": "Generate a readable PDF book of your journal entries for archiving, printing, or sharing.",
+  "exportPdfDialogTitle": "Export journal as PDF",
+  "exportPdfRangeAll": "All entries",
+  "exportPdfRangeLast30Days": "Last 30 days",
+  "exportPdfRangeThisYear": "This year",
+  "exportPdfRangeCustom": "Custom date range",
+  "exportPdfStartDate": "Start date",
+  "exportPdfEndDate": "End date",
+  "exportPdfAction": "Export PDF",
+  "exportPdfComplete": "PDF export ready",
+  "exportPdfEmpty": "No journal entries found for the selected period.",
+  "@exportPdfFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "exportPdfFailed": "PDF export failed: {error}",
+  "exportPdfProgressScanningEntries": "Reading journal entries...",
+  "exportPdfProgressCompilingPdf": "Generating PDF book...",
+  "exportPdfProgressWritingFile": "Saving PDF file...",
   "dataStorage": "Data Storage",
   "dataStorageDescriptionAndroid": "Choose a custom folder to store your workspace. Data is kept when you reinstall the app.",
   "dataStorageDescriptionIOS": "Turn on iCloud to sync your workspace across devices and keep data when you reinstall the app.",

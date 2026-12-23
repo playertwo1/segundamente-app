@@ -1083,6 +1083,27 @@
   "exportMarkdownProgressScanningEntries": "Lendo registros do diário...",
   "exportMarkdownProgressScanningKnowledge": "Lendo notas de conhecimento...",
   "exportMarkdownProgressPackingArchive": "Empacotando arquivo Markdown...",
+  "exportAsPdf": "Exportar como PDF",
+  "exportAsPdfDescription": "Gere um livro em PDF legível com os registros do seu diário para arquivar, imprimir ou compartilhar.",
+  "exportPdfDialogTitle": "Exportar diário em PDF",
+  "exportPdfRangeAll": "Todos os registros",
+  "exportPdfRangeLast30Days": "Últimos 30 dias",
+  "exportPdfRangeThisYear": "Este ano",
+  "exportPdfRangeCustom": "Período personalizado",
+  "exportPdfStartDate": "Data inicial",
+  "exportPdfEndDate": "Data final",
+  "exportPdfAction": "Exportar PDF",
+  "exportPdfComplete": "Exportação em PDF concluída",
+  "exportPdfEmpty": "Nenhum registro do diário encontrado no período selecionado.",
+  "exportPdfFailed": "Falha ao exportar PDF: {error}",
+  "@exportPdfFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "exportPdfProgressScanningEntries": "Lendo registros do diário...",
+  "exportPdfProgressCompilingPdf": "Gerando livro em PDF...",
+  "exportPdfProgressWritingFile": "Salvando arquivo PDF...",
   "dataStorage": "Armazenamento de dados",
   "dataStorageDescriptionAndroid": "Escolha uma pasta personalizada para armazenar seu workspace. Os dados permanecem quando você reinstala o app.",
   "dataStorageDescriptionIOS": "Ative o iCloud para sincronizar seu workspace entre dispositivos e manter os dados após reinstalar o app.",

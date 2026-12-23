@@ -98,13 +98,6 @@ class _CompanionAvatarFrame extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.primary,
         borderRadius: BorderRadius.circular(13),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.18),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Stack(
         clipBehavior: Clip.none,
@@ -113,7 +106,7 @@ class _CompanionAvatarFrame extends StatelessWidget {
             child: Icon(
               Icons.forum_rounded,
               size: 19,
-              color: Colors.white,
+              color: AppColors.onPrimary,
             ),
           ),
           Positioned(
@@ -170,7 +163,7 @@ class _UnreadBadge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4),
         constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
         decoration: BoxDecoration(
-          color: Colors.red,
+          color: AppColors.danger,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: AppColors.divider, width: 1),
         ),
@@ -178,7 +171,7 @@ class _UnreadBadge extends StatelessWidget {
           child: Text(
             count > 99 ? '99+' : '$count',
             style: const TextStyle(
-              color: Colors.white,
+              color: AppColors.onPrimary,
               fontSize: 10,
               fontWeight: FontWeight.w600,
               height: 1,
