@@ -103,8 +103,7 @@ import 'package:memex/data/services/todo_sync_service.dart';
 import 'package:memex/domain/use_cases/complete_todo_task.dart';
 import 'package:memex/domain/use_cases/todo_notification_route.dart';
 import 'package:memex/data/services/character_initiative_notification_recovery.dart';
-import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_agent_alerts.dart';
-import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_bootstrap.dart';
+import 'package:memex/data/services/removed_board_cleanup.dart';
 import 'package:memex/data/services/speech_transcription_service.dart';
 import 'package:memex/data/services/task_handlers/llm_error_utils.dart';
 import 'package:memex/utils/wakelock_manager.dart';
@@ -121,14 +120,6 @@ final GlobalKey<RootShellState> rootShellKey = GlobalKey<RootShellState>();
 
 Future<void> _handleTodoAlarmResponse(NotificationResponse response) async {
   final payload = response.payload;
-  // PC agent alerts (F17-08) share the plugin too.
-  if (payload != null && payload.startsWith(kEsp32AgentPayloadPrefix)) {
-    await Esp32MqttAgentAlerts.instance.handleNotificationAction(
-      response.actionId,
-      payload,
-    );
-    return;
-  }
   // Persona messages share the plugin, so their taps arrive here too.
   if (payload != null && payload.startsWith('persona:')) {
     final target = payload.substring('persona:'.length);
@@ -178,6 +169,9 @@ void main() async {
     getLogger('BackupService')
         .severe('Could not undo interrupted restore', error, stackTrace);
   }
+
+  // Not awaited: a slow keystore must not delay the app. It never throws.
+  unawaited(cleanRemovedBoardData());
 
   if (kDebugMode || AppFlavor.isDev) {
     await WakelockManager.acquire('debug_session');
@@ -371,15 +365,6 @@ class RootShellState extends State<RootShell> {
               (_) {},
               onError: (_) {},
             ),
-      );
-      unawaited(
-        Esp32MqttBootstrap.instance.start().then<void>(
-          (_) {},
-          onError: (Object error, StackTrace stackTrace) {
-            getLogger('Esp32MqttBootstrap')
-                .warning('MQTT start failed', error, stackTrace);
-          },
-        ),
       );
     }
 
@@ -669,14 +654,12 @@ class _MemexAppState extends State<MemexApp> with WidgetsBindingObserver {
         ),
       );
       unawaited(AgentBackgroundTaskService.instance.onAppPaused());
-      Esp32MqttBootstrap.instance.onPaused();
       _lastPausedTime = DateTime.now();
       _checkLockSettingsBeforeLocking();
     } else if (state == AppLifecycleState.resumed) {
       unawaited(LocalTaskExecutor.instance.clearGracefulShutdownMarker());
       unawaited(AgentBackgroundTaskService.instance.onAppResumed());
       unawaited(PersonaDailyMessageService.instance.reconcileOnAppOpen());
-      Esp32MqttBootstrap.instance.onResumed();
       unawaited(
         TodoSyncService.instance
             .syncNow(reason: 'lifecycle')
@@ -2299,7 +2282,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         child: Scaffold(
           key: _scaffoldKey,
           drawer: MainMenuDrawer(
-            currentTab: _currentTab == HorizonteBottomNavBar.journalIndex ? 0 : -1,
+            currentTab:
+                _currentTab == HorizonteBottomNavBar.journalIndex ? 0 : -1,
             isTodoSelected: _currentTab == HorizonteBottomNavBar.tasksIndex,
             onSelectTab: (tab) =>
                 tab == 0 ? _handleTimelineTabTap() : _handleLibraryTabTap(),
@@ -2619,9 +2603,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void _subscribeTaskActivityStream() {
     if (!AppDatabase.isInitialized) return;
     _taskActivitySubscription?.cancel();
-    _taskActivitySubscription = LocalTaskExecutor
-        .instance.runnableTaskActivitySnapshotStream
-        .listen(
+    _taskActivitySubscription =
+        LocalTaskExecutor.instance.runnableTaskActivitySnapshotStream.listen(
       (snapshot) {
         if (!mounted) return;
         final count = snapshot.total;
@@ -2782,8 +2765,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final effectiveQueueCount = _foregroundTaskSnapshot.hasActiveTasks
         ? _foregroundTaskSnapshot.taskSnapshot.total
         : _activeBackgroundTasks;
-    final isQueuePaused =
-        _foregroundTaskSnapshot.paused && _foregroundTaskSnapshot.hasActiveTasks;
+    final isQueuePaused = _foregroundTaskSnapshot.paused &&
+        _foregroundTaskSnapshot.hasActiveTasks;
     final hasBackgroundTasks = effectiveQueueCount > 0;
 
     if (isAudioActive) {
@@ -2797,9 +2780,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         context: context,
         isActive: !isAudioPaused,
         isPaused: isAudioPaused,
-        activityTitle: _isQuickCalibrating
-            ? l10n.speechTranscribing
-            : l10n.voiceRecording,
+        activityTitle:
+            _isQuickCalibrating ? l10n.speechTranscribing : l10n.voiceRecording,
         sourceMeta:
             _quickTranscribedText.isNotEmpty ? _quickTranscribedText : null,
         audioSamples: _quickAudioSamples.isNotEmpty
