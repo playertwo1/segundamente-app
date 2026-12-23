@@ -1979,6 +1979,12 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     final failedTurn =
         resolvedTurnId != null ? _pendingTurnsById[resolvedTurnId] : null;
     _restoreDraftInServiceAfterFailure(failedTurn);
+    // One failed turn can report its error twice (agent stream and task).
+    if (resolvedTurnId != null) {
+      _items.removeWhere(
+        (item) => item is ErrorItem && item.turnId == resolvedTurnId,
+      );
+    }
     _items.add(
       ErrorItem(
         event.error,

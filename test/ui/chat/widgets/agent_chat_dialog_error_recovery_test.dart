@@ -274,6 +274,32 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a turn that reports its error twice shows a single error',
+      (tester) async {
+    final router = _StubChatRouter();
+    await pumpDialog(
+      tester,
+      router: router,
+      initialDraftText: 'Mensagem de teste',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('super_agent_publish_button')));
+    await tester.pump();
+
+    final turnId = router.sends.single.turnId!;
+    for (var i = 0; i < 2; i++) {
+      router.controllers.single.add(
+        buildChatErrorEvent(turnId, const SocketException('offline')),
+      );
+    }
+    await router.controllers.single.close();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byKey(ValueKey('chat_error_retry_$turnId')), findsOneWidget);
+    expect(find.text(UserStorage.l10n.llmNetworkError), findsOneWidget);
+  });
+
   testWidgets(
       'HTTP 401 authentication error shows Abrir configurações and opens AppRoutes.personalCenter',
       (tester) async {
