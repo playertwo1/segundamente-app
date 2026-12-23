@@ -185,7 +185,9 @@ void main() {
     final scheduler = _FakeWakeScheduler();
     addTearDown(db.close);
 
-    final now = DateTime.utc(2026, 12, 20, 9, 0);
+    // LocalTaskExecutor compares scheduledAt with the real clock, so a fixed
+    // date makes the next wake overdue and the handler loops until the deadline.
+    final now = DateTime.now().toUtc();
     final nextWakeAt = now.add(const Duration(hours: 2));
     final workspaceService = CharacterWorkspaceService(
       fileSystem: FileSystemService.detached(dataRoot: tempRoot.path),
