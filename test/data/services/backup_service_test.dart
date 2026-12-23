@@ -69,6 +69,27 @@ void main() {
     }
   });
 
+  test('createBackup leaves out half-written temporary files', () async {
+    final cards = p.join(
+      FileSystemService.instance.getWorkspacePath('backup-service-user'),
+      'Cards',
+    );
+    for (final name in ['a.yaml.tmp', 'todo.json.tmp-123', 'tmp.md']) {
+      await File(p.join(cards, name)).writeAsString('x');
+    }
+
+    final backupPath = await BackupService.createBackup(
+      outputDirectory: p.join(tempDir.path, 'Backups'),
+    );
+
+    final names = ZipDecoder()
+        .decodeBytes(await File(backupPath).readAsBytes())
+        .files
+        .map((file) => file.name);
+    expect(names, contains('workspace/Cards/tmp.md'));
+    expect(names.where((name) => name.contains('.tmp')), isEmpty);
+  });
+
   test('createBackup writes manifest and workspace content', () async {
     final outputDir = Directory(p.join(tempDir.path, 'Backups'));
     final backupPath = await BackupService.createBackup(

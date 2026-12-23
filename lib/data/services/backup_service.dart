@@ -1917,21 +1917,32 @@ Future<int> _addDirectoryToBackupArchive(
     )) {
       continue;
     }
+    if (_isAtomicWriteTemporary(entity.path)) continue;
 
     final relativePath = path.relative(entity.path, from: dirPath);
     // Zip entry names are always '/'-separated, whatever the host OS.
     final archivePath = '$archivePrefix/${path.split(relativePath).join('/')}';
-    await _addFileToBackupArchive(
-      encoder,
-      entity,
-      archivePath,
-      manifestEntries,
-    );
+    try {
+      await _addFileToBackupArchive(
+        encoder,
+        entity,
+        archivePath,
+        manifestEntries,
+      );
+    } on PathNotFoundException {
+      // Deleted after it was listed: there is nothing left to back up.
+      continue;
+    }
     fileCount += 1;
   }
 
   return fileCount;
 }
+
+/// Whether [filePath] is the short-lived half of a write-then-rename
+/// (`x.tmp`, `x.tmp-123`). It can vanish while the backup runs.
+bool _isAtomicWriteTemporary(String filePath) =>
+    RegExp(r'\.tmp(-\d+)?$').hasMatch(path.basename(filePath));
 
 Future<void> _addFileToBackupArchive(
   ZipFileEncoder encoder,
