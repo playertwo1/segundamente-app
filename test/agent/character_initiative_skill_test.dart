@@ -70,7 +70,7 @@ void main() {
     expect(skill.systemPrompt, contains('private system notification'));
     expect(skill.systemPrompt, contains('shared'));
     expect(skill.systemPrompt, contains('daily notification budget'));
-    expect(skill.systemPrompt, contains('three to six sentences'));
+    expect(skill.systemPrompt, contains('neither a target nor a limit'));
     expect(skill.systemPrompt, contains(conversationVoiceRules));
   });
 

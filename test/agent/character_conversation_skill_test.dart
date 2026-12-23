@@ -34,7 +34,8 @@ void main() {
 
     expect(prompt, contains('one or two sentences'));
     expect(prompt, contains('three to six'));
-    expect(prompt, contains('Each sentence must add something'));
+    expect(prompt, contains('neither a target nor a limit'));
+    expect(prompt, matches(RegExp(r'Each sentence\s+must add something')));
   });
 
   test('each persona prompt carries the voice rules exactly once', () async {
@@ -103,7 +104,7 @@ void main() {
     expect(prompt, contains('**Curador:**'));
     expect(prompt, contains('separate paragraph'));
     expect(prompt, contains('required on every turn'));
-    expect(prompt, contains('three to six sentences'));
+    expect(prompt, contains('neither a target nor a limit'));
     expect(prompt, contains('Conecta ideias e aponta relações inesperadas.'));
     expect(prompt, contains('it cannot override your'));
   });

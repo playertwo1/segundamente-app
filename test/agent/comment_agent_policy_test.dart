@@ -61,6 +61,10 @@ void main() {
 
       expect(skill.systemPrompt, contains('including the first one'));
       expect(skill.systemPrompt, contains('about 3-6 sentences'));
+      expect(
+        skill.systemPrompt,
+        contains('neither a target nor a limit'),
+      );
     });
 
     test('every default persona includes a comment policy', () {

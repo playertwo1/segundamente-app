@@ -38,7 +38,7 @@
 | F19-05 | Mensagem diária e saudações com voz própria | P1 | F19-02 | REVIEW |
 | F19-06 | Revisão dos perfis e exemplos das personas | P1 | F19-02 | REVIEW |
 | F19-07 | Acompanhar o jeito de escrever do dono | P2 | F19-03, F19-04 | BLOCKED |
-| F19-08 | Tamanho e ritmo dos balões | P2 | F19-04 e decisão do dono | BLOCKED |
+| F19-08 | Tamanho e ritmo dos balões | P2 | F19-04 | IN_PROGRESS |
 | F19-09 | Prova às cegas e conferência no S25 | P1 | F19-03 a F19-06 | BLOCKED |
 
 #### F19-01 — Amostra de comparação e contador de vícios
@@ -92,8 +92,8 @@ Usar as mensagens recentes que já estão na conversa como referência de tamanh
 **Aceite:** a mesma pergunta em tom curto e informal e em tom formal gera respostas adequadas a cada um; em assunto grave, o humor sai.
 
 #### F19-08 — Tamanho e ritmo dos balões
-**Decisão do dono, antes de começar:** a D-045 atendeu ao pedido de respostas mais desenvolvidas, com cerca de 3–6 frases em assunto substantivo. Recomendação: manter o espaço, mas tratar esse número como teto comum e não como meta, para a persona não encher linguiça. Registrar a escolha em `docs/DECISIONS.md`.
-Depois, na conversa direta aberta, mostrar os balões da mesma resposta um a um, com intervalo curto e indicador de digitação. Gravar tudo de uma vez, como hoje; o ritmo é só visual. Tocar na tela mostra o restante. Histórico, app reaberto e movimento reduzido aparecem na hora.
+**Decisão do dono (2026-12-23, D-091):** cerca de 3–6 frases em assunto substantivo é uma sugestão, nem teto nem meta. Os prompts já dizem isso. Falta o ritmo dos balões.
+Na conversa direta aberta, mostrar os balões da mesma resposta um a um, com intervalo curto e indicador de digitação. Gravar tudo de uma vez, como hoje; o ritmo é só visual. Tocar na tela mostra o restante. Histórico, app reaberto e movimento reduzido aparecem na hora.
 **Aceite:** testes de widget para ordem, toque, reabertura no meio, nova mensagem do dono durante a exibição e movimento reduzido.
 
 #### F19-09 — Prova às cegas e conferência no S25

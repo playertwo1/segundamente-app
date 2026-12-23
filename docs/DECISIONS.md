@@ -584,3 +584,10 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 - **Comentários:** com os comentários automáticos ligados, ao menos uma persona comenta cada registro. As demais ainda podem se abster. Falha na percepção privada da persona principal deixa de cancelar os comentários.
 - **Conversa direta:** a persona não pode mais adiar nem ficar em silêncio diante de uma mensagem do dono.
 - Custo: até uma chamada a mais por mensagem no chat e menos abstenções por registro.
+
+## D-091 — Tamanho das falas das personas é sugestão (2026-12-23)
+
+**ACCEPTED.** Perguntado se 3–6 frases seriam teto ou meta, o dono respondeu: nem teto nem meta, uma sugestão. Ajusta a D-045 no tamanho das falas.
+- Em assunto substantivo, cerca de 3–6 frases é só referência. A persona usa menos ou mais conforme o que tem a dizer, e cada frase precisa acrescentar algo.
+- Saudação e comentário de passagem continuam com 1 ou 2 frases.
+- Vale para chat principal, chamada extra, conversa direta, iniciativa e comentários. Nenhum corte é feito no código.
