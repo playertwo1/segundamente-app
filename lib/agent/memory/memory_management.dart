@@ -78,32 +78,32 @@ class MemoryManagement {
     return p.join(fileSystem.getSystemPath(userId), 'memory', 'memory.json');
   }
 
+  Map<String, dynamic> _emptyMemory() => {
+        "user_id": userId,
+        "last_updated": DateTime.now().toIso8601String(),
+        "next_mem_id": 101,
+        "archived_memory": "",
+        "recent_buffer": [],
+      };
+
+  /// Reads the stored memory. A read error propagates, so a caller never
+  /// writes an empty memory over a file it could not read. Unparseable
+  /// content is moved aside before starting over.
   Future<Map<String, dynamic>> _loadMemory() async {
     final path = _getMemoryPath();
     final file = File(path);
-    if (!await file.exists()) {
-      return {
-        "user_id": userId,
-        "last_updated": DateTime.now().toIso8601String(),
-        "next_mem_id": 101,
-        "archived_memory": "",
-        "recent_buffer": [],
-      };
-    }
+    if (!await file.exists()) return _emptyMemory();
 
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) return _emptyMemory();
     try {
-      final content = await file.readAsString();
-      return jsonDecode(content) as Map<String, dynamic>;
-    } catch (e) {
-      // In case of error/corruption, return default structure but maybe log warning?
-      // For now, robust fallback.
-      return {
-        "user_id": userId,
-        "last_updated": DateTime.now().toIso8601String(),
-        "next_mem_id": 101,
-        "archived_memory": "",
-        "recent_buffer": [],
-      };
+      return jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+    } catch (e, st) {
+      final kept = '$path.corrupt-${DateTime.now().microsecondsSinceEpoch}';
+      _logger.severe('Unreadable memory.json kept as ${p.basename(kept)}',
+          e.runtimeType, st);
+      await file.rename(kept);
+      return _emptyMemory();
     }
   }
 
@@ -118,7 +118,14 @@ class MemoryManagement {
     memory['last_updated'] = DateTime.now().toIso8601String();
 
     const encoder = JsonEncoder.withIndent('  ');
-    await file.writeAsString(encoder.convert(memory));
+    final temporary =
+        File('$path.${DateTime.now().microsecondsSinceEpoch}.tmp');
+    try {
+      await temporary.writeAsString(encoder.convert(memory), flush: true);
+      await temporary.rename(path);
+    } finally {
+      if (await temporary.exists()) await temporary.delete();
+    }
   }
 
   Future<String> appendMemories(List<String> memories) async {
@@ -434,7 +441,14 @@ You have access to the user's long-term memory context as **reference material o
 
   Future<String> buildMemoryPrompt() async {
     return _runWithMemoryLock(() async {
-      final mem = await _loadMemory();
+      final Map<String, dynamic> mem;
+      try {
+        mem = await _loadMemory();
+      } on FileSystemException catch (e, st) {
+        // Answer without memory this turn; the file stays untouched.
+        _logger.warning('Could not read memory.json', e, st);
+        return "";
+      }
       final archived = mem['archived_memory'] as String? ?? '';
 
       final buffer = (mem['recent_buffer'] as List?)
