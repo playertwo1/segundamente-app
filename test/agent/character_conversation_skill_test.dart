@@ -70,7 +70,7 @@ void main() {
       expect(blocks(direct), 1, reason: tag);
       expect(blocks(missing), 1, reason: tag);
       expect(blocks(mainChat), 0, reason: tag);
-      expect(mainChat, contains('also\napply to this paragraph'));
+      expect(mainChat, matches(RegExp(r'also\s+apply to this paragraph')));
       expect(mainChat, contains('`**Curador:**` label stays required'));
       expect(
         direct.indexOf(conversationVoiceRules),

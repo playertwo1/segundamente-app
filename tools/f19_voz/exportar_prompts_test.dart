@@ -1,5 +1,6 @@
 // F19-01: monta os prompts reais do app para cada situação do corpus.
 // Rodar na raiz: flutter test --no-pub tools/f19_voz/exportar_prompts_test.dart
+// F19_CORPUS=caminho.json troca o corpus (padrão: tools/f19_voz/corpus.json).
 // Saída: build/f19/prompts.json. Nenhuma chamada de rede.
 import 'dart:convert';
 import 'dart:io';
@@ -40,6 +41,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
   test('exporta os prompts do corpus F19', () async {
+    // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({});
     await UserStorage.initL10n();
     await UserStorage.setLocale(const Locale('pt'));
@@ -54,7 +56,9 @@ void main() {
     };
 
     final corpus = (jsonDecode(
-      await File('tools/f19_voz/corpus.json').readAsString(),
+      await File(
+              Platform.environment['F19_CORPUS'] ?? 'tools/f19_voz/corpus.json')
+          .readAsString(),
     ) as List)
         .cast<Map<String, dynamic>>();
     final now = DateTime(2026, 12, 22, 20, 40);
@@ -183,6 +187,6 @@ void main() {
     final file = File('build/f19/prompts.json');
     await file.parent.create(recursive: true);
     await file.writeAsString(const JsonEncoder.withIndent(' ').convert(out));
-    expect(out, hasLength(30));
+    expect(out, hasLength(corpus.length));
   });
 }

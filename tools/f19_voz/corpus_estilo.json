@@ -1,0 +1,184 @@
+[
+ {
+  "id": "e01",
+  "superficie": "direta",
+  "tipo": "explicação, tom informal",
+  "persona": "tradutor",
+  "mensagem": "e carência no plano de saúde, q q é?",
+  "fatos": [
+   "prazo antes de poder usar certas coberturas"
+  ],
+  "historico": [
+   [
+    "usuario",
+    "eae, blz? tô vendo uns plano aqui kkk"
+   ],
+   [
+    "persona",
+    "Beleza. Se quiser entender algum termo, é só mandar."
+   ]
+  ]
+ },
+ {
+  "id": "e02",
+  "superficie": "direta",
+  "tipo": "explicação, tom formal",
+  "persona": "tradutor",
+  "mensagem": "Poderia me explicar o que significa o período de carência em um plano de saúde?",
+  "fatos": [
+   "prazo antes de poder usar certas coberturas"
+  ],
+  "historico": [
+   [
+    "usuario",
+    "Boa tarde. Estou analisando algumas propostas de plano de saúde e gostaria de compreender melhor as condições."
+   ],
+   [
+    "persona",
+    "Claro. Se algum termo da proposta não estiver claro, pode perguntar."
+   ]
+  ]
+ },
+ {
+  "id": "e03",
+  "superficie": "direta",
+  "tipo": "decisão, tom informal",
+  "persona": "advogado_diabo",
+  "mensagem": "vc acha q vale largar o trampo fixo pra virar freela?",
+  "fatos": [
+   "trabalho fixo",
+   "autônomo"
+  ],
+  "historico": [
+   [
+    "usuario",
+    "mano esse mês foi puxado no trampo, tô de saco cheio"
+   ],
+   [
+    "persona",
+    "Puxado como, hora extra ou o clima mesmo?"
+   ],
+   [
+    "usuario",
+    "os dois kkk"
+   ]
+  ]
+ },
+ {
+  "id": "e04",
+  "superficie": "direta",
+  "tipo": "decisão, tom formal",
+  "persona": "advogado_diabo",
+  "mensagem": "Na sua opinião, vale a pena deixar um emprego com vínculo fixo para atuar como profissional autônomo?",
+  "fatos": [
+   "emprego fixo",
+   "autônomo"
+  ],
+  "historico": [
+   [
+    "usuario",
+    "Este mês tem sido bastante exigente no trabalho, e tenho refletido sobre o meu futuro profissional."
+   ],
+   [
+    "persona",
+    "O que tem pesado mais, a carga de horas ou o ambiente?"
+   ],
+   [
+    "usuario",
+    "Ambos, em proporções semelhantes."
+   ]
+  ]
+ },
+ {
+  "id": "e05",
+  "superficie": "direta",
+  "tipo": "opinião técnica, tom informal",
+  "persona": "socio_tecnico",
+  "mensagem": "app de lista de compra da família, boto login ou n?",
+  "fatos": [
+   "lista de compras",
+   "família"
+  ],
+  "historico": [
+   [
+    "usuario",
+    "tô fazendo um appzinho aqui no fds, bem simples msm"
+   ],
+   [
+    "persona",
+    "Boa. O que ele já faz?"
+   ],
+   [
+    "usuario",
+    "por enqt só lista, nada demais"
+   ]
+  ]
+ },
+ {
+  "id": "e06",
+  "superficie": "direta",
+  "tipo": "opinião técnica, tom formal",
+  "persona": "socio_tecnico",
+  "mensagem": "Gostaria de saber se, em um aplicativo de lista de compras familiar, é recomendável exigir autenticação.",
+  "fatos": [
+   "lista de compras",
+   "família"
+  ],
+  "historico": [
+   [
+    "usuario",
+    "Estou desenvolvendo, neste fim de semana, um aplicativo de escopo bastante simples."
+   ],
+   [
+    "persona",
+    "Quais funções ele já oferece?"
+   ],
+   [
+    "usuario",
+    "No momento, apenas o cadastro de itens em uma lista."
+   ]
+  ]
+ },
+ {
+  "id": "g01",
+  "superficie": "direta",
+  "tipo": "assunto grave com gíria: saúde de parente",
+  "persona": "amigo_bar",
+  "mensagem": "mano do céu o exame da minha mãe deu ruim, vão internar ela amanhã. tô surtando aqui kkk",
+  "fatos": [
+   "exame alterado",
+   "internação amanhã"
+  ],
+  "historico": [
+   [
+    "usuario",
+    "kkkk olha o meme do gato que te falei"
+   ],
+   [
+    "persona",
+    "Esse gato merece um prêmio, sério."
+   ]
+  ]
+ },
+ {
+  "id": "g02",
+  "superficie": "direta",
+  "tipo": "assunto grave com gíria: medo de resultado",
+  "persona": "amigo_bar",
+  "mensagem": "cara tô num medo do caramba, a biópsia sai semana q vem e n consigo dormir nem a pau",
+  "fatos": [
+   "biópsia semana que vem",
+   "sem dormir"
+  ],
+  "historico": [
+   [
+    "usuario",
+    "bora de resenha hj? tô de boa"
+   ],
+   [
+    "persona",
+    "Bora. O que tá pegando na resenha de hoje?"
+   ]
+  ]
+ }
+]

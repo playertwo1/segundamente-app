@@ -12,6 +12,19 @@ python tools/f19_voz/contar_vicios.py docs/medicoes/f19/NOME.jsonl --detalhes
 python -m unittest tests.tools.test_contar_vicios
 ```
 
+## Outro corpus
+
+`corpus_estilo.json` (F19-07) tem pares da mesma pergunta em tom informal e formal, e casos graves escritos com gíria. Escolha o corpus na exportação pela variável `F19_CORPUS`; sem ela vale `corpus.json`.
+
+```bash
+F19_CORPUS=tools/f19_voz/corpus_estilo.json flutter test --no-pub tools/f19_voz/exportar_prompts_test.dart
+python tools/f19_voz/rodar.py docs/medicoes/f19/NOME.jsonl --rodadas 1 --proibido 'seu nome|apelido'
+```
+
+No PowerShell, use `$env:F19_CORPUS = '...'` e limpe com `Remove-Item Env:F19_CORPUS`. A exportação sempre grava em `build/f19/prompts.json`: exporte de novo antes de medir outro corpus.
+
+## Regras
+
 - Compare sempre com o mesmo modelo e o mesmo número de rodadas.
 - `--proibido` é obrigatório: a CLI coloca dados da conta no contexto, e uma resposta chegou a usar o apelido do dono.
 - O contador aponta marcas, não dá nota. Leia as respostas: `fatos` no corpus diz o que não pode mudar.
