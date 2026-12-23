@@ -19,3 +19,21 @@ repos:
         language: system
         files: ^scripts/.*\.py$
         pass_filenames: false
+      - id: check-hardcoded-colors
+        name: Check hardcoded UI colors
+        entry: python3 scripts/check_hardcoded_colors.py
+        language: system
+        files: ^lib/.*\.dart$
+        pass_filenames: false
+      - id: check-hardcoded-colors-test
+        name: Run check_hardcoded_colors unit tests
+        entry: python3 scripts/check_hardcoded_colors_test.py
+        language: system
+        files: ^scripts/.*\.py$
+        pass_filenames: false
+      - id: tools-unit-tests
+        name: Run tests/tools unit tests
+        entry: python3 -m unittest discover -s tests/tools -p "test_*.py"
+        language: system
+        files: ^(scripts|tests/tools)/.*\.py$
+        pass_filenames: false

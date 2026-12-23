@@ -27,6 +27,7 @@ jobs:
           python3 scripts/compare_flutter_analyze_test.py
           python3 scripts/check_hardcoded_colors_test.py
           python3 scripts/check_arb_key_parity.py
+          python3 scripts/check_hardcoded_colors.py
           python3 -m unittest discover -s tests -p "test_*.py" -v
 
   android-unit-tests:
