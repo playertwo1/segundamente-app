@@ -28,6 +28,7 @@ import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/chat_session_storage.dart';
 import 'package:memex/data/services/character_selection_service.dart';
+import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/share_service.dart';
@@ -943,6 +944,8 @@ class ChatService {
               CharacterConversationSkill.buildMainChatParticipationPrompt(
             answeringPersona,
             userName: (await UserStorage.getUserId()) ?? userId,
+            calledByUser:
+                CharacterSelectionService.isCalled(answeringPersona, message),
           );
           additionalSystemPrompt = '$additionalSystemPrompt\n\n$personaPrompt';
         }
@@ -1471,6 +1474,17 @@ class ChatService {
       }
 
       if (answeringPersona != null) {
+        final characters =
+            await CharacterService.instance.getAllCharacters(userId);
+        final corrected = keepOnlyInvitedPersona(
+          response,
+          invited: answeringPersona.name,
+          personaNames: characters.map((c) => c.name),
+        );
+        if (corrected != response) {
+          stream.add(ChatReplyCorrectedEvent(turnId, response, corrected));
+          response = corrected;
+        }
         final paragraph = await missingPersonaParagraph(
           client: event.agent.client,
           modelConfig: event.agent.modelConfig,

@@ -4,6 +4,29 @@ import 'package:memex/domain/use_cases/persona_reply_segments.dart';
 void main() {
   const names = ['Guardião de Energia', 'Curador'];
 
+  group('keepOnlyInvitedPersona', () {
+    String keep(String text) => keepOnlyInvitedPersona(
+          text,
+          invited: 'Curador',
+          personaNames: names,
+        );
+
+    test('drops the paragraph of a persona that was not invited', () {
+      expect(
+        keep('Ok.\n\n**Curador:** Lembra maio.\n\n'
+            '**Guardião de Energia:** Descansa.'),
+        'Ok.\n\n**Curador:** Lembra maio.',
+      );
+      expect(keep('Ok.\n\n**Guardião de Energia:** Descansa.'), 'Ok.');
+    });
+
+    test('never loses the only answer and leaves good replies untouched', () {
+      expect(keep('**Guardião de Energia:** Descansa.'), 'Descansa.');
+      const good = 'Ok.\n\n\n**Curador**: Lembra maio.\nPrazo: sexta.';
+      expect(keep(good), good);
+    });
+  });
+
   test('separates the central answer from the persona paragraph', () {
     expect(
       splitPersonaReply(

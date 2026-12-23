@@ -109,6 +109,24 @@ void main() {
     expect(prompt, contains('it cannot override your'));
   });
 
+  test('the prompt says when the user called the persona', () {
+    final character = CharacterModel(
+      id: 'curador',
+      name: 'Curador',
+      tags: const [],
+      persona: 'Conecta ideias.',
+      enabled: true,
+    );
+    String prompt(bool called) =>
+        CharacterConversationSkill.buildMainChatParticipationPrompt(
+          character,
+          calledByUser: called,
+        );
+
+    expect(prompt(true), contains('the user called Curador'));
+    expect(prompt(false), isNot(contains('the user called')));
+  });
+
   test('post-history instructions follow conversation evidence', () {
     final now = DateTime.parse('2026-07-15T10:00:00+08:00');
     final character = CharacterModel(

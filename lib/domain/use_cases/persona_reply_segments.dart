@@ -41,3 +41,28 @@ List<PersonaReplySegment> splitPersonaReply(
   close(text.length);
   return segments;
 }
+
+/// Removes from [text] the paragraphs of personas other than [invited], who
+/// is the only one speaking in this turn. Models copy labels from earlier
+/// replies. If nothing else would remain, the first paragraph stays without its
+/// label, so the answer is never lost.
+String keepOnlyInvitedPersona(
+  String text, {
+  required String invited,
+  required Iterable<String> personaNames,
+}) {
+  final key = foldPtAscii(invited.trim());
+  final segments = splitPersonaReply(text, [...personaNames, invited]);
+  bool isInvited(PersonaReplySegment s) =>
+      s.persona != null && foldPtAscii(s.persona!) == key;
+  if (segments.every((s) => s.persona == null || isInvited(s))) return text;
+
+  final kept = [
+    for (final s in segments)
+      if (s.persona == null)
+        s.text
+      else if (isInvited(s))
+        '**${s.persona}:** ${s.text}',
+  ];
+  return kept.isEmpty ? segments.first.text : kept.join('\n\n');
+}

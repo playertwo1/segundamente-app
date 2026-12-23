@@ -96,6 +96,21 @@ class CharacterSelectionService {
         enabled.first;
   }
 
+  /// Whether the user called [character] in [content], by `@name` or by name.
+  static bool isCalled(CharacterModel character, String content) =>
+      extractAllMentions<CharacterModel>(
+        content,
+        [character],
+        idOf: (c) => c.id,
+        nameOf: (c) => c.name,
+      ).isNotEmpty ||
+      firstCalledByName<CharacterModel>(
+            content,
+            [character],
+            nameOf: (c) => c.name,
+          ) !=
+          null;
+
   /// Score how well a character matches the input content.
   /// Higher is better; uses tags, positive interests and emotional tone.
   static double scoreAffinity(CharacterModel char, String content) {

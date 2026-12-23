@@ -410,9 +410,16 @@ void main() {
     expect(retrySend.files, [attachedFile]);
     expect(retrySend.refs, refs);
 
-    router.controllers.last.add(
-      ChatResponseChunkEvent(retrySend.turnId!, 'Nota salva!', isDone: true),
-    );
+    router.controllers.last
+      ..add(ChatResponseChunkEvent(retrySend.turnId!, 'Nota salva! Sobra'))
+      ..add(
+        ChatReplyCorrectedEvent(
+          retrySend.turnId!,
+          'Nota salva! Sobra',
+          'Nota salva!',
+        ),
+      )
+      ..add(ChatResponseChunkEvent(retrySend.turnId!, '', isDone: true));
     await router.controllers.last.close();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));

@@ -645,6 +645,15 @@ enabled: true
         inputContent: message,
       );
       expect(selected?.id, id, reason: message);
+      expect(
+        CharacterSelectionService.isCalled(selected!, message),
+        isTrue,
+        reason: message,
+      );
+      expect(
+        CharacterSelectionService.isCalled(selected, 'I am tired'),
+        isFalse,
+      );
     }
   });
 

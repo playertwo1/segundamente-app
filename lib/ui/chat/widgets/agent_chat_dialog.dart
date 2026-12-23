@@ -1921,6 +1921,17 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       return;
     }
 
+    if (event is ChatReplyCorrectedEvent) {
+      final reply = _items
+          .whereType<AIMessageItem>()
+          .where((item) => item.turnId == event.turnId)
+          .lastOrNull;
+      if (reply != null) {
+        reply.text = reply.text.replaceFirst(event.original, event.corrected);
+      }
+      return;
+    }
+
     // Handle Response (Finish Progress)
     if (event is ChatResponseChunkEvent) {
       _confirmAcceptedSendDraftClear();

@@ -53,6 +53,8 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - Prova `30775cc2`: o dono preferiu a versão nova em 12 de 30 pares (40%; meta 70%). Ficou seca em conquista, ideia, opinião e conversa direta.
 - 2ª redação medida com `claude-haiku-5-5`, 60/60 respostas: 179 caracteres por fala (era 139; base 236), bastidor 3, persona repete a central em 20%. [Comparação](docs/medicoes/f19/README.md).
 - `flutter test --no-pub` em `character_conversation_skill_test` e `conversation_voice_test`: `+10: All tests passed!`. A suíte completa não foi repetida depois da 2ª redação.
+- S25 com o APK da 2ª redação: atualização por cima e pergunta sobre prazo → PASS. Com `@Advogado do diabo`, outra persona falou junto, e em "Curador, …" a resposta central respondeu no lugar dele → FAIL. Corrigido: o app corta a fala de persona não convidada e o prompt afirma quando a persona foi chamada. Conferência da correção no S25: `NOT_RUN`.
+- Testes da correção (prompt, segmentos, chat e seleção de persona): 227 passaram e 4 falharam, as mesmas já conhecidas de `agent_chat_dialog_error_recovery_test` (3) e do ditado. `test/agent` e `test/domain` antes dela: 610 passaram e 2 falharam (silêncio 22:00 × 21:00 e pasta temporária no Windows).
 
 ### F19-07, F19-08, remoção da F17 e suíte completa (2026-12-23)
 
