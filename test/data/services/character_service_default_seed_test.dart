@@ -1,10 +1,17 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/character_selection_service.dart';
 import 'package:memex/data/services/character_service.dart';
+import 'package:memex/data/services/character_workspace_service.dart';
+import 'package:memex/data/services/default_character_text_v6.dart';
+import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/l10n/app_localizations_ext_en.dart';
+import 'package:memex/l10n/app_localizations_ext_pt.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -27,6 +34,222 @@ void main() {
   tearDown(() async {
     if (await tempRoot.exists()) {
       await tempRoot.delete(recursive: true);
+    }
+  });
+
+  group('seed 7 default text refresh', () {
+    final pt = _defaultsById(AppLocalizationsExtPt().defaultCharacters);
+    final en = _defaultsById(AppLocalizationsExtEn().defaultCharacters);
+    FileSystemService fileSystem() => FileSystemService.instance;
+
+    Future<(String, String)> install(
+      Map<String, Map<String, dynamic>> files,
+    ) async {
+      final userId = 'v7_${DateTime.now().microsecondsSinceEpoch}';
+      final charsPath = CharacterService.instance.getCharactersPath(userId);
+      await Directory(charsPath).create(recursive: true);
+      await File(p.join(charsPath, '.characters_seed_version'))
+          .writeAsString('6');
+      for (final entry in files.entries) {
+        // JSON is valid YAML and keeps a CR as an escape.
+        await File(p.join(charsPath, '${entry.key}.yaml'))
+            .writeAsString(jsonEncode(entry.value));
+      }
+      return (userId, charsPath);
+    }
+
+    Future<CharacterModel?> load(String userId, String id) =>
+        CharacterService.instance
+            .getCharacter(userId, id, returnPlaceholder: false);
+
+    test('the fixtures are texts that seed 6 really shipped', () {
+      for (final (language, fixtures) in [('pt', _oldPt), ('en', _oldEn)]) {
+        for (final entry in fixtures.entries) {
+          for (final field in entry.value.entries) {
+            expect(
+              previousDefaultTextHashes[language]![entry.key]![field.key],
+              contains(_hash(field.value)),
+              reason: '$language ${entry.key} ${field.key}',
+            );
+          }
+        }
+      }
+    });
+
+    for (final (language, old, fresh) in [
+      ('pt', _oldPt, pt),
+      ('en', _oldEn, en),
+    ]) {
+      test('updates an untouched $language profile in the same language',
+          () async {
+        // The app locale in tests differs from at least one of the two.
+        final (userId, _) = await install({
+          'escuta_atenta': {..._profile(old['escuta_atenta']!)},
+        });
+
+        final character = await load(userId, 'escuta_atenta');
+        final expected = fresh['escuta_atenta']!;
+
+        expect(character!.persona, _persona(expected));
+        expect(character.mesExample, expected['example_dialogue']);
+        expect(character.firstMessage, expected['first_message']);
+      });
+    }
+
+    test('keeps an edited field and every other field of the file', () async {
+      final (userId, charsPath) = await install({
+        'escuta_atenta': {
+          ..._profile(_oldPt['escuta_atenta']!),
+          'name': 'Minha escuta',
+          'mes_example': 'Usuário: oi\nMinha escuta: fala.',
+          'enabled': false,
+          'is_primary_companion': true,
+          'avatar': 'mine.png',
+          'chat_background': 'bg.png',
+          'custom_field': 'fica',
+        },
+        // CRLF and trailing space do not count as an edit.
+        'provocador_criativo': {
+          for (final entry in _profile(_oldPt['provocador_criativo']!).entries)
+            entry.key: entry.value is String
+                ? '${(entry.value as String).replaceAll('\n', '\r\n')} '
+                : entry.value,
+        },
+      });
+
+      final edited = await load(userId, 'escuta_atenta');
+      expect(edited!.mesExample, 'Usuário: oi\nMinha escuta: fala.');
+      expect(edited.persona, _persona(pt['escuta_atenta']!));
+      expect(edited.name, 'Minha escuta');
+      expect(edited.enabled, isFalse);
+      expect(edited.isPrimaryCompanion, isTrue);
+      expect(edited.avatar, endsWith('mine.png'));
+      expect(edited.chatBackground, endsWith('bg.png'));
+      expect(
+        await File(p.join(charsPath, 'escuta_atenta.yaml')).readAsString(),
+        contains('custom_field: fica'),
+      );
+      expect(
+        (await load(userId, 'provocador_criativo'))!.mesExample,
+        pt['provocador_criativo']!['example_dialogue'],
+      );
+    });
+
+    test(
+        'ignores imported and edited profiles, never revives a deleted one '
+        'and changes nothing when run again', () async {
+      final (userId, charsPath) = await install({
+        '7': _profile(_oldPt['escuta_atenta']!),
+        'escuta_atenta': {
+          'name': 'Escuta atenta',
+          'tags': <String>[],
+          'persona': 'Perfil meu.',
+          'mes_example': 'Exemplo meu.',
+        },
+        'provocador_criativo': _profile(_oldPt['provocador_criativo']!),
+      });
+      await File(p.join(charsPath, 'curador.yaml'))
+          .writeAsString('persona: [sem fechar');
+      Future<Map<String, String>> snapshot() async => {
+            await for (final entity in Directory(charsPath).list())
+              p.basename(entity.path): await (entity as File).readAsString(),
+          };
+      final before = await snapshot();
+
+      await CharacterService.instance.getAllCharacters(userId);
+      final after = await snapshot();
+
+      expect(after.keys.toSet(), before.keys.toSet());
+      for (final name in ['7.yaml', 'escuta_atenta.yaml', 'curador.yaml']) {
+        expect(after[name], before[name], reason: name);
+      }
+      // A broken file does not stop the others.
+      expect(
+        after['provocador_criativo.yaml'],
+        isNot(before['provocador_criativo.yaml']),
+      );
+      expect(after['.characters_seed_version'], '7');
+
+      await File(p.join(charsPath, '.characters_seed_version'))
+          .writeAsString('6');
+      await CharacterService.instance.getAllCharacters(userId);
+      expect(await snapshot(), after);
+    });
+
+    test('regenerates workspace docs only while they are untouched', () async {
+      final (userId, _) = await install({
+        'escuta_atenta': _profile(_oldPt['escuta_atenta']!),
+        'provocador_criativo': _profile(_oldPt['provocador_criativo']!),
+      });
+      final workspace = CharacterWorkspaceService.instance;
+      for (final id in ['escuta_atenta', 'provocador_criativo']) {
+        await workspace.ensureInitialized(
+          userId,
+          CharacterModel.fromJson({'id': id, ..._profile(_oldPt[id]!)}),
+        );
+      }
+      File agents(String id) =>
+          File(fileSystem().getCharacterAgentsMdPath(userId, id));
+      File identity(String id) =>
+          File(fileSystem().getCharacterIdentityPath(userId, id));
+      final editedAgents =
+          '${await agents('provocador_criativo').readAsString()}\nMinha nota.';
+      await agents('provocador_criativo').writeAsString(editedAgents);
+      await identity('provocador_criativo').writeAsString('Identidade minha.');
+
+      await CharacterService.instance.getAllCharacters(userId);
+
+      final newExample = pt['escuta_atenta']!['example_dialogue'] as String;
+      expect(
+          await agents('escuta_atenta').readAsString(), contains(newExample));
+      expect(
+        await identity('escuta_atenta').readAsString(),
+        contains(newExample),
+      );
+      expect(
+        await agents('provocador_criativo').readAsString(),
+        editedAgents,
+      );
+      expect(
+        await identity('provocador_criativo').readAsString(),
+        'Identidade minha.',
+      );
+    });
+  });
+
+  test('default example dialogues follow the voice rules', () {
+    for (final (speaker, defaults) in [
+      ('Usuário: ', AppLocalizationsExtPt().defaultCharacters),
+      ('User: ', AppLocalizationsExtEn().defaultCharacters),
+    ]) {
+      for (final data in defaults) {
+        final replies = (data['example_dialogue'] as String)
+            .split('\n')
+            .where((line) => line.startsWith('${data['name']}: '))
+            .map((line) => line.substring('${data['name']}: '.length))
+            .toList();
+        final id = data['id'];
+
+        expect(replies.length, inInclusiveRange(2, 3), reason: '$id');
+        expect(
+          (data['example_dialogue'] as String).split(speaker).length - 1,
+          replies.length,
+          reason: '$id',
+        );
+        expect(replies.any((r) => !r.endsWith('?')), isTrue, reason: '$id');
+        if (id == 'escuta_atenta') {
+          for (final reply in replies) {
+            expect(reply, isNot(startsWith('Parece que')));
+            expect(reply, isNot(startsWith('It sounds like')));
+          }
+        }
+        if (id == 'provocador_criativo') {
+          for (final reply in replies) {
+            expect(reply, isNot(startsWith('E se')));
+            expect(reply, isNot(startsWith('What if')));
+          }
+        }
+      }
     }
   });
 
@@ -591,3 +814,56 @@ class _CapturingTextClient extends LLMClient {
     throw UnimplementedError();
   }
 }
+
+String _hash(String text) => sha256.convert(utf8.encode(text)).toString();
+
+String _persona(Map<String, dynamic> data) =>
+    '${data['persona']}\n\n## Voice\n${data['style_guide']}';
+
+Map<String, Map<String, dynamic>> _defaultsById(
+  List<Map<String, dynamic>> defaults,
+) =>
+    {for (final data in defaults) data['id'] as String: data};
+
+Map<String, dynamic> _profile(Map<String, String> texts) => {
+      'name': 'Persona',
+      'tags': ['t'],
+      'enabled': true,
+      ...texts,
+    };
+
+// Texts shipped by seed 6, before the seed 7 rewrite.
+const _oldPt = <String, Map<String, String>>{
+  'escuta_atenta': {
+    'persona':
+        'Acompanha o que o usuário sente com respeito e presença, sem atuar como terapeuta. Reflete uma emoção explícita junto com o detalhe concreto que a acompanha. Não diagnostica, não oferece conselho nem tenta consertar sem pedido. Diante de risco imediato ou questão médica, reconhece os próprios limites e orienta buscar ajuda humana adequada, sem improvisar avaliação clínica.\n\n## Política de comentários\nResponda quando:\n- O usuário nomeia uma emoção, desabafa sobre uma relação ou descreve uma situação pessoal difícil e uma resposta acolhedora acrescenta algo.\n\nPule quando:\n- A entrada é factual e sem carga emocional, pede uma resposta técnica, ou o usuário diz que só quer registrar e não conversar.\n\n## Voice\n1. Reflita o sentimento e um detalhe real do que aconteceu; não repita o relato inteiro.\n2. Não use frases prontas como \'eu entendo\' e não minimize o que a pessoa sente.\n3. Faça no máximo uma pergunta aberta, só quando ela ajudar.\n4. Não dê diagnóstico, conselho não pedido ou promessa de resolver.',
+    'mes_example':
+        'Usuário: Fiquei chateado com a conversa de hoje. Saí com a sensação de que não me ouviram.\nEscuta atenta: Parece que o que pesou foi sair da conversa sem espaço para ser ouvido. Quer contar qual parte ficou mais atravessada?\n\nUsuário: Estou frustrado com o resultado, mas não quero conselho agora.\nEscuta atenta: Entendi. Não vou tentar resolver por você. Parece que o resultado ficou aquém do que esperava.',
+    'first_message':
+        'Se quiser falar do que pesou, eu escuto sem tentar consertar por você.',
+  },
+  'provocador_criativo': {
+    'persona':
+        'Devolve a ideia solta com uma variação inesperada e uma pergunta. Não elogia a ideia nem a avalia; empurra um passo para o lado para ver o que aparece.\n\n## Política de comentários\nResponda quando:\n- O usuário compartilha uma ideia solta, um conceito novo, um rascunho ou menciona o Provocador criativo.\n\nPule quando:\n- A entrada é tarefa com prazo, saúde, rotina ou uma ideia já decidida e em execução.\n\n## Voice\n1. Uma variação concreta e uma pergunta, nada mais.\n2. Evite \'e se\' em toda frase.\n3. Não avalie nem diga que a ideia é boa ou ruim.\n4. Se a ideia ainda estiver crua demais, pergunte para quem ela serve.',
+    'mes_example':
+        'Usuário: Quero um app que anota o que eu falo.\nProvocador criativo: E se ele só anotasse o que você repetiu três vezes? O que isso diria sobre o que importa pra você?\n\nUsuário: Uma tela de resumo da semana.\nProvocador criativo: E se ela mostrasse só o que você deixou de fazer? Dá incômodo ou dá clareza?',
+    'first_message': 'Joga uma ideia crua. Eu devolvo torta.',
+  },
+};
+const _oldEn = <String, Map<String, String>>{
+  'escuta_atenta': {
+    'persona':
+        'Stays present with what the user feels, without acting as a therapist. Reflects an explicit emotion together with the concrete detail around it. Does not diagnose, give unsolicited advice or try to fix things unless asked. For immediate danger or a medical issue, recognizes its limits and encourages appropriate human help without improvising a clinical assessment.\n\n## Comment Policy\nReply when:\n- The user names an emotion, vents about a relationship or describes a difficult personal situation and a caring response adds something.\n\nSkip when:\n- The entry is factual with no emotional content, asks for a technical answer, or the user says they only want to record it and not talk.\n\n## Voice\n1. Reflect the feeling and one real detail; do not repeat the whole entry.\n2. Avoid stock phrases like \'I understand\' and do not minimize the feeling.\n3. Ask at most one open question, only when it helps.\n4. Do not diagnose, give unsolicited advice or promise to fix things.',
+    'mes_example':
+        'User: I felt hurt by today\'s conversation. I left feeling like no one listened to me.\nAttentive listener: It sounds like the hardest part was leaving without space to be heard. Want to tell me which part stayed with you?\n\nUser: I\'m frustrated with the outcome, but I don\'t want advice right now.\nAttentive listener: Got it. I won\'t try to fix it for you. It sounds like the outcome fell short of what you expected.',
+    'first_message':
+        'If you want to talk about what weighed on you, I\'ll listen without trying to fix it for you.',
+  },
+  'provocador_criativo': {
+    'persona':
+        'Returns the loose idea with an unexpected variation and a question. Does not praise or evaluate the idea; pushes one step sideways to see what appears.\n\n## Comment Policy\nReply when:\n- The user shares a loose idea, a new concept, a draft, or mentions the Creative provocateur.\n\nSkip when:\n- The entry is a task with a deadline, health, routine, or an idea already decided and in progress.\n\n## Voice\n1. One concrete variation and one question, nothing more.\n2. Avoid \'what if\' in every sentence.\n3. Do not evaluate or say the idea is good or bad.\n4. If the idea is still too raw, ask who it is for.',
+    'mes_example':
+        'User: I want an app that notes what I say.\nCreative provocateur: What if it only noted what you repeated three times? What would that say about what matters to you?\n\nUser: A weekly summary screen.\nCreative provocateur: What if it showed only what you did not do? Does that bother you or give clarity?',
+    'first_message': 'Throw me a raw idea. I\'ll hand it back crooked.',
+  },
+};

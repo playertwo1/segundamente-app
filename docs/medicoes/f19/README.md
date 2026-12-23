@@ -40,4 +40,22 @@
 
 Continuam: "timeout" e "PKM" em falha e correção (c04, c13), persona que repete a central (c09, c11, c12), suposição de luto que ninguém contou (c07) e mensagem diária com cara de formulário (x01, x02). As perguntas no fim não diminuíram.
 
+## F19-03 a F19-06 (2026-12-23)
+
+`f19-06-haiku-5-5.jsonl`: mesmas situações, com o assistente central, a persona no chat, a mensagem diária e os perfis novos.
+
+| Medida (86 falas) | Base | F19-02 | F19-06 |
+|---|---:|---:|---:|
+| Fala de bastidor do app | 16 | 5 | 2 |
+| Oferta padrão | 16 | 10 | 5 |
+| Muleta "vale + verbo" | 11 | 6 | 7 |
+| Negrito ou lista | 5 | 3 | 0 |
+| Falas com 2 ou mais marcas | 9 | 4 | 1 |
+| Falas que terminam em pergunta | 28 | 32 | 30 |
+| Palavras da persona já ditas pela resposta central | 22% | 20% | 15% |
+| Tamanho médio | 236 | 186 | 130 caracteres |
+| Tokens de entrada por resposta | 3.874 | — | 4.779 |
+
+Esta é a segunda rodada: a primeira ainda citava PKM e timeout, e o prompt central ganhou exemplos de busca vazia e correção. Continuam: o Revisor chato fala em card e PKM (c13), "vale + verbo" quase não mudou e uma resposta ainda inventou contexto ("segundo ponto de cansaço seguido que aparece por aqui", d03).
+
 **Limites:** um modelo só, que pode não ser o usado no app; duas rodadas têm variação natural, então diferenças de uma ou duas marcas não significam nada. Uma rodada anterior foi descartada por citar dado da conta; nela saiu também uma resposta em inglês, que não se repetiu.

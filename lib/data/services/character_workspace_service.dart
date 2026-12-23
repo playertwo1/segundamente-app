@@ -42,6 +42,41 @@ class CharacterWorkspaceService {
     );
   }
 
+  /// Rewrites the generated `AGENTS.md` and `Identity.md` after a default
+  /// persona text changed. A file is replaced only while it is exactly what
+  /// [previous] generates, so edits by the user or the persona stay. Missing
+  /// files are left to [ensureInitialized].
+  Future<void> refreshUneditedDocs(
+    String userId,
+    CharacterModel previous,
+    CharacterModel updated,
+  ) {
+    _validateCharacterId(updated.id);
+    return _lockFor(userId, updated.id).synchronized(() async {
+      String normalize(String text) =>
+          text.replaceAll('\r\n', '\n').trimRight();
+      for (final (path, before, after) in [
+        (
+          _fileSystem.getCharacterAgentsMdPath(userId, updated.id),
+          renderPersonaAgentsMd(previous),
+          renderPersonaAgentsMd(updated),
+        ),
+        (
+          _fileSystem.getCharacterIdentityPath(userId, updated.id),
+          _buildInitialIdentity(previous),
+          _buildInitialIdentity(updated),
+        ),
+      ]) {
+        final file = File(path);
+        if (!await file.exists()) continue;
+        if (normalize(await file.readAsString()) != normalize(before)) {
+          continue;
+        }
+        await _writeText(file, after);
+      }
+    });
+  }
+
   /// Renders the initial `AGENTS.md` definition for [character] when no
   /// living file exists yet in its workspace.
   static String renderPersonaAgentsMd(CharacterModel character) {
@@ -95,10 +130,12 @@ class CharacterWorkspaceService {
       await _ensureInitializedUnlocked(userId, character);
       final agentsFile =
           File(_fileSystem.getCharacterAgentsMdPath(userId, character.id));
-      final rawAgents =
-          await agentsFile.exists() ? (await agentsFile.readAsString()).trim() : '';
-      final agentsMd =
-          rawAgents.isEmpty ? renderPersonaAgentsMd(character).trim() : rawAgents;
+      final rawAgents = await agentsFile.exists()
+          ? (await agentsFile.readAsString()).trim()
+          : '';
+      final agentsMd = rawAgents.isEmpty
+          ? renderPersonaAgentsMd(character).trim()
+          : rawAgents;
 
       final memoryFile =
           File(_fileSystem.getCharacterMemoryMdPath(userId, character.id));

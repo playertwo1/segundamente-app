@@ -1,12 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
+import 'package:synchronized/synchronized.dart';
 import 'package:yaml/yaml.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/data/services/avatar_media_service.dart';
+import 'package:memex/data/services/character_workspace_service.dart';
+import 'package:memex/data/services/default_character_text_v6.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
+import 'package:memex/l10n/app_localizations_ext_en.dart';
+import 'package:memex/l10n/app_localizations_ext_pt.dart';
 import 'package:memex/utils/user_storage.dart';
 
 import 'package:memex/utils/logger.dart';
@@ -17,7 +23,7 @@ class CharacterService {
 
   /// Bump this whenever new default characters need to be seeded to existing users.
   /// New users get all characters from l10n.defaultCharacters at once.
-  static const int _currentSeedVersion = 6;
+  static const int _currentSeedVersion = 7;
   static const String _seedVersionFile = '.characters_seed_version';
 
   /// Migrations: version -> list of character IDs to seed for existing users.
@@ -81,6 +87,9 @@ class CharacterService {
   final Logger _logger = getLogger('CharacterService');
   FileSystemService get _fileSystem => FileSystemService.instance;
 
+  /// Keeps two concurrent loads from migrating the same files at once.
+  final Lock _migrationLock = Lock();
+
   CharacterService._();
 
   /// Resolve relative media paths (avatar, chatBackground) to absolute.
@@ -141,7 +150,9 @@ class CharacterService {
       await _createDefaultCharacters(userId, charsPath);
       await _writeSeedVersion(charsPath, _currentSeedVersion);
     } else {
-      await _runMigrations(userId, charsPath);
+      await _migrationLock.synchronized(
+        () => _runMigrations(userId, charsPath),
+      );
     }
 
     return charsPath;
@@ -267,6 +278,9 @@ class CharacterService {
         await _refreshLegacyDefaultCharacters(userId, charsPath);
         await _removeRetiredDefaultCharacters(userId, charsPath);
       }
+      if (v == 7) {
+        await _updateUneditedDefaultTexts(userId, charsPath);
+      }
     }
 
     await _writeSeedVersion(charsPath, _currentSeedVersion);
@@ -360,6 +374,77 @@ class CharacterService {
           'Failed to refresh default character ${entry.key} for user $userId: $e',
         );
       }
+    }
+  }
+
+  /// Seed 7 rewrote the default examples. Each text field is replaced only
+  /// while it still equals a previously shipped default, using the new text of
+  /// that same language. Everything else in the file is kept.
+  Future<void> _updateUneditedDefaultTexts(
+    String userId,
+    String charsPath,
+  ) async {
+    final current = {
+      'pt': AppLocalizationsExtPt().defaultCharacters,
+      'en': AppLocalizationsExtEn().defaultCharacters,
+    };
+
+    for (final id in previousDefaultTextHashes['pt']!.keys) {
+      final charFile = File(p.join(charsPath, '$id.yaml'));
+      try {
+        if (!await charFile.exists()) continue;
+        final doc = loadYaml(await charFile.readAsString());
+        final charData = jsonDecode(jsonEncode(doc)) as Map<String, dynamic>;
+        final updated = Map<String, dynamic>.of(charData);
+
+        for (final field in const ['persona', 'mes_example', 'first_message']) {
+          final value = charData[field];
+          if (value is! String) continue;
+          final hash = sha256
+              .convert(utf8.encode(value.replaceAll('\r\n', '\n').trimRight()))
+              .toString();
+          for (final MapEntry(key: language, value: hashes)
+              in previousDefaultTextHashes.entries) {
+            if (!hashes[id]![field]!.contains(hash)) continue;
+            final data = current[language]!.firstWhere((c) => c['id'] == id);
+            updated[field] = _buildDefaultCharacterYaml(data)[field];
+          }
+        }
+        if (updated.keys.every((key) => updated[key] == charData[key])) {
+          continue;
+        }
+
+        // Workspace docs first: if the app dies in between, the rerun still
+        // updates the YAML and finds the docs already current.
+        try {
+          await CharacterWorkspaceService.instance.refreshUneditedDocs(
+            userId,
+            CharacterModel.fromJson({...charData, 'id': id}),
+            CharacterModel.fromJson({...updated, 'id': id}),
+          );
+        } catch (e) {
+          _logger.warning('Could not refresh workspace docs of $id: $e');
+        }
+        await _replaceYamlSafely(charFile, updated);
+      } catch (e) {
+        _logger.warning('Could not update default text of $id: $e');
+      }
+    }
+  }
+
+  /// Writes beside [file] and renames over it only if the new YAML reads back
+  /// as [data], so a failed or lossy write leaves the original untouched.
+  Future<void> _replaceYamlSafely(File file, Map<String, dynamic> data) async {
+    final temporary = File('${file.path}.tmp');
+    try {
+      await _fileSystem.writeYamlFile(temporary.path, data);
+      final written = loadYaml(await temporary.readAsString());
+      if (jsonEncode(written) != jsonEncode(data)) {
+        throw const FormatException('YAML would not round-trip');
+      }
+      await temporary.rename(file.path);
+    } finally {
+      if (await temporary.exists()) await temporary.delete();
     }
   }
 

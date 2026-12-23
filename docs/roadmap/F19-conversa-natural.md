@@ -2,7 +2,7 @@
 
 ## F19 — Conversa natural
 
-**Estado:** IN_PROGRESS (planejada e autorizada pelo dono em 2026-12-23). F19-01 e F19-02 DONE; S25 `NOT_RUN`.
+**Estado:** IN_PROGRESS (planejada e autorizada pelo dono em 2026-12-23). F19-01 e F19-02 DONE; F19-03 a F19-06 em `REVIEW`, com código, testes e medição prontos e S25 pendente.
 
 **Objetivo:** o assistente central e as personas escrevem como uma pessoa numa conversa, sem os vícios de texto de IA.
 
@@ -33,10 +33,10 @@
 |---|---|---:|---|---|
 | F19-01 | Amostra de comparação e contador de vícios | P1 | — | DONE |
 | F19-02 | Regras de voz num lugar só | P1 | F19-01 | DONE |
-| F19-03 | Assistente central sem cara de chatbot | P1 | F19-02 | IN_PROGRESS |
-| F19-04 | Persona com a voz completa no chat principal | P1 | F19-02 | IN_PROGRESS |
-| F19-05 | Mensagem diária e saudações com voz própria | P1 | F19-02 | IN_PROGRESS |
-| F19-06 | Revisão dos perfis e exemplos das personas | P1 | F19-02 | IN_PROGRESS |
+| F19-03 | Assistente central sem cara de chatbot | P1 | F19-02 | REVIEW |
+| F19-04 | Persona com a voz completa no chat principal | P1 | F19-02 | REVIEW |
+| F19-05 | Mensagem diária e saudações com voz própria | P1 | F19-02 | REVIEW |
+| F19-06 | Revisão dos perfis e exemplos das personas | P1 | F19-02 | REVIEW |
 | F19-07 | Acompanhar o jeito de escrever do dono | P2 | F19-03, F19-04 | BLOCKED |
 | F19-08 | Tamanho e ritmo dos balões | P2 | F19-04 e decisão do dono | BLOCKED |
 | F19-09 | Prova às cegas e conferência no S25 | P1 | F19-03 a F19-06 | BLOCKED |
@@ -69,19 +69,23 @@ Exceções no próprio bloco: correção verdadeira, contraste útil, incerteza 
 #### F19-03 — Assistente central sem cara de chatbot
 Ajustar `superAgentSystemPrompt`: confirmar registro em uma frase, responder antes de explicar e não narrar etapas internas. Exemplo: "Anotei. A consulta ficou para sexta, mas falta o horário." Falhas e pendências continuam explícitas.
 **Aceite:** testes do prompt e as situações da F19-01 que usam ferramentas, sem perda de fato nem confirmação falsa.
+**Resultado (2026-12-23):** seção "Closing a turn" no prompt. Nas situações com ferramentas, a falha virou "Não consegui salvar. Quer que eu tente de novo?" e a tarefa pendente de confirmação continua explícita.
 
 #### F19-04 — Persona com a voz completa no chat principal
 Incluir os exemplos e a instrução final do perfil em `buildMainChatParticipationPrompt` e `buildMissingChatReplyPrompt`. Dar à chamada extra um trecho curto e limitado da conversa recente. O perfil segue como orientação de estilo, abaixo das regras de segurança. Manter o rótulo `**Nome:**`, usado para separar as falas, e a garantia de resposta da D-090.
 **Aceite:** testes com perfil completo, perfil sem exemplos e perfil importado com instrução maliciosa; registrar o aumento de tokens por mensagem.
+**Resultado (2026-12-23):** perfil completo nos dois prompts, com a tag protegida contra perfil importado. Custo com o Amigo de bar: cerca de 214 tokens a mais por mensagem e 259 na chamada extra, mais até 375 de conversa recente (6 mensagens, 1.500 caracteres).
 
 #### F19-05 — Mensagem diária e saudações com voz própria
 Passar a voz da persona ao prompt diário e deixar que ela escolha como puxar o assunto, sem exigir explicação, pergunta e convite juntos. Trocar a saudação única por algumas variações locais, sem repetir a do dia anterior e sem inventar motivo. Incluir a instrução de idioma no prompt da iniciativa, que hoje não a traz.
 **Aceite:** testes PT/EN com relógio fixo, limite de duas frases mantido e funcionamento offline sem chamada de IA.
+**Resultado (2026-12-23):** a persona escolhe um caminho (comentar, perguntar ou lembrar) e há seis saudações locais por idioma, sem repetir a da véspera em 400 dias testados.
 
 #### F19-06 — Revisão dos perfis e exemplos das personas
 Rever em PT e EN `example_dialogue`, `first_message` e `style_guide` das personas padrão. Os exemplos ensinam mais que as regras, então precisam variar abertura, tamanho e final. Corrigir as contradições da tabela acima.
 Quem já usa o app só recebe a mudança por nova migração em `CharacterService` (`_currentSeedVersion` está em 6). Atualizar um campo apenas se ele ainda for igual ao padrão antigo; perfil editado pelo dono não muda.
 **Aceite:** testes de migração com perfil intacto, editado e importado, preservando estado ativo, principal, avatar e fundo. Verificar também se o `AGENTS.md` já gerado no workspace da persona fica com o exemplo antigo.
+**Resultado (2026-12-23):** três trocas novas por persona em PT e EN e migração para o seed 7, que compara o SHA-256 de cada campo com os textos já distribuídos. `AGENTS.md` e `Identity.md` guardavam o exemplo antigo e só são regravados se nunca foram editados.
 
 #### F19-07 — Acompanhar o jeito de escrever do dono
 Usar as mensagens recentes que já estão na conversa como referência de tamanho, formalidade e gíria. Servem só para o estilo: não viram fato, não são copiadas e não vão para a memória. A persona se aproxima sem imitar erros de digitação nem perder a própria voz. Nada além do que a conversa já envia ao modelo.
