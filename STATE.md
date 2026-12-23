@@ -19,7 +19,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Próxima ação
 
-0. **F19-09:** o dono responde a 3ª prova às cegas, só de comentários (`768707a1`); conferir no S25 a correção das personas.
+0. **F19-09:** o dono responde a 3ª prova às cegas, só de comentários (`768707a1`); no S25, falta só o comentário em um registro novo e a mensagem diária das 9h.
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
@@ -47,6 +47,20 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### F19 no S25: três correções conferidas (2026-12-23)
+
+APK release do commit `7b942199`, instalado por cima (mesma assinatura, dados mantidos).
+
+| Fluxo | Antes | Depois |
+|---|---|---|
+| Aba Tarefas em abertura a frio | erro em 3 de 3 | sem erro em 3 de 3 (PASS) |
+| Curador chamado pelo nome | só dizia que não achou nota | responde com opinião e razão (PASS); ainda termina citando que não há material guardado |
+| Balões da conversa direta | todos juntos | um a um, 6,0 / 7,8 / 9,6 s, em vídeo (PASS) |
+| “Testar aviso” da mensagem diária | — | publicado, texto neutro (PASS) |
+| Comentário em registro novo; “Mudanças recentes” sem a nota apagada | — | `NOT_RUN` |
+
+- **A investigar:** em uma pergunta com “não registre”, a central ainda acionou o trabalhador de cartão, que não gravou nada. A tela mostrou 983.891 tokens e cache de 0%; não foi medido se é o total do turno ou da sessão.
 
 ### F19-09: 1ª prova reprovada e 2ª redação (2026-12-23)
 

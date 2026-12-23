@@ -96,7 +96,8 @@ Usar as mensagens recentes que já estão na conversa como referência de tamanh
 **Decisão do dono (2026-12-23, D-091):** cerca de 3–6 frases em assunto substantivo é uma sugestão, nem teto nem meta. Os prompts já dizem isso.
 Na conversa direta aberta, mostrar os balões da mesma resposta um a um, com intervalo curto e indicador de digitação. Gravar tudo de uma vez, como hoje; o ritmo é só visual. Tocar na tela mostra o restante. Histórico, app reaberto e movimento reduzido aparecem na hora.
 **Aceite:** testes de widget para ordem, toque, reabertura no meio, nova mensagem do dono durante a exibição e movimento reduzido.
-**Resultado (2026-12-23):** os balões do mesmo turno aparecem um a um, com 600 a 1.800 ms entre eles conforme o tamanho. Leitor de tela e app em segundo plano também recebem tudo na hora.
+**Resultado (2026-12-23):** os balões do mesmo turno aparecem um a um, com 600 a 1.800 ms entre eles conforme o tamanho. App em segundo plano também recebe tudo na hora.
+**S25 (2026-12-23):** no primeiro APK os balões apareceram juntos, porque qualquer serviço que lê a tela ligava o modo de acessibilidade. Agora só “reduzir movimento” desliga o ritmo. Conferido em vídeo: balões em 6,0, 7,8 e 9,6 s, emoji em 10,2 s (PASS).
 
 #### F19-09 — Prova às cegas e conferência no S25
 Rodar as situações da F19-01 com o mesmo modelo, antes e depois. O dono compara os pares sem saber qual é o novo e marca qual parece mais com uma conversa. Conferir à parte fatos, segurança, custo e tempo de resposta. Repetir uma falha com outra redação antes de criar regra nova.
@@ -106,5 +107,6 @@ Rodar as situações da F19-01 com o mesmo modelo, antes e depois. O dono compar
 **2ª redação:** o bloco de voz pede reação à pessoa, com razão ou detalhe; o tamanho segue o assunto. No chat, a resposta central informa e a persona reage. [Medição](../medicoes/f19/README.md). A prova `caf6b85e` usa a segunda rodada de respostas, que o dono ainda não tinha visto.
 **2ª prova, abaixo da meta:** versão nova em 20 de 30 pares (66,7%; meta 70%, ou 21). No chat principal, 12 de 13. Na conversa direta, 5 de 8. Nos comentários em registros, 1 de 5: é onde a versão antiga ainda agrada mais. 
 **3ª prova, só comentários (`768707a1`):** o dono pediu para refazer os comentários com 10 pares. A regra agora pede reagir primeiro e não avaliar o relato como prova. As dez situações são novas e não entraram no ajuste. Espera resposta.
+**S25, APK do commit `7b942199` (2026-12-23):** chat principal (PASS: só a persona chamada fala, e o Curador responde à pergunta), conversa direta (PASS) e aviso de teste da mensagem diária publicado com texto neutro (PASS). Comentário em registro novo: `NOT_RUN`; o celular voltou a ser usado pelo dono. Texto da mensagem diária gerado com a nova redação: `NOT_RUN`.
 
 **Portão F19:** F19-01 a F19-06 e F19-09 com evidência em STATE.md. F19-07 e F19-08 são melhorias e não bloqueiam.
