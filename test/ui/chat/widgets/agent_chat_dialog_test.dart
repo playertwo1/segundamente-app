@@ -12,6 +12,9 @@ import 'package:memex/ui/core/widgets/reliable_asset_picker.dart';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:memex/ui/core/widgets/character_avatar.dart';
+import 'package:memex/ui/chat/widgets/chat_message_entrance.dart';
+import 'package:memex/domain/models/character_model.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1728,6 +1731,85 @@ void main() {
     });
   });
 
+  group('persona answers', () {
+    final persona = CharacterModel(
+      id: 'guardiao_energia',
+      name: 'Guardião de Energia',
+      tags: const [],
+      persona: '',
+      enabled: true,
+      avatar: 'asset://characters/guardiao_energia.png',
+    );
+
+    testWidgets('a persona speaks with its own portrait and name',
+        (tester) async {
+      await _pumpDialog(
+        tester,
+        dialog: AgentChatDialog(
+          personasForTesting: [persona],
+          initialItems: [
+            UserMessageItem('hoje estou cansando'),
+            AIMessageItem(
+              'Registrei.\n\n**Guardião de Energia:** Pega leve hoje.',
+            ),
+          ],
+        ),
+      );
+
+      final avatar =
+          tester.widget<CharacterAvatar>(find.byType(CharacterAvatar));
+      expect(avatar.name, 'Guardião de Energia');
+      expect(find.text('Guardião de Energia'), findsOneWidget);
+      expect(find.text('Registrei.', findRichText: true), findsOneWidget);
+      expect(find.text('Pega leve hoje.', findRichText: true), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final reduced in [false, true]) {
+      testWidgets('new replies ${reduced ? 'skip' : 'play'} the entrance',
+          (tester) async {
+        final events = StreamController<ChatEvent>();
+        addTearDown(events.close);
+        await _pumpDialog(
+          tester,
+          mediaQueryData: MediaQueryData(
+            size: const Size(390, 800),
+            disableAnimations: reduced,
+          ),
+          dialog: AgentChatDialog(
+            personasForTesting: [persona],
+            initialItems: [UserMessageItem('oi')],
+            chatEventsForTesting: events.stream,
+          ),
+        );
+        double opacity() => tester
+            .widget<FadeTransition>(find
+                .descendant(
+                  of: find.byType(ChatMessageEntrance).first,
+                  matching: find.byType(FadeTransition),
+                )
+                .first)
+            .opacity
+            .value;
+        expect(opacity(), 1, reason: 'history does not replay');
+
+        events.add(ChatResponseChunkEvent('t', 'Olá.', isDone: true));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump();
+        final values = tester
+            .widgetList<FadeTransition>(find.descendant(
+              of: find.byType(ChatMessageEntrance),
+              matching: find.byType(FadeTransition),
+            ))
+            .map((fade) => fade.opacity.value);
+        expect(values.any((value) => value < 1), !reduced);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('Olá.', findRichText: true), findsOneWidget);
+      });
+    }
+  });
+
   group('AMOLED user chat bubbles and flat surfaces', () {
     testWidgets(
       'user message bubble and reference chips use AMOLED surface tokens',
@@ -1767,14 +1849,13 @@ void main() {
             .where((container) {
           final decoration = container.decoration;
           return decoration is BoxDecoration &&
-              decoration.color == AppColors.surface;
+              decoration.color == AppColors.chatOwnBubble;
         }).toList();
         expect(bubbleContainers, hasLength(1));
 
         final bubbleDecoration =
             bubbleContainers.single.decoration! as BoxDecoration;
-        expect(bubbleDecoration.color, AppColors.surface);
-        expect(bubbleDecoration.border, Border.all(color: AppColors.divider));
+        expect(bubbleDecoration.color, AppColors.chatOwnBubble);
         expect(bubbleDecoration.boxShadow, isNull);
 
         final bubbleRow = tester.widget<Row>(
@@ -1934,6 +2015,7 @@ void main() {
 
         final artifactTitle = find.text('Schedule presentation');
         expect(artifactTitle, findsOneWidget);
+        // Results are open text with a coloured edge, not another card.
         final artifactCard = tester
             .widgetList<Container>(
           find.ancestor(
@@ -1943,12 +2025,12 @@ void main() {
         )
             .firstWhere((container) {
           final decoration = container.decoration;
-          return decoration is BoxDecoration &&
-              decoration.color == AppColors.cardBackground &&
-              decoration.border != null;
+          return decoration is BoxDecoration && decoration.border is Border;
         });
-        final artifactDecoration = artifactCard.decoration! as BoxDecoration;
-        expect(artifactDecoration.border, Border.all(color: AppColors.divider));
+        final artifactBorder =
+            (artifactCard.decoration! as BoxDecoration).border! as Border;
+        expect(artifactBorder.left.width, 3);
+        expect(artifactBorder.right, BorderSide.none);
       },
     );
   });

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
@@ -379,13 +380,13 @@ void main() {
 
     expect(
       find.byWidgetPredicate(
-        (widget) => hasBubbleColor(widget, const Color(0xFFFF8A3D)),
+        (widget) => hasBubbleColor(widget, AppColors.chatOwnBubble),
       ),
       findsOneWidget,
     );
     expect(
       find.byWidgetPredicate(
-        (widget) => hasBubbleColor(widget, const Color(0xFF1C1C1E)),
+        (widget) => hasBubbleColor(widget, AppColors.chatBubblePersona),
       ),
       findsOneWidget,
     );

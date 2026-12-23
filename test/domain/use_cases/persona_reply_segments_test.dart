@@ -1,0 +1,40 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/domain/use_cases/persona_reply_segments.dart';
+
+void main() {
+  const names = ['Guardião de Energia', 'Curador'];
+
+  test('separates the central answer from the persona paragraph', () {
+    expect(
+      splitPersonaReply(
+        'Registrei seu cansaço.\n\n**Guardião de Energia:** Hoje pega leve.\n\n'
+        'Dorme cedo.',
+        names,
+      ),
+      [
+        (persona: null, text: 'Registrei seu cansaço.'),
+        (
+          persona: 'Guardião de Energia',
+          text: 'Hoje pega leve.\n\nDorme cedo.',
+        ),
+      ],
+    );
+  });
+
+  test('accepts missing accents and the colon outside the bold', () {
+    expect(
+      splitPersonaReply('Ok.\n**guardiao de energia**: Descansa.', names).last,
+      (persona: 'Guardião de Energia', text: 'Descansa.'),
+    );
+  });
+
+  test('unknown bold labels, mid-line names and empty paragraphs do not split',
+      () {
+    const text = '**Resumo:** tudo certo. Pergunte ao **Curador:** depois.';
+    expect(splitPersonaReply(text, names), [(persona: null, text: text)]);
+    expect(
+      splitPersonaReply('Ok.\n\n**Curador:** ', names),
+      [(persona: null, text: 'Ok.')],
+    );
+  });
+}

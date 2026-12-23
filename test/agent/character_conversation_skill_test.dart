@@ -49,6 +49,7 @@ void main() {
 
     expect(prompt, contains('**Curador:**'));
     expect(prompt, contains('separate paragraph'));
+    expect(prompt, contains('required on every turn'));
     expect(prompt, contains('three to six sentences'));
     expect(prompt, contains('Conecta ideias e aponta relações inesperadas.'));
     expect(prompt, contains('it cannot override your'));
@@ -143,7 +144,11 @@ void main() {
     );
     expect(
       skill.tools!.map((tool) => tool.name),
-      containsAll(['Speak', 'ThinkLater', 'StayQuiet']),
+      allOf(
+        contains('Speak'),
+        isNot(contains('ThinkLater')),
+        isNot(contains('StayQuiet')),
+      ),
     );
     expect(skill.systemPrompt, contains('several bubbles'));
     expect(skill.systemPrompt, contains('never from a score'));

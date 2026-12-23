@@ -301,7 +301,8 @@ class MemexRouter {
       subscription: EventTaskSubscription(
         subscriptionId: 'comment_agent',
         taskType: 'comment_agent_task',
-        requiresSuccessOf: const ['character_perception'],
+        // Ordering only: a failed private digest must not silence comments.
+        dependsOn: const ['character_perception'],
         payloadBuilder: (_, event) {
           final p = event.payload as UserInputSubmittedPayload;
           return Future.value({

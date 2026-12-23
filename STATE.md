@@ -38,7 +38,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Ambiente (fora do repositório)
 
-- Flutter em `C:\Users\notefael\tools\flutter`, fora do PATH: usar `C:\Users\notefael\tools\flutter\bin\flutter`. `flutter config --jdk-dir` aponta para o JDK 17 em `C:\Users\notefael\AppData\Local\Programs\jdk-17` (o Java 25 padrão quebra o Gradle 8.14).
+- Flutter 3.47.9 em `C:\Users\notefael\tools\flutter`, único da máquina, no PATH e em `FLUTTER_ROOT`: usar `C:\Users\notefael\tools\flutter\bin\flutter`. Não baixar outro nem apagar; a pasta é travada por ACL (`tools\flutter-trava.ps1`, com `-Destravar` e `-Status`). `flutter config --jdk-dir` aponta para o JDK 17 em `C:\Users\notefael\AppData\Local\Programs\jdk-17` (o Java 25 padrão quebra o Gradle 8.14).
 - O Flutter 3.47 reescreve `analysis_options.yaml` e `android/gradle.properties` ao rodar `pub get`, build ou test: reverter com `git checkout` antes de commitar. Usar `flutter pub get --enforce-lockfile`.
 - Aparelho de prova: Samsung Galaxy S25 Ultra (Android 17). Keystore de release local em `android/key-global.properties`, fora do git.
 

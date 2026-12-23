@@ -26,6 +26,21 @@ class _InMemoryDailyPrefsStore implements PersonaDailyPrefsStore {
   final Map<String, PersonaDailyDeliveryRecord> latestByUser = {};
   final Map<String, int> tzOffsets = {};
   bool askedPermission = false;
+  final Map<String, List<PersonaDailyNudgedEntry>> nudgesByUser = {};
+
+  @override
+  Future<List<PersonaDailyNudgedEntry>> loadRecentNudgedEntries(
+    String userId,
+  ) async =>
+      nudgesByUser[userId] ?? const [];
+
+  @override
+  Future<void> saveRecentNudgedEntries(
+    String userId,
+    List<PersonaDailyNudgedEntry> entries,
+  ) async {
+    nudgesByUser[userId] = entries;
+  }
 
   @override
   Future<PersonaDailyMessageSettings> loadSettings(String userId) async =>

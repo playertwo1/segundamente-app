@@ -50,19 +50,43 @@ class CharacterSelectionService {
     return _primaryCompanion(enabled);
   }
 
-  /// Selects a character for an in-chat voice only when the topic has a clear
-  /// affinity. Unlike record comments, chat does not fall back to a companion.
-  static Future<CharacterModel?> selectRelevantCharacter({
+  /// Picks the persona that answers a message (D-090). Every message gets one
+  /// while any persona is enabled: an `@mention`, then the best affinity (even
+  /// a narrow one), the primary companion, the listener, and any enabled one.
+  static Future<CharacterModel?> selectAnsweringCharacter({
     required String userId,
     required String inputContent,
   }) async {
     final content = inputContent.trim();
     if (content.isEmpty) return null;
     final characters = await CharacterService.instance.getAllCharacters(userId);
-    return _bestMatch(
-      characters.where((character) => character.enabled).toList(),
+    final enabled = characters.where((c) => c.enabled).toList();
+    if (enabled.isEmpty) return null;
+
+    final mentioned = extractAllMentions<CharacterModel>(
       content,
+      enabled,
+      idOf: (c) => c.id,
+      nameOf: (c) => c.name,
     );
+    if (mentioned.isNotEmpty) return mentioned.first;
+
+    final primary = _primaryCompanion(enabled);
+    var topScore = 0.0;
+    final top = <CharacterModel>[];
+    for (final character in enabled) {
+      final score = scoreAffinity(character, content);
+      if (score <= 0 || score < topScore) continue;
+      if (score > topScore) top.clear();
+      topScore = score;
+      top.add(character);
+    }
+    if (top.isNotEmpty) {
+      return primary != null && top.contains(primary) ? primary : top.first;
+    }
+    return primary ??
+        enabled.where((c) => c.id == 'escuta_atenta').firstOrNull ??
+        enabled.first;
   }
 
   /// Score how well a character matches the input content.
@@ -266,11 +290,14 @@ class CharacterSelectionService {
   static bool _matchesAny(String text, List<String> patterns) {
     final normalizedText = _normalizeAffinityText(text);
     return patterns.any(
-      (pattern) => _containsAffinityPhrase(normalizedText, pattern),
+      (pattern) => pattern.endsWith('*')
+          ? ' $normalizedText'
+              .contains(' ${pattern.substring(0, pattern.length - 1)}')
+          : _containsAffinityPhrase(normalizedText, pattern),
     );
   }
 
-  // --- Signal word lists ---
+  // --- Signal word lists (a trailing `*` matches any word ending) ---
 
   static const _healthSignals = [
     'tired',
@@ -285,12 +312,9 @@ class CharacterSelectionService {
     'pain',
     'fever',
     'cold',
-    'cansado',
-    'cansada',
-    'cansaço',
-    'exausto',
-    'exausta',
-    'dorm',
+    'cansa*',
+    'exaust*',
+    'dorm*',
     'sono',
     'insônia',
     'febre',
@@ -572,8 +596,8 @@ class CharacterSelectionService {
     ModelConfig? modelConfig,
     List<CharacterModel>? charactersOverride,
   }) async {
-    final allCharacters =
-        charactersOverride ?? await CharacterService.instance.getAllCharacters(userId);
+    final allCharacters = charactersOverride ??
+        await CharacterService.instance.getAllCharacters(userId);
     if (allCharacters.isEmpty) return const [];
 
     final enabled = allCharacters.where((c) => c.enabled).toList();
@@ -618,7 +642,10 @@ class CharacterSelectionService {
     final combinedContent =
         postContent.trim().isEmpty ? userComment : '$postContent\n$userComment';
 
-    if (client != null && modelConfig != null && enabled.length > 1 && limit > 1) {
+    if (client != null &&
+        modelConfig != null &&
+        enabled.length > 1 &&
+        limit > 1) {
       try {
         final llmPicked = await _llmSelectReplyCharacters(
           client: client,

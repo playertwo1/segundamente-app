@@ -14,6 +14,7 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/domain/models/agent_definitions.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_conversation.dart';
+import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/character_workspace.dart';
 import 'package:memex/domain/models/llm_config.dart';
@@ -325,7 +326,7 @@ class CharacterAgent {
     );
 
     _logger.info('Considering conversation for ${character.id}');
-    await agent.run(
+    final history = await agent.run(
       [
         UserMessage.text(
           CharacterConversationSkill.buildConversationPrompt(
@@ -337,7 +338,17 @@ class CharacterAgent {
       ],
       useStream: false,
     );
-    final result = decision;
+    // Some models answer in plain text instead of calling `Speak`; that text is
+    // still the reply the user is waiting for.
+    final last = history.isEmpty ? null : history.last;
+    final plainText =
+        last is ModelMessage ? (last.textOutput ?? '').trim() : '';
+    final result = decision ??
+        (plainText.isEmpty
+            ? null
+            : CharacterConversationDecision.speak(
+                [CharacterOutgoingMessage.text(plainText)],
+              ));
     if (result == null) {
       throw StateError(
         'CharacterAgent ended without selecting a conversation action.',

@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/agent/state_util.dart';
@@ -13,6 +15,7 @@ import 'package:memex/data/services/chat_session_storage.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/local_asset_server.dart';
 import 'package:memex/db/app_database.dart';
+import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -109,44 +112,51 @@ void main() {
       }
     });
 
-    test('invites only a relevant persona into normal main chat', () async {
-      final prompt = await ChatService.personaPromptForChat(
-        userId: userId,
-        scene: 'super_agent_home',
-        isQuickQuery: false,
-        message: 'Estou exausto, dormi pouco e não consigo pensar.',
-      );
+    test('a persona answers every normal main chat message', () async {
+      Future<CharacterModel?> persona({
+        String scene = 'super_agent_home',
+        bool isQuickQuery = false,
+        String message = 'hoje estou cansando',
+      }) =>
+          ChatService.answeringPersonaForChat(
+            userId: userId,
+            scene: scene,
+            isQuickQuery: isQuickQuery,
+            message: message,
+          );
 
-      expect(prompt, isNotNull);
-      expect(prompt, contains('## Invited persona for this chat'));
+      expect((await persona())?.id, 'guardiao_energia');
+      expect(await persona(message: 'xyzzy qwvz'), isNotNull);
+      expect(await persona(message: '  '), isNull);
+      expect(await persona(isQuickQuery: true), isNull);
+      expect(await persona(scene: 'insight_card_chat'), isNull);
+    });
 
-      expect(
-        await ChatService.personaPromptForChat(
-          userId: userId,
-          scene: 'super_agent_home',
-          isQuickQuery: false,
-          message: 'xyzzy qwvz',
-        ),
-        isNull,
+    test('writes the persona paragraph only when the reply lacks it', () async {
+      final client = _PersonaTextClient('**Curador:** Isso lembra maio.');
+      final curador = CharacterModel(
+        id: 'curador',
+        name: 'Curador',
+        tags: const [],
+        persona: 'Conecta ideias.',
+        enabled: true,
       );
-      expect(
-        await ChatService.personaPromptForChat(
-          userId: userId,
-          scene: 'super_agent_home',
-          isQuickQuery: true,
-          message: 'Estou exausto, dormi pouco e não consigo pensar.',
-        ),
-        isNull,
-      );
-      expect(
-        await ChatService.personaPromptForChat(
-          userId: userId,
-          scene: 'insight_card_chat',
-          isQuickQuery: false,
-          message: 'Estou exausto, dormi pouco e não consigo pensar.',
-        ),
-        isNull,
-      );
+      Future<String?> paragraph(String reply) =>
+          ChatService.missingPersonaParagraph(
+            client: client,
+            modelConfig: ModelConfig(model: 'test'),
+            persona: curador,
+            message: 'Tive uma ideia',
+            reply: reply,
+          );
+
+      expect(await paragraph('Ok.\n\n**Curador:** Boa.'), isNull);
+      expect(client.calls, 0);
+      expect(await paragraph('Ok.'), '\n\n**Curador:** Isso lembra maio.');
+      expect(client.calls, 1);
+
+      client.fail = true;
+      expect(await paragraph('Ok.'), isNull, reason: 'main reply survives');
     });
 
     test(
@@ -533,4 +543,29 @@ Future<Task> _waitForQueuedChatTask(AppDatabase db, String sessionId) async {
     await Future<void>.delayed(const Duration(milliseconds: 20));
   }
   throw StateError('Timed out waiting for queued chat task');
+}
+
+class _PersonaTextClient extends LLMClient {
+  _PersonaTextClient(this.text);
+
+  final String text;
+  int calls = 0;
+  bool fail = false;
+
+  @override
+  Future<ModelMessage> generate(
+    List<LLMMessage> messages, {
+    List<Tool>? tools,
+    ToolChoice? toolChoice,
+    required ModelConfig modelConfig,
+    bool? jsonOutput,
+    CancelToken? cancelToken,
+  }) async {
+    calls++;
+    if (fail) throw StateError('offline');
+    return ModelMessage(model: modelConfig.model, textOutput: text);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

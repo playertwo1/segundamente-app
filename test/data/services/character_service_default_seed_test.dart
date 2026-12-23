@@ -368,11 +368,26 @@ enabled: true
     expect(frustrated?.id, 'amigo_bar');
     expect(sad?.id, 'escuta_atenta');
 
-    final chatPersona = await CharacterSelectionService.selectRelevantCharacter(
-      userId: userId,
-      inputContent: 'Estou exausta, dormi pouco e não consigo pensar.',
+    for (final message in [
+      'Estou exausta, dormi pouco e não consigo pensar.',
+      // Reported by the owner: this typo left the chat without any persona.
+      'hoje estou cansando',
+    ]) {
+      final chatPersona =
+          await CharacterSelectionService.selectAnsweringCharacter(
+        userId: userId,
+        inputContent: message,
+      );
+      expect(chatPersona?.id, 'guardiao_energia', reason: message);
+    }
+  });
+
+  test('a mention chooses who answers', () async {
+    final selected = await CharacterSelectionService.selectAnsweringCharacter(
+      userId: 'mention_user_${DateTime.now().microsecondsSinceEpoch}',
+      inputContent: '@curador estou cansado, o que acha?',
     );
-    expect(chatPersona?.id, 'guardiao_energia');
+    expect(selected?.id, 'curador');
   });
 
   test('no affinity returns no character unless a primary companion is set',
@@ -389,6 +404,16 @@ enabled: true
       isNull,
     );
 
+    expect(
+      (await CharacterSelectionService.selectAnsweringCharacter(
+        userId: userId,
+        inputContent: input,
+      ))
+          ?.id,
+      'escuta_atenta',
+      reason: 'a persona always answers the owner',
+    );
+
     await CharacterService.instance.setPrimaryCompanion(
       userId,
       'socio_tecnico',
@@ -401,11 +426,12 @@ enabled: true
 
     expect(fallback?.id, 'socio_tecnico');
     expect(
-      await CharacterSelectionService.selectRelevantCharacter(
+      (await CharacterSelectionService.selectAnsweringCharacter(
         userId: userId,
         inputContent: input,
-      ),
-      isNull,
+      ))
+          ?.id,
+      'socio_tecnico',
     );
   });
 
