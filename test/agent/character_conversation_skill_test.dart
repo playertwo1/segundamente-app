@@ -124,6 +124,7 @@ void main() {
         );
 
     expect(prompt(true), contains('the user called Curador'));
+    expect(prompt(true), contains('not finding a note is never the answer'));
     expect(prompt(false), isNot(contains('the user called')));
   });
 

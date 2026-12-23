@@ -751,22 +751,40 @@ void main() {
       );
     });
 
-    final accessibility = <String, MediaQueryData Function(MediaQueryData)>{
-      'reduced motion': (data) => data.copyWith(disableAnimations: true),
-      'a screen reader': (data) => data.copyWith(accessibleNavigation: true),
-    };
-    for (final entry in accessibility.entries) {
-      testWidgets('with ${entry.key} the whole reply shows at once',
-          (tester) async {
-        final router = _PacedScreenRouter();
-        final viewModel = await open(tester, router, media: entry.value);
+    testWidgets('with reduced motion the whole reply shows at once',
+        (tester) async {
+      final router = _PacedScreenRouter();
+      final viewModel = await open(
+        tester,
+        router,
+        media: (data) => data.copyWith(disableAnimations: true),
+      );
 
-        await receive(tester, router, viewModel);
+      await receive(tester, router, viewModel);
 
-        expect(find.text('first bubble'), findsOneWidget);
-        expectWholeReply();
-      });
-    }
+      expect(find.text('first bubble'), findsOneWidget);
+      expectWholeReply();
+    });
+
+    // Seen on the S25: a service reading the screen set this flag and every
+    // bubble arrived at once.
+    testWidgets('a service reading the screen does not stop the pacing',
+        (tester) async {
+      final router = _PacedScreenRouter();
+      final viewModel = await open(
+        tester,
+        router,
+        media: (data) => data.copyWith(accessibleNavigation: true),
+      );
+
+      await receive(tester, router, viewModel);
+
+      expect(find.text('first bubble'), findsOneWidget);
+      expect(find.text('third bubble'), findsNothing);
+      await nextBubble(tester);
+      await nextBubble(tester);
+      expectWholeReply();
+    });
 
     testWidgets('hiding the app shows the whole reply', (tester) async {
       final binding = tester.binding;

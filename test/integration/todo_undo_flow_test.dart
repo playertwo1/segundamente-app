@@ -48,6 +48,8 @@ void main() {
   });
 
   tearDown(() async {
+    // Closes the database, or Windows keeps the folder locked.
+    await router?.changeLocalUser(null);
     router?.dispose();
     await LocalTaskExecutor.instance.stop();
     await LocalAssetServer.stopServer();

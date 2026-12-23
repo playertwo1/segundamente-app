@@ -146,7 +146,9 @@ ${examples == null || examples.isEmpty ? '' : '\n## Style Examples\n\n${resolve(
 
 **In this message the user called $name.** The question is for $name: keep your
 own part to one short sentence without answering it, never speak as $name there,
-and put the full answer in the `**$name:**` paragraph.
+and put the full answer in the `**$name:**` paragraph. That paragraph answers
+the question itself with an opinion and its reason, even when no saved note
+relates to it; not finding a note is never the answer.
 '''
         : '';
     return '''

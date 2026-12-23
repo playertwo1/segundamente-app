@@ -1924,6 +1924,8 @@ class MemexRouter {
 
   Future<Result<List<TodoItem>>> loadTodos({bool includeDeleted = false}) {
     return runResult(() async {
+      // The Todo tab loads with the first frame, before the workspace is open.
+      await _ensureInitialized();
       return (await _todoRepository.load(
         await _reportUserId(),
         includeDeleted: includeDeleted,

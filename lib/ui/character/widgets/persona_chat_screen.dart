@@ -109,11 +109,9 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // A screen reader gets whole replies too, so no bubble slips past it.
-    _viewModel.setReduceMotion(
-      MediaQuery.disableAnimationsOf(context) ||
-          MediaQuery.accessibleNavigationOf(context),
-    );
+    // Not `accessibleNavigation`: on Android any service that reads the screen
+    // turns it on, so it does not mean a screen reader is in use.
+    _viewModel.setReduceMotion(MediaQuery.disableAnimationsOf(context));
   }
 
   void _onViewModelChanged() {
