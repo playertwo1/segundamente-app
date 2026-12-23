@@ -2,7 +2,7 @@
 
 ## F19 — Conversa natural
 
-**Estado:** IN_PROGRESS (planejada e autorizada pelo dono em 2026-12-23). F19-01 DONE; mudanças no app `NOT_RUN`.
+**Estado:** IN_PROGRESS (planejada e autorizada pelo dono em 2026-12-23). F19-01 e F19-02 DONE; S25 `NOT_RUN`.
 
 **Objetivo:** o assistente central e as personas escrevem como uma pessoa numa conversa, sem os vícios de texto de IA.
 
@@ -32,11 +32,11 @@
 | ID | Entrega verificável | Prio | Depende de | Estado |
 |---|---|---:|---|---|
 | F19-01 | Amostra de comparação e contador de vícios | P1 | — | DONE |
-| F19-02 | Regras de voz num lugar só | P1 | F19-01 | READY |
-| F19-03 | Assistente central sem cara de chatbot | P1 | F19-02 | BLOCKED |
-| F19-04 | Persona com a voz completa no chat principal | P1 | F19-02 | BLOCKED |
-| F19-05 | Mensagem diária e saudações com voz própria | P1 | F19-02 | BLOCKED |
-| F19-06 | Revisão dos perfis e exemplos das personas | P1 | F19-02 | BLOCKED |
+| F19-02 | Regras de voz num lugar só | P1 | F19-01 | DONE |
+| F19-03 | Assistente central sem cara de chatbot | P1 | F19-02 | IN_PROGRESS |
+| F19-04 | Persona com a voz completa no chat principal | P1 | F19-02 | IN_PROGRESS |
+| F19-05 | Mensagem diária e saudações com voz própria | P1 | F19-02 | IN_PROGRESS |
+| F19-06 | Revisão dos perfis e exemplos das personas | P1 | F19-02 | IN_PROGRESS |
 | F19-07 | Acompanhar o jeito de escrever do dono | P2 | F19-03, F19-04 | BLOCKED |
 | F19-08 | Tamanho e ritmo dos balões | P2 | F19-04 e decisão do dono | BLOCKED |
 | F19-09 | Prova às cegas e conferência no S25 | P1 | F19-03 a F19-06 | BLOCKED |
@@ -64,6 +64,7 @@ Criar um bloco compartilhado em `lib/agent/` e usá-lo no assistente central, na
 
 Exceções no próprio bloco: correção verdadeira, contraste útil, incerteza real, citação literal, passos ou comparação que ficam melhores em lista e marca de fala definida no perfil da persona.
 **Aceite:** testes confirmam o bloco uma única vez em cada um dos seis prompts, em PT e EN, com as regras de verdade, segurança e privacidade intactas.
+**Resultado (2026-12-23):** bloco em `lib/agent/conversation_voice.dart`, testado uma vez em cada um dos seis prompts. O chat principal usa o do assistente central. Na [medição](../medicoes/f19/README.md), fala de bastidor caiu de 16 para 5, oferta padrão de 16 para 10 e "vale + verbo" de 11 para 6.
 
 #### F19-03 — Assistente central sem cara de chatbot
 Ajustar `superAgentSystemPrompt`: confirmar registro em uma frase, responder antes de explicar e não narrar etapas internas. Exemplo: "Anotei. A consulta ficou para sexta, mas falta o horário." Falhas e pendências continuam explícitas.

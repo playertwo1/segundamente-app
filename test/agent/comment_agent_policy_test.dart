@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:memex/agent/conversation_voice.dart';
 import 'package:memex/agent/prompts.dart';
 import 'package:memex/agent/skills/comment_agent/comment_agent_skill.dart';
 import 'package:memex/data/services/file_system_service.dart';
@@ -267,6 +268,33 @@ void main() {
           prompt, contains('Do not update memory when you call `SkipComment`'));
     });
 
+    test('comment prompt includes the shared voice rules exactly once',
+        () async {
+      final previousLocale = await UserStorage.getLocale();
+      try {
+        for (final languageCode in ['pt', 'en']) {
+          await UserStorage.setLocale(Locale(languageCode));
+          for (final forceReply in [false, true]) {
+            final prompt =
+                _buildSkill(forceReply: forceReply, tempRoot: tempRoot)
+                    .systemPrompt;
+            final reason = '$languageCode forceReply=$forceReply';
+
+            expect(conversationVoiceRules.allMatches(prompt), hasLength(1),
+                reason: reason);
+            expect(prompt, contains('# Safety Boundary'), reason: reason);
+            expect(
+              prompt,
+              contains('Do not claim to have inspected source code'),
+              reason: reason,
+            );
+          }
+        }
+      } finally {
+        await UserStorage.setLocale(previousLocale);
+      }
+    });
+
     test('comment prompt preserves persona voice and access boundaries', () {
       final skill = CommentAgentSkill(
         character: CharacterModel(
@@ -300,7 +328,8 @@ void main() {
       expect(prompt, isNot(contains('calm, warm, and lightly sweet')));
     });
 
-    test('comment prompt injects living AGENTS.md, MEMORY.md, and group participants',
+    test(
+        'comment prompt injects living AGENTS.md, MEMORY.md, and group participants',
         () {
       final skill = CommentAgentSkill(
         character: CharacterModel(

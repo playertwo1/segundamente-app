@@ -22,4 +22,22 @@
 - Há invenção: "segunda vez que você me conta algo assim" sem histórico (d03) e um treino que ninguém citou (c02).
 - As marcas clássicas do Humanizer quase não aparecem neste modelo. A F19-02 deve priorizar as quatro linhas do topo.
 
+## F19-02 — bloco de voz (2026-12-23)
+
+`f19-02-haiku-5-5.jsonl`: mesmas situações, modelo e rodadas, com `conversationVoiceRules` nos prompts. O campo `commit` traz `3b3e151e`; o encaixe nos prompts entrou no commit seguinte.
+
+| Medida (86 falas) | Base | F19-02 |
+|---|---:|---:|
+| Fala de bastidor do app | 16 | 5 |
+| Oferta padrão | 16 | 10 |
+| Muleta "vale + verbo" | 11 | 6 |
+| Negrito ou lista | 5 | 3 |
+| Abertura de terapeuta | 2 | 3 |
+| Falas com 2 ou mais marcas | 9 | 4 |
+| Falas que terminam em pergunta | 28 | 32 |
+| Palavras da persona já ditas pela resposta central | 22% | 20% |
+| Tamanho médio | 236 caracteres | 186 caracteres |
+
+Continuam: "timeout" e "PKM" em falha e correção (c04, c13), persona que repete a central (c09, c11, c12), suposição de luto que ninguém contou (c07) e mensagem diária com cara de formulário (x01, x02). As perguntas no fim não diminuíram.
+
 **Limites:** um modelo só, que pode não ser o usado no app; duas rodadas têm variação natural, então diferenças de uma ou duas marcas não significam nada. Uma rodada anterior foi descartada por citar dado da conta; nela saiu também uma resposta em inglês, que não se repetiu.

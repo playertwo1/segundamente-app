@@ -1,12 +1,16 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/agent/character_agent/character_initiative_skill.dart';
+import 'package:memex/agent/conversation_voice.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/utils/user_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -65,7 +69,35 @@ void main() {
     expect(skill.systemPrompt, contains('shared'));
     expect(skill.systemPrompt, contains('daily notification budget'));
     expect(skill.systemPrompt, contains('three to six sentences'));
-    expect(skill.systemPrompt, contains('Do not pad'));
+    expect(skill.systemPrompt, contains(conversationVoiceRules));
+  });
+
+  test('initiative prompt carries the voice rules exactly once', () async {
+    SharedPreferences.setMockInitialValues({});
+    await UserStorage.initL10n();
+    final original = await UserStorage.getLocale();
+    addTearDown(() => UserStorage.setLocale(original));
+
+    for (final tag in ['pt', 'en']) {
+      await UserStorage.setLocale(Locale(tag));
+      final prompt = CharacterInitiativeSkill.buildSystemPrompt(
+        character.copyWith(mesExample: 'Exemplo de {{char}}.'),
+        CharacterInitiativeContext(
+          sourceEventId: 'event-voice',
+          now: DateTime.parse('2026-07-13T21:00:00+08:00'),
+        ),
+        'Rafael',
+      );
+
+      expect(prompt.split(conversationVoiceRules).length - 1, 1, reason: tag);
+      expect(
+        prompt.indexOf(conversationVoiceRules),
+        lessThan(prompt.indexOf('## Style Examples')),
+      );
+      expect(prompt, contains('answer truthfully'));
+      expect(prompt, contains('safety, truthfulness, privacy'));
+      expect(prompt, contains('offline life'));
+    }
   });
 
   test('keeps future reflection available without a fixed retry count', () {

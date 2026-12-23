@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/agent/conversation_voice.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
@@ -374,6 +375,36 @@ void main() {
       expect(prompt, contains('max 2 sentences'));
       expect(prompt, contains('why this item is worth revisiting now'));
       expect(prompt, contains('Prepare board slides'));
+    });
+
+    test('ends with the shared voice rules once, then the language line', () {
+      final now = DateTime(2026, 12, 10, 9, 0);
+      final candidate = PersonaDailyContextCandidate(
+        factId: 'card_42',
+        title: 'Plano de estudos',
+        summary: 'Vale focar em Flutter ou Rust primeiro?',
+        timestamp: DateTime(2026, 12, 8, 9, 0),
+        kind: PersonaDailyContextKind.note,
+        whyNowSignal: 'open_question',
+      );
+      const languageLines = {
+        'pt_BR': 'Escreva a mensagem em português do Brasil.',
+        'en_US': 'Write the message in English.',
+      };
+
+      for (final entry in languageLines.entries) {
+        final prompt = PersonaDailyContextRanker.buildContextPrompt(
+          character: aria,
+          candidate: candidate,
+          languageCode: entry.key,
+          now: now,
+        );
+
+        expect(conversationVoiceRules.allMatches(prompt), hasLength(1),
+            reason: entry.key);
+        expect(prompt, endsWith('\n\n$conversationVoiceRules${entry.value}'),
+            reason: entry.key);
+      }
     });
   });
 }

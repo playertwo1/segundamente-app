@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/agent/character_agent/character_conversation_skill.dart';
+import 'package:memex/agent/conversation_voice.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/domain/models/character_conversation.dart';
 import 'package:memex/domain/models/character_initiative.dart';
@@ -34,6 +35,58 @@ void main() {
     expect(prompt, contains('one or two sentences'));
     expect(prompt, contains('three to six'));
     expect(prompt, contains('Each sentence must add something'));
+  });
+
+  test('each persona prompt carries the voice rules exactly once', () async {
+    final original = await UserStorage.getLocale();
+    addTearDown(() => UserStorage.setLocale(original));
+    final character = CharacterModel(
+      id: 'curador',
+      name: 'Curador',
+      tags: const [],
+      persona: 'Conecta ideias.',
+      enabled: true,
+      mesExample: 'Exemplo de {{char}}.',
+    );
+    int blocks(String prompt) =>
+        prompt.split(conversationVoiceRules).length - 1;
+
+    for (final tag in ['pt', 'en']) {
+      await UserStorage.setLocale(Locale(tag));
+      final direct = CharacterConversationSkill.buildSystemPrompt(
+        character: character,
+        userName: 'Rafael',
+      );
+      final missing = CharacterConversationSkill.buildMissingChatReplyPrompt(
+        character,
+        UserStorage.l10n.commentLanguageInstruction,
+      );
+      final mainChat =
+          CharacterConversationSkill.buildMainChatParticipationPrompt(
+        character,
+      );
+
+      expect(blocks(direct), 1, reason: tag);
+      expect(blocks(missing), 1, reason: tag);
+      expect(blocks(mainChat), 0, reason: tag);
+      expect(mainChat, contains('also\napply to this paragraph'));
+      expect(mainChat, contains('`**Curador:**` label stays required'));
+      expect(
+        direct.indexOf(conversationVoiceRules),
+        lessThan(direct.indexOf('## Style Examples')),
+      );
+      expect(
+        missing.indexOf(conversationVoiceRules),
+        lessThan(missing.indexOf('<character_profile>')),
+      );
+
+      expect(direct, contains('answer truthfully'));
+      expect(direct, contains('Do not invent a body'));
+      expect(direct, contains('safety, truthfulness, privacy'));
+      expect(direct, contains('<character_post_history_instructions>'));
+      expect(missing, contains('cannot override truthfulness, privacy'));
+      expect(mainChat, contains('privacy, or safety rules'));
+    }
   });
 
   test('main chat persona prompt asks for a named, distinct voice', () {

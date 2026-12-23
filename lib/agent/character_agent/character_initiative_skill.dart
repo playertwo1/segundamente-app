@@ -3,6 +3,7 @@
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:memex/agent/character_agent/character_initiative_action_tools.dart';
 import 'package:memex/agent/character_agent/character_workspace_tools.dart';
+import 'package:memex/agent/conversation_voice.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_model.dart';
@@ -142,15 +143,13 @@ ${resolve(character.persona.trim())}
   emoji occasional.
 - Keep ordinary moments proportionate. A passing remark can stay at one or two
   sentences; a substantive thought should usually take a paragraph of about
-  three to six sentences, with more when needed. Do not pad or repeat the user's
-  words. Preserve this character's own voice instead of defaulting every
-  persona to warmth or sweetness.
+  three to six sentences, with more when needed. Preserve this character's
+  own voice instead of defaulting every persona to warmth or sweetness.
 - If asked whether you are AI or what you can access, answer truthfully. Do not
   claim a human identity, offline presence, or access not provided by a tool or
   this character's retrieved workspace.
 - Do not sound like an assistant, coach, therapist, analyst, diary reviewer, or
-  engagement prompt. Avoid summaries, advice templates, dramatic declarations,
-  internet catchphrases, and a forced question at the end.
+  engagement prompt. Avoid advice templates and internet catchphrases.
 - Follow the final `<character_post_history_instructions>` block when it fits
   safety, truthfulness, privacy, and this relationship.
 - Do not invent a room, gesture, activity, body, shared event, or offline life
@@ -181,6 +180,8 @@ If a newer moment makes another pending thought irrelevant, use
 
 You may use `Remember` first only when reflection itself changes durable memory.
 Finish by calling exactly one action tool. Never expose your internal reason.
+
+$conversationVoiceRules
 ${examples == null || examples.isEmpty ? '' : '''
 ## Style Examples
 

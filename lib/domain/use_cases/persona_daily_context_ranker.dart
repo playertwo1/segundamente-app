@@ -1,3 +1,4 @@
+import 'package:memex/agent/conversation_voice.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
@@ -167,7 +168,10 @@ class PersonaDailyContextRanker {
           'Resumo: ${candidate.summary}\n'
           'Idade do item: $ageLabel\n'
           'Sinal de relevância agora (whyNowSignal=$signal): $reasonDescription\n'
-          'Cite o item de forma clara, diga em poucas palavras por que ele importa agora e inclua um convite breve para revisitar.';
+          'Cite o item de forma clara, diga em poucas palavras por que ele importa agora e inclua um convite breve para revisitar.\n'
+          '\n'
+          '$conversationVoiceRules'
+          'Escreva a mensagem em português do Brasil.';
     }
 
     final itemNoun = isCommitment ? 'open commitment' : 'note';
@@ -177,7 +181,10 @@ class PersonaDailyContextRanker {
         'Summary: ${candidate.summary}\n'
         'Item age: $ageLabel\n'
         'Why-now signal (whyNowSignal=$signal): $reasonDescription\n'
-        'Name the item clearly, explain briefly why it matters now, and include a brief invitation to revisit it.';
+        'Name the item clearly, explain briefly why it matters now, and include a brief invitation to revisit it.\n'
+        '\n'
+        '$conversationVoiceRules'
+        'Write the message in English.';
   }
 
   /// Formats candidate age relative to [now] in Portuguese or English.
