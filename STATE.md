@@ -19,8 +19,8 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Próxima ação
 
-0. **Mensagem diária no S25 (F14-09-B e F19-05):** o aviso está agendado após o reinício; **não abrir a Segunda Mente** e conferir às 9h de 2026-12-24 a chegada, o toque, o histórico único e o tom do texto. Se passar, marcar a F19-05 como DONE e arquivar a F19.
-   Depois, instalar o APK release com as correções da revisão geral e conferir "Planejar para hoje" (continua após fechar o app) e "Só esta ocorrência". O dono mandou corrigir tudo em 2026-12-24; o que restou depende de medição ou decisão dele (lista na revisão).
+0. **Conectar o S25 e instalar o APK release:** o aviso da persona chegou às 9:33 de 2026-12-24 (previsto 9h), com texto genérico. Corrigido na D-096. Conferir no histórico qual mensagem foi, o tom do texto e o toque; se passar, marcar a F19-05 como DONE e arquivar a F19.
+   Depois, conferir o aviso com a mensagem e o retrato, "Planejar para hoje" (continua após fechar o app), "Só esta ocorrência" e a F14-10 (sem aviso de madrugada, no máximo três por dia, tokens antes e depois).
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
@@ -49,13 +49,21 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Evidências recentes
 
+### Motor das personas e aviso com a mensagem (2026-12-24)
+
+F14-10 (D-095) e D-096 no código. S25 e economia real de tokens: `NOT_RUN`.
+
+- `flutter test --no-pub -r failures-only`, sobre a D-095: 3.150 aprovados, 2 ignorados, 15 falhas. Doze já eram conhecidas. `character_conversation_pipeline_test` caía no silêncio e esperava o intervalo antigo: ajustado, PASS. `super_agent_child_test` passou isolado. `file_lock_test` falhou de novo isolado: no Windows a trava não era apagada enquanto outro isolate a lia; corrigido, PASS.
+- D-096: testes de aviso, mensagem diária, iniciativa, recuperação e métricas aprovados. A suíte completa não foi repetida depois dela.
+- `flutter analyze --no-pub`: `No issues found!` (antes do ajuste em `file_lock.dart`, analisado à parte sem problemas).
+
 ### Correções da revisão geral (2026-12-23)
 
 D1 a D4, B1 e B2 de [2026-12-23-revisao-geral.md](docs/reviews/2026-12-23-revisao-geral.md) corrigidos em `8db5948a`, `6af033f0`, `b6f57a84` e `be8ee5e5`.
 
 - `flutter analyze --no-pub`: `No issues found!` (antes de um último ajuste, só em arquivo de teste).
 - `flutter test --no-pub`: suíte rodada em partes; os testes novos passaram. Restam falhas já conhecidas do ambiente Windows (`pkm_single_pass_search_test`, `agent_chat_dialog_error_recovery_test`, ditado em `agent_chat_dialog_test`, `settings_page_test`, `skills_management_page_test`). A de `backup_service_test` (`fresh-install null-user`) também ocorre no código anterior. `agent_tool_error_result_test` e `media_library_cache_regression_test` falharam com a máquina carregada e passaram duas vezes isolados. `character_initiative_background_worker_test` falhou uma vez e passou na repetição.
-- S25: `NOT_RUN`. Instalar só depois das 9h de 2026-12-24, para não atrapalhar o teste da mensagem diária.
+- S25: `NOT_RUN`.
 
 ### F14, F15 e silêncio no S25 (2026-12-23)
 

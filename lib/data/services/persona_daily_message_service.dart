@@ -599,6 +599,7 @@ class PersonaDailyMessageService {
             );
           }
           final posted = await _tryPostDailyNotification(
+            userId: userId,
             profileDateKey: pKey,
             character: targetCharacter,
             messageId: existing.messageId,
@@ -769,6 +770,7 @@ class PersonaDailyMessageService {
 
         // 2. Attempt native Android notification on separate persona channel.
         final posted = await _tryPostDailyNotification(
+          userId: userId,
           profileDateKey: pKey,
           character: character,
           messageId: savedMessageId,
@@ -1022,6 +1024,7 @@ class PersonaDailyMessageService {
   }
 
   Future<bool> _tryPostDailyNotification({
+    required String userId,
     required String profileDateKey,
     required CharacterModel character,
     required int? messageId,
@@ -1046,6 +1049,8 @@ class PersonaDailyMessageService {
       payload: payload,
       channelName: l10n.personaMessagesChannelName,
       timestamp: timestamp,
+      userId: userId,
+      messageId: messageId,
     );
   }
 

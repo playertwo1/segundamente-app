@@ -208,6 +208,8 @@ class _PostedNotification {
     required this.neutralBody,
     required this.payload,
     required this.channelName,
+    required this.userId,
+    required this.messageId,
   });
 
   final int id;
@@ -217,6 +219,8 @@ class _PostedNotification {
   final String neutralBody;
   final String payload;
   final String channelName;
+  final String? userId;
+  final int? messageId;
 }
 
 class _FakeNotificationBackend implements PersonaDailyNotificationBackend {
@@ -258,6 +262,8 @@ class _FakeNotificationBackend implements PersonaDailyNotificationBackend {
     required String payload,
     required String channelName,
     required DateTime timestamp,
+    String? userId,
+    int? messageId,
   }) async {
     if (failOnShow) return false;
     posted.add(
@@ -269,6 +275,8 @@ class _FakeNotificationBackend implements PersonaDailyNotificationBackend {
         neutralBody: neutralBody,
         payload: payload,
         channelName: channelName,
+        userId: userId,
+        messageId: messageId,
       ),
     );
     return true;
@@ -484,7 +492,9 @@ void main() {
     expect(history.saved.first.content, contains('memex://card/fact_123'));
     expect(notifications.posted.length, 1);
     expect(notifications.posted.first.payload, 'persona:aria:100');
-    // Lock screen body must stay neutral (not leak the idea text).
+    // The notifier shows this message; the fallback text stays neutral.
+    expect(notifications.posted.first.messageId, 100);
+    expect(notifications.posted.first.userId, 'u1');
     expect(
         notifications.posted.first.neutralBody, isNot(contains('local-first')));
 
@@ -1382,8 +1392,7 @@ void main() {
     expect(notifications.posted.length, 1);
   });
 
-  test(
-      'retries today when the check fails after loading enabled settings',
+  test('retries today when the check fails after loading enabled settings',
       () async {
     final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
     final prefs = _InMemoryPrefsStore();

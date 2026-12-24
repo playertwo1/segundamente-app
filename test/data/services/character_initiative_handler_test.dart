@@ -120,6 +120,8 @@ class _FakeDailyNotificationBackend implements PersonaDailyNotificationBackend {
     required String payload,
     required String channelName,
     required DateTime timestamp,
+    String? userId,
+    int? messageId,
   }) async {
     showCalls++;
     return true;

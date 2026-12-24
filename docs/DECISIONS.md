@@ -622,3 +622,10 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 - **Avisos:** até três por dia, contando a mensagem diária, com 3 horas entre eles. Antes era um. Depois de dois contatos seguidos sem resposta, volta a um por dia.
 - **Ritmo:** no silêncio do Assistente Ativo a persona não pensa nem gasta tokens; retoma 4 horas depois do fim, para a mensagem diária vir antes. Entre dois pensamentos passam ao menos 2 horas (6 sem resposta). Registros em sequência dividem um só.
 - **Memória:** o que a persona lembra vai pronto no pedido, em até cerca de 5 mil caracteres, na conversa direta, na iniciativa, na percepção e nos comentários. Ela só usa ferramenta de arquivo para uma nota que não apareceu.
+
+## D-096 — O aviso da persona mostra a mensagem (2026-12-24)
+
+**ACCEPTED.** O dono viu no S25 o aviso com "Você recebeu uma nova mensagem" e pediu para ver a mensagem e a conversa. Substitui a regra anterior de texto sempre neutro no aviso das personas.
+- **Conteúdo:** o texto da mensagem, até seis falas das últimas 24 horas (as dele aparecem como "Você") e o retrato da persona. Marcas de Markdown e o link "Ver origem" saem do aviso, não do chat.
+- **Tela bloqueada:** o aviso continua privado para o Android. O celular mostra ou esconde o texto conforme o ajuste dele para conteúdo sensível.
+- **Limites:** o texto não vai para logs nem diagnósticos. Se a mensagem não for encontrada no histórico, aparece a frase neutra. O widget e os avisos do Assistente Ativo não mudam.

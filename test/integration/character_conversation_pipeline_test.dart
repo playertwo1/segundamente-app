@@ -18,6 +18,7 @@ import 'package:memex/domain/models/character_conversation.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/domain/use_cases/persona_outreach_policy.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -159,7 +160,7 @@ void main() {
       await tempRoot.delete(recursive: true);
     });
 
-    final now = DateTime.parse('2026-07-25T16:25:00+08:00');
+    final now = DateTime(2026, 7, 25, 16, 25);
     final character = CharacterModel(
       id: 'auntie',
       name: '热心长辈',
@@ -345,7 +346,11 @@ void main() {
       initiativeRetryPayloads.single,
       {'source_event_id': 'initiative-due'},
     );
-    expect(initiativeWakeTimes, [now.add(const Duration(hours: 1))]);
+    // It asked for one hour; the minimum gap between thoughts wins (D-095).
+    expect(
+      initiativeWakeTimes,
+      [now.add(PersonaOutreachPolicy.minThoughtGap)],
+    );
     final messages = await chatService.getMessages(character.id);
     final characterMessages =
         messages.where((message) => message.isFromCharacter).toList();

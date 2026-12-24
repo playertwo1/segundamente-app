@@ -114,6 +114,8 @@ class _TestNotificationBackend implements PersonaDailyNotificationBackend {
     required String payload,
     required String channelName,
     required DateTime timestamp,
+    String? userId,
+    int? messageId,
   }) async {
     showCalls++;
     return notificationsEnabled && channelEnabled;
