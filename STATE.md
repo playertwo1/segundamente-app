@@ -55,6 +55,7 @@ PR #121 (lembrete do diário, exportação, tela de backup) mais a correção do
 
 - O lembrete usava `tz.local`, que é UTC no app: 21h tocaria às 18h. Agora usa `todoTimeZone`, com teste novo.
 - `flutter test --no-pub -j 6` nos seis arquivos de lembrete, backup, exportação e busca de ajustes: 58 aprovados.
+- Emulador (GMT): 1.0.34 por cima da 1.0.33 manteve o perfil; lembrete das 21h agendou sete alarmes às 00:00 GMT, com janela de 1 h do Android. Chegada do aviso e toque: `NOT_RUN`.
 - Conferir no S25: ligar o lembrete, receber no horário e abrir a nota nova pelo toque.
 
 ### Junção com a 1.0.32 e release 1.0.33 (2026-12-24)
