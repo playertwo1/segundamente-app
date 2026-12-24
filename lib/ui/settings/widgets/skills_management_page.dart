@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:memex/utils/safe_archive_path.dart';
 import 'package:path/path.dart' as path;
 
 import 'package:memex/data/services/file_system_service.dart';
@@ -315,12 +316,16 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
       if (commonRoot == null) {
         // No common root in zip — create a wrapper directory.
         final folderName = _deriveZipName(url, response.headers);
-        extractBase = path.join(_currentDir, folderName);
+        extractBase = safeArchivePath(_currentDir, folderName);
         await Directory(extractBase).create(recursive: true);
       }
 
-      for (final file in archive) {
-        final filePath = path.join(extractBase, file.name);
+      // Check every entry before writing any of them.
+      final targets = {
+        for (final file in archive)
+          file: safeArchivePath(extractBase, file.name),
+      };
+      for (final MapEntry(key: file, value: filePath) in targets.entries) {
         if (file.isFile) {
           final outFile = File(filePath);
           await outFile.parent.create(recursive: true);
