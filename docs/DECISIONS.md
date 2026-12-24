@@ -614,3 +614,11 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 - Na 3ª, só de comentários refeitos, houve empate: 5 de 10. Desabafos e cansaço ficaram entre os pares perdidos.
 - Vale a redação atual dos comentários. Refazer exige novo pedido.
 - O silêncio dos avisos de 00:00 a 08:00 (D-093) fica ligado no aparelho do dono, a pedido dele. Conferido no S25 em 2026-12-23.
+
+## D-095 — Personas tomam a iniciativa com menos chamadas ao modelo (2026-12-24)
+
+**ACCEPTED.** O dono pediu para melhorar "o motor das personas como elas agem, mais pro atividade, custo de token". Os números abaixo foram escolhidos na implementação e ficam em `PersonaOutreachPolicy`; ele pode mudá-los.
+- **Iniciativa com assunto:** a persona principal vê até três tarefas em aberto do dono e puxa conversa quando há algo concreto. Só comenta: não conclui, move nem cria tarefa. Uma tarefa já citada por ela ou pela mensagem diária espera 7 dias, salvo se mudar.
+- **Avisos:** até três por dia, contando a mensagem diária, com 3 horas entre eles. Antes era um. Depois de dois contatos seguidos sem resposta, volta a um por dia.
+- **Ritmo:** no silêncio do Assistente Ativo a persona não pensa nem gasta tokens; retoma 4 horas depois do fim, para a mensagem diária vir antes. Entre dois pensamentos passam ao menos 2 horas (6 sem resposta). Registros em sequência dividem um só.
+- **Memória:** o que a persona lembra vai pronto no pedido, em até cerca de 5 mil caracteres, na conversa direta, na iniciativa, na percepção e nos comentários. Ela só usa ferramenta de arquivo para uma nota que não apareceu.

@@ -152,18 +152,15 @@ class ActiveAssistantSettings {
             afternoonBriefingMinutes ?? this.afternoonBriefingMinutes,
         stalledReminderEnabled:
             stalledReminderEnabled ?? this.stalledReminderEnabled,
-        stalledThresholdDays:
-            stalledThresholdDays ?? this.stalledThresholdDays,
+        stalledThresholdDays: stalledThresholdDays ?? this.stalledThresholdDays,
         personaSuggestionsEnabled:
             personaSuggestionsEnabled ?? this.personaSuggestionsEnabled,
         maxPersonaSuggestionsPerDay:
             maxPersonaSuggestionsPerDay ?? this.maxPersonaSuggestionsPerDay,
-        quietHoursEnabled:
-            quietHoursEnabled ?? this.quietHoursEnabled,
+        quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
         quietHoursStartMinutes:
             quietHoursStartMinutes ?? this.quietHoursStartMinutes,
-        quietHoursEndMinutes:
-            quietHoursEndMinutes ?? this.quietHoursEndMinutes,
+        quietHoursEndMinutes: quietHoursEndMinutes ?? this.quietHoursEndMinutes,
         silencedUntilIso: clearSilencedUntil
             ? null
             : (silencedUntilIso ?? this.silencedUntilIso),
@@ -266,8 +263,7 @@ class ActiveAssistantSettings {
         quietHoursStartMinutes: (rawQuietStart as num?)?.toInt() ?? 0,
         quietHoursEndMinutes: (rawQuietEnd as num?)?.toInt() ?? 480,
         silencedUntilIso: rawSilenced as String?,
-        consecutiveDismissals:
-            (rawConsecutiveDismissals as num?)?.toInt() ?? 0,
+        consecutiveDismissals: (rawConsecutiveDismissals as num?)?.toInt() ?? 0,
         lastDismissedAtIso: rawLastDismissedAt as String?,
       );
     } on ArgumentError catch (e) {
@@ -297,6 +293,32 @@ class ActiveAssistantSettings {
       }
     }
     return quietHoursEnabled && isInQuietHours(now, timeZone: timeZone);
+  }
+
+  /// End of the silence that covers [now], or [now] itself when there is none.
+  DateTime silenceEndAfter(DateTime now, {String timeZone = todoTimeZone}) {
+    var end = now;
+    final silenced = DateTime.tryParse(silencedUntilIso ?? '');
+    if (silenced != null && silenced.isAfter(end)) end = silenced;
+    if (!quietHoursEnabled || !isInQuietHours(end, timeZone: timeZone)) {
+      return end;
+    }
+    final location = _location(timeZone);
+    final local = tz.TZDateTime.from(end, location);
+    tz.TZDateTime endOn(int day) => tz.TZDateTime(
+          location,
+          local.year,
+          local.month,
+          day,
+          quietHoursEndMinutes ~/ 60,
+          quietHoursEndMinutes % 60,
+        );
+    final today = endOn(local.day);
+    final quietEnd = today.isAfter(local) ? today : endOn(local.day + 1);
+    return DateTime.fromMicrosecondsSinceEpoch(
+      quietEnd.microsecondsSinceEpoch,
+      isUtc: now.isUtc,
+    );
   }
 
   @override

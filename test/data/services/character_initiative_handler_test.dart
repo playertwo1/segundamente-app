@@ -1128,7 +1128,7 @@ void main() {
     // 3. Second initiative on the same day does not post a second notification.
     await handler.call(
       'user-1',
-      {'source_event_id': 'event-second-today'},
+      {'source_event_id': 'character_wake:second-today'},
       TaskContext(
         taskId: 'task-second-today',
         taskType: 'character_initiative_task',

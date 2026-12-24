@@ -77,4 +77,10 @@ Após 05–07, reproduzir com o canal compartilhado bloqueado e depois liberado.
 
 Após 08, usar dados sintéticos e registrar versão, estado da bateria, permissões, canal, horários previsto e observado e resultado PASS/FAIL/NOT_RUN por cenário. Testar a diária com tela bloqueada e app em segundo plano, repetir após reinício sem abrir o app e observar o ciclo seguinte. Para iniciativa, acompanhar uma decisão real de envio em segundo plano. Silêncio deliberado deixa a entrega NOT_RUN. Separar remoção dos recentes de parada forçada. Confirmar bandeja, toque, histórico e ausência de duplicatas com o dono. Aviso manual, retorno do plugin e histórico isolado não fecham o aceite.
 
+### F14-10 — Ritmo, assunto e custo da iniciativa
+
+**Estado:** `REVIEW` (D-095, 2026-12-24; testes locais; S25 e tokens reais `NOT_RUN`).
+
+A persona vê tarefas em aberto, avisa até três vezes por dia e não chama o modelo no silêncio nem a cada registro. No S25, conferir em um dia de uso: nenhum aviso de madrugada, no máximo três avisos, sem repetir a mesma tarefa, e o consumo do Character Agent em Estatísticas antes e depois.
+
 **Portão F14:** Incluir evidências de F14-09 para os dois fluxos. Configurável, silenciável e sem tarefa criada sem confirmação, com validação no S25 (e acoplamentos de Calendar `F13-04` / Lumen `F12-06` quando abertos).

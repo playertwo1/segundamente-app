@@ -185,7 +185,7 @@ void main() {
     final scheduler = _FakeWakeScheduler();
     addTearDown(db.close);
 
-    final now = DateTime.utc(2026, 12, 20, 9, 0);
+    final now = DateTime.utc(2026, 12, 20, 15, 0);
     // The task queue uses the real clock: a near date would become due again
     // and make the queue run the same wake in a loop.
     final nextWakeAt = DateTime.utc(2099, 12, 20, 11);

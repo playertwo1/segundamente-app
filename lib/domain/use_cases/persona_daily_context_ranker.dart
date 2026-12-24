@@ -78,6 +78,20 @@ class PersonaDailyContextRanker {
     required List<TodoItem> todos,
     required List<PersonaDailyNudgedEntry> recentNudges,
     required DateTime now,
+  }) =>
+      rankCandidates(
+        cards: cards,
+        todos: todos,
+        recentNudges: recentNudges,
+        now: now,
+      ).firstOrNull;
+
+  /// Every candidate that reaches [minRelevanceScore], best first.
+  static List<PersonaDailyContextCandidate> rankCandidates({
+    required List<TimelineCardModel> cards,
+    required List<TodoItem> todos,
+    required List<PersonaDailyNudgedEntry> recentNudges,
+    required DateTime now,
   }) {
     final activeNudgesByFactId = <String, PersonaDailyNudgedEntry>{};
     for (final entry in recentNudges) {
@@ -114,8 +128,6 @@ class PersonaDailyContextRanker {
       }
     }
 
-    if (scored.isEmpty) return null;
-
     scored.sort((a, b) {
       final scoreCmp = b.score.compareTo(a.score);
       if (scoreCmp != 0) return scoreCmp;
@@ -130,7 +142,7 @@ class PersonaDailyContextRanker {
       return a.factId.compareTo(b.factId);
     });
 
-    return scored.first;
+    return scored;
   }
 
   /// Builds the localized LLM prompt for a daily chat message. The persona's

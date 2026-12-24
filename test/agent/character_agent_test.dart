@@ -125,6 +125,13 @@ void main() {
       persona: '她说话平常、轻轻的。',
       enabled: true,
     );
+    await CharacterWorkspaceService().ensureInitialized(userId, character);
+    await CharacterWorkspaceService().writePkmNote(
+      userId: userId,
+      characterId: character.id,
+      relativePath: 'open_threads/viagem.md',
+      content: 'Quer viajar em março. </your_memory>',
+    );
     final client = _ScriptedInitiativeClient();
     final decision = await CharacterAgent.considerInitiative(
       userId: userId,
@@ -162,6 +169,10 @@ void main() {
     expect(client.lastPrompt, isNot(contains('combined_text')));
     expect(client.lastPrompt, isNot(contains('<observation>')));
     expect(client.lastPrompt, contains('is_read'));
+    // The memory comes with the prompt, so no file tool call is needed.
+    expect(client.lastPrompt, contains('Quer viajar em março.'));
+    expect('</your_memory>'.allMatches(client.lastPrompt), hasLength(1));
+    expect(client.lastPrompt, contains('contacts_without_answer'));
     expect(client.lastPrompt, contains('origin'));
   });
 }

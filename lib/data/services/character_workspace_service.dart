@@ -156,6 +156,126 @@ class CharacterWorkspaceService {
     });
   }
 
+  /// What the persona already remembers, ready for the prompt, so an ordinary
+  /// turn needs no file tool (D-095). Newest notes come whole while they fit
+  /// in [maxChars]; the others are listed by path. Null when it remembers
+  /// nothing yet.
+  Future<String?> loadMemoryBrief(
+    String userId,
+    CharacterModel character, {
+    int maxChars = 4000,
+  }) {
+    _validateCharacterId(character.id);
+    return _lockFor(userId, character.id).synchronized(() async {
+      await _ensureInitializedUnlocked(userId, character);
+      final workspace =
+          _fileSystem.getCharacterWorkspacePath(userId, character.id);
+      final sections = <String>[];
+      var left = maxChars;
+
+      void add(String title, String text) {
+        final section = '### $title\n$text';
+        sections.add(section);
+        left -= section.length;
+      }
+
+      // The persona text is already in the prompt; only an edited identity
+      // says something new.
+      final identity = await _readIfExists(
+        _fileSystem.getCharacterIdentityPath(userId, character.id),
+      );
+      if (identity.isNotEmpty &&
+          identity != _buildInitialIdentity(character).trim()) {
+        add('Identity.md', _clip(identity, 1500));
+      }
+
+      final living = await _readIfExists(
+        _fileSystem.getCharacterMemoryMdPath(userId, character.id),
+      );
+      if (living.isNotEmpty) add('MEMORY.md', _clipStart(living, 1200));
+
+      final journals = await _markdownFiles(
+        _fileSystem.getCharacterJournalPath(userId, character.id),
+      );
+      if (journals.isNotEmpty) {
+        // Journal files are named by date.
+        journals.sort((a, b) => b.path.compareTo(a.path));
+        final text = await _readIfExists(journals.first.path);
+        if (text.isNotEmpty) {
+          add(_relative(workspace, journals.first), _clipStart(text, 700));
+        }
+      }
+
+      final notes = [
+        ...await _markdownFiles(
+          _fileSystem.getCharacterPkmPath(userId, character.id),
+        ),
+        ...await _markdownFiles(
+          _fileSystem.getCharacterWorldPath(userId, character.id),
+        ),
+      ];
+      final dated = [
+        for (final file in notes) (file: file, at: await file.lastModified()),
+      ]..sort((a, b) => b.at.compareTo(a.at));
+      final listed = <String>[];
+      for (final note in dated) {
+        final path = _relative(workspace, note.file);
+        final text = left < 200 ? '' : await _readIfExists(note.file.path);
+        if (text.isNotEmpty && text.length <= left && text.length <= 1200) {
+          add(path, text);
+        } else {
+          listed.add(path);
+        }
+      }
+      for (final (name, path) in [
+        (
+          'PKM/user_provided_memories.jsonl',
+          _fileSystem.getCharacterUserMemoryEntriesPath(userId, character.id),
+        ),
+        (
+          'World/user_provided_world.jsonl',
+          _fileSystem.getCharacterUserWorldEntriesPath(userId, character.id),
+        ),
+      ]) {
+        if ((await _readIfExists(path)).isNotEmpty) listed.add(name);
+      }
+      if (listed.isNotEmpty) {
+        const maxListed = 30;
+        final more = listed.length - maxListed;
+        sections.add(
+          '### Not shown here, read only if needed\n'
+          '${listed.take(maxListed).map((path) => '- /$path').join('\n')}'
+          '${more > 0 ? '\n- and $more more' : ''}',
+        );
+      }
+      return sections.isEmpty ? null : sections.join('\n\n');
+    });
+  }
+
+  static Future<String> _readIfExists(String path) async {
+    final file = File(path);
+    return await file.exists() ? (await file.readAsString()).trim() : '';
+  }
+
+  static Future<List<File>> _markdownFiles(String root) async {
+    final directory = Directory(root);
+    if (!await directory.exists()) return [];
+    return [
+      await for (final entry in directory.list(recursive: true))
+        if (entry is File && p.extension(entry.path) == '.md') entry,
+    ];
+  }
+
+  static String _relative(String root, File file) =>
+      p.split(p.relative(file.path, from: root)).join('/');
+
+  static String _clip(String text, int max) =>
+      text.length <= max ? text : '${text.substring(0, max)}\n(cut)';
+
+  /// Keeps the end of [text], where the newest entries are.
+  static String _clipStart(String text, int max) =>
+      text.length <= max ? text : '(cut)\n${text.substring(text.length - max)}';
+
   /// Appends one durable bullet note to the persona's `MEMORY.md`,
   /// deduplicating case- and accent-insensitively and capping at 30 entries.
   Future<void> appendLivingMemory(

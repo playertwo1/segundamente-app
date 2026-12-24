@@ -164,8 +164,9 @@ class CommentAgentSkill extends Skill {
       b.writeln('');
       b.writeln('## Character Continuity');
       b.writeln(
-        'Start from `/Identity.md`; search `/PKM`, `/Journal`, and `/World` '
-        'progressively only when this entry makes something relevant. Your '
+        'What you remember is already above, in `<persona_living_memory>` when '
+        'there is any. Go straight to the comment; read `/PKM`, `/Journal`, or '
+        '`/World` only when this entry needs a note that is not shown. Your '
         'workspace is your durable perspective. Do not assume access to a '
         'global user profile or re-read unrelated raw records.',
       );
