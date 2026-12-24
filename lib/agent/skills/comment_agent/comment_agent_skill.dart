@@ -8,6 +8,9 @@ import 'package:memex/utils/tavern_macro.dart';
 import 'package:memex/utils/user_storage.dart';
 
 /// Skill for in-character responses to the user's private timeline entries.
+bool _alreadyIn(String? agentsMd, String text) =>
+    text.trim().isNotEmpty && (agentsMd ?? '').contains(text.trim());
+
 class CommentAgentSkill extends Skill {
   CommentAgentSkill({
     CharacterModel? character,
@@ -60,7 +63,13 @@ class CommentAgentSkill extends Skill {
           TavernMacro.resolve(text, userName: userName, charName: charName);
       personaBuffer.writeln("Name: $charName (@${character.id})");
       personaBuffer.writeln("Tags: ${character.tags.join(', ')}");
-      personaBuffer.writeln("### Persona: \n${m(character.persona)}");
+      // AGENTS.md usually carries the same profile; sending it twice only
+      // costs tokens on every comment.
+      personaBuffer.writeln(
+        _alreadyIn(agentsMd, character.persona)
+            ? '### Persona: described in `<persona_agents_md>` below.'
+            : '### Persona: \n${m(character.persona)}',
+      );
     }
     final persona = personaBuffer.toString();
 
@@ -164,7 +173,8 @@ class CommentAgentSkill extends Skill {
 
     if (character != null &&
         character.mesExample != null &&
-        character.mesExample!.trim().isNotEmpty) {
+        character.mesExample!.trim().isNotEmpty &&
+        !_alreadyIn(agentsMd, character.mesExample!)) {
       final charName = character.name;
       b.writeln('');
       b.writeln('## Style Examples');

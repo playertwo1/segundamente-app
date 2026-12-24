@@ -1506,6 +1506,8 @@ class ChatService {
         'prompt_tokens': totalPrompt,
         'completion_tokens': totalCompletion,
         'cached_tokens': totalCached,
+        'effective_prompt_tokens': totalEffectivePrompt,
+        'cached_tokens_for_rate': totalCachedForRate,
         if (turnCacheSemantics != null)
           'cache_tokens_included_in_prompt': turnCacheSemantics,
         'total_tokens': totalTokens,
@@ -1538,8 +1540,10 @@ class ChatService {
             completionTokens:
                 sessionTotalUsage['completion_tokens'] as int? ?? 0,
             cachedTokens: sessionTotalUsage['cached_tokens'] as int? ?? 0,
-            effectivePromptTokens: totalEffectivePrompt,
-            cachedTokensForRate: totalCachedForRate,
+            effectivePromptTokens:
+                sessionTotalUsage['effective_prompt_tokens'] as int? ?? 0,
+            cachedTokensForRate:
+                sessionTotalUsage['cached_tokens_for_rate'] as int? ?? 0,
             totalTokens: sessionTotalUsage['total_tokens'] as int? ?? 0,
             estimatedCost: sessionTotalUsage['total_cost'] as double? ?? 0.0,
           ),

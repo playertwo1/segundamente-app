@@ -332,6 +332,13 @@ class ChatSessionStorage {
               _intValue(usage['completion_tokens']),
           'cached_tokens': _intValue(currentTotal['cached_tokens']) +
               _intValue(usage['cached_tokens']),
+          // Same base as the totals above, or the cache rate shown would be
+          // the last turn's over the whole conversation's tokens.
+          for (final key in const [
+            'effective_prompt_tokens',
+            'cached_tokens_for_rate',
+          ])
+            key: _intValue(currentTotal[key]) + _intValue(usage[key]),
           'total_tokens': _intValue(currentTotal['total_tokens']) +
               _intValue(usage['total_tokens']),
           'total_cost': _doubleValue(currentTotal['total_cost']) +

@@ -376,6 +376,29 @@ void main() {
       expect(prompt, contains('[MEMORY:'));
     });
   });
+
+  test('a profile already in AGENTS.md is sent once', () {
+    const profile = 'Fala pouco e cobra o combinado.';
+    CommentAgentSkill skill(String agentsMd) => CommentAgentSkill(
+          character: CharacterModel(
+            id: 'p',
+            name: 'P',
+            tags: const [],
+            persona: profile,
+            enabled: true,
+          ),
+          factId: '2026/06/08.md#ts_3',
+          workingDirectory: Directory.systemTemp.path,
+          userId: 'u',
+          agentsMd: agentsMd,
+        );
+
+    expect(
+      profile.allMatches(skill('# P\n$profile').systemPrompt!),
+      hasLength(1),
+    );
+    expect(skill('# Outro').systemPrompt, contains(profile));
+  });
 }
 
 CommentAgentSkill _buildSkill({
