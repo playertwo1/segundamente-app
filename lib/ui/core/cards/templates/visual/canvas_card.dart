@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
@@ -12,8 +13,8 @@ class CanvasCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String title = data['title'] ?? 'Canvas';
-    final String? imageUrl = data['image_url'];
+    final String title = cardText(data['title']) ?? 'Canvas';
+    final String? imageUrl = cardText(data['image_url']);
 
     return GlassCard(
       onTap: onTap,

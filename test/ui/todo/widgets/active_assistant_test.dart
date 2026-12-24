@@ -24,6 +24,7 @@ class _FakeTodoRouter implements MemexRouter {
 
   final List<TodoItem> items;
   final List<String> addedTexts = [];
+  Object? addError;
   TodoShortcutSettings shortcutSettings = TodoShortcutSettings.defaults;
 
   @override
@@ -63,6 +64,7 @@ class _FakeTodoRouter implements MemexRouter {
     TodoRecurrence? recurrence,
     List<String> attachments = const [],
   }) async {
+    if (addError case final error?) return Error(error);
     addedTexts.add(text);
     final item = TodoItem(
       id: id ?? 'id-${items.length}',
@@ -573,5 +575,44 @@ void main() {
     expect(router.addedTexts, ['Separar material']);
     expect(find.byKey(const ValueKey('suggestion_accept_sug-direct')),
         findsNothing);
+  });
+
+  testWidgets('a suggestion that fails to save says so and stays there',
+      (tester) async {
+    final suggestion = PersonaTaskSuggestion(
+      id: 'sug-fail',
+      characterId: 'yaoyao',
+      characterName: 'Yaoyao',
+      message: 'Vale separar o material antes de sair.',
+      proposal: TodoProposal(
+        id: 'prop-fail',
+        title: 'Separar material',
+        dateState: TodoProposalDateState.explicit,
+        dueDate: '2026-11-20',
+        timeState: TodoProposalTimeState.unspecified,
+      ),
+      createdAt: fixedMorning.toUtc().toIso8601String(),
+    );
+    personaSuggestionsRaw = jsonEncode([suggestion.toJson()]);
+    final router = _FakeTodoRouter([])..addError = StateError('disco cheio');
+    final viewModel = TodoViewModel(
+      router: router,
+      activeAssistantService: createAssistantService(),
+      now: () => fixedMorning,
+    );
+    await tester.pumpWidget(createTestApp(TodoScreen(viewModel: viewModel)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('todo_active_assistant_bar')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('suggestion_accept_sug-fail')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.textContaining('disco cheio'), findsOneWidget);
+    expect(find.byKey(const ValueKey('suggestion_accept_sug-fail')),
+        findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
   });
 }

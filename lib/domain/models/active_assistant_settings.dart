@@ -13,10 +13,19 @@ class ActiveAssistantSettings {
     this.personaSuggestionsEnabled = true,
     this.maxPersonaSuggestionsPerDay = 2,
     this.quietHoursEnabled = true,
-    this.quietHoursStartMinutes = 1320,
+    this.quietHoursStartMinutes = 0,
     this.quietHoursEndMinutes = 480,
     String? silencedUntilIso,
-  }) : silencedUntilIso = _normalizeSilencedUntil(silencedUntilIso) {
+    this.consecutiveDismissals = 0,
+    String? lastDismissedAtIso,
+  })  : silencedUntilIso = _normalizeOptionalIso(
+          silencedUntilIso,
+          'silencedUntilIso',
+        ),
+        lastDismissedAtIso = _normalizeOptionalIso(
+          lastDismissedAtIso,
+          'lastDismissedAtIso',
+        ) {
     if (morningBriefingMinutes < 0 || morningBriefingMinutes >= 1440) {
       throw ArgumentError.value(
         morningBriefingMinutes,
@@ -59,6 +68,13 @@ class ActiveAssistantSettings {
         'quietHoursEndMinutes must be between 0 and 1439',
       );
     }
+    if (consecutiveDismissals < 0) {
+      throw ArgumentError.value(
+        consecutiveDismissals,
+        'consecutiveDismissals',
+        'consecutiveDismissals must be >= 0',
+      );
+    }
   }
 
   static ActiveAssistantSettings get defaults => ActiveAssistantSettings();
@@ -75,6 +91,8 @@ class ActiveAssistantSettings {
   final int quietHoursStartMinutes;
   final int quietHoursEndMinutes;
   final String? silencedUntilIso;
+  final int consecutiveDismissals;
+  final String? lastDismissedAtIso;
 
   static bool _timeZonesInitialized = false;
 
@@ -90,7 +108,7 @@ class ActiveAssistantSettings {
     }
   }
 
-  static String? _normalizeSilencedUntil(String? value) {
+  static String? _normalizeOptionalIso(String? value, String fieldName) {
     if (value == null) return null;
     final trimmed = value.trim();
     if (trimmed.isEmpty) return null;
@@ -98,8 +116,8 @@ class ActiveAssistantSettings {
     if (parsed == null) {
       throw ArgumentError.value(
         value,
-        'silencedUntilIso',
-        'silencedUntilIso must be a valid ISO-8601 string or null',
+        fieldName,
+        '$fieldName must be a valid ISO-8601 string or null',
       );
     }
     return trimmed;
@@ -119,6 +137,9 @@ class ActiveAssistantSettings {
     int? quietHoursEndMinutes,
     String? silencedUntilIso,
     bool clearSilencedUntil = false,
+    int? consecutiveDismissals,
+    String? lastDismissedAtIso,
+    bool clearLastDismissedAt = false,
   }) =>
       ActiveAssistantSettings(
         morningBriefingEnabled:
@@ -143,6 +164,11 @@ class ActiveAssistantSettings {
         silencedUntilIso: clearSilencedUntil
             ? null
             : (silencedUntilIso ?? this.silencedUntilIso),
+        consecutiveDismissals:
+            consecutiveDismissals ?? this.consecutiveDismissals,
+        lastDismissedAtIso: clearLastDismissedAt
+            ? null
+            : (lastDismissedAtIso ?? this.lastDismissedAtIso),
       );
 
   Map<String, dynamic> toJson() => {
@@ -158,6 +184,9 @@ class ActiveAssistantSettings {
         'quiet_hours_start_minutes': quietHoursStartMinutes,
         'quiet_hours_end_minutes': quietHoursEndMinutes,
         if (silencedUntilIso != null) 'silenced_until_iso': silencedUntilIso,
+        'consecutive_dismissals': consecutiveDismissals,
+        if (lastDismissedAtIso != null)
+          'last_dismissed_at_iso': lastDismissedAtIso,
       };
 
   static ActiveAssistantSettings fromJson(Map<String, dynamic> json) {
@@ -173,6 +202,8 @@ class ActiveAssistantSettings {
     final rawQuietStart = json['quiet_hours_start_minutes'];
     final rawQuietEnd = json['quiet_hours_end_minutes'];
     final rawSilenced = json['silenced_until_iso'];
+    final rawConsecutiveDismissals = json['consecutive_dismissals'];
+    final rawLastDismissedAt = json['last_dismissed_at_iso'];
 
     if (rawMorningEnabled != null && rawMorningEnabled is! bool) {
       throw const FormatException('morning_briefing_enabled is malformed');
@@ -211,6 +242,12 @@ class ActiveAssistantSettings {
     if (rawSilenced != null && rawSilenced is! String) {
       throw const FormatException('silenced_until_iso is malformed');
     }
+    if (rawConsecutiveDismissals != null && rawConsecutiveDismissals is! num) {
+      throw const FormatException('consecutive_dismissals is malformed');
+    }
+    if (rawLastDismissedAt != null && rawLastDismissedAt is! String) {
+      throw const FormatException('last_dismissed_at_iso is malformed');
+    }
 
     try {
       return ActiveAssistantSettings(
@@ -223,9 +260,11 @@ class ActiveAssistantSettings {
         personaSuggestionsEnabled: rawPersonaEnabled as bool? ?? true,
         maxPersonaSuggestionsPerDay: (rawMaxSuggestions as num?)?.toInt() ?? 2,
         quietHoursEnabled: rawQuietEnabled as bool? ?? true,
-        quietHoursStartMinutes: (rawQuietStart as num?)?.toInt() ?? 1320,
+        quietHoursStartMinutes: (rawQuietStart as num?)?.toInt() ?? 0,
         quietHoursEndMinutes: (rawQuietEnd as num?)?.toInt() ?? 480,
         silencedUntilIso: rawSilenced as String?,
+        consecutiveDismissals: (rawConsecutiveDismissals as num?)?.toInt() ?? 0,
+        lastDismissedAtIso: rawLastDismissedAt as String?,
       );
     } on ArgumentError catch (e) {
       throw FormatException(
@@ -309,6 +348,13 @@ class ActiveAssistantSettings {
     return end.toUtc();
   }
 
+  /// End of the silence that covers [now], or [now] itself when there is none.
+  DateTime silenceEndAfter(DateTime now, {String timeZone = todoTimeZone}) {
+    final end = nextUnsilencedAt(now, timeZone: timeZone);
+    if (end == null) return now;
+    return now.isUtc ? end : end.toLocal();
+  }
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -325,7 +371,9 @@ class ActiveAssistantSettings {
           quietHoursEnabled == other.quietHoursEnabled &&
           quietHoursStartMinutes == other.quietHoursStartMinutes &&
           quietHoursEndMinutes == other.quietHoursEndMinutes &&
-          silencedUntilIso == other.silencedUntilIso;
+          silencedUntilIso == other.silencedUntilIso &&
+          consecutiveDismissals == other.consecutiveDismissals &&
+          lastDismissedAtIso == other.lastDismissedAtIso;
 
   @override
   int get hashCode => Object.hash(
@@ -341,5 +389,7 @@ class ActiveAssistantSettings {
         quietHoursStartMinutes,
         quietHoursEndMinutes,
         silencedUntilIso,
+        consecutiveDismissals,
+        lastDismissedAtIso,
       );
 }

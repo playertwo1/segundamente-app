@@ -28,11 +28,14 @@ class ChatViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> deleteSession(String sessionId, int index) async {
-    await _router.deleteChatSession(sessionId);
-    if (index >= 0 && index < sessions.length) {
-      sessions.removeAt(index);
-      notifyListeners();
+  Future<void> deleteSession(String sessionId) async {
+    if (!await _router.deleteChatSession(sessionId)) {
+      throw StateError('session was not deleted');
     }
+    // The list may have changed meanwhile, so remove by id, not by position.
+    sessions.removeWhere(
+      (session) => session['session_id'] == sessionId,
+    );
+    notifyListeners();
   }
 }

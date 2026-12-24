@@ -233,7 +233,10 @@ void main() {
 
       expect(await _countRows(db, 'card_fts'), equals(1));
       expect(await dao.searchCards('obsolete'), isEmpty);
-      expect((await dao.searchCards('fresh')).single['fact_id'], 'dup_1');
+      final fresh = (await dao.searchCards('fresh')).single;
+      expect(fresh['fact_id'], 'dup_1');
+      expect(fresh['content_snippet'], contains('<b>fresh</b>'));
+      expect(fresh['title_snippet'], isNot(contains('newtag')));
 
       // Simulate mid-transaction failure: previous index must remain intact.
       executor.resetRecording(failOnInsert: 2);

@@ -20,12 +20,15 @@ import 'package:memex/data/services/chat_run_registry.dart';
 import 'package:memex/data/services/custom_agent_config_service.dart';
 import 'package:memex/data/model/chat_artifact.dart';
 import 'package:memex/data/services/location_context_service.dart';
+import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/custom_agent_config.dart';
+import 'package:memex/domain/use_cases/persona_reply_segments.dart';
 import 'package:memex/domain/models/location_context_config.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/chat_session_storage.dart';
 import 'package:memex/data/services/character_selection_service.dart';
+import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/share_service.dart';
@@ -297,8 +300,11 @@ class ChatService {
       'active_agent_state_session_id';
   static const String _runningChatTurnIdKey = 'running_chat_turn_id';
 
+  /// Persona text produced outside the agent run, told to it on the next turn.
+  static const String _lastPersonaReplyKey = 'last_persona_reply';
+
   @visibleForTesting
-  static Future<String?> personaPromptForChat({
+  static Future<CharacterModel?> answeringPersonaForChat({
     required String userId,
     required String scene,
     required bool isQuickQuery,
@@ -307,15 +313,148 @@ class ChatService {
     if (scene != 'super_agent_home' || isQuickQuery || message.trim().isEmpty) {
       return null;
     }
-    final character = await CharacterSelectionService.selectRelevantCharacter(
+    return CharacterSelectionService.selectAnsweringCharacter(
       userId: userId,
       inputContent: message,
     );
-    return character == null
-        ? null
-        : CharacterConversationSkill.buildMainChatParticipationPrompt(
-            character,
-          );
+  }
+
+  /// Bounds for the earlier turns passed to the extra persona call.
+  static const _recentMaxMessages = 6;
+  static const _recentMaxChars = 1500;
+  static const _recentMaxLineChars = 400;
+
+  static final _systemReminderPattern = RegExp(
+    r'<system-reminders>[\s\S]*?</system-reminders>'
+    r'|<system-reminder>[\s\S]*?</system-reminder>',
+  );
+  static final _recentTagPattern =
+      RegExp(r'<(/?\s*recent_conversation\s*)>', caseSensitive: false);
+
+  static String _squash(String text) =>
+      text.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  /// Up to [_recentMaxMessages] earlier text turns, oldest first, within
+  /// [_recentMaxChars]. Tool results, system reminders, the current message and
+  /// the current reply are left out. Long turns are cut to size, and the oldest
+  /// turns are dropped first. Returns null when nothing is left.
+  static String? _recentConversationBlock({
+    required List<LLMMessage> history,
+    required String message,
+    required String reply,
+  }) {
+    String? userText(LLMMessage m) {
+      if (m is! UserMessage) return null;
+      final text = m.contents
+          .whereType<TextPart>()
+          .map((part) => part.text.replaceAll(_systemReminderPattern, ''))
+          .join('\n');
+      return _squash(text);
+    }
+
+    String? assistantText(LLMMessage m) {
+      if (m is! ModelMessage) return null;
+      return _squash(m.textOutput ?? '');
+    }
+
+    // The current turn starts at its user message; everything from there on
+    // (its tool work and its reply) is not earlier context.
+    final currentMessage = _squash(message);
+    var end = history.lastIndexWhere((m) => userText(m) == currentMessage);
+    if (end < 0) end = history.lastIndexWhere((m) => m is UserMessage);
+    if (end < 0) {
+      end = history.length;
+      if (end > 0 && assistantText(history.last) == _squash(reply)) end--;
+    }
+
+    final lines = <String>[]; // newest first, reversed below
+    var budget = _recentMaxChars;
+    for (var i = end - 1; i >= 0 && lines.length < _recentMaxMessages; i--) {
+      final isUser = history[i] is UserMessage;
+      final text = isUser ? userText(history[i]) : assistantText(history[i]);
+      if (text == null || text.isEmpty) continue;
+      if (budget < 21) break;
+      final safe = text.replaceAllMapped(
+        _recentTagPattern,
+        (match) => '&lt;${match[1]}&gt;',
+      );
+      final label = isUser ? 'user' : 'assistant';
+      final room = budget - 1; // keep room for the line's newline
+      final cap = room < _recentMaxLineChars ? room : _recentMaxLineChars;
+      final line = _truncateChars('$label: $safe', cap);
+      lines.add(line);
+      budget -= line.length + 1;
+    }
+    if (lines.isEmpty) return null;
+    return '<recent_conversation>\n'
+        '${lines.reversed.join('\n')}\n'
+        '</recent_conversation>';
+  }
+
+  static String _truncateChars(String text, int max) {
+    if (text.length <= max) return text;
+    if (max <= 1) return '';
+    var cut = max - 1;
+    // Never split a surrogate pair: that would leave a broken emoji.
+    if (cut > 0 && (text.codeUnitAt(cut - 1) & 0xFC00) == 0xD800) cut--;
+    return '${text.substring(0, cut)}…';
+  }
+
+  /// The paragraph of [persona] to append when [reply] came back without it,
+  /// or null when it already spoke. [history] feeds a bounded, untrusted
+  /// excerpt of earlier turns. Best effort: a failure never loses the main
+  /// reply.
+  @visibleForTesting
+  static Future<String?> missingPersonaParagraph({
+    required LLMClient client,
+    required ModelConfig modelConfig,
+    required CharacterModel persona,
+    required String message,
+    required String reply,
+    List<LLMMessage> history = const [],
+    String userName = '',
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    final name = persona.name.trim();
+    final names = [name];
+    if (splitPersonaReply(reply, names).any((s) => s.persona != null)) {
+      return null;
+    }
+    try {
+      final recent = _recentConversationBlock(
+        history: history,
+        message: message,
+        reply: reply,
+      );
+      final response = await client.generate(
+        [
+          SystemMessage(
+            CharacterConversationSkill.buildMissingChatReplyPrompt(
+              persona,
+              UserStorage.l10n.chatLanguageInstruction,
+              userName: userName,
+            ),
+          ),
+          UserMessage([
+            TextPart(
+              '${recent == null ? '' : '$recent\n\n'}'
+              '<user_message>\n$message\n</user_message>\n\n'
+              '<assistant_reply>\n$reply\n</assistant_reply>',
+            ),
+          ]),
+        ],
+        modelConfig: modelConfig,
+      ).timeout(timeout);
+      // The model may still sign the text with its own name.
+      final text = splitPersonaReply(response.textOutput ?? '', names)
+          .map((segment) => segment.text)
+          .join('\n\n');
+      return text.isEmpty ? null : '\n\n**$name:** $text';
+    } catch (e, st) {
+      getLogger('ChatService')
+          .warning('Persona ${persona.id} could not answer in chat', e, st);
+      return null;
+    }
   }
 
   /// In-flight runs keyed by session id. Runs are owned by the service so a
@@ -693,6 +832,7 @@ class ChatService {
     AgentController? controller;
     SkillSyncResult? skillSync;
     SuperAgentPreMintedRecordHook? preMintedRecordHook;
+    CharacterModel? answeringPersona;
 
     try {
       // Check if this session belongs to a custom agent by reading session metadata,
@@ -790,16 +930,23 @@ class ChatService {
         // Default: use SuperAgent for normal chat sessions. Behavioral
         // guidance (orchestration, truthfulness, comprehensive correction,
         // tone, judgment) lives in superAgentSystemPrompt; dynamic language
-        // and any clearly matched persona guidance are appended per turn.
+        // and the answering persona's guidance are appended per turn.
         var additionalSystemPrompt =
             """## Language\n${UserStorage.l10n.chatLanguageInstruction}""";
-        final personaPrompt = await personaPromptForChat(
+        answeringPersona = await answeringPersonaForChat(
           userId: userId,
           scene: scene,
           isQuickQuery: isQuickQuery,
           message: message,
         );
-        if (personaPrompt != null) {
+        if (answeringPersona != null) {
+          final personaPrompt =
+              CharacterConversationSkill.buildMainChatParticipationPrompt(
+            answeringPersona,
+            userName: (await UserStorage.getUserId()) ?? userId,
+            calledByUser:
+                CharacterSelectionService.isCalled(answeringPersona, message),
+          );
           additionalSystemPrompt = '$additionalSystemPrompt\n\n$personaPrompt';
         }
 
@@ -892,6 +1039,10 @@ class ChatService {
       persistAndEmitArtifacts,
     );
 
+    // The agent does not wait for its event listeners, so the task does: the
+    // reply (and a late persona paragraph) must be stored before it completes.
+    final replySaved = Completer<void>();
+
     // Forward events from agent controller to the run channel
     _setupControllerListeners(
       controller,
@@ -904,6 +1055,9 @@ class ChatService {
       artifactCollector,
       persistAndEmitArtifacts,
       waitForArtifactWrites,
+      answeringPersona,
+      message,
+      replySaved,
     );
 
     // Build scene context reminder
@@ -1000,6 +1154,10 @@ class ChatService {
             locationContextReminder.isNotEmpty)
           locationContextReminder.trim(),
         if (sceneContext.isNotEmpty) sceneContext.trim(),
+        if (activeAgent.state.metadata.remove(_lastPersonaReplyKey)
+            case final String personaReply)
+          'After your previous reply the user also read this persona message in '
+              'the chat:\n$personaReply',
         if (referencedContent != null) referencedContent,
       ];
       final combinedReminder =
@@ -1105,6 +1263,10 @@ class ChatService {
             }
           }
         });
+        await replySaved.future.timeout(
+          const Duration(seconds: 45),
+          onTimeout: () => _logger.warning('Reply still being saved: $turnId'),
+        );
       } catch (e) {
         _logger.severe('Agent run failed', e);
         if (!run.isClosed) {
@@ -1226,6 +1388,9 @@ class ChatService {
     ChatTurnArtifactCollector artifactCollector,
     void Function(List<ChatArtifact> artifacts) onArtifactsProduced,
     Future<void> Function() waitForArtifactWrites,
+    CharacterModel? answeringPersona,
+    String userMessage,
+    Completer<void> replySaved,
   ) {
     // 1. Lifecycle Events
     controller.on((AgentStartedEvent event) {
@@ -1233,7 +1398,7 @@ class ChatService {
       stream.add(ChatAgentStartedEvent(turnId));
     });
 
-    controller.on((AgentStoppedEvent event) async {
+    Future<void> handleStopped(AgentStoppedEvent event) async {
       _logger.info('Agent stopped');
 
       // Calculate usage stats
@@ -1308,10 +1473,41 @@ class ChatService {
         }
       }
 
+      if (answeringPersona != null) {
+        final characters =
+            await CharacterService.instance.getAllCharacters(userId);
+        final corrected = keepOnlyInvitedPersona(
+          response,
+          invited: answeringPersona.name,
+          personaNames: characters.map((c) => c.name),
+        );
+        if (corrected != response) {
+          stream.add(ChatReplyCorrectedEvent(turnId, response, corrected));
+          response = corrected;
+        }
+        final paragraph = await missingPersonaParagraph(
+          client: event.agent.client,
+          modelConfig: event.agent.modelConfig,
+          persona: answeringPersona,
+          message: userMessage,
+          reply: response,
+          history: event.agent.state.history.messages,
+          userName: (await UserStorage.getUserId()) ?? userId,
+        );
+        if (paragraph != null) {
+          response += paragraph;
+          stream.add(ChatResponseChunkEvent(turnId, paragraph));
+          event.agent.state.metadata[_lastPersonaReplyKey] = paragraph.trim();
+          await saveAgentState(event.agent.state);
+        }
+      }
+
       final usage = {
         'prompt_tokens': totalPrompt,
         'completion_tokens': totalCompletion,
         'cached_tokens': totalCached,
+        'effective_prompt_tokens': totalEffectivePrompt,
+        'cached_tokens_for_rate': totalCachedForRate,
         if (turnCacheSemantics != null)
           'cache_tokens_included_in_prompt': turnCacheSemantics,
         'total_tokens': totalTokens,
@@ -1344,8 +1540,10 @@ class ChatService {
             completionTokens:
                 sessionTotalUsage['completion_tokens'] as int? ?? 0,
             cachedTokens: sessionTotalUsage['cached_tokens'] as int? ?? 0,
-            effectivePromptTokens: totalEffectivePrompt,
-            cachedTokensForRate: totalCachedForRate,
+            effectivePromptTokens:
+                sessionTotalUsage['effective_prompt_tokens'] as int? ?? 0,
+            cachedTokensForRate:
+                sessionTotalUsage['cached_tokens_for_rate'] as int? ?? 0,
             totalTokens: sessionTotalUsage['total_tokens'] as int? ?? 0,
             estimatedCost: sessionTotalUsage['total_cost'] as double? ?? 0.0,
           ),
@@ -1372,6 +1570,14 @@ class ChatService {
         if (await _shouldCloseRunAfterTask(taskId)) {
           stream.close();
         }
+      }
+    }
+
+    controller.on((AgentStoppedEvent event) async {
+      try {
+        await handleStopped(event);
+      } finally {
+        if (!replySaved.isCompleted) replySaved.complete();
       }
     });
 

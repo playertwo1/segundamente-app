@@ -5,6 +5,7 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/saved_views/view_models/saved_views_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -79,15 +80,19 @@ class _SavedViewsScreenState extends State<SavedViewsScreen> {
         return Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
-            title: Text(l10n.savedViewsTitle),
+            title: Text(
+              l10n.savedViewsTitle,
+              style: HorizonteTokens.displayStyle(fontSize: 22),
+            ),
             backgroundColor: AppColors.background,
             surfaceTintColor: AppColors.background,
             leading: const AppBackButton(),
             actions: [
               IconButton(
                 key: const ValueKey('view_new'),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 tooltip: l10n.savedViewNew,
-                icon: const Icon(Icons.add, color: AppColors.primary),
+                icon: const Icon(Icons.add, color: HorizonteTokens.copper),
                 onPressed: _create,
               ),
             ],
@@ -168,6 +173,7 @@ class _SavedViewsScreenState extends State<SavedViewsScreen> {
           ),
           IconButton(
             key: ValueKey('view_rename_${view.id}'),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             tooltip: l10n.topicRename,
             icon: const Icon(
               Icons.edit_outlined,
@@ -177,6 +183,7 @@ class _SavedViewsScreenState extends State<SavedViewsScreen> {
           ),
           IconButton(
             key: ValueKey('view_delete_${view.id}'),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             tooltip: l10n.delete,
             icon: const Icon(
               Icons.delete_outline,

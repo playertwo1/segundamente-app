@@ -520,6 +520,25 @@ void main() {
     expect(networkCalls, 0);
   });
 
+  test('a damaged sync file is kept, and sync goes on', () async {
+    final folder = Directory(files.getTodoPath(userId));
+    await folder.create(recursive: true);
+    await File(p.join(folder.path, todoSyncFileName)).writeAsString('{"out');
+    await savePairing(_makeTestPairing());
+    final sync = createSync();
+
+    await TodoService(fileService: files, syncService: sync)
+        .add(userId: userId, text: 'Comprar café');
+
+    expect((await sync.loadStatus(userId: userId)).pendingOutbox, 1);
+    final kept = await folder
+        .list()
+        .where((e) => p.basename(e.path).contains('.corrupt-'))
+        .toList();
+    expect(kept, hasLength(1));
+    expect(await File(kept.single.path).readAsString(), '{"out');
+  });
+
   test(
       '2. paired offline mutations queue outbox and coalesce preserving base_version',
       () async {
@@ -1167,7 +1186,8 @@ void main() {
     expect(item.toJson()['attachments'], ['fs://recibo_20261115.jpg']);
   });
 
-  test('a remote update keeps the photos this phone already has', () async {
+  test('a remote update keeps the photos and planned day this phone has',
+      () async {
     final pairing = _makeTestPairing();
     await savePairing(pairing);
     final relay = _FakeRelayMailbox(pairing);
@@ -1181,6 +1201,11 @@ void main() {
       text: 'Recibo do almoço',
       due: '2026-11-16 09:00',
       attachments: const ['fs://almoco_20261116.jpg'],
+    );
+    await todos.setPlannedDay(
+      userId: userId,
+      id: task.id,
+      day: '2026-11-15',
     );
     await sync.syncNow(userId: userId);
     relay.consumePcQueue();
@@ -1208,6 +1233,7 @@ void main() {
     final stored = (await todos.load(userId)).single;
     expect(stored.snoozedUntil, '2026-11-16T09:10:00Z');
     expect(stored.attachments, ['fs://almoco_20261116.jpg']);
+    expect(stored.plannedDay, '2026-11-15');
   });
 
   test('a remote update racing a local photo change keeps both photo sets',
@@ -1225,6 +1251,11 @@ void main() {
       text: 'Fotos da obra',
       due: '2026-11-16 09:00',
       attachments: const ['fs://obra_1.jpg'],
+    );
+    await todos.setPlannedDay(
+      userId: userId,
+      id: task.id,
+      day: '2026-11-15',
     );
     await sync.syncNow(userId: userId);
     relay.consumePcQueue();
@@ -1261,6 +1292,7 @@ void main() {
 
     final stored = (await todos.load(userId)).single;
     expect(stored.attachments, ['fs://obra_1.jpg', 'fs://obra_2.jpg']);
+    expect(stored.plannedDay, '2026-11-15');
   });
 
   test('10. reconcileThreeWay symmetric rules & pagination over 100 messages',

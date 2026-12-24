@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -10,10 +11,11 @@ class RatingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String subject = data['subject'] ?? data['title'] ?? '';
-    final double score = (data['score'] as num?)?.toDouble() ?? 0.0;
-    final double maxScore = (data['max_score'] as num?)?.toDouble() ?? 5.0;
-    final String? comment = data['comment'];
+    final String subject =
+        cardText(data['subject']) ?? cardText(data['title']) ?? '';
+    final double score = (cardNumber(data['score']))?.toDouble() ?? 0.0;
+    final double maxScore = (cardNumber(data['max_score']))?.toDouble() ?? 5.0;
+    final String? comment = cardText(data['comment']);
     final normalizedScore =
         maxScore > 0 ? ((score / maxScore) * 5).clamp(0.0, 5.0) : 0.0;
 

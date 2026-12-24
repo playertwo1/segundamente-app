@@ -10,7 +10,6 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/agent/character_agent/character_agent.dart';
 import 'package:memex/agent/comment_agent/comment_agent.dart';
-import 'package:memex/agent/memory/character_memory_service.dart';
 import 'package:memex/domain/models/card_model.dart';
 import 'package:memex/data/services/agent_activity_service.dart';
 import 'package:memex/domain/models/character_conversation.dart';
@@ -85,29 +84,6 @@ Natural, concise, empathetic. Avoid lecturing.
       final wrote = await fs.safeWriteCardFile(userId, factId, card);
       expect(wrote, isTrue);
 
-      // Seed cross-scene memory directly through unified timeline.
-      await CharacterMemoryService.instance.appendTimelineEvent(
-        userId: userId,
-        characterId: character.id,
-        scene: CharacterMemoryScene.chat,
-        type: CharacterMemoryEventType.userChatMessage,
-        content: 'I do not want long advice. Just listen and keep it short.',
-      );
-      await CharacterMemoryService.instance.appendTimelineEvent(
-        userId: userId,
-        characterId: character.id,
-        scene: CharacterMemoryScene.chat,
-        type: CharacterMemoryEventType.characterChatMessage,
-        content: 'Got it. I will keep responses short and stay with you.',
-      );
-      await CharacterMemoryService.instance.writeMemoryEntry(
-        userId: userId,
-        characterId: character.id,
-        label: 'response_style',
-        content: 'User prefers short support instead of long advice.',
-        salience: 0.9,
-      );
-
       final chatResources = await UserStorage.getAgentLLMResources(
         AgentDefinitions.characterAgent,
         defaultClientKey: LLMConfig.defaultClientKey,
@@ -171,26 +147,6 @@ Natural, concise, empathetic. Avoid lecturing.
       // Scenario C: comment should generally stay concise.
       expect(latestComment.length < 900, isTrue);
       expect(latestComment, isNot(contains('Connection interrupted')));
-
-      final timeline = await CharacterMemoryService.instance.loadTimelineLines(
-        userId,
-        character.id,
-      );
-      expect(
-          timeline
-              .any((line) => line.contains('"event_type":"userChatMessage"')),
-          isTrue);
-      expect(
-          timeline.any(
-              (line) => line.contains('"event_type":"characterChatMessage"')),
-          isTrue);
-      expect(
-          timeline.any((line) => line.contains('"event_type":"postObserved"')),
-          isTrue);
-      expect(
-          timeline
-              .any((line) => line.contains('"event_type":"characterComment"')),
-          isTrue);
 
       // Print evaluation artifacts for manual review in test logs.
       // ignore: avoid_print

@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -28,7 +29,7 @@ class _VideoCardState extends State<VideoCard> {
   }
 
   Future<void> _initPlayer() async {
-    final String? videoUrl = widget.data['video_url'];
+    final String? videoUrl = cardText(widget.data['video_url']);
     if (videoUrl == null || videoUrl.isEmpty) {
       if (mounted) setState(() => _isError = true);
       return;
@@ -75,8 +76,8 @@ class _VideoCardState extends State<VideoCard> {
 
   @override
   Widget build(BuildContext context) {
-    final String title = widget.data['title'] ?? 'Video';
-    final String duration = widget.data['duration'] ?? '';
+    final String title = cardText(widget.data['title']) ?? 'Video';
+    final String duration = cardText(widget.data['duration']) ?? '';
 
     return GlassCard(
       onTap: widget.onTap,

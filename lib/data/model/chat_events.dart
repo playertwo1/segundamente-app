@@ -10,6 +10,14 @@ class ChatResponseChunkEvent extends ChatEvent {
   ChatResponseChunkEvent(this.turnId, this.text, {this.isDone = false});
 }
 
+/// Corrects a reply already streamed: [original] becomes [corrected].
+class ChatReplyCorrectedEvent extends ChatEvent {
+  final String turnId;
+  final String original;
+  final String corrected;
+  ChatReplyCorrectedEvent(this.turnId, this.original, this.corrected);
+}
+
 class ChatThoughtChunkEvent extends ChatEvent {
   final String text;
   ChatThoughtChunkEvent(this.text);

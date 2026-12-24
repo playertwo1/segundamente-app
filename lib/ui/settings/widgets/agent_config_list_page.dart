@@ -7,6 +7,7 @@ import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 class AgentConfigListPage extends StatefulWidget {
   const AgentConfigListPage({super.key});
@@ -126,12 +127,17 @@ class _AgentConfigListPageState extends State<AgentConfigListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(UserStorage.l10n.agentConfiguration),
+        title: Text(
+          UserStorage.l10n.agentConfiguration,
+          style: HorizonteTokens.displayStyle(fontSize: 22),
+        ),
         backgroundColor: AppColors.background,
         surfaceTintColor: AppColors.background,
         actions: [
           IconButton(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             icon: const Icon(Icons.restore_page),
             tooltip: UserStorage.l10n.resetToDefaults,
             onPressed: () async {

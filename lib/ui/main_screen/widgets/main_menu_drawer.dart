@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/memex_brand_title.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -9,6 +10,7 @@ class MainMenuDrawer extends StatelessWidget {
   const MainMenuDrawer({
     super.key,
     required this.currentTab,
+    this.isTodoSelected = false,
     required this.onSelectTab,
     required this.onOpenChat,
     required this.onOpenChatHistory,
@@ -22,10 +24,12 @@ class MainMenuDrawer extends StatelessWidget {
     required this.onOpenMemory,
     this.onOpenMediaLibrary,
     required this.onOpenActivity,
+    this.onOpenConnections,
     required this.onOpenProfile,
   });
 
   final int currentTab;
+  final bool isTodoSelected;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onOpenChat;
   final VoidCallback onOpenChatHistory;
@@ -39,6 +43,7 @@ class MainMenuDrawer extends StatelessWidget {
   final VoidCallback onOpenMemory;
   final VoidCallback? onOpenMediaLibrary;
   final VoidCallback onOpenActivity;
+  final VoidCallback? onOpenConnections;
   final VoidCallback onOpenProfile;
 
   @override
@@ -58,7 +63,7 @@ class MainMenuDrawer extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           children: [
             const Padding(
-              padding: EdgeInsets.only(bottom: 20),
+              padding: EdgeInsets.only(bottom: 16),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,
@@ -72,15 +77,60 @@ class MainMenuDrawer extends StatelessWidget {
               onTap: close(() => onSelectTab(0)),
             ),
             _MenuItem(
+              icon: Icons.checklist,
+              label: l10n.todoTitle,
+              selected: isTodoSelected,
+              onTap: close(onOpenTodo),
+            ),
+            _MenuItem(
+              icon: Icons.calendar_today_outlined,
+              label: l10n.calendar,
+              onTap: close(onOpenCalendar),
+            ),
+            _GroupHeader(label: l10n.horizonteDrawerGroupLibrary),
+            if (onOpenMap != null)
+              _MenuItem(
+                icon: Icons.map_outlined,
+                label: l10n.journalMapTitle,
+                onTap: close(onOpenMap!),
+              ),
+            _MenuItem(
               icon: Icons.folder_open_outlined,
               label: l10n.navKnowledge,
               selected: currentTab == 1,
               onTap: close(() => onSelectTab(1)),
             ),
+            if (onOpenMediaLibrary != null)
+              _MenuItem(
+                icon: Icons.perm_media_outlined,
+                label: l10n.mediaLibraryTitle,
+                onTap: close(onOpenMediaLibrary!),
+              ),
             _MenuItem(
-              icon: Icons.checklist,
-              label: l10n.todoTitle,
-              onTap: close(onOpenTodo),
+              icon: Icons.folder_outlined,
+              label: l10n.topicsTitle,
+              onTap: close(onOpenTopics),
+            ),
+            _MenuItem(
+              icon: Icons.sell_outlined,
+              label: l10n.tagTreeTitle,
+              onTap: close(onOpenTags),
+            ),
+            _MenuItem(
+              icon: Icons.spellcheck,
+              label: l10n.glossaryTitle,
+              onTap: close(onOpenGlossary),
+            ),
+            _MenuItem(
+              icon: Icons.filter_list,
+              label: l10n.savedViewsTitle,
+              onTap: close(onOpenSavedViews),
+            ),
+            _GroupHeader(label: l10n.horizonteDrawerGroupIntelligence),
+            _MenuItem(
+              icon: Icons.bookmark_border,
+              label: l10n.memoryTitle,
+              onTap: close(onOpenMemory),
             ),
             _MenuItem(
               icon: Icons.chat_bubble_outline,
@@ -92,55 +142,15 @@ class MainMenuDrawer extends StatelessWidget {
               label: l10n.chatHistory,
               onTap: close(onOpenChatHistory),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Divider(color: AppColors.divider, height: 1, thickness: 1),
-            ),
+            _GroupHeader(label: l10n.horizonteDrawerGroupAccount),
             _MenuItem(
-              icon: Icons.calendar_today_outlined,
-              label: l10n.calendar,
-              onTap: close(onOpenCalendar),
-            ),
-            if (onOpenMap != null)
-              _MenuItem(
-                icon: Icons.map_outlined,
-                label: l10n.journalMapTitle,
-                onTap: close(onOpenMap!),
+              icon: Icons.link_outlined,
+              label: l10n.localeName.toLowerCase().startsWith('pt')
+                  ? 'Conexões'
+                  : 'Connections',
+              onTap: close(
+                onOpenConnections ?? () => context.push('/connections'),
               ),
-            _MenuItem(
-              icon: Icons.sell_outlined,
-              label: l10n.tagTreeTitle,
-              onTap: close(onOpenTags),
-            ),
-            _MenuItem(
-              icon: Icons.folder_outlined,
-              label: l10n.topicsTitle,
-              onTap: close(onOpenTopics),
-            ),
-            _MenuItem(
-              icon: Icons.filter_list,
-              label: l10n.savedViewsTitle,
-              onTap: close(onOpenSavedViews),
-            ),
-            _MenuItem(
-              icon: Icons.spellcheck,
-              label: l10n.glossaryTitle,
-              onTap: close(onOpenGlossary),
-            ),
-            _MenuItem(
-              icon: Icons.bookmark_border,
-              label: l10n.memoryTitle,
-              onTap: close(onOpenMemory),
-            ),
-            if (onOpenMediaLibrary != null)
-              _MenuItem(
-                icon: Icons.perm_media_outlined,
-                label: l10n.mediaLibraryTitle,
-                onTap: close(onOpenMediaLibrary!),
-              ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Divider(color: AppColors.divider, height: 1, thickness: 1),
             ),
             _MenuItem(
               icon: Icons.sync_outlined,
@@ -153,6 +163,31 @@ class MainMenuDrawer extends StatelessWidget {
               onTap: close(onOpenProfile),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 20, 0, 4),
+      child: Semantics(
+        header: true,
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.primary,
+            letterSpacing: 0.4,
+          ),
         ),
       ),
     );

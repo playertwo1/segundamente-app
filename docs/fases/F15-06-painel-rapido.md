@@ -55,3 +55,8 @@ Estado em 2026-12-15, no app oficial: item 2 `PASS` (5/5, com teclado, após a c
 
 - Só `type` (Conversar). "Falar" pelo painel fica fora desta subfase.
 - Não cria um estado ativo: o tile não mostra se o chat está aberto.
+
+## S25 em 2026-12-23
+
+- `PASS`: rótulo "Conversar" em português (item 1); a folha abre com teclado sobre as Configurações e, ao fechar, volta para elas (item 3).
+- `NOT_RUN`: tela bloqueada (item 4), folha já aberta (item 5) e ícone nos dois temas (item 6).

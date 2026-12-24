@@ -38,6 +38,7 @@ void main() {
           onOpenMemory: () => calls.add('memory'),
           onOpenMediaLibrary: () => calls.add('media'),
           onOpenActivity: () => calls.add('activity'),
+          onOpenConnections: () => calls.add('connections'),
           onOpenProfile: () => calls.add('profile'),
         ),
       ),
@@ -62,6 +63,7 @@ void main() {
     expect(await openAndTap(tester, 'Dicionário de termos'), ['glossary']);
     expect(await openAndTap(tester, 'Memória'), ['memory']);
     expect(await openAndTap(tester, 'Biblioteca de mídia'), ['media']);
+    expect(await openAndTap(tester, 'Conexões'), ['connections']);
     expect(await openAndTap(tester, 'Atividade'), ['activity']);
     expect(await openAndTap(tester, 'Conversar'), ['chat']);
     expect(await openAndTap(tester, 'Histórico de chat'), ['history']);

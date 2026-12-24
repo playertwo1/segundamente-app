@@ -6,6 +6,8 @@ import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 class PersonaSuggestionGovernor {
   const PersonaSuggestionGovernor._();
 
+  static const Duration defaultDismissalPauseDuration = Duration(days: 7);
+
   static bool canSuggestNow({
     required DateTime now,
     required ActiveAssistantSettings settings,
@@ -14,7 +16,12 @@ class PersonaSuggestionGovernor {
     String timeZone = todoTimeZone,
   }) {
     if (!settings.personaSuggestionsEnabled ||
-        settings.isSilencedAt(now, timeZone: timeZone)) {
+        settings.isSilencedAt(now, timeZone: timeZone) ||
+        isPausedByDismissals(
+          consecutiveDismissals: settings.consecutiveDismissals,
+          lastDismissedAt: DateTime.tryParse(settings.lastDismissedAtIso ?? ''),
+          now: now,
+        )) {
       return false;
     }
 
@@ -40,5 +47,35 @@ class PersonaSuggestionGovernor {
     }
 
     return true;
+  }
+
+  /// Returns true when suggestions are paused due to consecutive dismissals.
+  static bool isPausedByDismissals({
+    required int consecutiveDismissals,
+    DateTime? lastDismissedAt,
+    required DateTime now,
+    Duration pauseDuration = defaultDismissalPauseDuration,
+  }) {
+    if (consecutiveDismissals < 2 || lastDismissedAt == null) {
+      return false;
+    }
+    return now.isBefore(lastDismissedAt.add(pauseDuration));
+  }
+
+  /// Returns the updated consecutive dismissal count for a dismissal at [now].
+  /// Resets to 1 when there is no prior dismissal timestamp or when the
+  /// previous [pauseDuration] window has already elapsed.
+  static int nextConsecutiveDismissals({
+    required int currentConsecutiveDismissals,
+    DateTime? lastDismissedAt,
+    required DateTime now,
+    Duration pauseDuration = defaultDismissalPauseDuration,
+  }) {
+    if (currentConsecutiveDismissals <= 0 ||
+        lastDismissedAt == null ||
+        !now.isBefore(lastDismissedAt.add(pauseDuration))) {
+      return 1;
+    }
+    return currentConsecutiveDismissals + 1;
   }
 }

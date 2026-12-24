@@ -26,6 +26,34 @@ void main() {
       }
     });
 
+    test('refuses an image outside the allowed folders', () async {
+      await File('${tempDir.path}/secret.png')
+          .writeAsBytes(_pngHeader(width: 32, height: 32));
+      final factory = FileToolFactory(
+        permissionManager: FilePermissionManager(
+          'test_user',
+          [
+            PermissionRule(
+              rootPath: '${tempDir.path}/allowed',
+              access: FileAccessType.read,
+            ),
+          ],
+          withDefaultRules: false,
+        ),
+        workingDirectory: tempDir.path,
+      );
+      final state = AgentState(sessionId: 'view_image_denied');
+
+      final result = await _runToolCall(
+        tool: factory.buildViewImageTool(),
+        arguments: {'path': '${tempDir.path}/secret.png'},
+        state: state,
+      );
+
+      expect(result.isError, isTrue);
+      expect(PendingToolImageBuffer.instance.drain(state.sessionId), isEmpty);
+    });
+
     test('inlines image and queues it for model-visible messages', () async {
       final image = File('${tempDir.path}/sample.png');
       final imageBytes = _pngHeader(width: 320, height: 240);

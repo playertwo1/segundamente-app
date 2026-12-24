@@ -17,12 +17,6 @@
   "cancel": "Cancel",
   "confirm": "Confirm",
   "tokenCleared": "User cleared",
-  "@clearTokenFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "clearTokenFailed": "Failed to clear user: {error}",
   "selectDateRangeOptional": "Select date range (optional):",
   "startDate": "Start date",
   "endDate": "End date",
@@ -111,7 +105,6 @@
   "lineCount": "Line count: ",
   "all": "All",
   "schedule": "Schedule",
-  "appLockConfig": "App lock config",
   "@loadStatsFailed": {
     "placeholders": {
       "error": {}
@@ -215,13 +208,6 @@
   "clipboardPreviewPasteToInput": "Paste to input",
   "clipboardPreviewAddImageToInput": "Add image",
   "clipboardPreviewImageFailed": "Couldn't read clipboard image",
-  "tellAiWhatHappened": "Tell AI what happened...",
-  "@recordingWithDuration": {
-    "placeholders": {
-      "duration": {}
-    }
-  },
-  "recordingWithDuration": "Recording: {duration}",
   "playing": "Playing...",
   "sendLabel": "Send",
   "attachedImagesMessage": "Sent {count} image(s)",
@@ -236,6 +222,15 @@
       "count": {}
     }
   },
+  "knowledgeItemsCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@knowledgeItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "knowledgeSourceLink": "source",
   "noTaskData": "No task data",
   "@createdAtDate": {
     "placeholders": {
@@ -280,8 +275,6 @@
   "noRelatedRecords": "No related records",
   "useFingerprintToUnlock": "Use fingerprint to unlock",
   "locked": "Locked",
-  "wrongPassword": "Wrong password",
-  "enterPassword": "Enter password",
   "memexLocked": "Segunda Mente is locked",
   "calendarShortSun": "Sun",
   "calendarShortMon": "Mon",
@@ -333,8 +326,6 @@
   "nothingHereHint": "Tap the button below to create your first card",
   "agentProcessing": "AI is processing...",
   "keepAppOpen": "Don't close the app",
-  "activityDetail": "Activity Detail",
-  "noAgentActivityYet": "No agent activity yet",
   "processingEllipsis": "Processing...",
   "agentBackgroundTitle": "Segunda Mente Agent",
   "agentBackgroundPausedTitle": "Segunda Mente Agent paused",
@@ -392,7 +383,6 @@
   "settings": "Settings",
   "languageSettings": "Language",
   "languageSettingsDesc": "Change the app display language",
-  "noPendingActionsToast": "No pending actions",
   "knowledgeNewDiscovery": "Knowledge new discovery",
   "@discoveredNewInsightsCount": {
     "placeholders": {
@@ -432,8 +422,6 @@
   "userIdMaxLength": "Name must not exceed 50 characters",
   "startUsing": "Continue",
   "userIdTip": "This will be used to personalize your experience.",
-  "setupModelConfigTitle": "Set up an AI model",
-  "setupModelConfigSubtitle": "Segunda Mente needs a frontier AI model to organize records, analyze images, and generate insights. Choose one connection method.",
   "setupModelConfigComplete": "Complete & Go",
   "aiService": "Segunda Mente Model Service",
   "aiModelHubTitle": "AI models and services",
@@ -459,36 +447,18 @@
   "aiSetupChooseConnectionDescription": "Start with the path that matches how you want Segunda Mente to access AI models.",
   "aiSetupOfficialRouteDescription": "Sign in to Segunda Mente to use the official AI service.",
   "aiSetupCustomRouteDescription": "Add your own provider and API key.",
-  "aiSetupCustomPageTitle": "Custom AI service",
-  "aiSetupCustomPageSubtitle": "Configure provider credentials first, then choose the model Segunda Mente should use.",
-  "aiSetupProviderCredentialsTitle": "Provider and API keys",
-  "aiSetupProviderCredentialsDescription": "Add or edit OpenAI, Anthropic, Gemini, OpenRouter, Ollama, or another compatible provider.",
   "modelRolesTitle": "Choose primary model",
-  "modelRolesDescription": "Super Agent uses one model for text and image inputs. Advanced agent overrides stay available below.",
   "textModelRoleTitle": "Primary model",
-  "textModelRoleDescription": "Used by Super Agent for text, images, cards, knowledge, insights, chat, comments, and memory.",
-  "modelConnectionsTitle": "Model providers and API keys",
-  "modelConnectionsDescription": "Add your provider credentials for Segunda Mente to use.",
-  "relatedAiCapabilitiesTitle": "Advanced and related capabilities",
-  "relatedAiCapabilitiesDescription": "Fine-tune agent assignments, location provider, and speech transcription behavior.",
-  "aiSetupServiceCapabilitiesTitle": "Service capabilities",
-  "aiSetupServiceCapabilitiesDescription": "Choose the providers Segunda Mente uses for adjacent AI-powered capabilities such as speech and reverse geocoding.",
-  "aiSetupAdvancedCustomizationTitle": "Advanced model routing",
   "aiSetupAdvancedCustomizationDescription": "For power users who want individual agents to use different providers or model configs.",
   "locationProviderSettings": "Location provider",
   "speechProviderSettings": "Speech transcription",
   "advancedAgentModelAssignments": "Agent model assignments",
   "openAdvancedAgentModelAssignments": "Override individual agents",
-  "noConfiguredModelOptions": "Add a provider or API key before choosing model roles.",
-  "modelSlotUpdated": "Model role updated",
   "aiServiceMemexRouteTitle": "Connect through Segunda Mente",
-  "aiServiceLongDescription": "Segunda Mente uses a multi-agent system to organize life records, knowledge notes, and social context, discover deeper insights, and provide AI companionship with persistent memory. Your data is stored as plain-text Markdown, preserving data freedom and portability.",
   "aiServiceCustomApiRouteTitle": "I have an API key",
-  "aiServiceCustomModelDescription": "Choose this first if you already have an API key from OpenAI, Anthropic, Gemini, or another provider.",
   "enableAiService": "Connect with Segunda Mente",
   "aiServiceReadyToast": "AI organization is on",
   "aiServiceSettingsDescription": "If you do not have an API key, use a Segunda Mente account to connect to mainstream model services.",
-  "advancedModelConfiguration": "Configure API key",
   "skipForNow": "Skip for now",
   "clearAuth": "Clear auth",
   "authorizing": "Authorizing...",
@@ -592,13 +562,6 @@
     }
   },
   "operationFailed": "Operation failed: {error}",
-  "refreshingInsightData": "Refreshing insight data, this may take a moment...",
-  "@refreshFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "refreshFailed": "Refresh failed: {error}",
   "sortUpdated": "Sort order updated",
   "@sortSaveFailed": {
     "placeholders": {
@@ -615,33 +578,12 @@
   "deleteFailedShort": "Delete failed: {error}",
   "knowledgeInsight": "Knowledge insight",
   "completeSort": "Complete sort",
-  "noKnowledgeInsight": "No knowledge insight",
-  "@insightProcessingBacklogMessage": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "insightProcessingBacklogMessage": "{count} background tasks are still processing.",
   "insightUnavailableMessage": "This insight is still being generated or was updated. Refresh insights and try again later.",
   "artifactOpen": "Open",
   "updating": "Updating...",
   "update": "Update",
   "enabled": "Enabled",
   "disabled": "Disabled",
-  "appLockOn": "App lock enabled",
-  "appLockOff": "App lock disabled",
-  "enableAppLockFirst": "Please enable app lock first",
-  "enterFourDigitPassword": "Enter 4-digit password",
-  "passwordSetAndLockOn": "Password set and app lock enabled",
-  "appLockSettings": "App lock settings",
-  "enableAppLock": "Enable app lock",
-  "enableAppLockSubtitle": "Password required when launching the app",
-  "enableBiometrics": "Enable biometrics",
-  "biometricsSubtitle": "Use Face ID or Touch ID to unlock",
-  "changePassword": "Change password",
-  "setFourDigitPassword": "Set 4-digit password",
-  "reenterPasswordToConfirm": "Re-enter password to confirm",
-  "passwordMismatch": "Passwords do not match. Please try again.",
   "@confirmDeleteCharacter": {
     "placeholders": {
       "name": {}
@@ -738,7 +680,6 @@
   "replySent": "Reply sent",
   "insightTemplateGalleryTitle": "Insight card templates",
   "timelineTemplateGalleryTitle": "Timeline card templates",
-  "categoryTextual": "Textual",
   "timelineFilterAll": "ALL",
   "timelineFilterFavorites": "Favorites",
   "addToFavorites": "Add to favorites",
@@ -750,12 +691,6 @@
   "memoryTitle": "Memory",
   "longTermProfile": "Long-term Profile",
   "recentBuffer": "Recent Buffer",
-  "@errorLoadingMemory": {
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "errorLoadingMemory": "Error loading memory: {error}",
   "agentConfiguration": "Agent Configuration",
   "resetToDefaults": "Reset to Defaults",
   "resetAllAgentConfigurationsTitle": "Reset All Agent Configurations",
@@ -924,7 +859,6 @@
   "chooseAvatar": "Choose Avatar",
   "configureNow": "Configure Now",
   "modelNotConfiguredBanner": "AI model not configured yet. Set it up to unlock all features.",
-  "modelNotConfiguredSubmitHint": "Please configure an AI model before publishing",
   "processingStatus": "Processing",
   "failedStatus": "Failed",
   "failureReason": "Failure Reason",
@@ -950,7 +884,6 @@
   "createBackup": "Create Backup",
   "restoreBackup": "Restore Backup",
   "backupDescription": "Pack all your data (cards, knowledge base, insights, settings) into a .memex file. Save it to iCloud Drive, Google Drive, or any location via the share sheet.",
-  "restoreDescription": "Select a .memex backup file to restore all data. This will overwrite current data.",
   "selectBackupFile": "Select Backup File",
   "estimatedSize": "Estimated size",
   "backupComplete": "Backup created",
@@ -975,8 +908,6 @@
   "restoreFailed": "Restore failed: {error}",
   "invalidBackupFile": "Invalid backup file. Please select a .memex file.",
   "automaticBackup": "Automatic Backup",
-  "autoBackupDescription": "When enabled, Segunda Mente creates at most one local snapshot per day after startup or when returning to the foreground.",
-  "backupSensitiveSettingsHint": "Backups include settings and model provider keys. Keep backup files somewhere you trust.",
   "backupLocation": "Location",
   "backupLocationDetails": "Location details",
   "backupLocationSummary": "Shown in app",
@@ -1009,12 +940,6 @@
   "autoBackupRetentionDays": "{days} days",
   "autoBackupRetentionForever": "Keep forever",
   "autoBackupMaxSize": "Storage cap",
-  "@autoBackupRetentionLimitHint": {
-    "placeholders": {
-      "size": {}
-    }
-  },
-  "autoBackupRetentionLimitHint": "Automatic cleanup keeps automatic snapshots under {size}. Safety snapshots and manual exports are kept separately.",
   "createSnapshotNow": "Back up now",
   "backupLocationMenu": "Change location",
   "defaultBackupLocation": "Default backup folder",
@@ -1134,8 +1059,6 @@
   },
   "configured": "Configured",
   "apiKeyNotSet": "API Key not set — tap to configure",
-  "bottomNavTimeline": "Timeline",
-  "bottomNavLibrary": "Library",
   "aiGeneratedLabel": "AI Generated",
   "@sourceTraceWithCount": {
     "placeholders": {
@@ -1146,9 +1069,6 @@
   "deleteAccount": "Delete Account",
   "deleteAccountDesc": "Permanently delete all local data and reset the app.",
   "deleteAccountBusySubtitle": "Waiting for background tasks to finish...",
-  "deleteAccountFailed": "Could not delete the account right now.",
-  "activeTasksTimeoutError": "Background tasks are still running; try again after they finish.",
-  "clearTokenUnexpectedError": "Could not clear the local user right now.",
   "deleteAccountConfirmTitle": "Delete Account?",
   "deleteAccountConfirmMessage": "This will permanently delete all your data including timeline cards, knowledge base, recordings, and settings. This action cannot be undone.",
   "deleteAccountTypeName": "Type \"{name}\" to confirm",
@@ -1217,7 +1137,6 @@
   "skillsDirectoryLoadFailed": "Could not load this skills folder.",
   "skillsFileLoadFailed": "Could not read this skill file.",
   "downloadSkill": "Download Skill",
-  "downloadFile": "Download file",
   "downloading": "Downloading...",
   "downloadSuccess": "Skill downloaded successfully",
   "downloadFailed": "Download failed: {error}",
@@ -1305,12 +1224,6 @@
       "sizeMB": {}
     }
   },
-  "speechModelDownloadFailed": "Failed to download the speech model: {error}",
-  "@speechModelDownloadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
   "deleteSpeechModel": "Delete speech model",
   "confirmDeleteSpeechModelMessage": "Delete the downloaded local speech recognition model files? They will be downloaded again the next time local speech-to-text is used.",
   "speechModelDeletedSuccess": "Speech model files deleted",
@@ -1339,7 +1252,6 @@
   "demoTapCard": "Tap to see how AI organized your record",
   "demoDetailHint": "This is your AI-organized record detail. Scroll around, then go back to continue the tour.",
   "demoTapInsight": "Tap to see AI-generated insights",
-  "demoTapInsightUpdate": "Tap to generate insights from your records",
   "demoTapKnowledge": "Check your auto-organized knowledge files",
   "demoDone": "Start recording your life.",
   "demoStartTour": "Start tour",
@@ -1610,26 +1522,6 @@
   "dataImportSuccess": "Files saved in Segunda Mente",
   "dataImportOnlyStored": "Files saved. No organization started.",
   "dataImportQueued": "Segunda Mente will organize this import in the background.",
-  "dataImportResultTitle": "Import complete",
-  "dataImportResultSummary": "{count} files have been saved. You can organize them now or leave them as original source material.",
-  "@dataImportResultSummary": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "dataImportRenamedConflicts": "{count} item(s) had the same name and were renamed to avoid overwriting anything.",
-  "@dataImportRenamedConflicts": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "dataImportSkippedUnsafeEntries": "{count} unusual archive item(s) were skipped; the rest was imported normally.",
-  "@dataImportSkippedUnsafeEntries": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "dataImportChooseProcessing": "Organize these files",
   "dataImportProcessTitle": "Organize this import?",
   "dataImportProcessPrompt": "You imported {count} files. Choose whether Segunda Mente should organize them now, or just keep the originals.",
   "@dataImportProcessPrompt": {
@@ -1753,7 +1645,6 @@
   "@todoSearchResultsCount": {"placeholders": {"count": {"type": "int"}}},
   "todoSearchStart": "Type to search all tasks.",
   "todoNoResults": "No item matches this search.",
-  "todoFilter": "Filter",
   "todoPriorityFilterTitle": "Filter by priority",
   "todoFilterAll": "All priorities",
   "todoFilterClear": "Clear filter",
@@ -1797,10 +1688,7 @@
   "todoAdd": "Add task",
   "todoEdit": "Edit task",
   "todoTextHint": "What needs to be done",
-  "todoDueHint": "Due date (optional)",
   "todoSave": "Save",
-  "todoAlertMinutesLabel": "Alert before (minutes)",
-  "todoAlertMinutesInvalid": "Enter a whole number of zero or more minutes.",
   "todoProposalHeading": "Task suggestion",
   "todoProposalReview": "Review and add",
   "todoProposalReviewTitle": "Review task suggestion",
@@ -1888,6 +1776,23 @@
   "navMenu": "Menu",
   "navTimeline": "Timeline",
   "navKnowledge": "Knowledge",
+  "navToday": "Today",
+  "navTasks": "Tasks",
+  "navJournal": "Journal",
+  "navInbox": "Inbox",
+  "horizonteTodayGreeting": "Good to see you",
+  "horizonteTodaySubtitle": "Your calm overview for the day.",
+  "horizonteTodayShortcutsLabel": "QUICK ACCESS",
+  "horizonteTodayOpenJournal": "Open journal",
+  "horizonteTodayOpenTasks": "View tasks",
+  "horizonteTodayOpenCalendar": "Open calendar",
+  "horizonteInboxFilterUnread": "Unread",
+  "horizonteInboxFilterPersonas": "Personas",
+  "horizonteInboxFilterPc": "PC",
+  "horizonteInboxEmptyUnread": "You're all caught up. No unread items right now.",
+  "horizonteInboxEmptyPersonas": "No persona updates yet.",
+  "horizonteInboxEmptyPc": "Nothing from your PC right now.",
+  "horizonteOrbitSyncInProgress": "Sync in progress",
   "tagTreeTitle": "Tags",
   "tagTreeEmpty": "No tags yet. Tag a record with area/project to see the tree.",
   "navChat": "Chat",
@@ -2160,11 +2065,8 @@
   "todoShortcutInThreeDays": "In 3 days",
   "todoShortcutNextMonday": "Next week",
   "todoNoTime": "No time: day task, no alarm.",
-  "todoTimeLabel": "Time (optional)",
-  "todoTimeHint": "HH:mm",
   "todoTimeRequiresDate": "Choose a date before setting a time.",
   "todoTimeInvalid": "Enter the time as HH:mm.",
-  "todoRepeatTitle": "Repeat",
   "todoRepeatNone": "Does not repeat",
   "todoRepeatDaily": "Daily",
   "todoRepeatWeekly": "Weekly",
@@ -2236,8 +2138,6 @@
   "todoConflictUseRemote": "Use from PC",
   "todoTextRequired": "Enter what needs to be done.",
   "todoFilterEmpty": "No tasks match this priority.",
-  "todoPickDate": "Choose date",
-  "todoPickTime": "Choose time",
   "todoNewTask": "New task",
   "todoEditorDate": "Date",
   "todoEditorTime": "Time",
@@ -2318,55 +2218,6 @@
     }
   },
   "mediaLibraryItemCount": "{count, plural, =1{1 item} other{{count} items}}",
-  "esp32BoardTitle": "ESP32-S3 board",
-  "esp32SectionStatus": "Status",
-  "esp32LinkNotPaired": "Not paired",
-  "esp32LinkDisconnected": "Disconnected",
-  "esp32LinkConnecting": "Connecting…",
-  "esp32LinkConnected": "Connected",
-  "esp32BoardOnline": "Board online",
-  "esp32BoardOffline": "Board offline",
-  "esp32KeyRejectedWarning": "The board changed its key. Scan the new QR code.",
-  "esp32BadCredentialsWarning": "The MQTT server rejected the username or password.",
-  "esp32SyncNow": "Sync now",
-  "esp32ConnectNow": "Connect",
-  "esp32SectionPairing": "Pairing",
-  "esp32PairingUnpairedHint": "Scan the QR code shown on the board, or paste its text, to pair this phone.",
-  "esp32PairingPairedHint": "This phone is paired with the board. Forgetting the board deletes the saved key.",
-  "esp32ScanQr": "Scan board QR code",
-  "esp32ScannerTitle": "Point the camera at the board QR code",
-  "esp32PasteCodeLabel": "Paste code",
-  "esp32PairButton": "Pair",
-  "esp32ForgetBoard": "Forget board",
-  "esp32ForgetConfirmTitle": "Forget the board?",
-  "esp32ForgetConfirmBody": "This phone stops syncing with the board until you scan a new QR code. The saved key is deleted.",
-  "esp32ForgetConfirmAction": "Forget",
-  "esp32PairErrorNotJson": "This text is not a board code.",
-  "esp32PairErrorWrongType": "This QR code is not from the ESP32-S3 board.",
-  "esp32PairErrorUnsupportedVersion": "This board code version is not supported. Update the app or the board.",
-  "esp32PairErrorBadUri": "The broker address in the code is invalid.",
-  "esp32PairErrorMissingCredentials": "The code has no MQTT username or password.",
-  "esp32PairErrorBadRoom": "The room id in the code is invalid.",
-  "esp32PairErrorBadKey": "The room key in the code is invalid.",
-  "esp32SectionNotifications": "Forwarded notifications",
-  "esp32NotifAccessHint": "To forward notifications, allow Segunda Mente to read them in the Android settings.",
-  "esp32EnableNotifAccess": "Enable notification access",
-  "esp32NotifAppWhatsapp": "WhatsApp",
-  "esp32NotifAppCall": "Calls",
-  "esp32NotifAppMessages": "Messages (SMS)",
-  "esp32NotifAppCalendar": "Calendar",
-  "esp32AgentNeedsYou": "{provider} needs you in {project}",
-  "@esp32AgentNeedsYou": {"placeholders": {"provider": {"type": "String"}, "project": {"type": "String"}}},
-  "esp32AgentUnknownProject": "a project",
-  "esp32AgentActionApprove": "Approve",
-  "esp32AgentActionDeny": "Deny",
-  "esp32AgentActionTerminal": "Leave on PC",
-  "esp32AgentChannelName": "PC agents",
-  "esp32SectionAgents": "Agents on the PC",
-  "esp32AgentsNoneActive": "No active agent right now.",
-  "esp32AgentStateWorking": "working",
-  "esp32AgentStateWaiting": "waiting for you",
-  "esp32AgentStateError": "error",
   "activeAssistantStalledMany": "{count} stalled tasks",
   "@activeAssistantStalledMany": {"placeholders": {"count": {"type": "int"}}},
   "activeAssistantNotifPermissionHint": "Active Assistant notices use their own channel. If they are blocked, turn notifications on in Android settings. The task list stays either way.",
@@ -2484,8 +2335,6 @@
   "personaDailyPermissionExplanationBody": "Notifications are used only to alert you when your chosen persona sends a daily message. Exact alarm permission is not requested.",
   "personaDailyPermissionAllow": "Allow notifications",
   "personaDailyNotificationsBlocked": "Android notifications are disabled for this app. Enable them to receive daily persona messages.",
-  "personaDailyChannelBlocked": "The \"Persona messages\" notification channel is blocked in Android settings.",
-  "personaDailyOpenSettings": "Open notification settings",
   "personaDailyLastPosted": "Last notice posted on {date}.",
   "@personaDailyLastPosted": {"placeholders": {"date": {"type": "String"}}},
   "personaDailySavedNotNotified": "Message saved in chat on {date}, but Android blocked the notification.",
@@ -2528,7 +2377,6 @@
   "playAudioTooltip": "Play audio",
   "pauseAudioTooltip": "Pause audio",
   "clearSearchTooltip": "Clear search",
-  "esp32BoardSubtitle": "MQTT pairing, tasks & notifications",
   "modelFallbackNoProviders": "No provider configured",
   "modelFallbackPrioritySheetTitle": "Fallback priority",
   "modelFallbackPrioritySheetSubtitle": "Drag to set the order in which models are tried if a request fails.",
@@ -2569,7 +2417,6 @@
       }
     }
   },
-  "personaWeeklyMetricsStatusLabel": "Baseline status",
   "personaWeeklyMetricsStatusInsufficient": "Insufficient data",
   "personaWeeklyMetricsStatusEstablishing": "Establishing baseline",
   "personaWeeklyMetricsStatusEstablished": "Baseline established",
@@ -2669,6 +2516,58 @@
   "personaRelevanceDismissTooltip": "Dismiss feedback prompt",
   "personaRelevanceSavedSnackbar": "Relevance feedback saved locally.",
   "personaRelevanceSaveErrorSnackbar": "Couldn't save relevance feedback. Please try again.",
+  "horizonteTodayNextTask": "Next task",
+  "horizonteTodayCaptureAction": "Capture",
+  "horizonteTodayLastLightExplore": "Explore daylight",
+  "horizonteActivityTitle": "Current activity",
+  "horizonteActivityIdleTitle": "All quiet right now",
+  "horizonteActivityIdleSubtitle": "No activity running on this device.",
+  "horizonteActivityPausedTitle": "Processing paused",
+  "horizonteActivityPausedSubtitle": "Your content is saved on this device.",
+  "horizonteActivityResume": "Resume",
+  "horizonteActivityStop": "Stop activity",
+  "horizonteCaptureTitle": "What do you want to save?",
+  "horizonteCaptureWriteNote": "Write a note",
+  "horizonteCaptureRecordAudio": "Record audio",
+  "horizonteCaptureCreateTask": "Create task",
+  "horizonteCaptureDraftPreserved": "Draft preserved",
+  "horizonteCaptureDraftSubtitle": "Come back to continue",
+  "horizonteDrawerGroupLibrary": "Library",
+  "horizonteDrawerGroupIntelligence": "Intelligence",
+  "horizonteDrawerGroupAccount": "Account",
+  "horizonteShortcutsListTitle": "Quick access",
+  "horizonteShortcutsViewAsList": "View as list",
+  "horizonteSetupHeadline": "Start with your journal",
+  "horizonteSetupLocalHint": "Use on this phone only · connect PC later",
+  "horizonteLanguageApply": "Apply language",
+  "horizonteLanguagePreviewLabel": "Preview",
+  "speechModelWifiWaiting": "Waiting for Wi-Fi to avoid using mobile data. Turn off \"Download on Wi-Fi only\" to download now.",
+  "horizonteVoiceCaptureTitle": "Record note",
+  "horizonteVoiceReviewHint": "Review and edit the transcript before sending.",
+  "horizonteVoiceContinue": "Continue to review",
+  "horizonteVoiceTryAgain": "Record again",
+  "horizonteVoiceInterruptedInBackground": "Recording stopped because the app went to the background. Record again when ready.",
+  "globalSearchCardOnlyFiltersHint": "Media and tag filters show journal cards only.",
+  "horizonteActivityPause": "Pause recording",
+  "horizonteActivityActiveCount": "{count} active",
+  "@horizonteActivityActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "horizonteActivityBatchProgress": "{done} of {total} completed",
+  "@horizonteActivityBatchProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "journalingStatsTitle": "Journaling Stats",
   "journalingStatsRange7d": "7 days",
   "journalingStatsRange30d": "30 days",

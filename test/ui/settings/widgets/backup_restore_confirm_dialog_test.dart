@@ -50,6 +50,10 @@ void main() {
     expect(find.text(UserStorage.l10n.backupImportFlavor), findsOneWidget);
     expect(find.text('globalEarly'), findsOneWidget);
     expect(find.text('1.5 KB'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('backup_restore_before_after')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text(UserStorage.l10n.confirm));
     await tester.pumpAndSettle();

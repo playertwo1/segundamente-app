@@ -11,6 +11,7 @@ import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/main.dart' show rootShellKey;
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 /// Page to choose data storage.
 /// Android: app storage or custom folder.
@@ -395,13 +396,19 @@ class _DataStoragePageState extends State<DataStoragePage> {
     return PopScope(
       canPop: !_isSwitching,
       child: Scaffold(
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          title: Text(l10n.dataStorage),
+          title: Text(
+            l10n.dataStorage,
+            style: HorizonteTokens.displayStyle(fontSize: 22),
+          ),
           backgroundColor: AppColors.background,
           surfaceTintColor: AppColors.background,
           leading: _isSwitching && canPopRoute
               ? IconButton(
                   key: const ValueKey('data-storage-back-button'),
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: const Icon(
                     Icons.arrow_back,
                     color: AppColors.textTertiary,

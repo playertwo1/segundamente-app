@@ -6,6 +6,7 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/domain/models/data_route.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/settings/view_models/ai_service_setup_viewmodel.dart';
 import 'package:memex/ui/settings/widgets/memex_auth_section.dart';
 import 'package:memex/ui/settings/widgets/model_config_list_page.dart';
@@ -562,7 +563,12 @@ class _AiServicePageScaffold extends StatelessWidget {
         surfaceTintColor: AppColors.background,
         elevation: 0,
         automaticallyImplyLeading: automaticallyImplyLeading,
-        title: title == null ? null : Text(title!),
+        title: title == null
+            ? null
+            : Text(
+                title!,
+                style: HorizonteTokens.displayStyle(fontSize: 22),
+              ),
         actions: actions,
       ),
       body: SafeArea(

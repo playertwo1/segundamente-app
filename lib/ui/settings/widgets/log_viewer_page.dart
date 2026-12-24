@@ -6,6 +6,8 @@ import 'package:memex/data/services/file_logger_service.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_gestos.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 class LogViewerPage extends StatefulWidget {
   const LogViewerPage({super.key});
@@ -28,7 +30,9 @@ class _LogViewerPageState extends State<LogViewerPage> {
   Timer? _refreshTimer;
   int _currentFileOffset = 0;
   bool _isLoading = false;
+  bool _isReadingNew = false;
   bool _isSearching = false;
+  bool _privacyObscured = false;
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
 
@@ -100,10 +104,13 @@ class _LogViewerPageState extends State<LogViewerPage> {
         return;
       }
 
-      final content = await file.readAsLines();
+      // Decoded from the bytes read, so nothing written meanwhile is skipped.
+      final bytes = await file.readAsBytes();
+      final content = const LineSplitter()
+          .convert(utf8.decode(bytes, allowMalformed: true));
       _logLines.clear();
       _logLines.addAll(content);
-      _currentFileOffset = await file.length(); // Update offset to end of file
+      _currentFileOffset = bytes.length;
 
       setState(() {});
 
@@ -125,8 +132,10 @@ class _LogViewerPageState extends State<LogViewerPage> {
 
   /// Incremental load
   Future<void> _checkAndLoadNewLogs() async {
-    if (_selectedFile == null) return;
+    // A read slower than the 1 s timer would add the same lines twice.
+    if (_selectedFile == null || _isReadingNew) return;
 
+    _isReadingNew = true;
     try {
       final file = _selectedFile!;
       if (!await file.exists()) return;
@@ -141,7 +150,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             .toList();
 
         if (newLines.isNotEmpty) {
-          if (mounted) {
+          if (mounted && !_isLoading && file.path == _selectedFile?.path) {
             setState(() {
               _logLines.addAll(newLines);
               _currentFileOffset = len;
@@ -151,6 +160,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
               final pos = _scrollController.position;
               if (pos.pixels >= pos.maxScrollExtent - 50) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!_scrollController.hasClients) return;
                   _scrollController.animateTo(
                     _scrollController.position.maxScrollExtent,
                     duration: const Duration(milliseconds: 200),
@@ -167,6 +177,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
       }
     } catch (e) {
       debugPrint('Error reading new logs: $e');
+    } finally {
+      _isReadingNew = false;
     }
   }
 
@@ -208,7 +220,10 @@ class _LogViewerPageState extends State<LogViewerPage> {
     final filteredLines = _getFilteredLines();
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        backgroundColor: AppColors.background,
+        surfaceTintColor: AppColors.background,
         title: _isSearching
             ? TextField(
                 controller: _searchController,
@@ -219,9 +234,29 @@ class _LogViewerPageState extends State<LogViewerPage> {
                 ),
                 style: const TextStyle(color: AppColors.textPrimary),
               )
-            : Text(UserStorage.l10n.logViewer),
+            : Text(
+                UserStorage.l10n.logViewer,
+                style: HorizonteTokens.displayStyle(fontSize: 22),
+              ),
         actions: [
           IconButton(
+            key: const ValueKey('log_viewer_privacy_toggle'),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            tooltip: UserStorage.l10n.localeName.startsWith('pt')
+                ? (_privacyObscured ? 'Mostrar registros' : 'Ocultar registros')
+                : (_privacyObscured ? 'Show logs' : 'Mask logs'),
+            icon: Icon(
+              _privacyObscured
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+              color: _privacyObscured ? HorizonteTokens.copper : null,
+            ),
+            onPressed: () {
+              setState(() => _privacyObscured = !_privacyObscured);
+            },
+          ),
+          IconButton(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             tooltip: _isSearching
                 ? UserStorage.l10n.close
                 : UserStorage.l10n.searchLogsTooltip,
@@ -251,26 +286,33 @@ class _LogViewerPageState extends State<LogViewerPage> {
           Expanded(
             child: _isLoading && _logLines.isEmpty
                 ? const Center(child: AgentLogoLoading())
-                : SelectionArea(
-                    child: Scrollbar(
-                      controller: _scrollController,
-                      thumbVisibility: true,
-                      radius: const Radius.circular(4),
-                      child: ListView.builder(
+                : PrivacyCurtain(
+                    key: const ValueKey('log_viewer_privacy_curtain'),
+                    obscured: _privacyObscured,
+                    label: UserStorage.l10n.localeName.startsWith('pt')
+                        ? 'Registros ocultos por privacidade'
+                        : 'Logs hidden for privacy',
+                    child: SelectionArea(
+                      child: Scrollbar(
                         controller: _scrollController,
-                        padding: const EdgeInsets.all(8),
-                        itemCount: filteredLines.length,
-                        itemBuilder: (context, index) {
-                          final line = filteredLines[index];
-                          return Text(
-                            line,
-                            style: TextStyle(
-                              fontFamily: 'Courier',
-                              fontSize: 12,
-                              color: _getLineColor(line),
-                            ),
-                          );
-                        },
+                        thumbVisibility: true,
+                        radius: const Radius.circular(4),
+                        child: ListView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.all(8),
+                          itemCount: filteredLines.length,
+                          itemBuilder: (context, index) {
+                            final line = filteredLines[index];
+                            return Text(
+                              line,
+                              style: TextStyle(
+                                fontFamily: 'Courier',
+                                fontSize: 12,
+                                color: _getLineColor(line),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ),

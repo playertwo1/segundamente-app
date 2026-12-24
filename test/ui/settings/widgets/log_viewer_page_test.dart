@@ -140,5 +140,16 @@ void main() {
       _contrastRatio(searchField.style!.color!, AppColors.background),
       greaterThanOrEqualTo(4.5),
     );
+
+    expect(
+      find.byKey(const ValueKey('log_viewer_privacy_curtain')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('log_viewer_privacy_toggle')));
+    await tester.pump();
+    final maskedOpacity = tester.widget<AnimatedOpacity>(
+      find.byKey(const ValueKey('privacy_curtain_opacity')),
+    );
+    expect(maskedOpacity.opacity, 1.0);
   });
 }

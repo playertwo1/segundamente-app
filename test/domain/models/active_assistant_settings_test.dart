@@ -14,7 +14,7 @@ void main() {
       expect(settings.personaSuggestionsEnabled, isTrue);
       expect(settings.maxPersonaSuggestionsPerDay, 2);
       expect(settings.quietHoursEnabled, isTrue);
-      expect(settings.quietHoursStartMinutes, 1320); // 22:00
+      expect(settings.quietHoursStartMinutes, 0); // 00:00 (D-093)
       expect(settings.quietHoursEndMinutes, 480); // 08:00
       expect(settings.silencedUntilIso, isNull);
     });

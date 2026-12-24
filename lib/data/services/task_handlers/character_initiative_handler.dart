@@ -15,12 +15,15 @@ import 'package:memex/data/services/persona_message_notifier.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/persona_outreach_feedback_logger.dart';
 import 'package:memex/data/services/task_handlers/llm_error_utils.dart';
+import 'package:memex/data/services/todo_service.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/domain/models/persona_daily_message.dart';
 import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_task_suggestion.dart';
+import 'package:memex/domain/use_cases/persona_outreach_policy.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:uuid/uuid.dart';
@@ -90,6 +93,14 @@ typedef CharacterInitiativeRetryScheduler = Future<void> Function({
   required String reason,
 });
 
+/// Open tasks of the user worth bringing up at [now].
+typedef CharacterOpenCommitmentsLoader
+    = Future<List<PersonaDailyContextCandidate>> Function({
+  required String userId,
+  required DateTime now,
+  required Set<String> excludedIds,
+});
+
 class CharacterInitiativeTaskHandler {
   CharacterInitiativeTaskHandler({
     CharacterWorkspaceService? workspaceService,
@@ -113,6 +124,8 @@ class CharacterInitiativeTaskHandler {
     PersonaDailyMessageService? dailyMessageService,
     CharacterInitiativeNotificationRecovery? notificationRecovery,
     CharacterInitiativeTraceRecorder? traceRecorder,
+    CharacterOpenCommitmentsLoader? commitmentsLoader,
+    CharacterInitiativeService? initiativeService,
     DateTime Function()? clock,
   })  : _workspaceService =
             workspaceService ?? CharacterWorkspaceService.instance,
@@ -163,6 +176,12 @@ class CharacterInitiativeTaskHandler {
             CharacterInitiativeNotificationRecovery.instance,
         _traceRecorder = traceRecorder ??
             CharacterInitiativeService.instance.recordAttemptTrace,
+        _commitmentsLoader = commitmentsLoader ??
+            _buildCommitmentsLoader(
+              dailyMessageService ?? PersonaDailyMessageService.instance,
+            ),
+        _initiativeService =
+            initiativeService ?? CharacterInitiativeService.instance,
         _clock = clock ?? DateTime.now;
 
   final CharacterWorkspaceService _workspaceService;
@@ -184,16 +203,17 @@ class CharacterInitiativeTaskHandler {
   final PersonaDailyMessageService _dailyMessageService;
   final CharacterInitiativeNotificationRecovery _notificationRecovery;
   final CharacterInitiativeTraceRecorder _traceRecorder;
+  final CharacterOpenCommitmentsLoader _commitmentsLoader;
+  final CharacterInitiativeService _initiativeService;
   final DateTime Function() _clock;
   final _logger = getLogger('CharacterInitiativeTaskHandler');
 
   static const _conversationDeferralDelay = Duration(seconds: 2);
+  static const _postponedReason =
+      'Something new happened. Think about it and about what is still open.';
   static const _conversationDeferralReason =
       'A direct conversation is waiting for my reply. Reconsider initiative '
       'after I have answered it.';
-  static const _silenceDeferralReason =
-      'Quiet hours or temporary silence are active. Reconsider initiative '
-      'once the silence window ends.';
 
   Future<void> call(
     String userId,
@@ -292,12 +312,71 @@ class CharacterInitiativeTaskHandler {
       return;
     }
 
-    final assistantSettings = await _activeAssistantService.loadSettings();
-    if (await _deferIfSilenced(
-      assistantSettings: assistantSettings,
-      userId: userId,
-      characterId: character.id,
-      now: now,
+    // No model call while the user asked for silence, nor for every record
+    // written right after the character has just thought about contact.
+    final settings = await _loadAssistantSettings();
+
+    Future<bool> postponeOutsideRhythm(
+      DateTime at, {
+      bool afterLastThought = false,
+    }) async {
+      final silenced = settings.isSilencedAt(at, timeZone: _quietHoursTimeZone);
+      var postponedTo = PersonaOutreachPolicy.outsideSilence(
+        at,
+        settings,
+        timeZone: _quietHoursTimeZone,
+      );
+      if (!silenced && afterLastThought) {
+        final lastThoughtAt = await _initiativeService.lastThoughtAt(userId);
+        if (lastThoughtAt != null && !lastThoughtAt.isAfter(at)) {
+          postponedTo = PersonaOutreachPolicy.outsideSilence(
+            lastThoughtAt.add(PersonaOutreachPolicy.minThoughtGap),
+            settings,
+            timeZone: _quietHoursTimeZone,
+          );
+        }
+      }
+      if (!postponedTo.isAfter(at)) return false;
+      await _initiativeRetryScheduler(
+        userId: userId,
+        characterId: character.id,
+        payload: payload,
+        retryAt: postponedTo,
+        reason: (payload['wake_reason'] as String?) ?? _postponedReason,
+      );
+      if (silenced) {
+        await _recordFeedbackSafely(
+          userId: userId,
+          event: PersonaFeedbackComplianceEvent(
+            channel: PersonaOutreachChannel.characterInitiative,
+            gate: settings.isTemporarilySilencedAt(at)
+                ? PersonaFeedbackGate.temporarySilence
+                : PersonaFeedbackGate.quietHours,
+            status: PersonaFeedbackComplianceStatus.respected,
+            timestamp: at,
+            characterId: character.id,
+            deferredUntil: postponedTo,
+          ),
+        );
+      }
+      _traceRecorder(
+        CharacterInitiativeAttemptTrace(
+          attemptId: attemptId,
+          origin: origin,
+          scheduledWakeAt: scheduledWakeAt,
+          executedAt: now,
+          outcome: CharacterInitiativeAttemptOutcome.skipped,
+          historySaved: false,
+          nextWakeAt: postponedTo,
+        ),
+      );
+      _logger.info('Postponed initiative for ${character.id} to $postponedTo');
+      return true;
+    }
+
+    if (await postponeOutsideRhythm(
+      now,
+      afterLastThought: origin == 'event_wake',
     )) {
       return;
     }
@@ -339,6 +418,14 @@ class CharacterInitiativeTaskHandler {
       wakeReason: resumedThought?.reason ?? payload['wake_reason'] as String?,
       latestPrivateMessageId: baseContext.latestPrivateMessageId,
       conversationGeneration: baseContext.conversationGeneration,
+      openCommitments: await _loadCommitments(
+        userId,
+        now,
+        feedback.excludedIds,
+      ),
+      unansweredContacts: PersonaOutreachPolicy.unansweredContacts(
+        baseContext.recentPrivateChat,
+      ),
       snoozedTaskIds: List.unmodifiable(snoozedTaskIds),
       recentDismissedSuggestions: List.unmodifiable(recentDismissedSuggestions),
     );
@@ -350,14 +437,14 @@ class CharacterInitiativeTaskHandler {
         context: context,
         workspaceService: _workspaceService,
       );
-      final wakeAt = decision.wakeAt;
-      if (!wakeAt.isAfter(now)) {
+      if (!decision.wakeAt.isAfter(now)) {
         throw StateError('Character selected an invalid future wake time.');
       }
       final wakeReason = decision.reason.trim();
       if (wakeReason.isEmpty) {
         throw StateError('The next wake requires a private reason.');
       }
+      await _initiativeService.recordThought(userId, now);
       var deferredForConversation = false;
       var recordedFeedbackEvent = false;
       var historySaved = false;
@@ -371,14 +458,7 @@ class CharacterInitiativeTaskHandler {
             throw StateError('Character selected invalid private messages.');
           }
           final speakCheckNow = _clock();
-          if (await _deferIfSilenced(
-            assistantSettings: assistantSettings,
-            userId: userId,
-            characterId: character.id,
-            now: speakCheckNow,
-          )) {
-            return;
-          }
+          if (await postponeOutsideRhythm(speakCheckNow)) return;
           var shouldSend = true;
           final latestMessageIdLoader = _latestMessageIdLoader;
           if (latestMessageIdLoader != null) {
@@ -429,6 +509,13 @@ class CharacterInitiativeTaskHandler {
                 contactEpisodeId: contactEpisodeId,
                 timestamp: speakCheckNow,
                 factId: factId,
+                unansweredContacts: context.unansweredContacts,
+              );
+              await _recordMentionedCommitment(
+                userId: userId,
+                commitmentId: decision.commitmentId,
+                context: context,
+                now: speakCheckNow,
               );
             } else {
               deferredForConversation = true;
@@ -551,6 +638,13 @@ class CharacterInitiativeTaskHandler {
           resumedThought.id,
         );
       }
+      final wakeAt = PersonaOutreachPolicy.nextWake(
+        wanted: decision.wakeAt,
+        now: now,
+        settings: settings,
+        timeZone: _quietHoursTimeZone,
+        unansweredContacts: context.unansweredContacts + (historySaved ? 1 : 0),
+      );
       await _wakeScheduler(
         userId: userId,
         wakeAt: wakeAt,
@@ -592,6 +686,77 @@ class CharacterInitiativeTaskHandler {
       rethrowIfNonRetryable(error);
     }
   }
+
+  Future<ActiveAssistantSettings> _loadAssistantSettings() async {
+    try {
+      return await _activeAssistantService.loadSettings();
+    } catch (error, stackTrace) {
+      _logger.warning('Using default silence hours', error, stackTrace);
+      return ActiveAssistantSettings.defaults;
+    }
+  }
+
+  /// Commitments only enrich the thought, so a failure leaves them out.
+  Future<List<PersonaDailyContextCandidate>> _loadCommitments(
+    String userId,
+    DateTime now,
+    Set<String> excludedIds,
+  ) async {
+    try {
+      return await _commitmentsLoader(
+        userId: userId,
+        now: now,
+        excludedIds: excludedIds,
+      );
+    } catch (error, stackTrace) {
+      _logger.warning(
+        'Failed to load open commitments for initiative',
+        error,
+        stackTrace,
+      );
+      return const [];
+    }
+  }
+
+  Future<void> _recordMentionedCommitment({
+    required String userId,
+    required String? commitmentId,
+    required CharacterInitiativeContext context,
+    required DateTime now,
+  }) async {
+    final commitment = context.openCommitments
+        .where((candidate) => candidate.factId == commitmentId)
+        .firstOrNull;
+    if (commitment == null) return;
+    try {
+      await _dailyMessageService.recordCommitmentMentioned(
+        userId: userId,
+        commitment: commitment,
+        now: now,
+      );
+    } catch (error, stackTrace) {
+      _logger.warning(
+        'Failed to record the mentioned commitment',
+        error,
+        stackTrace,
+      );
+    }
+  }
+
+  static CharacterOpenCommitmentsLoader _buildCommitmentsLoader(
+    PersonaDailyMessageService dailyMessageService,
+  ) =>
+      ({
+        required String userId,
+        required DateTime now,
+        required Set<String> excludedIds,
+      }) async =>
+          dailyMessageService.openCommitmentsFor(
+            userId: userId,
+            todos: await TodoService().load(userId),
+            now: now,
+            excludedIds: excludedIds,
+          );
 
   static Future<CharacterInitiativeContext> _loadContext({
     required String userId,
@@ -676,46 +841,6 @@ class CharacterInitiativeTaskHandler {
     return chatService.getLatestMessageId;
   }
 
-  Future<bool> _deferIfSilenced({
-    required ActiveAssistantSettings assistantSettings,
-    required String userId,
-    required String characterId,
-    required DateTime now,
-  }) async {
-    if (!assistantSettings.isSilencedAt(now, timeZone: _quietHoursTimeZone)) {
-      return false;
-    }
-    final resumeAt = assistantSettings.nextUnsilencedAt(
-      now,
-      timeZone: _quietHoursTimeZone,
-    );
-    if (resumeAt == null) return false;
-    await _wakeScheduler(
-      userId: userId,
-      wakeAt: resumeAt,
-      reason: _silenceDeferralReason,
-    );
-    final gate = assistantSettings.isTemporarilySilencedAt(now)
-        ? PersonaFeedbackGate.temporarySilence
-        : PersonaFeedbackGate.quietHours;
-    await _recordFeedbackSafely(
-      userId: userId,
-      event: PersonaFeedbackComplianceEvent(
-        channel: PersonaOutreachChannel.characterInitiative,
-        gate: gate,
-        status: PersonaFeedbackComplianceStatus.respected,
-        timestamp: now,
-        characterId: characterId,
-        deferredUntil: resumeAt,
-      ),
-    );
-    _logger.info(
-      'Deferred initiative for $characterId until silence/quiet hours end at '
-      '$resumeAt',
-    );
-    return true;
-  }
-
   Future<void> _recordFeedbackSafely({
     required String userId,
     required PersonaFeedbackComplianceEvent event,
@@ -790,13 +915,15 @@ class CharacterInitiativeTaskHandler {
     required int messageId,
     required String contactEpisodeId,
     required DateTime timestamp,
+    required int unansweredContacts,
     String? factId,
   }) async {
-    var alreadyNotifiedToday = false;
+    var canNotify = true;
     try {
-      alreadyNotifiedToday = await _dailyMessageService.hasNotifiedToday(
+      canNotify = await _dailyMessageService.canNotifyInitiative(
         userId: userId,
         now: timestamp,
+        unansweredContacts: unansweredContacts,
       );
     } catch (e, st) {
       _logger.warning(
@@ -805,10 +932,10 @@ class CharacterInitiativeTaskHandler {
         st,
       );
     }
-    if (alreadyNotifiedToday) {
+    if (!canNotify) {
       _logger.info(
         'Skipping initiative notification for ${character.id}: '
-        'daily persona notification budget already used today',
+        'no persona notification left for now',
       );
       return null;
     }

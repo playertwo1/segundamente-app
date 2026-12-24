@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
@@ -25,8 +26,8 @@ class AgentBackgroundService : Service() {
         const val ACTION_STOP = "com.memexlab.memex.agent_background.STOP"
         const val EXTRA_WATCH_BACKGROUND_WORK = "watchBackgroundWork"
 
+        private const val TAG = "AgentBackground"
         private const val CHANNEL_ID = "agent_background"
-        private const val CHANNEL_NAME = "Memex Agent"
         private const val BACKGROUND_WORK_UNIQUE_NAME = "agent_queue_drain"
         private const val WORK_MONITOR_DELAY_MS = 2_000L
         private const val WORK_MONITOR_GRACE_MS = 10_000L
@@ -87,15 +88,37 @@ class AgentBackgroundService : Service() {
         }
 
         val notification = buildNotification(intent, state)
-        startForegroundCompat(notification)
+        try {
+            startForegroundCompat(notification)
+        } catch (e: IllegalStateException) {
+            // Android refuses it from the background or once the daily dataSync
+            // time is used up; the queue goes on in WorkManager either way.
+            Log.w(TAG, "Foreground start refused: ${e.message}")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
 
         handler.removeCallbacks(stopRunnable)
         if (state == "failed") {
             handler.postDelayed(stopRunnable, 5000)
+        } else if (state == "paused") {
+            // Nothing is running: the notification stays, the service does not.
+            // Holding it would use up the 6 h a day Android allows for dataSync.
+            handler.post(stopRunnable)
         }
         scheduleOrCancelWorkMonitor()
 
         return START_NOT_STICKY
+    }
+
+    /** Android 15+: the daily dataSync time ran out; not stopping now crashes the app. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w(TAG, "Foreground time limit reached")
+        handler.removeCallbacks(workMonitorRunnable)
+        removeWorkInfoObserver()
+        watchBackgroundWork = false
+        stopForegroundCompat(removeNotification = true)
+        stopSelf()
     }
 
     override fun onDestroy() {
@@ -207,10 +230,10 @@ class AgentBackgroundService : Service() {
             getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
-            CHANNEL_NAME,
+            getString(R.string.agent_channel_name),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Shows Memex agent background processing status"
+            description = getString(R.string.agent_channel_description)
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
@@ -298,11 +321,15 @@ class AgentBackgroundService : Service() {
 
         val pausedIntent = Intent(lastIntent).apply {
             putExtra("state", "paused")
-            putExtra("stage", "Paused")
-            putExtra("detail", "Background execution paused. Memex will continue later.")
+            putExtra("stage", getString(R.string.agent_paused_stage))
+            putExtra("detail", getString(R.string.agent_paused_detail))
+            // The last status line still says it is running.
+            putExtra("statusText", getString(R.string.agent_paused_stage))
         }
         lastStatusIntent = pausedIntent
-        startForegroundCompat(buildNotification(pausedIntent, "paused"))
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+            .notify(NOTIFICATION_ID, buildNotification(pausedIntent, "paused"))
+        handler.post(stopRunnable)
     }
 
     private fun ensureForegroundBeforeStop(intent: Intent?) {

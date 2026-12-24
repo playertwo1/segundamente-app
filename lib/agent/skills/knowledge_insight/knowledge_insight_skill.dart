@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:memex/agent/prompts.dart';
 import 'package:memex/agent/run_mode/agent_action_approval_service.dart';
@@ -383,6 +384,9 @@ Tool buildSaveKnowledgeInsightCardsTool({bool auto = false}) {
       // refresh and no timeline summary.
       final unchangedIds = <String>{};
 
+      // Read once: new cards go before the first one, each before the last.
+      int? firstSortOrder;
+
       try {
         for (final chart in chartObjects) {
           String cardId = chart.id ?? '';
@@ -421,19 +425,13 @@ Tool buildSaveKnowledgeInsightCardsTool({bool auto = false}) {
           // Apply auto-sort logic if new
           if (isNew) {
             try {
-              final allCards =
-                  await fileSystem.listKnowledgeInsightCards(userId);
-              int minSortOrder = 0;
-              if (allCards.isNotEmpty) {
-                final orders = allCards
-                    .map((c) => (c['sort_order'] as num? ?? 0).toInt())
-                    .toList();
-                if (orders.isNotEmpty) {
-                  minSortOrder =
-                      orders.reduce((min, val) => val < min ? val : min);
-                }
-              }
-              newData['sort_order'] = minSortOrder - 1;
+              firstSortOrder ??=
+                  (await fileSystem.listKnowledgeInsightCards(userId))
+                          .map((c) => (c['sort_order'] as num? ?? 0).toInt())
+                          .minOrNull ??
+                      0;
+              firstSortOrder--;
+              newData['sort_order'] = firstSortOrder;
             } catch (e) {
               logger.warning('Failed to auto-calculate sort order: $e');
             }

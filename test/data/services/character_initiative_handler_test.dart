@@ -24,6 +24,7 @@ import 'package:memex/domain/models/persona_task_suggestion.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
+import 'package:memex/domain/use_cases/persona_outreach_policy.dart';
 
 class _InMemoryDailyPrefsStore implements PersonaDailyPrefsStore {
   final Map<String, PersonaDailyMessageSettings> settingsByUser = {};
@@ -32,6 +33,21 @@ class _InMemoryDailyPrefsStore implements PersonaDailyPrefsStore {
   final Map<String, int> tzOffsets = {};
   final Map<String, List<PersonaDailyNudgedEntry>> recentNudgesByUser = {};
   bool askedPermission = false;
+  final Map<String, List<PersonaDailyNudgedEntry>> nudgesByUser = {};
+
+  @override
+  Future<List<PersonaDailyNudgedEntry>> loadRecentNudgedEntries(
+    String userId,
+  ) async =>
+      nudgesByUser[userId] ?? const [];
+
+  @override
+  Future<void> saveRecentNudgedEntries(
+    String userId,
+    List<PersonaDailyNudgedEntry> entries,
+  ) async {
+    nudgesByUser[userId] = entries;
+  }
 
   @override
   Future<PersonaDailyMessageSettings> loadSettings(String userId) async =>
@@ -82,20 +98,6 @@ class _InMemoryDailyPrefsStore implements PersonaDailyPrefsStore {
   ) async {
     tzOffsets[userId] = offsetMinutes;
   }
-
-  @override
-  Future<List<PersonaDailyNudgedEntry>> loadRecentNudgedEntries(
-    String userId,
-  ) async =>
-      List.unmodifiable(recentNudgesByUser[userId] ?? const []);
-
-  @override
-  Future<void> saveRecentNudgedEntries(
-    String userId,
-    List<PersonaDailyNudgedEntry> entries,
-  ) async {
-    recentNudgesByUser[userId] = List.unmodifiable(entries);
-  }
 }
 
 class _FakeDailyNotificationBackend implements PersonaDailyNotificationBackend {
@@ -125,6 +127,8 @@ class _FakeDailyNotificationBackend implements PersonaDailyNotificationBackend {
     required String payload,
     required String channelName,
     required DateTime timestamp,
+    String? userId,
+    int? messageId,
   }) async {
     showCalls++;
     return true;
@@ -1002,8 +1006,16 @@ void main() {
         required userId,
         required wakeAt,
         required reason,
+      }) async =>
+          fail('a postponed initiative keeps its payload in the retry'),
+      initiativeRetryScheduler: ({
+        required userId,
+        required characterId,
+        required payload,
+        required retryAt,
+        required reason,
       }) async {
-        rescheduledWakeAt = wakeAt;
+        rescheduledWakeAt = retryAt;
       },
     );
 
@@ -1020,8 +1032,11 @@ void main() {
     expect(deciderCalled, isFalse);
     expect(messageSent, isFalse);
     expect(notified, isFalse);
-    // 2026-07-14 08:00 Sao Paulo = 2026-07-14 11:00 UTC
-    expect(rescheduledWakeAt, DateTime.utc(2026, 7, 14, 11, 0));
+    // 08:00 Sao Paulo = 11:00 UTC, plus the pause that lets the daily message
+    // of the morning come first (D-095).
+    final resumeAt =
+        DateTime.utc(2026, 7, 14, 11).add(PersonaOutreachPolicy.afterSilence);
+    expect(rescheduledWakeAt, resumeAt);
     expect(complianceEvents.length, 1);
     expect(
       complianceEvents.first.channel,
@@ -1034,7 +1049,7 @@ void main() {
     );
     expect(
       complianceEvents.first.deferredUntil,
-      DateTime.utc(2026, 7, 14, 11, 0),
+      resumeAt,
     );
   });
 
@@ -1098,8 +1113,16 @@ void main() {
         required userId,
         required wakeAt,
         required reason,
+      }) async =>
+          fail('a postponed initiative keeps its payload in the retry'),
+      initiativeRetryScheduler: ({
+        required userId,
+        required characterId,
+        required payload,
+        required retryAt,
+        required reason,
       }) async {
-        rescheduledWakeAt = wakeAt;
+        rescheduledWakeAt = retryAt;
       },
     );
 
@@ -1113,9 +1136,10 @@ void main() {
     );
 
     expect(deciderCalled, isFalse);
-    expect(rescheduledWakeAt, silencedUntil);
+    final resumeAt = silencedUntil.add(PersonaOutreachPolicy.afterSilence);
+    expect(rescheduledWakeAt, resumeAt);
     expect(complianceEvents.single.gate, PersonaFeedbackGate.temporarySilence);
-    expect(complianceEvents.single.deferredUntil, silencedUntil);
+    expect(complianceEvents.single.deferredUntil, resumeAt);
   });
 
   test(
@@ -1466,7 +1490,7 @@ void main() {
     // 3. Second initiative on the same day does not post a second notification.
     await handler.call(
       'user-1',
-      {'source_event_id': 'event-second-today'},
+      {'source_event_id': 'character_wake:second-today'},
       TaskContext(
         taskId: 'task-second-today',
         taskType: 'character_initiative_task',
@@ -2135,6 +2159,13 @@ void main() {
       wakeScheduler: ({
         required userId,
         required wakeAt,
+        required reason,
+      }) async {},
+      initiativeRetryScheduler: ({
+        required userId,
+        required characterId,
+        required payload,
+        required retryAt,
         required reason,
       }) async {},
     );

@@ -15,6 +15,7 @@ import 'package:memex/data/services/journal_pdf_export_service.dart';
 import 'package:memex/main.dart' show rootShellKey;
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/settings/widgets/backup_progress_l10n.dart';
 import 'package:memex/ui/settings/widgets/backup_restore_confirm_dialog.dart';
 import 'package:memex/utils/logger.dart';
@@ -168,6 +169,8 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     unawaited(_loadPageData(includeEstimatedSize: false));
   }
 
+  /// Never throws: a backup or restore that worked must not be reported as
+  /// failed because the list could not be read afterwards.
   Future<void> _loadPageData({bool includeEstimatedSize = true}) async {
     final generation = ++_loadGeneration;
     if (mounted) {
@@ -1306,6 +1309,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       },
       child: EditorialScaffold(
         title: UserStorage.l10n.backupAndRestore,
+        titleStyle: HorizonteTokens.displayStyle(fontSize: 24),
         onBack: _handleBackPressed,
         body: Column(
           children: [

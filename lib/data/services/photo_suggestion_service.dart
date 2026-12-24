@@ -649,7 +649,7 @@ class PhotoSuggestionService {
 
       Future<RecognizedText>? recognizedTextFuture;
       if (safety.safeForOcr) {
-        textRecognizer = TextRecognizer(script: TextRecognitionScript.chinese);
+        textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
         recognizedTextFuture = textRecognizer.processImage(inputImage);
       } else {
         _logger.warning(

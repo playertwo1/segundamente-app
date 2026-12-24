@@ -215,18 +215,23 @@ Future<CardComment?> processAICommentReply({
       }
     }
 
-    // 2. Character ID Fallback
+    // 2. Character ID Fallback. Old records may carry an id with no character
+    // behind it (`0`, or one deleted since), which would answer as nobody.
+    final allCharacters =
+        await CharacterService.instance.getAllCharacters(userId);
+    final knownIds = {for (final c in allCharacters) c.id};
     if (characterId == null) {
       for (final c in cardData.comments.reversed) {
-        if (c.isAi && c.characterId != null) {
+        if (c.isAi && knownIds.contains(c.characterId)) {
           characterId = c.characterId;
           _logger.info('Using most recent AI commenter $characterId');
           break;
         }
       }
       if (characterId == null && cardData.insight != null) {
-        characterId = cardData.insight!.characterId;
-        if (characterId != null) {
+        final insightCharacter = cardData.insight!.characterId;
+        if (knownIds.contains(insightCharacter)) {
+          characterId = insightCharacter;
           _logger.info('Using character_id $characterId from insight data');
         }
       }
@@ -251,7 +256,6 @@ Future<CardComment?> processAICommentReply({
     final modelConfig = resources.modelConfig;
 
     // 6. Build existing comments context for live group-chat interaction
-    final allCharacters = await CharacterService.instance.getAllCharacters(userId);
     final characterNamesById = {
       for (final c in allCharacters) c.id: c.name,
     };
@@ -311,8 +315,8 @@ Future<CardComment?> processAICommentReply({
     } else if (textOutput.trim().isNotEmpty) {
       final parsed = parseGroupCommentOutput(textOutput);
       final upper = parsed.content.toUpperCase();
-      final isSkipText =
-          !forceReply && (upper == '[SKIP]' || upper == 'SKIP' || upper.contains('[SKIP]'));
+      final isSkipText = !forceReply &&
+          (upper == '[SKIP]' || upper == 'SKIP' || upper.contains('[SKIP]'));
       if (!isSkipText &&
           parsed.content.isNotEmpty &&
           (forceReply ||

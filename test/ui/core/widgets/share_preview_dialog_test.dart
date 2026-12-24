@@ -69,4 +69,45 @@ void main() {
     expect(brandingChanges, 1);
     expect(shares, 1);
   });
+
+  testWidgets('privacy curtain toggles and respects reduced motion',
+      (tester) async {
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SharePreviewDialog(
+            imageBytes: base64Decode(
+              'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            ),
+            onCancel: () {},
+            onShare: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.byKey(const ValueKey('share_preview_privacy_curtain')),
+      findsOneWidget,
+    );
+    final initialOpacity = tester.widget<AnimatedOpacity>(
+      find.byKey(const ValueKey('privacy_curtain_opacity')),
+    );
+    expect(initialOpacity.opacity, 0.0);
+    expect(initialOpacity.duration, Duration.zero);
+
+    await tester.tap(
+      find.byKey(const ValueKey('share_preview_privacy_toggle')),
+    );
+    await tester.pump();
+
+    final obscuredOpacity = tester.widget<AnimatedOpacity>(
+      find.byKey(const ValueKey('privacy_curtain_opacity')),
+    );
+    expect(obscuredOpacity.opacity, 1.0);
+  });
 }

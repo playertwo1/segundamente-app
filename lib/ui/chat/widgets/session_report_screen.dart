@@ -13,6 +13,7 @@ import 'package:memex/utils/share_service.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 class SessionReportScreen extends StatefulWidget {
   const SessionReportScreen({super.key, required this.viewModel});
@@ -97,43 +98,55 @@ class _SessionReportScreenState extends State<SessionReportScreen> {
         listenable: widget.viewModel,
         builder: (context, _) {
           final viewModel = widget.viewModel;
-          if (viewModel.loading && viewModel.report == null) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          return SessionReportView(
-            report: viewModel.report,
-            errorMessage: viewModel.errorMessage,
-            onDraft: viewModel.draft,
-            onDraftWithModel: viewModel.draftWithModel,
-            usedLocalFallback: viewModel.usedLocalFallback,
-            onEdit: viewModel.edit,
-            onSetStatus: viewModel.setStatus,
-            onAddToTodo: (itemId) async {
-              final result = await viewModel.addToTodo(itemId);
-              if (!mounted || !context.mounted) return;
-              result.when(
-                onOk: (_) => ToastHelper.showSuccess(
-                    context, UserStorage.l10n.todoAdded),
-                onError: (error, _) => viewModel.showError(error),
-              );
-            },
-            onExport: (format, itemIds) async {
-              final result = await viewModel.export(
-                format: format,
-                itemIds: itemIds,
-              );
-              if (!mounted || !context.mounted || result.isError) return;
-              try {
-                await ShareService.shareExistingFile(
-                  context,
-                  path: result.valueOrThrow,
-                  mimeType: reportExportMimeType(format),
-                );
-              } catch (error) {
-                if (!mounted) return;
-                viewModel.showError(error);
-              }
-            },
+          final disableAnimations = MediaQuery.disableAnimationsOf(context);
+          final isLoading = viewModel.loading && viewModel.report == null;
+          return AnimatedSwitcher(
+            duration: disableAnimations
+                ? Duration.zero
+                : HorizonteTokens.detailDuration,
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: isLoading
+                ? const Center(
+                    key: ValueKey('report_loading_state'),
+                    child: CircularProgressIndicator(),
+                  )
+                : SessionReportView(
+                    key: const ValueKey('report_loaded_state'),
+                    report: viewModel.report,
+                    errorMessage: viewModel.errorMessage,
+                    onDraft: viewModel.draft,
+                    onDraftWithModel: viewModel.draftWithModel,
+                    usedLocalFallback: viewModel.usedLocalFallback,
+                    onEdit: viewModel.edit,
+                    onSetStatus: viewModel.setStatus,
+                    onAddToTodo: (itemId) async {
+                      final result = await viewModel.addToTodo(itemId);
+                      if (!mounted || !context.mounted) return;
+                      result.when(
+                        onOk: (_) => ToastHelper.showSuccess(
+                            context, UserStorage.l10n.todoAdded),
+                        onError: (error, _) => viewModel.showError(error),
+                      );
+                    },
+                    onExport: (format, itemIds) async {
+                      final result = await viewModel.export(
+                        format: format,
+                        itemIds: itemIds,
+                      );
+                      if (!mounted || !context.mounted || result.isError) return;
+                      try {
+                        await ShareService.shareExistingFile(
+                          context,
+                          path: result.valueOrThrow,
+                          mimeType: reportExportMimeType(format),
+                        );
+                      } catch (error) {
+                        if (!mounted) return;
+                        viewModel.showError(error);
+                      }
+                    },
+                  ),
           );
         },
       ),

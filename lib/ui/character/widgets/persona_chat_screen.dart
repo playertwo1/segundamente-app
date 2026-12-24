@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:go_router/go_router.dart';
@@ -13,21 +14,23 @@ import 'package:memex/domain/models/persona_chat.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/character/view_models/persona_chat_viewmodel.dart';
+import 'package:memex/ui/chat/widgets/chat_message_entrance.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
 import 'package:memex/utils/user_storage.dart';
 
 const _personaBackground = AppColors.background;
 const _personaPanel = AppColors.surface;
-const _personaPanelRaised = Color(0xFF1C1C1E);
+const _personaPanelRaised = AppColors.chatBubblePersona;
 const _personaPanelSoft = AppColors.surface;
 const _personaText = AppColors.textPrimary;
 const _personaTextSecondary = AppColors.textSecondary;
 const _personaTextQuiet = AppColors.textTertiary;
 const _personaLine = AppColors.divider;
 const _personaLineStrong = AppColors.divider;
-const _personaAccent = Color(0xFFFF8A3D);
+const _personaAccent = AppColors.primary;
 const _personaAccentSoft = AppColors.tagActiveBg;
 const _personaOnAccent = AppColors.onPrimary;
 
@@ -73,14 +76,17 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
   String? _lastPresentedError;
   int _relevanceFeedbackInFlight = 0;
   final GlobalKey _targetMessageKey = GlobalKey();
+  final DateTime _openedAt = DateTime.now();
+  final Set<int> _enteredMessageIds = {};
   bool _didScrollToInitialMessage = false;
+  Offset? _listPointerDown;
+  late final AppLifecycleListener _lifecycleListener;
 
   PersonaChatViewModel get _viewModel => widget.viewModel;
   String get _currentCharacterId => _viewModel.currentCharacterId;
   CharacterModel? get _character => _viewModel.character;
-  List<PersonaChatMessageModel> get _messages => _viewModel.messages;
+  List<PersonaChatMessageModel> get _messages => _viewModel.visibleMessages;
   bool get _isLoading => _viewModel.isLoading;
-  bool get _isReplying => _viewModel.isReplying;
   bool get _hasMoreHistory => _viewModel.hasMoreHistory;
   bool get _isLoadingMore => _viewModel.isLoadingMore;
 
@@ -88,8 +94,24 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
   void initState() {
     super.initState();
     _viewModel.addListener(_onViewModelChanged);
+    _viewModel.setAppInBackground(
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.hidden ||
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused,
+    );
+    _lifecycleListener = AppLifecycleListener(
+      onHide: () => _viewModel.setAppInBackground(true),
+      onShow: () => _viewModel.setAppInBackground(false),
+    );
     unawaited(_viewModel.init());
     _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Not `accessibleNavigation`: on Android any service that reads the screen
+    // turns it on, so it does not mean a screen reader is in use.
+    _viewModel.setReduceMotion(MediaQuery.disableAnimationsOf(context));
   }
 
   void _onViewModelChanged() {
@@ -137,6 +159,7 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     _viewModel.removeListener(_onViewModelChanged);
     _viewModel.dispose();
     _scrollController.removeListener(_onScroll);
@@ -310,12 +333,8 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
                                   character.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    height: 20 / 17,
-                                    fontWeight: FontWeight.w600,
-                                    color: _personaText,
-                                    letterSpacing: -0.2,
+                                  style: HorizonteTokens.displayStyle(
+                                    fontSize: 20,
                                   ),
                                 ),
                                 if (character.tags.isNotEmpty)
@@ -352,71 +371,102 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
   }
 
   Widget _buildMessageList() {
-    final showTypingIndicator = _isReplying;
+    final messages = _messages;
+    final showTypingIndicator = _viewModel.isTypingIndicatorVisible;
     final extraItems = showTypingIndicator ? 1 : 0;
     // Extra item at the tail (top of reversed list) for load-more indicator
     final loadMoreItem = (_hasMoreHistory || _isLoadingMore) ? 1 : 0;
-    final itemCount = _messages.length + extraItems + loadMoreItem;
+    final itemCount = messages.length + extraItems + loadMoreItem;
 
-    if (_messages.isEmpty && extraItems == 0) return _buildEmptyState();
+    if (messages.isEmpty && extraItems == 0) return _buildEmptyState();
 
-    return ListView.builder(
-      controller: _scrollController,
-      reverse: true,
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-      itemCount: itemCount,
-      itemBuilder: (context, index) {
-        // Typing indicator at the bottom (index 0 in reversed list).
-        if (extraItems == 1 && index == 0) {
-          return _buildTypingIndicator();
+    // A passive listener: it never competes with the taps and long presses of
+    // links, cards, menus or selectable text. A tap (not a drag) reveals.
+    return Listener(
+      onPointerDown: (event) => _listPointerDown = event.position,
+      onPointerUp: (event) {
+        final down = _listPointerDown;
+        if (down != null && (event.position - down).distance < kTouchSlop) {
+          _viewModel.revealPendingBubbles();
         }
-
-        // Load-more indicator at the top (last index in reversed list)
-        if (loadMoreItem == 1 && index == itemCount - 1) {
-          return _buildLoadMoreIndicator();
-        }
-
-        final messageIndex = _messageIndexForListIndex(
-          listIndex: index,
-          extraItems: extraItems,
-        );
-        final msg = _messages[messageIndex];
-        final showDate = _shouldShowDateDivider(
-          messageIndex,
-          _messages,
-        );
-        final olderMessage = messageIndex + 1 < _messages.length
-            ? _messages[messageIndex + 1]
-            : null;
-        final showCharacterAvatar =
-            msg.isFromCharacter && olderMessage?.isFromCharacter != true;
-
-        final isInitialTarget = _viewModel.initialMessageId != null &&
-            msg.id == _viewModel.initialMessageId;
-        return Column(
-          key: isInitialTarget ? _targetMessageKey : null,
-          children: [
-            if (showDate) _buildDateDivider(msg.timestamp),
-            if (msg.messageType == PersonaChatMessageTypes.emoji)
-              _buildEmojiMessage(
-                emoji: msg.content,
-                isCharacter: msg.isFromCharacter,
-              )
-            else if (msg.messageType == PersonaChatMessageTypes.action)
-              _buildActionMessage(text: msg.content)
-            else
-              _buildBubble(
-                message: msg,
-                time: DateFormat('HH:mm', UserStorage.l10n.localeName)
-                    .format(msg.timestamp),
-                showCharacterAvatar: showCharacterAvatar,
-              ),
-          ],
-        );
       },
+      child: ListView.builder(
+        controller: _scrollController,
+        reverse: true,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+        itemCount: itemCount,
+        // Rows keep their state (selection, taps in progress) when a new bubble
+        // pushes them up.
+        findChildIndexCallback: (key) {
+          if (key is! ValueKey<int>) return null;
+          final index = messages.indexWhere((m) => m.id == key.value);
+          return index < 0 ? null : index + extraItems;
+        },
+        itemBuilder: (context, index) {
+          // Typing indicator at the bottom (index 0 in reversed list).
+          if (extraItems == 1 && index == 0) {
+            return _buildTypingIndicator();
+          }
+
+          // Load-more indicator at the top (last index in reversed list)
+          if (loadMoreItem == 1 && index == itemCount - 1) {
+            return _buildLoadMoreIndicator();
+          }
+
+          final messageIndex = _messageIndexForListIndex(
+            listIndex: index,
+            extraItems: extraItems,
+          );
+          final msg = messages[messageIndex];
+          final showDate = _shouldShowDateDivider(
+            messageIndex,
+            messages,
+          );
+          final olderMessage = messageIndex + 1 < messages.length
+              ? messages[messageIndex + 1]
+              : null;
+          final showCharacterAvatar =
+              msg.isFromCharacter && olderMessage?.isFromCharacter != true;
+
+          final isInitialTarget = _viewModel.initialMessageId != null &&
+              msg.id == _viewModel.initialMessageId;
+          return Column(
+            key: isInitialTarget ? _targetMessageKey : ValueKey<int>(msg.id),
+            children: [
+              if (showDate) _buildDateDivider(msg.timestamp),
+              ChatMessageEntrance(
+                key: ValueKey('persona_message_entrance_${msg.id}'),
+                animate: _shouldAnimateEntrance(msg),
+                alignment: msg.isFromCharacter
+                    ? Alignment.bottomLeft
+                    : Alignment.bottomRight,
+                child: switch (msg.messageType) {
+                  PersonaChatMessageTypes.emoji => _buildEmojiMessage(
+                      emoji: msg.content,
+                      isCharacter: msg.isFromCharacter,
+                    ),
+                  PersonaChatMessageTypes.action =>
+                    _buildActionMessage(text: msg.content),
+                  _ => _buildBubble(
+                      message: msg,
+                      time: DateFormat('HH:mm', UserStorage.l10n.localeName)
+                          .format(msg.timestamp),
+                      showCharacterAvatar: showCharacterAvatar,
+                    ),
+                },
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
+
+  /// Only messages that arrive while the chat is open play the entrance, once.
+  bool _shouldAnimateEntrance(PersonaChatMessageModel message) =>
+      message.timestamp.isAfter(_openedAt) &&
+      _enteredMessageIds.add(message.id);
 
   int _messageIndexForListIndex({
     required int listIndex,
@@ -767,13 +817,7 @@ class PersonaChatEmptyState extends StatelessWidget {
                   Text(
                     UserStorage.l10n.personaChatWelcomeTitle,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 27,
-                      height: 32 / 27,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.5,
-                      color: _personaText,
-                    ),
+                    style: HorizonteTokens.displayStyle(fontSize: 28),
                   ),
                   const SizedBox(height: 24),
                   SizedBox(
@@ -873,24 +917,18 @@ class PersonaChatMessageBubble extends StatelessWidget {
                             styleSheet: _cachedMarkdownStyle,
                             onTapLink: (_, href, __) {
                               if (href == null) return;
-                              final uri = Uri.tryParse(href);
-                              if (uri != null &&
-                                  uri.scheme == 'memex' &&
-                                  uri.host == 'card' &&
-                                  uri.pathSegments.isNotEmpty) {
-                                final factId = uri.pathSegments.first;
-                                if (factId.isNotEmpty) {
-                                  unawaited(
-                                    PersonaMetricsService.instance
-                                        .recordMeaningfulReturn(
-                                      characterId: characterId,
-                                      action: PersonaReturnAction.revisitNote,
-                                    ),
-                                  );
-                                  context.push(
-                                    '${AppRoutes.timelineCardDetail}/$factId',
-                                  );
-                                }
+                              final factId = AppRoutes.cardIdFromLink(href);
+                              if (factId != null) {
+                                unawaited(
+                                  PersonaMetricsService.instance
+                                      .recordMeaningfulReturn(
+                                    characterId: characterId,
+                                    action: PersonaReturnAction.revisitNote,
+                                  ),
+                                );
+                                context.push(
+                                  AppRoutes.timelineCardDetailFor(factId),
+                                );
                               }
                             },
                           ),
@@ -928,21 +966,16 @@ class PersonaChatMessageBubble extends StatelessWidget {
                             horizontal: 14,
                             vertical: 12,
                           ),
-                          decoration: const BoxDecoration(
-                            color: _personaAccent,
-                            borderRadius: BorderRadius.only(
-                              topLeft: Radius.circular(18),
-                              topRight: Radius.circular(5),
-                              bottomLeft: Radius.circular(18),
-                              bottomRight: Radius.circular(18),
-                            ),
+                          decoration: BoxDecoration(
+                            color: AppColors.chatOwnBubble,
+                            borderRadius: BorderRadius.circular(22),
                           ),
                           child: SelectableText(
                             text,
                             style: const TextStyle(
                               fontSize: 14,
                               height: 1.5,
-                              color: _personaOnAccent,
+                              color: _personaText,
                             ),
                           ),
                         ),

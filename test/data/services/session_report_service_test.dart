@@ -891,4 +891,23 @@ void main() {
     );
     expect(hits.map((h) => h.sessionId).toList(), ['session_b']);
   });
+
+  test('one damaged report does not hide the others', () async {
+    await storeTranscript();
+    await service.draft(
+      userId: userId,
+      sessionId: sessionId,
+      kind: ReportKind.values.first,
+      customTitle: null,
+    );
+    final root = FileSystemService.instance.getSessionReportsPath(userId);
+    final broken = File(p.join(root, 'broken', 'report.json'));
+    await broken.parent.create(recursive: true);
+    await broken.writeAsString('{"title": "cut');
+
+    final reports = await service.loadAll(userId);
+
+    expect(reports.map((r) => r.sessionId), [sessionId]);
+    expect(await broken.readAsString(), '{"title": "cut');
+  });
 }

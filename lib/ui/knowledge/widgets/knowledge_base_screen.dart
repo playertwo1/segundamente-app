@@ -10,6 +10,7 @@ import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/memex_brand_title.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'knowledge_file_page.dart';
 
 /// Knowledge base page. Receives [viewModel] from parent (Compass-style).
@@ -55,24 +56,32 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
       builder: (context, _) {
         final vm = widget.viewModel;
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: HorizonteTokens.bg,
           appBar: AppBar(
             leading: widget.onMenuTap == null
                 ? null
                 : IconButton(
                     onPressed: widget.onMenuTap,
                     tooltip: UserStorage.l10n.navMenu,
-                    icon: const Icon(Icons.menu, color: AppColors.textPrimary),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    icon: const Icon(Icons.menu, color: HorizonteTokens.ivory),
                   ),
             automaticallyImplyLeading: false,
             title: const MemexBrandTitle(),
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
+            backgroundColor: HorizonteTokens.bg,
+            surfaceTintColor: HorizonteTokens.bg,
             elevation: 0,
             centerTitle: false,
             actions: [
               IconButton(
                 tooltip: UserStorage.l10n.searchKnowledgeBase,
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
                 onPressed: () {
                   showSearch(
                     context: context,
@@ -81,7 +90,7 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
                 },
                 icon: const Icon(
                   Icons.search,
-                  color: AppColors.textSecondary,
+                  color: HorizonteTokens.muted,
                   size: 24,
                 ),
               ),
@@ -362,16 +371,16 @@ class _KnowledgeListRow extends StatelessWidget {
     return DecoratedBox(
       decoration: const BoxDecoration(
         border: Border(
-          bottom: BorderSide(color: AppColors.divider, width: 0.5),
+          bottom: BorderSide(color: HorizonteTokens.divider, width: 0.5),
         ),
       ),
       child: ListTile(
         contentPadding: EdgeInsets.zero,
         minTileHeight: 56,
-        leading: Icon(icon, color: AppColors.textSecondary),
+        leading: Icon(icon, color: HorizonteTokens.muted),
         title: Text(
           title,
-          style: const TextStyle(fontSize: 16, color: AppColors.textPrimary),
+          style: const TextStyle(fontSize: 16, color: HorizonteTokens.ivory),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -380,7 +389,7 @@ class _KnowledgeListRow extends StatelessWidget {
             : Text(
                 subtitle!,
                 style: const TextStyle(
-                    fontSize: 12, color: AppColors.textSecondary),
+                    fontSize: 12, color: HorizonteTokens.muted),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -391,11 +400,12 @@ class _KnowledgeListRow extends StatelessWidget {
               '$count',
               style: const TextStyle(
                 fontSize: 13,
-                color: AppColors.textSecondary,
+                color: HorizonteTokens.muted,
+                fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_right, color: AppColors.primary),
+            const Icon(Icons.chevron_right, color: HorizonteTokens.copper),
           ],
         ),
         onTap: onTap,

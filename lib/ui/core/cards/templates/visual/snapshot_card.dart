@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -12,8 +13,9 @@ class SnapshotCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String imageUrl = data['image_url'] ?? '';
-    final String caption = data['title'] ?? data['caption'] ?? '';
+    final String imageUrl = cardText(data['image_url']) ?? '';
+    final String caption =
+        cardText(data['title']) ?? cardText(data['caption']) ?? '';
 
     return GestureDetector(
       onTap: onTap,

@@ -1,0 +1,61 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Horizonte · Gestos</title><style>html{background:#10100f}main{padding:20px 0}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui;color:var(--foreground,#f8efe6)}main{display:flex;gap:24px;align-items:center;justify-content:center;flex-wrap:wrap}article{background:#10100f;color:#f9efe1;width:min(100%,323px);border:1px solid #443d34;border-radius:34px;padding:22px 18px;margin:6px 0;box-shadow:inset 0 0 30px #0004}header,footer{display:flex;justify-content:space-between;align-items:center}small{font-size:11px;letter-spacing:2px;color:#eab486}h1,h2{font:normal 32px Georgia;margin:18px 0 6px}h2{font-style:italic;font-size:29px}p{line-height:1.5;margin:8px 0 16px}article p{color:#c6bdb3;min-height:46px}canvas{width:100%;aspect-ratio:300/257;border-radius:19px;touch-action:pan-y;cursor:ew-resize;margin:8px 0}button{font:inherit;background:transparent;color:inherit;cursor:pointer;border:1px solid #92857570;border-radius:24px;min-height:44px;padding:9px 15px}button[aria-pressed=true],#run{background:#ffb577;color:#201711;border-color:transparent}#run{width:100%;font-weight:600}aside{width:min(100%,315px)}nav{display:flex;flex-wrap:wrap;gap:7px}input{accent-color:#e89d61;vertical-align:middle}input[type=range]{width:100%;height:32px;margin:0}output{font-variant-numeric:tabular-nums}label{display:block;margin:14px 0}#desc{min-height:69px}#back{font-size:20px;padding:0;width:44px}#info{font-size:13px;opacity:.8}#signature{width:48px}button:focus-visible,input:focus-visible{outline:3px solid #d6985d;outline-offset:3px}
+</style><main>
+<article><header><small id="area"></small><svg id="signature" viewBox="0 0 48 26" fill="none" stroke="#ffb577"><path d="M2 14H46M10 14A14 11 0 0 1 38 14M13 18H35M20 22H28"/><circle cx="35" cy="7" r="2" fill="ivory"/></svg></header><img id="lia" hidden src="rostos/lia.png" alt="Lia" style="float:right;width:48px;height:48px;border-radius:50%;margin-top:10px"><h1 id="title"></h1><canvas width="900" height="771" role="img"></canvas><p id="state" aria-live="polite"></p><button id="run"></button></article>
+<aside><nav></nav><h2 id="name"></h2><p id="desc"></p><footer><button id="back" aria-label="Voltar ao início">↺</button><output></output></footer><input type="range" min="0" max="1000" value="0" aria-label="Percorrer a animação"><label><input type="checkbox"> Reduzir movimento</label><div id="info">Arraste sobre a cena ou use a barra para ver cada detalhe. Simulação local.</div></aside></main>
+<script>
+const $=s=>document.querySelector(s),cv=$('canvas'),c=cv.getContext('2d'),slider=$('[type=range]'),reduce=$('[type=checkbox]'),run=$('#run');
+const data=[
+['Dia','HOJE','Meu dia','Última luz','Arraste o tempo sobre o lago. O sol desce, o reflexo se estreita e as primeiras estrelas aparecem.','17:20 · Terminar a caminhada.','19:10 · Rever as notas do dia.','Ver o anoitecer',2600],
+['Voz','CAPTURA','Nota de voz','Tinta sonora','O traço da voz se dobra em linhas de escrita. O texto continua editável antes de entrar no diário.','0:14 · Gravação pronta para transcrever.','Rascunho pronto para revisar. Nada foi salvo.','Transcrever',1450],
+['Agenda','TAREFAS','Planejar o dia','Troca de trilho','A tarefa muda de horário acompanhando o dedo. As vizinhas cedem espaço e mostram onde ela vai ficar.','Revisar a pauta · Planejada para 10h.','Novo plano · 16h. O prazo continua amanhã.','Mover para as 16h',880],
+['Memória','DIÁRIO','Naquele dia','Revelação','Uma fresta de luz abre a lembrança a partir do horizonte. As montanhas se afastam em planos diferentes.','12 de maio · Uma lembrança guardada.','Lago das Pedras · Caminhada ao entardecer.','Revelar lembrança',1350],
+['Ideias','INSIGHTS','Ligações','Constelação','Os registros se aproximam por assunto. Os fios indicam quais notas sustentam a sugestão.','Três registros selecionados nesta semana.','Tema em comum · Tempo ao ar livre.','Mostrar relações',1500],
+['Lia','PERSONAS','Uma ideia da Lia','Margem viva','O sublinhado sai de uma frase e desenha o contorno de uma proposta. O vínculo com a conversa fica visível.','Lia encontrou uma intenção na conversa.','Proposta para revisar. Nenhuma tarefa criada.','Ver proposta',1180],
+['Lumen','DISPOSITIVOS','Enviar ao PC','Travessia','O pedido atravessa o lago. Só o segundo sinal, voltando do notebook, confirma que o PC aceitou.','Trecho selecionado · Aguardando envio.','Aceito pelo notebook. Execução pendente.','Simular envio',2150],
+['Foco','HOJE','Tempo de foco','Eclipse','As outras tarefas saem do campo de leitura. O disco de luz vira uma marca de foco na atividade escolhida.','Três tarefas no plano de hoje.','Revisar pauta · As outras tarefas continuam na lista.','Isolar tarefa',1050]];
+let idx=0,v=0,raf=0,playing=false,drag=false;
+const A='#ffb577',W='#fff1dd',G='#c5b7af',B='#191817',PI=Math.PI,S=Math.sin,C=Math.cos,cl=x=>Math.max(0,Math.min(1,x)),ease=x=>(x=cl(x),x*x*(3-2*x)),mix=(a,b,t)=>a+(b-a)*t;
+c.scale(3,3);
+function dot(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,PI*2);c.fill()}
+function line(x,y,u,w,col,l=1){c.strokeStyle=col;c.lineWidth=l;c.beginPath();c.moveTo(x,y);c.lineTo(u,w);c.stroke()}
+function box(x,y,w,h,col,r=12){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function text(z,x,y,s=15,col=W,center=false){c.fillStyle=col;c.font=s+'px '+(s>=18?'Georgia':'system-ui');c.textAlign=center?'center':'left';c.fillText(z,x,y)}
+function fade(a,fn){c.save();c.globalAlpha*=cl(a);fn();c.restore()}
+function blend(a,b,t){return 'rgb('+a.map((z,i)=>Math.round(mix(z,b[i],t))).join(',')+')'}
+function lake(t,pan=0){
+let g=c.createLinearGradient(0,0,0,165);g.addColorStop(0,blend([153,103,100],[19,28,56],t));g.addColorStop(1,blend([255,186,116],[153,105,124],t));box(0,0,300,257,g,0);
+fade(t,()=>{for(let i=1;i<50;i++)dot((i*157)%301,9+(i*i*13)%108,.4+i%3*.25,W)});
+let x=194+49*t,y=67+90*t;dot(x,y,34,'#ffd49721');dot(x,y,25,'#ffe2ac');
+for(let j=0;j<3;j++){c.beginPath();c.moveTo(0,160);for(let i=0;i<=300;i++){let u=i+pan*(j+1)*14;c.lineTo(i,118+j*16-28*C(u*.018+j*.35)-9*S(u*.052+j)-4*C(u*.113)+S(u*5)*1.3)}c.lineTo(300,180);c.lineTo(0,180);c.fillStyle=['#774c58','#4b3948','#272637'][j];c.fill()}
+box(0,158,300,99,blend([101,70,78],[33,38,62],t),0);
+for(let i=0;i<370;i++){let yy=159+i*41%98,xx=(i*79+S(i+t*8)*4)%308;line(xx,yy,xx+3+i%14,yy,i%3?'#ffddae24':'#17152642',.7)}
+fade(1-t*.94,()=>{for(let i=0;i<62;i++){let xx=x+S(i*72+t*8)*(3+i*.34);line(xx-i%9,160+i*1.5,xx+4,160+i*1.5,'#ffd39f',.9)}});
+for(let j=0;j<2;j++)for(let i=0;i<26;i++){let h=(76+33*S(i*12))*(1-i/32),xx=j?300-i*3-pan*9:i*3+pan*9;for(let l=0;l<5;l++){let yy=262-h+l*h*.16,r=h*(.06+l*.022);c.fillStyle='#161821';c.beginPath();c.moveTo(xx,yy);c.lineTo(xx-r,yy+h*.42);c.lineTo(xx+r,yy+h*.42);c.fill()}}
+}
+function draw(q){
+v=cl(q);slider.value=Math.round(v*1000);let t=ease(v),a=data[idx];$('output').textContent=Math.round(v*a[8])+' / '+a[8]+' ms';
+let state=v===1?a[6]:idx===6&&v>.36?(v>.76?'PC aceitou · Recebendo confirmação.':'Na fila · Aguardando o notebook.'):a[5];if($('#state').textContent!==state)$('#state').textContent=state;
+run.textContent=playing?'Pausar':v===1?(reduce.checked?'Voltar ao início':'Ver novamente'):v>0?'Continuar':a[7];box(0,0,300,257,B,0);
+if(idx===0){lake(t);let m=Math.round(1040+t*110);text(Math.floor(m/60)+':'+String(m%60).padStart(2,'0'),18,40,25)}
+if(idx===1){text(t<.55?'Voz capturada':'Transcrição',20,38,13,A);
+for(let i=0;i<96;i++){let p=ease(v*1.9-i/110),x=mix(20+i*2.72,22+(i%32)*7.4,p),y=mix(129,88+Math.floor(i/32)*43,p),h=mix(4+Math.abs(S(i*.31)*C(i*.08))*51,1,p);fade(1-ease((v-.62)*3),()=>line(x,y-h,x,y+h,A,1.9))}
+;['Quero voltar ao lago','no sábado e levar','meu caderno.'].forEach((s,i)=>fade(ease((v-.58-i*.06)*4),()=>text(s,22,90+i*43,21)))}
+if(idx===2){['10h','13h','16h'].forEach((s,i)=>text(s,12,58+77*i,13,G));for(let i of [2,1,0]){let y=28+77*(i===0?2*t:i-ease(t*2-i+1));box(56+S(PI*t)*(i?-7:9),y,224,51,i?'#292827':A);text(['Revisar pauta','Almoçar com Lia','Ler relatório'][i],75+S(PI*t)*(i?-7:9),y+31,16,i?W:B)}}
+if(idx===3){c.save();c.beginPath();let h=9+120*t;c.roundRect(0,129-h,300,h*2,9);c.clip();lake(.16,1-t);c.restore();fade(1-t,()=>{text('12',150,92,44,W,true);text('MAIO',150,174,13,A,true)})}
+if(idx===4){let pts=[[65,51,'Parque'],[226,78,'Lago'],[107,207,'Trilha']];for(let [i,[x,y,s]] of pts.entries()){let p=ease(v*1.65-i*.23);line(x,y,mix(x,150,p),mix(y,129,p),A);dot(x,y,16+S(PI*p)*9,'#ffad6619');dot(x,y,4,A);text(s,x,y-14,14,W,true)}fade(ease(v*4-3),()=>{dot(150,129,36,A);text('Ar livre',150,134,14,B,true)})}
+if(idx===5){text('Você escreveu',20,35,13,G);text('Preciso reservar a sala',20,73,20);text('amanhã cedo.',20,101,20);let p=ease(v*1.6);line(20,111,150,111,A);line(20,111,20,111+p*78,A,2);let z=ease(v*2-.85);fade(z,()=>{box(20,153,260*z,77,'#403124');text('Reservar a sala',35,184,18);text('Amanhã  ·  Escolher horário',35,211,14,A)})}
+if(idx===6){lake(.95);box(16,91,34,59,'#191921',6);box(20,96,26,44,'#524655',3);box(218,100,65,44,'#171925',5);box(222,104,57,36,'#524655',2);line(212,146,289,146,W,3);
+let p=ease(v*2.6)-ease((v-.57)*2.33);for(let j=0;j<16;j++){let z=cl(p+(v>.57?1:-1)*j*.009);fade(1-j/16,()=>dot(52+163*z,118-51*S(z*PI),j?2:5,v>.57?'#c2f1df':A))}text(v===1?'Aceito':v>.38?'Na fila':'Enviando',150,212,18,W,true)}
+if(idx===7){['Ler relatório','Revisar pauta','Reservar sala'].forEach((s,i)=>fade(i===1?1:1-t,()=>{let y=59+i*72+(i-1)*t*42;text(s,150,y,i===1?19+Math.round(5*t):16,i===1?W:G,true)}));dot(42+t*108,124-55*t,11+15*t,A);dot(42+t*117,124-61*t,10+14*t,B);fade(t,()=>text('FOCO',150,171,12,A,true))}
+}
+function stop(){cancelAnimationFrame(raf);playing=false}
+function play(){if(playing){stop();draw(v);return}if(reduce.checked){draw(v===1?0:1);return}let start=performance.now(),base=v===1?0:v;playing=true;function step(now){let p=base+(now-start)/data[idx][8];if(p>=1)playing=false;draw(p);if(playing)raf=requestAnimationFrame(step)}raf=requestAnimationFrame(step)}
+function select(i){stop();idx=i;$('#lia').hidden=i!==5;let a=data[i];$('#area').textContent=a[1];$('#title').textContent=a[2];$('#name').textContent=a[3];$('#desc').textContent=a[4];cv.setAttribute('aria-label',a[4]);document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));draw(0)}
+data.forEach((a,i)=>{let b=document.createElement('button');b.textContent=a[0];b.onclick=()=>select(i);$('nav').append(b)});
+reduce.checked=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function scrub(x){stop();draw(reduce.checked?Math.round(cl(x)):x)}
+slider.oninput=()=>scrub(slider.value/1000);reduce.onchange=()=>scrub(v);
+cv.onpointerdown=e=>{drag=true;cv.setPointerCapture(e.pointerId);cv.onpointermove(e)};cv.onpointermove=e=>{if(drag)scrub((e.clientX-cv.getBoundingClientRect().left)/cv.clientWidth)};cv.onlostpointercapture=()=>drag=false;
+run.onclick=play;$('#back').onclick=()=>select(idx);document.onvisibilitychange=()=>{if(document.hidden){stop();draw(v)}};select(0)
+</script></html>

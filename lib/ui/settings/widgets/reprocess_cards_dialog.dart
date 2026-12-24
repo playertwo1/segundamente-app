@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:memex/domain/models/reprocess_cards_options.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 
 class ReprocessCardsDebugOptions {
@@ -115,7 +117,11 @@ class _ReprocessCardsDialogState extends State<ReprocessCardsDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(UserStorage.l10n.reprocessCards),
+      backgroundColor: AppColors.surface,
+      title: Text(
+        UserStorage.l10n.reprocessCards,
+        style: HorizonteTokens.displayStyle(fontSize: 20),
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

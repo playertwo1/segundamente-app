@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:memex/utils/secret_storage.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -9,7 +10,7 @@ class MemexCloudService {
   // TODO: 发布时改为实际域名
   static const String _baseUrl = 'https://www.memexlab.ai';
 
-  static const String _keyAuthToken = 'memex_cloud_auth_token';
+  static const String authTokenKey = 'memex_cloud_auth_token';
   static const String _keyUserId = 'memex_cloud_user_id';
   static const String _keyUsername = 'memex_cloud_username';
 
@@ -27,7 +28,7 @@ class MemexCloudService {
   /// 初始化（从本地存储恢复登录状态）
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    _authToken = prefs.getString(_keyAuthToken);
+    _authToken = await SecretStorage.readMigrating(prefs, authTokenKey);
     _userId = prefs.getInt(_keyUserId);
   }
 
@@ -102,7 +103,8 @@ class MemexCloudService {
   /// 登出
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_keyAuthToken);
+    await SecretStorage.delete(authTokenKey);
+    await prefs.remove(authTokenKey);
     await prefs.remove(_keyUserId);
     await prefs.remove(_keyUsername);
     _authToken = null;
@@ -251,7 +253,7 @@ class MemexCloudService {
     _authToken = token;
     _userId = userId;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyAuthToken, token);
+    await SecretStorage.write(authTokenKey, token);
     await prefs.setInt(_keyUserId, userId);
     await prefs.setString(_keyUsername, username);
   }

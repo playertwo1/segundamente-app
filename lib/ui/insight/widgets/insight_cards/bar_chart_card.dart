@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:memex/ui/core/widgets/emoji_icon.dart';
@@ -20,11 +21,11 @@ class BarItem {
 
   factory BarItem.fromJson(Map<String, dynamic> json) {
     return BarItem(
-      label: json['label'] as String? ?? '',
-      value: (json['value'] as num? ?? 0).toDouble(),
-      icon: json['icon'] as String?,
-      color: json['color'] as String?,
-      isHighlight: json['is_highlight'] as bool? ?? false,
+      label: cardText(json['label']) ?? '',
+      value: (cardNumber(json['value']) ?? 0).toDouble(),
+      icon: cardText(json['icon']),
+      color: cardText(json['color']),
+      isHighlight: cardBool(json['is_highlight']) ?? false,
     );
   }
 }
@@ -52,7 +53,7 @@ class BarChartCard extends StatelessWidget {
     double maxY = items.isNotEmpty
         ? items.map((e) => e.value).reduce((a, b) => a > b ? a : b)
         : 10;
-    if (maxY == 0) maxY = 1;
+    if (maxY <= 0) maxY = 1;
 
     return GestureDetector(
       onTap: onTap,

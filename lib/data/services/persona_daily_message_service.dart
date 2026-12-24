@@ -24,6 +24,7 @@ import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/persona_daily_context_ranker.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
+import 'package:memex/domain/use_cases/persona_outreach_policy.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -218,6 +219,9 @@ class PersonaDailyMessageService {
   /// Returns `false` for retryable initialization or check failures so Android
   /// WorkManager schedules a backoff retry, and `true` for terminal or
   /// non-retryable outcomes (including missing user profile).
+  static const _failureRetryDelay = Duration(minutes: 15);
+  static const _failureRetryWindow = Duration(hours: 3);
+
   static Future<bool> runBackgroundTask({
     PersonaDailyMessageService? service,
     Future<void> Function()? initL10n,
@@ -274,10 +278,61 @@ class PersonaDailyMessageService {
     return existing?.notificationPosted == true;
   }
 
+  /// Whether a character initiative may still notify today (D-095).
+  Future<bool> canNotifyInitiative({
+    required String userId,
+    required DateTime now,
+    int unansweredContacts = 0,
+  }) async {
+    final record = await _prefsStore.loadDeliveryRecord(
+      PersonaDailyScheduler.profileDateKey(userId, now),
+    );
+    return PersonaOutreachPolicy.canNotify(
+      now: now,
+      notifiedToday: record?.notifiedAt ?? const [],
+      unansweredContacts: unansweredContacts,
+    );
+  }
+
+  /// The user's open tasks a character may bring up now, best first. Tasks
+  /// brought up in the last days, by the daily message or by an initiative,
+  /// stay out.
+  Future<List<PersonaDailyContextCandidate>> openCommitmentsFor({
+    required String userId,
+    required List<TodoItem> todos,
+    required DateTime now,
+    Set<String> excludedIds = const {},
+    int limit = 3,
+  }) async =>
+      PersonaDailyContextRanker.rankCandidates(
+        cards: const [],
+        todos: todos,
+        recentNudges: await _prefsStore.loadRecentNudgedEntries(userId),
+        now: now,
+        excludedIds: excludedIds,
+      ).take(limit).toList();
+
+  /// Remembers that a character already brought up [commitment].
+  Future<void> recordCommitmentMentioned({
+    required String userId,
+    required PersonaDailyContextCandidate commitment,
+    required DateTime now,
+  }) async =>
+      _prefsStore.saveRecentNudgedEntries(
+        userId,
+        PersonaDailyContextRanker.pruneAndRecordNudge(
+          await _prefsStore.loadRecentNudgedEntries(userId),
+          factId: commitment.factId,
+          updatedAt: commitment.effectiveUpdatedAt,
+          nudgedAt: now,
+        ),
+      );
+
   /// Records a posted character initiative notification in the shared daily
   /// delivery ledger so subsequent initiative runs and daily message checks on
   /// the same local calendar day do not double-notify, and logs a privacy-safe
-  /// delivery metric so downstream taps and replies can attribute to it.
+  /// delivery metric so downstream taps and replies can attribute to it. A
+  /// daily message already delivered keeps its own record.
   Future<void> recordInitiativeNotification({
     required String userId,
     required String characterId,
@@ -290,24 +345,34 @@ class PersonaDailyMessageService {
   }) async {
     final dateKey = PersonaDailyScheduler.formatLocalDateKey(timestamp);
     final pKey = PersonaDailyScheduler.profileDateKey(userId, timestamp);
-    await _prefsStore.saveDeliveryRecord(
-      PersonaDailyDeliveryRecord(
-        profileDateKey: pKey,
-        userId: userId,
-        localDateKey: dateKey,
-        characterId: characterId,
-        episodeId: episodeId,
-        messageId: messageId,
-        historySaved: true,
-        notificationPosted: true,
-        notificationBlocked: false,
-        source: PersonaDailyMessageSource.initiative,
-        factId: factId,
-        timezoneOffsetMinutes: timestamp.timeZoneOffset.inMinutes,
-        updatedAt: timestamp,
-        deliveryContext: deliveryContext,
-      ),
-    );
+    final today = await _prefsStore.loadDeliveryRecord(pKey);
+    if (today != null && today.notificationPosted) {
+      await _prefsStore.saveDeliveryRecord(
+        today.copyWith(
+          initiativeNotifiedAt: [...today.notifiedInitiatives, timestamp],
+        ),
+      );
+    } else {
+      await _prefsStore.saveDeliveryRecord(
+        PersonaDailyDeliveryRecord(
+          profileDateKey: pKey,
+          userId: userId,
+          localDateKey: dateKey,
+          characterId: characterId,
+          episodeId: episodeId,
+          messageId: messageId,
+          historySaved: true,
+          notificationPosted: true,
+          notificationBlocked: false,
+          source: PersonaDailyMessageSource.initiative,
+          factId: factId,
+          timezoneOffsetMinutes: timestamp.timeZoneOffset.inMinutes,
+          updatedAt: timestamp,
+          initiativeNotifiedAt: [timestamp],
+          deliveryContext: deliveryContext,
+        ),
+      );
+    }
     await _metricsService.recordPersonaDelivery(
       userId: userId,
       messageRefId: episodeId,
@@ -613,6 +678,7 @@ class PersonaDailyMessageService {
             );
           }
           final posted = await _tryPostDailyNotification(
+            userId: userId,
             profileDateKey: pKey,
             character: targetCharacter,
             messageId: existing.messageId,
@@ -741,12 +807,14 @@ class PersonaDailyMessageService {
             content = PersonaDailyScheduler.localFallbackGreeting(
               characterName: character.name,
               languageCode: languageCode,
+              date: now,
             );
           }
         } else {
           content = PersonaDailyScheduler.localFallbackGreeting(
             characterName: character.name,
             languageCode: languageCode,
+            date: now,
           );
         }
 
@@ -807,6 +875,7 @@ class PersonaDailyMessageService {
 
         // 2. Attempt native Android notification on separate persona channel.
         final posted = await _tryPostDailyNotification(
+          userId: userId,
           profileDateKey: pKey,
           character: character,
           messageId: savedMessageId,
@@ -896,10 +965,10 @@ class PersonaDailyMessageService {
       );
       if (loadedSettings != null && loadedSettings.enabled) {
         try {
-          await _scheduleTomorrow(now, loadedSettings);
+          await _scheduleAfterFailure(now, loadedSettings);
         } catch (scheduleError, scheduleStackTrace) {
           _logger.warning(
-            'Best-effort schedule tomorrow fallback failed',
+            'Best-effort schedule after failure failed',
             scheduleError,
             scheduleStackTrace,
           );
@@ -1190,6 +1259,7 @@ class PersonaDailyMessageService {
   }
 
   Future<bool> _tryPostDailyNotification({
+    required String userId,
     required String profileDateKey,
     required CharacterModel character,
     required int? messageId,
@@ -1214,6 +1284,8 @@ class PersonaDailyMessageService {
       payload: payload,
       channelName: l10n.personaMessagesChannelName,
       timestamp: timestamp,
+      userId: userId,
+      messageId: messageId,
     );
   }
 
@@ -1270,6 +1342,29 @@ class PersonaDailyMessageService {
       alreadyHandledToday: true,
     );
     await _workScheduler.scheduleNextRun(delay);
+  }
+
+  /// Retries a failed run today while it is still close to the chosen time;
+  /// later than that, waits for tomorrow.
+  Future<void> _scheduleAfterFailure(
+    DateTime now,
+    PersonaDailyMessageSettings settings,
+  ) async {
+    final late = now.difference(_scheduledTimeForDate(now, settings));
+    if (late.isNegative) {
+      await _workScheduler.scheduleNextRun(
+        PersonaDailyScheduler.nextTriggerDelay(
+          now,
+          settings.hour,
+          settings.minute,
+          alreadyHandledToday: false,
+        ),
+      );
+    } else if (late < _failureRetryWindow) {
+      await _workScheduler.scheduleNextRun(_failureRetryDelay);
+    } else {
+      await _scheduleTomorrow(now, settings);
+    }
   }
 
   static String _preferenceScopeKey(String userId) => 'daily_persona:$userId';

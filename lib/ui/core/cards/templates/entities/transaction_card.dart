@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -12,10 +13,10 @@ class TransactionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final merchant =
-        (data['merchant'] as String?) ?? (data['title'] as String?) ?? '';
+        (cardText(data['merchant'])) ?? (cardText(data['title'])) ?? '';
     final amount = data['amount']?.toString() ?? '';
-    final location = data['location'] as String? ?? '';
-    final items = (data['items'] as List<dynamic>?)
+    final location = cardText(data['location']) ?? '';
+    final items = (cardList(data['items']))
             ?.whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
             .toList() ??

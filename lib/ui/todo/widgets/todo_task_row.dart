@@ -3,13 +3,15 @@ import 'package:memex/data/services/todo_sync_service.dart';
 import 'package:memex/domain/models/calendar_slot.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
 import 'package:memex/ui/todo/widgets/todo_done_circle.dart';
+import 'package:memex/ui/todo/widgets/todo_horizonte_copy.dart';
 import 'package:memex/ui/todo/widgets/todo_labels.dart';
 import 'package:memex/ui/todo/widgets/todo_priority_style.dart';
 import 'package:memex/utils/user_storage.dart';
 
-enum TodoTaskAction { edit, delete, calendar }
+enum TodoTaskAction { edit, planToday, delete, calendar }
 
 bool shouldShowTodoSyncStatus(TodoSyncStatus status) =>
     status.paired ||
@@ -155,6 +157,11 @@ class _TodoTaskRowState extends State<TodoTaskRow>
     final source = item.source;
     final nextOccurrence = item.done ? viewModel.nextOccurrenceFor(item) : null;
     final showSync = shouldShowTodoSyncStatus(viewModel.syncStatus);
+    final plannedDay = viewModel.effectivePlannedDay(item);
+    final isPlannedToday = viewModel.isPlannedForToday(item);
+    final showPlannedBadge = !item.done &&
+        plannedDay != null &&
+        (isPlannedToday || plannedDay != item.dueDate);
 
     // Completion values. While completing they come from the exit controller
     // only, so a reload that marks the task done does not skip the animation.
@@ -263,6 +270,28 @@ class _TodoTaskRowState extends State<TodoTaskRow>
               style: metaStyle,
             ),
           ],
+        ),
+      if (showPlannedBadge)
+        Container(
+          key: ValueKey('todo_planned_badge_${item.id}'),
+          padding: const EdgeInsets.symmetric(vertical: 1, horizontal: 8),
+          decoration: BoxDecoration(
+            color: HorizonteTokens.copper.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: HorizonteTokens.copper.withValues(alpha: 0.45),
+            ),
+          ),
+          child: Text(
+            isPlannedToday
+                ? TodoHorizonteCopy.plannedForToday(context)
+                : TodoHorizonteCopy.plannedForDate(context, plannedDay),
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: HorizonteTokens.copperSoft,
+            ),
+          ),
         ),
       if (item.recurrence != null)
         Row(
@@ -465,6 +494,16 @@ class _TodoTaskRowState extends State<TodoTaskRow>
                         value: TodoTaskAction.edit,
                         child: Text(l10n.todoEdit),
                       ),
+                      if (!item.done)
+                        PopupMenuItem(
+                          key: ValueKey('todo_action_plan_today_${item.id}'),
+                          value: TodoTaskAction.planToday,
+                          child: Text(
+                            isPlannedToday
+                                ? TodoHorizonteCopy.removeFromMyDay(context)
+                                : TodoHorizonteCopy.addToMyDay(context),
+                          ),
+                        ),
                       if (!item.done && calendarSlotFor(item.due) != null)
                         PopupMenuItem(
                           value: TodoTaskAction.calendar,

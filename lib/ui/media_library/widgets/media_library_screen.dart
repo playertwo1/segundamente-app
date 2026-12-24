@@ -7,6 +7,7 @@ import 'package:memex/domain/models/media_library_item.dart';
 import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/media_library/view_models/media_library_viewmodel.dart';
 import 'package:memex/ui/timeline/widgets/timeline/asset_header_gallery.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -84,13 +85,11 @@ class _MediaLibraryScreenState extends State<MediaLibraryScreen> {
                   )
                 : Text(
                     l10n.mediaLibraryTitle,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: HorizonteTokens.displayStyle(fontSize: 22),
                   ),
             actions: [
               IconButton(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 tooltip: l10n.globalSearchOpen,
                 onPressed: _toggleSearch,
                 icon: Icon(
@@ -326,6 +325,7 @@ class _MonthSectionHeader extends StatelessWidget {
               color: AppColors.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.w500,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -489,6 +489,7 @@ class _MediaRow extends StatelessWidget {
         style: const TextStyle(
           color: AppColors.textSecondary,
           fontSize: 12,
+          fontFeatures: [FontFeature.tabularFigures()],
         ),
       ),
       trailing: const Icon(
@@ -665,7 +666,7 @@ class _MediaAudioSheet extends StatelessWidget {
                     onPressed: () {
                       Navigator.of(context).pop();
                       context.push(
-                        '${AppRoutes.timelineCardDetail}/${item.cardId}',
+                        AppRoutes.timelineCardDetailFor(item.cardId!),
                       );
                     },
                     icon: const Icon(Icons.open_in_new),
@@ -704,7 +705,7 @@ PreferredSizeWidget _viewerAppBar(
           tooltip: l10n.mediaLibraryOpenRecord,
           icon: const Icon(Icons.open_in_new),
           onPressed: () =>
-              context.push('${AppRoutes.timelineCardDetail}/${item.cardId}'),
+              context.push(AppRoutes.timelineCardDetailFor(item.cardId!)),
         ),
       IconButton(
         tooltip: l10n.mediaLibraryShare,

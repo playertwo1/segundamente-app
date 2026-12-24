@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:memex/data/services/agent_state_debug_service.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/widgets/event_trail_indicator.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -159,9 +161,15 @@ class _AgentStateViewerPageState extends State<AgentStateViewerPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(UserStorage.l10n.agentStates),
+        backgroundColor: AppColors.background,
+        surfaceTintColor: AppColors.background,
+        title: Text(
+          UserStorage.l10n.agentStates,
+          style: HorizonteTokens.displayStyle(fontSize: 22),
+        ),
         actions: [
           IconButton(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             tooltip: 'Refresh',
             onPressed: _loadStates,
             icon: const Icon(Icons.refresh),
@@ -256,8 +264,20 @@ class _AgentStateViewerPageState extends State<AgentStateViewerPage> {
 
   Widget _buildStateContent() {
     final selected = _selectedState;
+    final isPt = UserStorage.l10n.localeName.startsWith('pt');
     return Column(
       children: [
+        if (selected != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: EventTrailIndicator(
+              key: const ValueKey('agent_state_event_trail'),
+              stages: isPt
+                  ? const ['Sessão', 'Estado', 'Histórico']
+                  : const ['Session', 'State', 'History'],
+              activeIndex: _content.isNotEmpty ? 2 : 1,
+            ),
+          ),
         Container(
           color: AppColors.cardBackground,
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),

@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:memex/ui/core/widgets/emoji_icon.dart';
@@ -22,12 +23,12 @@ class TimelineItem {
 
   factory TimelineItem.fromJson(Map<String, dynamic> json) {
     return TimelineItem(
-      time: json['time'] as String? ?? '--:--',
-      title: json['title'] as String?,
-      content: json['content'] as String?,
-      icon: json['icon'] as String?,
-      color: json['color'] as String?,
-      isFilledDot: json['is_filled_dot'] as bool? ?? false,
+      time: cardText(json['time']) ?? '--:--',
+      title: cardText(json['title']),
+      content: cardText(json['content']),
+      icon: cardText(json['icon']),
+      color: cardText(json['color']),
+      isFilledDot: cardBool(json['is_filled_dot']) ?? false,
     );
   }
 }

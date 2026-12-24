@@ -4,6 +4,8 @@ import 'package:memex/db/app_database.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/widgets/event_trail_indicator.dart';
 
 @visibleForTesting
 String asyncTaskLoadErrorMessage(Object error) =>
@@ -119,8 +121,12 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(UserStorage.l10n.asyncTaskList),
+        title: Text(
+          UserStorage.l10n.asyncTaskList,
+          style: HorizonteTokens.displayStyle(fontSize: 22),
+        ),
         backgroundColor: AppColors.background,
         surfaceTintColor: AppColors.background,
       ),
@@ -181,6 +187,21 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: EventTrailIndicator(
+                              key: ValueKey('async_task_trail_${task.id}'),
+                              stages: UserStorage.l10n.localeName
+                                      .startsWith('pt')
+                                  ? const ['Fila', 'Execução', 'Resultado']
+                                  : const ['Queued', 'Running', 'Result'],
+                              activeIndex: switch (task.status) {
+                                'completed' || 'failed' => 2,
+                                'processing' || 'running' => 1,
+                                _ => 0,
+                              },
+                            ),
+                          ),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [

@@ -89,7 +89,13 @@ void main() {
     await tester.pump();
     expect(interactions, lessThanOrEqualTo(3));
     expect(vm.itemsFor(null).firstWhere((i) => i.id == 'd1').text, 'Prefer detailed answers.');
-    expect(find.text('Prefer detailed answers.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('item-d1')),
+        matching: find.text('Prefer detailed answers.'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('discard offers undo and the item returns', (tester) async {
@@ -188,5 +194,15 @@ void main() {
       vm.itemsFor(null).firstWhere((i) => i.id == 'd1').text,
       originalText,
     );
+  });
+
+  testWidgets('conflict renders BeforeAfterSplit and keeps 48dp action targets',
+      (tester) async {
+    await pump(tester);
+    expect(find.byKey(const Key('before-after-s1')), findsOneWidget);
+    expect(tester.getSize(find.byKey(const Key('keep-s1'))).height,
+        greaterThanOrEqualTo(48));
+    expect(tester.getSize(find.byKey(const Key('use-s1'))).height,
+        greaterThanOrEqualTo(48));
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 
@@ -49,7 +50,7 @@ class ContrastCard extends StatelessWidget {
 
             // Old perspective (quoted)
             Text(
-              '\u201C${oldPerspective['content'] ?? ''}\u201D',
+              '\u201C${cardText(oldPerspective['content']) ?? ''}\u201D',
               style: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 14,
@@ -80,7 +81,7 @@ class ContrastCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          newPerspective['title'] ??
+                          cardText(newPerspective['title']) ??
                               UserStorage.l10n.newPerspective,
                           style: const TextStyle(
                             fontFamily: 'Inter',
@@ -100,7 +101,7 @@ class ContrastCard extends StatelessWidget {
 
                   // Content
                   Text(
-                    newPerspective['content'] ?? '',
+                    cardText(newPerspective['content']) ?? '',
                     style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 14,

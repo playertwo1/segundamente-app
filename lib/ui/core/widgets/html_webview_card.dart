@@ -289,6 +289,24 @@ class HtmlWebViewCard extends StatefulWidget {
         title: title,
       );
 
+  /// Whether the web view may load [url]. Only the card's own document can
+  /// fill the main frame.
+  static bool allowsNavigation({
+    required String url,
+    required bool isMainFrame,
+    required String baseUrl,
+  }) {
+    if (!isMainFrame) return true;
+    String bare(String value) {
+      final path = value.split('#').first;
+      return path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+    }
+
+    return url.startsWith('about:') ||
+        url.startsWith('data:text/html') ||
+        bare(url) == bare(baseUrl);
+  }
+
   /// Returns true when the measured document height plus configured padding
   /// exceeds [maxHeight], indicating vertical scrolling must be unlocked.
   static bool shouldAllowVerticalScroll({
@@ -593,8 +611,9 @@ class _HtmlWebViewCardState extends State<HtmlWebViewCard> {
              retryCount++;
              if (retryCount > maxRetries) {
                 clearInterval(interval);
-                // Keep a slow poll just in case
-                setInterval(checkUpdate, 1000); 
+                // From here on the observer reports changes; polling forever
+                // would keep every visible card awake.
+                if (!window.ResizeObserver) setInterval(checkUpdate, 1000);
              }
           }, 200);
           
@@ -1133,11 +1152,16 @@ $amoledTokens
         ..setBackgroundColor(const Color(0x00000000))
         ..setNavigationDelegate(
           NavigationDelegate(
-            // allow all navigation including HTTP resources
-            onNavigationRequest: (NavigationRequest request) {
-              // allow all requests including HTTP images
-              return NavigationDecision.navigate;
-            },
+            // The card is a local document written by the model: images and
+            // other resources load, but it cannot take the view elsewhere.
+            onNavigationRequest: (NavigationRequest request) =>
+                HtmlWebViewCard.allowsNavigation(
+              url: request.url,
+              isMainFrame: request.isMainFrame,
+              baseUrl: widget.config.baseUrl,
+            )
+                    ? NavigationDecision.navigate
+                    : NavigationDecision.prevent,
             // apply overflow policy as soon as page loads
             onPageFinished: (String url) {
               _applyOverflowBehavior(_allowVerticalScroll);

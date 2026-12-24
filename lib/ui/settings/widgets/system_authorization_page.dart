@@ -3,6 +3,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/data/services/health_service.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'dart:io' show Platform;
 
 class SystemAuthorizationPage extends StatefulWidget {
@@ -228,7 +229,12 @@ class _SystemAuthorizationPageState extends State<SystemAuthorizationPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(UserStorage.l10n.systemAuthorization),
+        backgroundColor: AppColors.background,
+        surfaceTintColor: AppColors.background,
+        title: Text(
+          UserStorage.l10n.systemAuthorization,
+          style: HorizonteTokens.displayStyle(fontSize: 22),
+        ),
       ),
       backgroundColor: AppColors.background,
       body: ListView(

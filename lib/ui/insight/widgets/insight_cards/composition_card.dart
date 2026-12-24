@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 
@@ -14,8 +15,8 @@ class CompositionItem {
 
   factory CompositionItem.fromJson(Map<String, dynamic> json) {
     return CompositionItem(
-      label: json['label'] as String? ?? 'Unknown',
-      percentage: (json['percentage'] as num?)?.toDouble() ?? 0.0,
+      label: cardText(json['label']) ?? 'Unknown',
+      percentage: (cardNumber(json['percentage']))?.toDouble() ?? 0.0,
       color: _parseColor(json['color']),
     );
   }
@@ -31,10 +32,10 @@ class HeadlineItem {
 
   factory HeadlineItem.fromJson(Map<String, dynamic> json) {
     // Support both {"text": "..."} and {"label": "...", "value": "..."}
-    final text = json['text'] as String? ??
+    final text = cardText(json['text']) ??
         (json['label'] != null && json['value'] != null
             ? '${json['label']}: ${json['value']}'
-            : json['label'] as String? ?? '');
+            : cardText(json['label']) ?? '');
     return HeadlineItem(
       text: text,
       color: json['color'] != null

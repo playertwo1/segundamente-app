@@ -3231,4 +3231,228 @@ void main() {
       },
     );
   });
+
+  group('V3-01 second review (router taskId & orbit)', () {
+    testWidgets('opens exact task editor for initialTaskId', (tester) async {
+      final router = _FakeRouter([
+        _item('task-a', 'Primeira tarefa', due: '2026-11-13'),
+        _item('task-b', 'Tarefa exata da busca', due: '2026-11-15'),
+      ]);
+      final vm = TodoViewModel(
+        router: router,
+        now: () => DateTime(2026, 11, 13, 9),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            ...AppLocalizations.localizationsDelegates,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: TodoScreen(
+            viewModel: vm,
+            initialTaskId: 'task-b',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Tarefa exata da busca'), findsOneWidget);
+      expect(find.text(UserStorage.l10n.todoEdit), findsOneWidget);
+    });
+
+    testWidgets('renders Horizonte orbit button and invokes callback',
+        (tester) async {
+      var orbitTapped = false;
+      final router = _FakeRouter([]);
+      final vm = TodoViewModel(
+        router: router,
+        now: () => DateTime(2026, 11, 13, 9),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            ...AppLocalizations.localizationsDelegates,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: TodoScreen(
+            viewModel: vm,
+            onOrbitTap: () => orbitTapped = true,
+            isOrbitActive: true,
+          ),
+        ),
+      );
+      await tester.pump();
+      final orbitBtn = find.byKey(const Key('todo_horizonte_orbit_button'));
+      expect(orbitBtn, findsOneWidget);
+      expect(tester.getSize(orbitBtn).height, greaterThanOrEqualTo(48));
+      await tester.tap(orbitBtn);
+      await tester.pump();
+      expect(orbitTapped, isTrue);
+    });
+
+    testWidgets(
+      'keeps Todo title and Horizonte orbit button as separate semantics nodes',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'language': 'pt'});
+        await UserStorage.initL10n();
+        final l10n = UserStorage.l10n;
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          final router = _FakeRouter([]);
+          final vm = TodoViewModel(
+            router: router,
+            now: () => DateTime(2026, 11, 13, 9),
+          );
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: const [
+                ...AppLocalizations.localizationsDelegates,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: TodoScreen(
+                viewModel: vm,
+                onOrbitTap: () {},
+                isOrbitActive: false,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final titleSemantics = tester.getSemantics(find.text(l10n.todoTitle));
+          final orbitSemantics = tester.getSemantics(
+            find.byKey(const Key('todo_horizonte_orbit_button')),
+          );
+
+          expect(titleSemantics.id, isNot(equals(orbitSemantics.id)));
+          expect(titleSemantics.label, equals(l10n.todoTitle));
+          expect(titleSemantics.label, isNot(contains('Horizonte')));
+          expect(orbitSemantics.label, equals('Horizonte'));
+          expect(orbitSemantics.label, isNot(contains(l10n.todoTitle)));
+          expect(orbitSemantics.flagsCollection.isButton, isTrue);
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+  });
+
+  group('V3-02 02-11 HorizonteWeekStrip day filter', () {
+    testWidgets(
+      'tapping a day filters by plannedDay and dueDate, preserves overdue, handles empty day, and toggles back to full list',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'language': 'pt'});
+        await UserStorage.initL10n();
+        final l10n = UserStorage.l10n;
+
+        // Clock is Friday 2026-11-13 15:00 UTC (12:00 America/Sao_Paulo);
+        // week strip shows Mon Nov 9 .. Sun Nov 15.
+        await pump(tester, [
+          _item('late', 'Tarefa atrasada', due: '2026-11-11'),
+          _item('late-today', 'Atrasada de hoje', due: '2026-11-13 10:00'),
+          _item('today', 'Entrega hoje', due: '2026-11-13 16:00'),
+          _item('planned-sat', 'Planejada sábado', due: '2026-11-18')
+              .copyWith(plannedDay: '2026-11-14'),
+          _item('planned-sat-undated', 'Sem prazo sábado')
+              .copyWith(plannedDay: '2026-11-14'),
+          _item('due-sat', 'Vence sábado', due: '2026-11-14')
+              .copyWith(priority: TodoPriority.high),
+          _item('due-sun', 'Vence domingo', due: '2026-11-15'),
+          _item('undated', 'Sem data livre'),
+        ]);
+
+        // Initial unfiltered Hoje view shows overdue, today, and undated.
+        expect(find.text('Tarefa atrasada'), findsOneWidget);
+        expect(find.text('Atrasada de hoje'), findsOneWidget);
+        expect(find.text('Entrega hoje'), findsOneWidget);
+        expect(find.text('Sem data livre'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsNothing,
+        );
+
+        // Tap Saturday (2026-11-14) on HorizonteWeekStrip.
+        await tester
+            .tap(find.byKey(const Key('horizonte_week_day_2026_11_14')));
+        await tester.pumpAndSettle();
+
+        // Active filter bar appears; overdue (including earlier-today) stays
+        // visible alongside plannedDay/dueDate matches.
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsOneWidget,
+        );
+        expect(find.text('Tarefa atrasada'), findsOneWidget);
+        expect(find.text('Atrasada de hoje'), findsOneWidget);
+        expect(find.text('Planejada sábado'), findsOneWidget);
+        expect(find.text('Sem prazo sábado'), findsOneWidget);
+        expect(find.text('Vence sábado'), findsOneWidget);
+        expect(find.text('Entrega hoje'), findsNothing);
+        expect(find.text('Vence domingo'), findsNothing);
+        expect(find.text('Sem data livre'), findsNothing);
+
+        // Check Próximas tab respects the same day filter.
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabUpcoming));
+        await tester.pumpAndSettle();
+        expect(find.text('Planejada sábado'), findsOneWidget);
+        expect(find.text('Sem prazo sábado'), findsOneWidget);
+        expect(find.text('Vence sábado'), findsOneWidget);
+        expect(find.text('Vence domingo'), findsNothing);
+
+        // Check Todas tab keeps overdue (including earlier-today) visible and
+        // filters remaining tasks.
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabAll));
+        await tester.pumpAndSettle();
+        expect(find.text('Tarefa atrasada'), findsOneWidget);
+        expect(find.text('Atrasada de hoje'), findsOneWidget);
+        expect(find.text('Planejada sábado'), findsOneWidget);
+        expect(find.text('Sem prazo sábado'), findsOneWidget);
+        expect(find.text('Vence sábado'), findsOneWidget);
+        expect(find.text('Entrega hoje'), findsNothing);
+        expect(find.text('Vence domingo'), findsNothing);
+
+        // Tap Thursday (2026-11-12) — empty day — on Próximas to verify empty filtered state.
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabUpcoming));
+        await tester.pumpAndSettle();
+        await tester
+            .tap(find.byKey(const Key('horizonte_week_day_2026_11_12')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('todo_empty')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('todo_empty_clear_filter')),
+          findsOneWidget,
+        );
+
+        // Clearing from the empty state returns to full list.
+        await tester.tap(find.byKey(const ValueKey('todo_empty_clear_filter')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsNothing,
+        );
+        expect(find.text('Vence sábado'), findsOneWidget);
+        expect(find.text('Vence domingo'), findsOneWidget);
+
+        // Go back to Hoje, tap Saturday again to filter, then tap Saturday once more to toggle off.
+        await tester.tap(find.widgetWithText(Tab, l10n.todoTabToday));
+        await tester.pumpAndSettle();
+        await tester
+            .tap(find.byKey(const Key('horizonte_week_day_2026_11_14')));
+        await tester.pumpAndSettle();
+        expect(find.text('Planejada sábado'), findsOneWidget);
+        expect(find.text('Entrega hoje'), findsNothing);
+
+        await tester
+            .tap(find.byKey(const Key('horizonte_week_day_2026_11_14')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('todo_active_filter_bar')),
+          findsNothing,
+        );
+        expect(find.text('Entrega hoje'), findsOneWidget);
+        expect(find.text('Sem data livre'), findsOneWidget);
+      },
+    );
+  });
 }

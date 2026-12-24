@@ -67,21 +67,67 @@ class PersonaDailyScheduler {
     return delta < minimumWorkDelay ? minimumWorkDelay : delta;
   }
 
+  /// Number of greeting variations per language.
+  static const int greetingVariationCount = 6;
+
   /// Brief local greeting used when no context is eligible, AI fails, or
-  /// network/companion services are unavailable. Contains no invented reason.
+  /// network/companion services are unavailable. It invents no reason or
+  /// memory and promises nothing. The variation is picked from the local
+  /// calendar day of [date] plus a stable offset from the persona's name, so
+  /// the day's greeting never repeats the previous day's, and personas
+  /// differ on the same day.
   static String localFallbackGreeting({
     required String characterName,
     required String languageCode,
+    required DateTime date,
   }) {
     final trimmedName = characterName.trim();
     final isPortuguese = languageCode.toLowerCase().startsWith('pt');
-    if (isPortuguese) {
-      return trimmedName.isEmpty
-          ? 'Oi! Tem alguma ideia que você quer guardar hoje?'
-          : 'Oi, aqui é $trimmedName. Tem alguma ideia que você quer guardar hoje?';
+    final index = (_localDayNumber(date) + _nameOffset(trimmedName)) %
+        greetingVariationCount;
+    return isPortuguese
+        ? _ptGreeting(index, trimmedName)
+        : _enGreeting(index, trimmedName);
+  }
+
+  /// Whole calendar days from 1970-01-01 to [date]'s local Y-M-D. Counting
+  /// through `DateTime.utc` keeps DST shifts from changing the count.
+  static int _localDayNumber(DateTime date) {
+    final utcMidnight = DateTime.utc(date.year, date.month, date.day);
+    return utcMidnight.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+  }
+
+  /// Stable offset derived from the name's code units. `String.hashCode` is
+  /// not stable across runs, so it is not used here.
+  static int _nameOffset(String name) {
+    var hash = 0;
+    for (final unit in name.codeUnits) {
+      hash = (hash * 31 + unit) & 0x3fffffff;
     }
-    return trimmedName.isEmpty
-        ? 'Hi! Is there any idea you want to save today?'
-        : 'Hi, this is $trimmedName. Is there any idea you want to save today?';
+    return hash;
+  }
+
+  static String _ptGreeting(int index, String name) {
+    final who = name.isEmpty ? '' : ', aqui é $name';
+    return switch (index) {
+      0 => 'Oi$who! Tudo bem por aí hoje?',
+      1 => 'Oi$who! Como está o seu dia até agora?',
+      2 => 'Ei$who! Como você está hoje?',
+      3 => 'Oi$who! Alguma novidade por aí hoje?',
+      4 => 'Olá$who! Como estão as coisas hoje?',
+      _ => 'Oi$who! O que tem ocupado a sua cabeça hoje?',
+    };
+  }
+
+  static String _enGreeting(int index, String name) {
+    final who = name.isEmpty ? '' : ', this is $name';
+    return switch (index) {
+      0 => 'Hi$who! How are you doing today?',
+      1 => 'Hi$who! How is your day going so far?',
+      2 => 'Hey$who! How are you holding up today?',
+      3 => 'Hi$who! Anything new on your side today?',
+      4 => 'Hello$who! How are things going today?',
+      _ => 'Hey$who! What has been on your mind today?',
+    };
   }
 }

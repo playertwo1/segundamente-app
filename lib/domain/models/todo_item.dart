@@ -9,8 +9,9 @@ const todoTimeZone = 'America/Sao_Paulo';
 const todoAlarmSnoozeMinutes = 10;
 
 /// Fields that stay on this phone and never go into the sync envelope (photos
-/// are local-only, see docs/lumen/CONTRATO-SYNC.md section 7).
-const todoLocalOnlyFields = {'attachments'};
+/// are local-only, see docs/lumen/CONTRATO-SYNC.md section 7; planned_day is
+/// local-only to keep sync contract v1 compatibility).
+const todoLocalOnlyFields = {'attachments', 'planned_day'};
 
 enum TodoPriority { low, normal, high, urgent }
 
@@ -138,6 +139,7 @@ class TodoItem {
     required this.createdAt,
     this.dueDate,
     this.dueTime,
+    this.plannedDay,
     this.timeZone = todoTimeZone,
     this.alertMinutes = 20,
     this.priority = TodoPriority.normal,
@@ -160,6 +162,10 @@ class TodoItem {
   final String due;
   final String? dueDate;
   final String? dueTime;
+
+  /// Optional local day planned for working on this task (`YYYY-MM-DD`).
+  /// Separate from [dueDate]/[dueTime] and never synced or alarmed.
+  final String? plannedDay;
   final String timeZone;
   final int alertMinutes;
   final TodoPriority priority;
@@ -186,6 +192,7 @@ class TodoItem {
     String? due,
     String? dueDate,
     String? dueTime,
+    String? plannedDay,
     String? timeZone,
     int? alertMinutes,
     TodoPriority? priority,
@@ -193,6 +200,7 @@ class TodoItem {
     TodoRecurrence? recurrence,
     bool clearRecurrence = false,
     String? seriesId,
+    bool clearSeriesId = false,
     bool? done,
     String? doneAt,
     String? snoozedUntil,
@@ -205,6 +213,7 @@ class TodoItem {
     bool clearDeletedAt = false,
     bool clearDueDate = false,
     bool clearDueTime = false,
+    bool clearPlannedDay = false,
     List<String>? attachments,
   }) {
     final nextDone = done ?? this.done;
@@ -215,12 +224,13 @@ class TodoItem {
       due: due ?? this.due,
       dueDate: clearDueDate ? null : dueDate ?? this.dueDate,
       dueTime: clearDueTime ? null : dueTime ?? this.dueTime,
+      plannedDay: clearPlannedDay ? null : plannedDay ?? this.plannedDay,
       timeZone: timeZone ?? this.timeZone,
       alertMinutes: alertMinutes ?? this.alertMinutes,
       priority: priority ?? this.priority,
       subtasks: subtasks ?? this.subtasks,
       recurrence: clearRecurrence ? null : recurrence ?? this.recurrence,
-      seriesId: seriesId ?? this.seriesId,
+      seriesId: clearSeriesId ? null : seriesId ?? this.seriesId,
       done: nextDone,
       createdAt: createdAt,
       doneAt: clearDoneAt || !nextDone ? null : doneAt ?? this.doneAt,
@@ -240,6 +250,7 @@ class TodoItem {
         'due': due,
         'due_date': dueDate,
         'due_time': dueTime,
+        if (plannedDay != null) 'planned_day': plannedDay,
         'time_zone': timeZone,
         'alert_minutes': alertMinutes,
         'priority': priority.name,
@@ -273,6 +284,7 @@ class TodoItem {
           (explicit == null ? null : _dateOnly(explicit.date)),
       dueTime: _optionalText(json['due_time']) ??
           (explicit?.hasTime == true ? _timeOnly(explicit!.date) : null),
+      plannedDay: _optionalText(json['planned_day']),
       timeZone: _knownTimeZone(json['time_zone']),
       alertMinutes: (json['alert_minutes'] as num?)?.toInt() ?? 20,
       priority: TodoPriority.values.firstWhere(

@@ -1,6 +1,8 @@
 # STATE — ponto de retomada
 
-**Atualizado:** 2026-12-15 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.29 (2026-12-20, APK release local) · **Fase ativa:** F17 — Placa por MQTT (`IN_PROGRESS`, D-082/D-084: F17-01 a F17-06 DONE; F17-08 REVIEW; F17-07 espera o broker do dono); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
+**20/12/2026 · Horizonte** — 15 artes substituídas sem mudar caminhos. [Plano e prompt V3](docs/v3/agy.md). Flutter test --no-pub via snapshot do SDK em character_service_default_seed_test, persona_avatar_button_test, avatar_widgets_test e persona_avatar_viewmodel_test passou com 30 testes. python docs/v3/verificar.py conferiu 115 entradas e 230 PNGs. Próximo passo visual é conferir recortes no S25 (NOT_RUN). Sem alteração de estado das fases.
+
+**Atualizado:** 2026-12-24 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.33 (2026-12-24, [notas](docs/releases/v1.0.33.md)) · **Fase ativa:** F19 — Conversa natural (`REVIEW`); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
 
 **20/12/2026 · Personas (QA consolidado F14 + Release 1.0.29)** — Implementação local de `F14-05` a `F14-08` em `REVIEW`; `F14-04` (diagnóstico físico) e `F14-09` seguem `NOT_RUN` (Galaxy S25 Ultra desconectado, apenas emuladores disponíveis). Validações no checkout compartilhado: `flutter analyze --no-pub` (código 0, `No issues found!`), suíte F14 em 13 arquivos sem duplicação (`flutter test --no-pub`, código 0, `+130: All tests passed!`), `git diff --check` (código 0), `python scripts/check_arb_key_parity.py` (código 0, `ARB key parity OK across 1 locales.`) e build release `1.0.29+165` (`segundamente_global_1.0.29_165.apk`, `130082619` bytes, SHA-256 `6d59fe4dc3962c70528d3eff78023bc36919a1ea6c182e8e440d06dd55cfb00b`, notas em [docs/releases/v1.0.29.md](docs/releases/v1.0.29.md)). Próxima ação: executar `F14-04` e `F14-09` no S25 conforme [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md).
 
@@ -11,13 +13,14 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 ## Fases em andamento
 
 - **F14 — Assistente ativo:** `REVIEW` (D-074). F14-01 a F14-03 com código e testes no celular; S25 `NOT_RUN`. Calendar (F13-04) e Lumen (F12-06) entram depois.
-- **F17 — Placa por MQTT:** `IN_PROGRESS` (D-082, D-084). F17-01 a F17-06 DONE em 2026-11-27 (código, testes e APK sem Bluetooth). F17-07 (ponta a ponta no S25) espera o broker do dono. F17-08 (alerta de agentes, D-083) em `REVIEW`: código e testes com transporte falso; S25 e Lumen `NOT_RUN` (o Lumen ainda não publica os tópicos, L11.5). F17-09 DONE: o dono escolheu a opção (a), só com o app aberto (D-085, `ACCEPTED`). O alerta não chega com o app fechado, só aparece ao abrir o app enquanto o pedido não vence. Não houve código novo. A F16 (BLE) está `CANCELLED` e o código BLE saiu do app.
-- **F15 — Widget e atalhos:** F15-02 a F15-08 com código na `main`. Bolha da versão pública em `REVIEW` (D-078). S25 `NOT_RUN`.
+- **F19 — Conversa natural:** `REVIEW`. O dono mandou fechar com os comentários empatados (D-094). [Só a F19-05](docs/roadmap/F19-conversa-natural.md) espera o S25. Auditoria: [F19.md](docs/reviews/F19.md).
+- **F15 — Widget e atalhos:** F15-02 a F15-08 com código na `main`. Bolha da versão pública em `REVIEW` (D-078). Widgets médio e grande e painel rápido conferidos no S25 em 2026-12-23; itens restantes no arquivo da fase.
 - **F12 — Sync com o Lumen:** `IN_PROGRESS` (D-066). F12-02 a F12-05 DONE; F12-01 espera o dono ler o contrato; F12-06 e F12-07 READY.
 
 ## Próxima ação
 
-0. **F17-07 no S25:** quando o dono criar o broker (HiveMQ Cloud ou EMQX), parear pela tela **Configurações → Placa ESP32-S3** lendo o QR da placa, ligar o acesso a notificações e conferir: WhatsApp na placa em ≤ 3 s (3x, redes diferentes), tarefa concluída no app aparece na placa e no Lumen, 3 alterações com o celular desligado chegam sem duplicar, revogar na placa mostra o aviso de QR novo, e o MQTTX não mostra texto claro nem segredo. Conferir também se a notificação chega com o app fechado pelo gesto de recentes (D-084).
+0. **Conectar o S25 e instalar a 1.0.33 por cima:** o aviso da persona chegou às 9:33 de 2026-12-24 (previsto 9h), com texto genérico. Corrigido na D-096. Conferir no histórico qual mensagem foi, o tom do texto e o toque; se passar, marcar a F19-05 como DONE e arquivar a F19.
+   Depois, conferir o aviso com a mensagem e o retrato, "Planejar para hoje" (continua após fechar o app), "Só esta ocorrência" e a F14-10 (sem aviso de madrugada, no máximo três por dia, tokens antes e depois).
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
@@ -36,7 +39,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Ambiente (fora do repositório)
 
-- Flutter em `C:\Users\notefael\tools\flutter`, fora do PATH: usar `C:\Users\notefael\tools\flutter\bin\flutter`. `flutter config --jdk-dir` aponta para o JDK 17 em `C:\Users\notefael\AppData\Local\Programs\jdk-17` (o Java 25 padrão quebra o Gradle 8.14).
+- Flutter 3.47.9 em `C:\Users\notefael\tools\flutter`, único da máquina, no PATH e em `FLUTTER_ROOT`: usar `C:\Users\notefael\tools\flutter\bin\flutter`. Não baixar outro nem apagar; a pasta é travada por ACL (`tools\flutter-trava.ps1`, com `-Destravar` e `-Status`). `flutter config --jdk-dir` aponta para o JDK 17 em `C:\Users\notefael\AppData\Local\Programs\jdk-17` (o Java 25 padrão quebra o Gradle 8.14).
 - O Flutter 3.47 reescreve `analysis_options.yaml` e `android/gradle.properties` ao rodar `pub get`, build ou test: reverter com `git checkout` antes de commitar. Usar `flutter pub get --enforce-lockfile`.
 - Aparelho de prova: Samsung Galaxy S25 Ultra (Android 17). Keystore de release local em `android/key-global.properties`, fora do git.
 
@@ -45,6 +48,105 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### Junção com a 1.0.32 e release 1.0.33 (2026-12-24)
+
+Branch das personas unida à `main` (PDF, mapa, estatísticas). S25: `NOT_RUN`.
+
+- No ritmo das personas valem a D-093 e a D-095; as métricas e as exclusões de tarefas adiadas ou dispensadas, vindas da `main`, foram mantidas. A recuperação de avisos ficou com uma só implementação.
+- `flutter analyze --no-pub`: `No issues found!`.
+- `flutter test --no-pub -j 8` no Windows: 3.273 aprovados, 2 ignorados, 14 falhas. Doze já eram conhecidas nesta máquina. Das outras, o teste do player foi ajustado e passou; `journal_map_service_test` passa de 500 ms na máquina ocupada (889 ms isolado), sem mudança no código do mapa.
+- CI no Linux: das falhas do Windows só quatro se repetiram, todas de testes de voz desatualizados (prévia do modelo de voz e microfone falso que fechava sozinho). Corrigidas nos testes. Restam no Windows as de caminho com `\` e de arquivo em uso.
+
+### Motor das personas e aviso com a mensagem (2026-12-24)
+
+F14-10 (D-095) e D-096 no código. S25 e economia real de tokens: `NOT_RUN`.
+
+- `flutter test --no-pub -r failures-only`, sobre a D-095: 3.150 aprovados, 2 ignorados, 15 falhas. Doze já eram conhecidas. `character_conversation_pipeline_test` caía no silêncio e esperava o intervalo antigo: ajustado, PASS. `super_agent_child_test` passou isolado. `file_lock_test` falhou de novo isolado: no Windows a trava não era apagada enquanto outro isolate a lia; corrigido, PASS.
+- D-096: testes de aviso, mensagem diária, iniciativa, recuperação e métricas aprovados. A suíte completa não foi repetida depois dela.
+- `flutter analyze --no-pub`: `No issues found!` (antes do ajuste em `file_lock.dart`, analisado à parte sem problemas).
+
+### Correções da revisão geral (2026-12-23)
+
+D1 a D4, B1 e B2 de [2026-12-23-revisao-geral.md](docs/reviews/2026-12-23-revisao-geral.md) corrigidos em `8db5948a`, `6af033f0`, `b6f57a84` e `be8ee5e5`.
+
+- `flutter analyze --no-pub`: `No issues found!` (antes de um último ajuste, só em arquivo de teste).
+- `flutter test --no-pub`: suíte rodada em partes; os testes novos passaram. Restam falhas já conhecidas do ambiente Windows (`pkm_single_pass_search_test`, `agent_chat_dialog_error_recovery_test`, ditado em `agent_chat_dialog_test`, `settings_page_test`, `skills_management_page_test`). A de `backup_service_test` (`fresh-install null-user`) também ocorre no código anterior. `agent_tool_error_result_test` e `media_library_cache_regression_test` falharam com a máquina carregada e passaram duas vezes isolados. `character_initiative_background_worker_test` falhou uma vez e passou na repetição.
+- S25: `NOT_RUN`.
+
+### F14, F15 e silêncio no S25 (2026-12-23)
+
+APK release local com `a8b41d47`, instalado por cima. Dados de teste, widgets e painel rápido removidos ou restaurados no fim.
+
+| Item | Resultado |
+|---|---|
+| Widget médio: Anotar e Guardar | PASS |
+| Widget grande: concluir pelo círculo e atualizar a lista | PASS |
+| Painel rápido: "Conversar" sobre outro app | PASS; com tela bloqueada, `NOT_RUN` |
+| Botão "Registrar" cobria "Adicionar tarefa" na aba Tarefas | corrigido em `a8b41d47`, PASS |
+| Silêncio de 00:00 a 08:00 | ligado |
+| App fora dos recentes | 7 trabalhos continuam agendados |
+| Parada forçada | 0 trabalhos; voltam ao abrir o app |
+| Reinício às 19:04 | após o desbloqueio e sem abrir o app, os 7 trabalhos voltaram, com o das 9h (PASS); entrega `NOT_RUN` |
+
+Testes: `flutter analyze` sem problemas. Suíte em duas partes: 1.786 e 1.299 aprovados, com 5 e 8 falhas. Uma era o teste do silêncio às 21h, já corrigido; as outras 12 já eram conhecidas ou do ambiente Windows, sem relação com a F19 (lista em [F19.md](docs/reviews/F19.md)).
+
+### F19 no S25: três correções conferidas (2026-12-23)
+
+APK release do commit `7b942199`, instalado por cima (mesma assinatura, dados mantidos).
+
+| Fluxo | Antes | Depois |
+|---|---|---|
+| Aba Tarefas em abertura a frio | erro em 3 de 3 | sem erro em 3 de 3 (PASS) |
+| Curador chamado pelo nome | só dizia que não achou nota | responde com opinião e razão (PASS); ainda termina citando que não há material guardado |
+| Balões da conversa direta | todos juntos | um a um, 6,0 / 7,8 / 9,6 s, em vídeo (PASS) |
+| “Testar aviso” da mensagem diária | — | publicado, texto neutro (PASS) |
+| Comentário em registro novo | — | tom natural (PASS); as duas personas supuseram um detalhe que o registro não dizia |
+| “Mudanças recentes” sem a nota apagada | — | PASS |
+| Registro excluído pelo chat some da linha do tempo | ficava até a lista atualizar | corrigido em `61295304`, 170 testes da área passaram; S25 `NOT_RUN` (aparelho desconectou antes de instalar) |
+
+- **A investigar:** em uma pergunta com “não registre”, a central ainda acionou o trabalhador de cartão, que não gravou nada. A tela mostrou 983.891 tokens e cache de 0%; não foi medido se é o total do turno ou da sessão.
+
+### F19-09: 1ª prova reprovada e 2ª redação (2026-12-23)
+
+- Prova `30775cc2`: o dono preferiu a versão nova em 12 de 30 pares (40%; meta 70%). Ficou seca em conquista, ideia, opinião e conversa direta.
+- Prova `caf6b85e`, com a 2ª redação: 20 de 30 pares (66,7%), um a menos que a meta. Chat principal 12 de 13; conversa direta 5 de 8; comentários em registros 1 de 5.
+- Comentários refeitos a pedido do dono e silêncio do Assistente Ativo a partir de 00:00 (D-093). Testes de agentes, Todo e Assistente Ativo com `flutter test --no-pub`: `+400: All tests passed!`.
+- 2ª redação medida com `claude-haiku-5-5`, 60/60 respostas: 179 caracteres por fala (era 139; base 236), bastidor 3, persona repete a central em 20%. [Comparação](docs/medicoes/f19/README.md).
+- `flutter test --no-pub` em `character_conversation_skill_test` e `conversation_voice_test`: `+10: All tests passed!`. A suíte completa não foi repetida depois da 2ª redação.
+- S25 com o APK da 2ª redação: atualização por cima e pergunta sobre prazo → PASS. Com `@Advogado do diabo`, outra persona falou junto, e em "Curador, …" a resposta central respondeu no lugar dele → FAIL. Corrigido: o app corta a fala de persona não convidada e o prompt afirma quando a persona foi chamada. Conferência da correção no S25: `NOT_RUN`.
+- Testes da correção (prompt, segmentos, chat e seleção de persona): 227 passaram e 4 falharam, as mesmas já conhecidas de `agent_chat_dialog_error_recovery_test` (3) e do ditado. `test/agent` e `test/domain` antes dela: 610 passaram e 2 falharam (silêncio 22:00 × 21:00 e pasta temporária no Windows).
+
+### F19-07, F19-08, remoção da F17 e suíte completa (2026-12-23)
+
+- **F19:** D-091 (3 a 6 frases como sugestão), regra que acompanha o jeito de escrever do dono, balões um a um e página da prova às cegas. [Medição](docs/medicoes/f19/README.md).
+- **F17:** removida do app e do roadmap (D-092). As chaves da placa são apagadas uma vez na abertura.
+- `dart analyze lib test` → `No issues found!`. `python scripts/check_arb_key_parity.py` → OK. `python -m unittest tests.tools.test_prova_cega tests.tools.test_contar_vicios` → 21 testes OK.
+- `flutter test --no-pub` em três partes → 2.950 passaram, 2 pulados, 17 falharam:
+  - 7 repetem na `main` (291fe9e0): três da recuperação de erro do chat, três de `pkm_single_pass_search_test` e um de Skills, os quatro últimos por `\` no caminho do Windows.
+  - 5 vêm do Horizonte (`96ef0633`): três do modelo de fala em `settings_page_test`, um do ditado em `agent_chat_dialog_test` e o do silêncio em `active_assistant_settings_test`, que espera 22:00 e o app usa 21:00. Não corrigidos.
+  - 4 falharam ao apagar pasta temporária no Windows (backup, persona, relatório e SuperAgent).
+  - 1 em `backup_restore_workspace_reset_test`: o backup listou um `AGENTS.md.tmp` que sumiu antes da leitura. Não se repetiu. É uma corrida possível também no app, sem correção ainda.
+- APK release `127950908` bytes, mesma assinatura, sem `esp32` no manifest. `flutter build apk --release` **sem** `--no-pub`: com ele, um plugin só de desenvolvimento entra no registro e o build quebra.
+- S25, com o APK anterior: atualização por cima, conversa principal e direta, comentários nos registros e chamada pelo nome sem `@` → PASS. Com o APK final: `NOT_RUN` (aparelho desconectado).
+
+### F19-03 a F19-06: voz por superfície (2026-12-23)
+
+- Testes das áreas com `flutter test --no-pub`: `+160: All tests passed!`. Medição com `claude-haiku-5-5`, 60/60: bastidor 16 → 2, oferta padrão 16 → 5, tamanho médio 236 → 130 caracteres. [Comparação](docs/medicoes/f19/README.md).
+- A migração do seed 7 só troca texto padrão nunca editado e preserva ativo, principal, avatar e fundo.
+
+### F19-02: regras de voz num lugar só (2026-12-23)
+
+- Bloco único nos seis prompts, em PT e EN. Testes das áreas (prompts, chat e mensagem diária) com `flutter test --no-pub`: `+102: All tests passed!`. `dart analyze` em `lib/agent`, `lib/domain/use_cases` e `test/agent`: sem problemas.
+- Medição com `claude-haiku-5-5`, 60/60 respostas: bastidor 16 → 5, oferta padrão 16 → 10, "vale + verbo" 11 → 6. [Comparação](docs/medicoes/f19/README.md).
+- Quatro testes de tela já falhavam em `96ef0633`, sem relação com a F19: três em `agent_chat_dialog_error_recovery_test.dart` e o do ditado (F15-02) em `agent_chat_dialog_test.dart`.
+- `NOT_RUN`: suíte Flutter completa e S25.
+
+### F19-01: linha de base da voz (2026-12-23)
+
+- 30 situações sintéticas × 2 rodadas com `claude-haiku-5-5`: 60/60 respostas, sem dado pessoal (busca por nome, apelido e `@`: 0). [Resultado e limites](docs/medicoes/f19/README.md).
+- `flutter test --no-pub tools/f19_voz/exportar_prompts_test.dart`: `+1: All tests passed!`. `python -m unittest discover -s tests -p "test_*.py"`: suíte Python inteira OK, com 6 testes novos do contador.
+- Nenhum código do app mudou. `NOT_RUN`: modelo usado pelo dono no app, chamada extra da D-090 e S25.
 
 ### F18-00: F15 no S25 e microfone preso (2026-12-16)
 
@@ -121,51 +223,6 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - Avisos do Assistente Ativo vão para o canal `active_assistant`, além da lista. Worker de hora em hora sem rede. Várias tarefas paradas viram um aviso. Toque abre o painel; item ausente explica e abre a lista. S25 `NOT_RUN`.
 - Google Agenda aparece no calendário, separado dos cards, só leitura do calendário principal. Sem client id no Git. Escrita, Drive e mudança na conta Google ficaram de fora. F13 continua `BLOCKED`. Leitura real e oitavo dia: `NOT_RUN`.
 - A revisão do Memex ficou em `docs/upstream/review-memex.md`. Nenhum commit do upstream entrou: a captura local já não depende de rede, e os outros dois itens mudariam fila, servidor ou navegação.
-
-### F17-09: alerta com o app fechado (2026-11-28, D-085)
-
-- O dono escolheu a opção (a), só com o app aberto. A D-085 passou de `PROPOSED` para `ACCEPTED`, com o limite documentado: com o app fechado, não há alerta; o pedido retido aparece ao abrir o app enquanto não vencer, e até 60 s depois de o app sair da tela o alerta ainda chega.
-- Nenhum código mudou: o comportamento é o da F17-08 com o `Esp32MqttBootstrap`. Por isso os testes do app não rodaram de novo nesta mudança (os da F17-08 estão logo abaixo).
-- `NOT_RUN`: conferir no S25 que o pedido aparece ao abrir o app e que some ao vencer.
-
-### F17-08: alerta de agentes do PC no celular (2026-11-28, D-083)
-
-- `lib/data/services/esp32_mqtt/esp32_mqtt_agent_alerts.dart` (`Esp32MqttAgentAlerts`):
-  - assina `pc/agentes/pedido` e `pc/agentes/status` a cada conexão; só aceita pedido com `from: lumen`;
-  - mostra "Claude/Codex precisa de você em <projeto>" no canal `pc_agents`;
-  - Aprovar e Negar só aparecem com `can_approve`, e Deixar no PC sempre;
-  - publica `{"request_id","view_sha256","verdict","ts"}` cifrado e não retido em `pc/agentes/decisao`, com `ts` em segundos Unix;
-  - o pedido some quando vence (`expires_at`), com payload vazio ou com outro `request_id`, e o já respondido não volta ao reconectar;
-  - um toque feito antes de o pedido retido chegar (abertura a frio) é aplicado uma vez, por até 60 s;
-  - a notificação leva só o `request_id`. Nada do texto vai para log ou `SharedPreferences`.
-- Iniciado pelo `Esp32MqttBootstrap`, e os toques chegam pelo tratador de notificações do `main.dart`. As ações abrem o app (`showsUserInterface`), porque o MQTT vive no isolate principal. "Esquecer placa" limpa pedido e lista.
-- Tela da placa: a seção "Agentes no PC" lista os ativos do snapshot v2: `working`, ou `waiting`/`error` com idade ≤ 120 s. São 12 chaves ARB EN/PT.
-- `flutter test --no-pub --reporter expanded test/data/services/esp32_mqtt/` → `+105: All tests passed!`, com 19 testes novos em `esp32_mqtt_agent_alerts_test.dart`. Cobrem: pedido mostra a notificação, Aprovar publica a decisão certa, sem `can_approve` não há Aprovar nem Negar, vencido não mostra ação, vencimento e payload vazio removem a notificação, e outro `request_id` substitui.
-- `flutter test --no-pub test/ui/esp32/` → `+26: All tests passed!`, com 2 widget tests novos da lista de agentes.
-- `flutter test --no-pub --reporter compact` (suíte inteira) → `+2347 ~2 -1`.
-  - A falha foi `agent_tool_error_result_test.dart`, por `PathAccessException` ao apagar a pasta temporária no Windows (errno 32), fora da F17.
-  - Rodando o arquivo sozinho → `+16: All tests passed!`.
-  - A primeira rodada também teve 1 falha, num teste da F17 que eu editei durante a execução. Rodando de novo → `+105`.
-- `flutter analyze --no-pub` → `165 issues found`, igual à linha de base, e nenhum nos arquivos da F17.
-- `python scripts/check_arb_key_parity.py` → `ARB key parity OK across 1 locales.`
-- `NOT_RUN`: S25, broker real e Lumen (L11.5 não publica ainda). Fica pendente o critério "pergunta do Claude aprovada pelo celular chega ao terminal". Não há teste do `LocalEsp32AgentNotifier` com o plugin real: os botões foram conferidos pelo `Esp32AgentAlertContent`.
-
-### F17-01 a F17-06: placa por MQTT e remoção do BLE (2026-11-27, D-084)
-
-- **F17-01:** `mqtt_client` 10.14.0 (MIT) e `event_bus` 2.0.1 (transitiva). O QR usa o `mobile_scanner`, e a cifra o `pointycastle`, que o app já tinha.
-- **F17-02:** `lib/data/services/esp32_mqtt/` (`Esp32RoomCrypto`, `Esp32MqttPairing`, `Esp32MqttService`). Vetores fixos de AES-256-GCM gerados fora do Dart foram abertos pelo app: um no .NET `AesGcm` (AAD `placa`) e outro no Python `cryptography` 50.0.2 `AESGCM` (AAD `lumen`). Com o `from` trocado, o envelope é recusado.
-- **F17-03:** `Esp32MqttTaskSync`, com tópico retido por tarefa, vazio retido ao apagar, maior `updated_at` vence e limpeza com a trava do protocolo. O `TodoService.localMutationObserver` marca a hora da edição local.
-- **F17-04:** `Esp32MqttNotificationForwarder` e o canal Kotlin `com.memexlab.memex/esp32_notif`, com filtro de apps, corte em 63/159 bytes e fila de 5 min.
-- **F17-05:** tela da placa reescrita, com QR ou colar, estado, aviso de chave trocada, apps e "Esquecer placa", em 37 chaves ARB EN/PT. Saíram PIN, Wi-Fi, cidade e personagem.
-- **F17-06:** removidos o serviço BLE, `Esp32BleManager.kt`, `Esp32BleChannelHandler.kt`, as permissões `BLUETOOTH*` e os 10 testes BLE. `Esp32MqttBootstrap` limpa `esp32_ble_key_v1` e `esp32_pending_sync_tasks` uma vez, conecta ao abrir e desconecta 60 s depois de o app sair da tela.
-- `flutter test --no-pub --reporter compact` → `+2327 ~2: All other tests passed!`.
-- `flutter analyze --no-pub` → `165 issues found`, 0 erros e nenhuma nos arquivos da F17. A linha de base era 170.
-- `python scripts/check_arb_key_parity.py` → `ARB key parity OK across 1 locales.`
-- `gradlew :app:compileGlobalDevDebugKotlin` (JDK 17) → `BUILD SUCCESSFUL`.
-- Build release `flutter build apk --flavor global --release` → `Built build\app\outputs\flutter-apk\app-global-release.apk (123.3MB)`. A primeira tentativa com `--no-pub` falhou porque o `GeneratedPluginRegistrant.java` estava velho e citava o `flutter_native_splash` (dev). Sem `--no-pub`, o arquivo é gerado de novo e o build passa.
-- `aapt dump permissions` no APK → 27 permissões, 0 com `BLUETOOTH`.
-- Restam referências a `esp32_ble` só nas chaves de legado limpas pelo bootstrap e na preferência `esp32_ble_allowed_apps`, mantida para preservar a escolha de apps.
-- `NOT_RUN`: tudo com broker real, placa física e S25. Isso inclui conexão TLS, LWT, notificação real com o app aberto e fechado, convergência com o Lumen, revogação, leitura do QR pela câmera e logs sem segredo no aparelho. Todos os testes usam transporte falso. Nenhuma release foi publicada.
 
 ### Release 1.0.21: placa por MQTT (F17) (2026-11-28)
 

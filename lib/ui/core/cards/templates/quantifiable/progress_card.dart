@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
@@ -31,7 +32,7 @@ class _ProgressCardState extends State<ProgressCard> {
   @override
   void initState() {
     super.initState();
-    _current = (widget.data['current'] as num?)?.toDouble() ?? 0.0;
+    _current = (cardNumber(widget.data['current']))?.toDouble() ?? 0.0;
   }
 
   @override
@@ -39,7 +40,7 @@ class _ProgressCardState extends State<ProgressCard> {
     super.didUpdateWidget(oldWidget);
     if (widget.data['current'] != oldWidget.data['current']) {
       // Update local state if external data changes
-      _current = (widget.data['current'] as num?)?.toDouble() ?? 0.0;
+      _current = (cardNumber(widget.data['current']))?.toDouble() ?? 0.0;
     }
   }
 
@@ -70,9 +71,11 @@ class _ProgressCardState extends State<ProgressCard> {
 
   @override
   Widget build(BuildContext context) {
-    final double total = (widget.data['total'] as num?)?.toDouble() ?? 100.0;
-    final String unit = widget.data['unit'] ?? '%';
-    final String label = widget.data['label'] ?? widget.data['title'] ?? '';
+    final double total =
+        (cardNumber(widget.data['total']))?.toDouble() ?? 100.0;
+    final String unit = cardText(widget.data['unit']) ?? '%';
+    final String label =
+        cardText(widget.data['label']) ?? cardText(widget.data['title']) ?? '';
 
     return GlassCard(
       onTap: widget.onTap,

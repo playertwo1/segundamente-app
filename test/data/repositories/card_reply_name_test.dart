@@ -1,5 +1,6 @@
 import 'package:memex/data/repositories/card.dart';
 import 'package:memex/domain/models/card_detail_model.dart';
+import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -24,6 +25,12 @@ void main() {
             tags: const [],
           ),
           replyToId: 'u1',
+          todoProposal: TodoProposal(
+            id: 'p1',
+            title: 'Buy bread',
+            dateState: TodoProposalDateState.values.last,
+            timeState: TodoProposalTimeState.values.last,
+          ),
         ),
       ];
 
@@ -33,6 +40,7 @@ void main() {
       );
 
       expect(resolved[1].replyToName, userDisplayName);
+      expect(resolved[1].todoProposal?.id, 'p1');
       expect(resolved[1].replyToName, isNot('raw-user-id'));
       expect(
           commentReplyNameMap(comments, userDisplayName: userDisplayName)['u1'],
@@ -95,6 +103,12 @@ void main() {
             tags: const [],
           ),
           replyToId: 'u1',
+          todoProposal: TodoProposal(
+            id: 'p1',
+            title: 'Buy bread',
+            dateState: TodoProposalDateState.values.last,
+            timeState: TodoProposalTimeState.values.last,
+          ),
         ),
       ];
 

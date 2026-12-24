@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:memex/data/services/file_import_service.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/settings/view_models/data_import_viewmodel.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -189,13 +190,19 @@ class _DataImportPageState extends State<DataImportPage> {
             }
           },
           child: Scaffold(
+            backgroundColor: AppColors.background,
             appBar: AppBar(
-              title: Text(UserStorage.l10n.dataImportTitle),
+              title: Text(
+                UserStorage.l10n.dataImportTitle,
+                style: HorizonteTokens.displayStyle(fontSize: 22),
+              ),
               backgroundColor: AppColors.background,
               surfaceTintColor: AppColors.background,
               leading: canPopRoute
                   ? IconButton(
                       key: const ValueKey('data-import-back-button'),
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
                       icon: Icon(
                         Icons.arrow_back,
                         color: isBusy ? AppColors.textTertiary : null,
@@ -214,15 +221,9 @@ class _DataImportPageState extends State<DataImportPage> {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: AppColors.cardBackground,
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.textSecondary.withValues(alpha: 0.08),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    border: Border.all(color: AppColors.divider),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

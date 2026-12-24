@@ -301,6 +301,31 @@ void main() {
     expect(find.textContaining('save boom'), findsOneWidget);
   });
 
+  testWidgets('renaming keeps the old agent when the new one is not saved',
+      (tester) async {
+    final service = _FakeCustomAgentConfigService(
+      initialConfigs: [sampleAgent()],
+    )..onSaveAndReload = (_, __) async {
+        throw Exception('save boom');
+      };
+    await tester.pumpWidget(buildApp(service: service));
+    await tester.pumpAndSettle();
+
+    final l10n = UserStorage.l10n;
+    await tester.tap(find.byIcon(Icons.edit));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, l10n.agentName),
+      'renamed-agent',
+    );
+    await tester.tap(find.text(l10n.save));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('save boom'), findsOneWidget);
+    expect(service.deletedNames, isEmpty);
+    expect(service.configs.single.agentName, sampleAgent().agentName);
+  });
+
   testWidgets(
       'editor path prefix and empty dependency hint use AppColors.textTertiary instead of outline',
       (tester) async {

@@ -7,14 +7,19 @@ import 'package:memex/data/services/agent_activity_service.dart';
 import 'package:memex/domain/models/agent_definitions.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/data/services/file_system_service.dart';
+import 'package:memex/utils/atomic_write.dart';
 import 'package:memex/utils/time_context.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:path/path.dart' as path;
+import 'package:synchronized/synchronized.dart';
 
 class _UserSyncState {
   final List<String> pendingFactIds = [];
   bool isProcessing = false;
   bool isLoaded = false;
+
+  /// Loading, adding and saving happen one at a time.
+  final Lock lock = Lock();
 }
 
 class MemorySyncService {
@@ -38,18 +43,20 @@ class MemorySyncService {
   Future<void> enqueueFact(String userId, String factId) async {
     final state = _getState(userId);
 
-    // Load pending facts if this is the first call for this user
-    if (!state.isLoaded) {
-      await _loadPendingFactIds(userId);
-      state.isLoaded = true;
-    }
+    await state.lock.synchronized(() async {
+      // Load pending facts if this is the first call for this user
+      if (!state.isLoaded) {
+        await _loadPendingFactIds(userId);
+        state.isLoaded = true;
+      }
 
-    state.pendingFactIds.add(factId);
-    _logger.info(
-        'Added fact $factId to memory sync queue for user $userId. Queue size: ${state.pendingFactIds.length}');
+      state.pendingFactIds.add(factId);
+      _logger.info(
+          'Added fact $factId to memory sync queue for user $userId. Queue size: ${state.pendingFactIds.length}');
 
-    // Persist after adding
-    await _savePendingFactIds(userId);
+      // Persist after adding
+      await _savePendingFactIds(userId);
+    });
 
     // Trigger processing if threshold reached and not already processing
     if (!state.isProcessing && state.pendingFactIds.length >= _batchThreshold) {
@@ -131,7 +138,7 @@ class MemorySyncService {
           state.pendingFactIds.clear();
         }
 
-        await _savePendingFactIds(userId);
+        await state.lock.synchronized(() => _savePendingFactIds(userId));
 
         _logger.info(
             'Successfully processed batch for user $userId. Remaining queue size: ${state.pendingFactIds.length}');
@@ -211,10 +218,20 @@ class MemorySyncService {
       } else {
         state.pendingFactIds.clear(); // Ensure empty valid state
       }
+    } on FileSystemException {
+      // The queue is still on disk: saving over it now would lose it.
+      rethrow;
     } catch (e) {
-      _logger.severe('Failed to load pending fact IDs for user $userId', e);
-      // Ensure we start fresh on error to avoid infinite loop
+      _logger.severe('Damaged memory sync queue for user $userId', e);
       _getState(userId).pendingFactIds.clear();
+      final damaged = File(path.join(
+        FileSystemService.instance.getSystemPath(userId),
+        'memory',
+        'memory_sync_pending.json',
+      ));
+      await damaged.rename(
+        '${damaged.path}.corrupt-${DateTime.now().microsecondsSinceEpoch}',
+      );
     }
   }
 
@@ -227,12 +244,11 @@ class MemorySyncService {
       final pendingFile =
           File(path.join(memoryDir, 'memory_sync_pending.json'));
 
-      if (!await pendingFile.parent.exists()) {
-        await pendingFile.parent.create(recursive: true);
-      }
-
       final state = _getState(userId);
-      await pendingFile.writeAsString(jsonEncode(state.pendingFactIds));
+      await writeStringAtomically(
+        pendingFile,
+        jsonEncode(state.pendingFactIds),
+      );
     } catch (e) {
       _logger.severe('Failed to save pending fact IDs for user $userId', e);
     }

@@ -130,6 +130,21 @@ class TodoRepository {
             attachments: attachments,
           ));
 
+  Future<Result<void>> setPlannedDay({
+    required String userId,
+    required String id,
+    required String? day,
+  }) =>
+      runResultVoid(
+        () => _service.setPlannedDay(userId: userId, id: id, day: day),
+      );
+
+  Future<Result<void>> separateOccurrence({
+    required String userId,
+    required String id,
+  }) =>
+      runResultVoid(() => _service.separateOccurrence(userId: userId, id: id));
+
   Future<Result<List<String>>> storePhotos({
     required String userId,
     required List<String> sourcePaths,

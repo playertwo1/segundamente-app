@@ -63,6 +63,9 @@ class AppColors {
   static const Color taskOnAccent = Color(0xFF1A0F02);
 
   // Comment thread as chat (comment_chat_bubble.dart).
+  /// The owner's own bubble in conversations (`07-06` in docs/v3).
+  static const Color chatOwnBubble = Color(0xFF744629);
+
   static const Color chatBubblePersona = Color(0xFF1B1A18);
   static const Color chatBubbleUser = Color(0xFFF3EEE6);
   static const Color chatUserText = Color(0xFF151412);

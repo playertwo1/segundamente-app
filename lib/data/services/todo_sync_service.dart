@@ -16,6 +16,7 @@ import 'package:memex/data/services/todo_service.dart';
 import 'package:memex/domain/models/lumen_pairing.dart';
 import 'package:memex/domain/models/session_report.dart';
 import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/utils/file_lock.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:path/path.dart' as p;
@@ -55,6 +56,7 @@ const Set<String> _knownTaskFieldKeys = {
   'deleted_at',
   // Local-only (todoLocalOnlyFields): never extra, never sent.
   'attachments',
+  'planned_day',
 };
 
 /// Current badge/sync state exposed to the UI and sync consumers.
@@ -137,11 +139,15 @@ class SyncEnvelope {
     if (rawPayload is! Map) {
       throw const FormatException('envelope payload must be a JSON object');
     }
-    final contractVersion = _requireInt(json['contract_version'], 'contract_version');
-    final mutationId = _requireNonEmptyString(json['mutation_id'], 'mutation_id');
+    final contractVersion =
+        _requireInt(json['contract_version'], 'contract_version');
+    final mutationId =
+        _requireNonEmptyString(json['mutation_id'], 'mutation_id');
     final deviceId = _requireNonEmptyString(json['device_id'], 'device_id');
-    final originRole = _requireNonEmptyString(json['origin_role'], 'origin_role');
-    final entityType = _requireNonEmptyString(json['entity_type'], 'entity_type');
+    final originRole =
+        _requireNonEmptyString(json['origin_role'], 'origin_role');
+    final entityType =
+        _requireNonEmptyString(json['entity_type'], 'entity_type');
     final entityId = _requireNonEmptyString(json['entity_id'], 'entity_id');
     final baseVersion = _requireInt(json['base_version'], 'base_version');
     final newVersion = _requireInt(json['new_version'], 'new_version');
@@ -204,19 +210,22 @@ class TaskTextConflict {
         'conflict_state': conflictState,
       };
 
-  static TaskTextConflict fromJson(Map<String, dynamic> json) => TaskTextConflict(
+  static TaskTextConflict fromJson(Map<String, dynamic> json) =>
+      TaskTextConflict(
         id: _requireNonEmptyString(json['id'], 'id'),
         entityId: _requireNonEmptyString(json['entity_id'], 'entity_id'),
         field: _requireNonEmptyString(json['field'], 'field'),
         localText: _requireStringAllowEmpty(json['local_text'], 'local_text'),
-        remoteText: _requireStringAllowEmpty(json['remote_text'], 'remote_text'),
+        remoteText:
+            _requireStringAllowEmpty(json['remote_text'], 'remote_text'),
         winnerSide: _requireNonEmptyString(json['winner_side'], 'winner_side'),
-        winnerText: _requireStringAllowEmpty(json['winner_text'], 'winner_text'),
+        winnerText:
+            _requireStringAllowEmpty(json['winner_text'], 'winner_text'),
         loserText: _requireStringAllowEmpty(json['loser_text'], 'loser_text'),
-        localUpdatedAt:
-            _requireStringAllowEmpty(json['local_updated_at'], 'local_updated_at'),
-        remoteUpdatedAt:
-            _requireStringAllowEmpty(json['remote_updated_at'], 'remote_updated_at'),
+        localUpdatedAt: _requireStringAllowEmpty(
+            json['local_updated_at'], 'local_updated_at'),
+        remoteUpdatedAt: _requireStringAllowEmpty(
+            json['remote_updated_at'], 'remote_updated_at'),
         conflictState:
             json['conflict_state']?.toString().trim().isNotEmpty == true
                 ? json['conflict_state'].toString().trim()
@@ -292,7 +301,6 @@ class TodoSyncService {
   static final TodoSyncService instance = TodoSyncService();
 
   static final Logger _logger = getLogger('TodoSyncService');
-  static final Map<String, Lock> _fileLocks = {};
   static const Uuid _defaultUuid = Uuid();
 
   final LumenPairingService? _pairingService;
@@ -514,7 +522,8 @@ class TodoSyncService {
           return null;
         }
 
-        final index = current.indexWhere((item) => item.id == conflict.entityId);
+        final index =
+            current.indexWhere((item) => item.id == conflict.entityId);
         if (index < 0) {
           await _writeStateAtomic(filePath, state);
           return null;
@@ -541,7 +550,9 @@ class TodoSyncService {
         final nowIso = nowUtc.toIso8601String();
         final nowMs = nowUtc.millisecondsSinceEpoch;
 
-        if (pairing != null && roomDigest != null && state.pairedRoom == roomDigest) {
+        if (pairing != null &&
+            roomDigest != null &&
+            state.pairedRoom == roomDigest) {
           _upsertOutboxItem(
             state: state,
             item: updatedItem,
@@ -608,7 +619,8 @@ class TodoSyncService {
             return status;
           }
 
-          final resolvedFiles = await _resolveFileService(resolvedUserId, files);
+          final resolvedFiles =
+              await _resolveFileService(resolvedUserId, files);
           final filePath = _syncFilePath(resolvedFiles, resolvedUserId);
           final pairingStatus = await _safeLoadPairingStatus();
           final pairing = pairingStatus?.pairing;
@@ -880,6 +892,7 @@ class TodoSyncService {
       version: nextVersion,
       deletedAt: deletedAt,
       attachments: local.attachments,
+      plannedDay: local.plannedDay,
     );
 
     final mergedExtras = _mergeExtraFields(
@@ -928,7 +941,8 @@ class TodoSyncService {
   }
 
   TodoService _resolveTodoService(FileSystemService files) =>
-      _todoServiceOverride ?? TodoService(fileService: files, syncService: this);
+      _todoServiceOverride ??
+      TodoService(fileService: files, syncService: this);
 
   Future<LumenPairingStatus?> _safeLoadPairingStatus() async {
     try {
@@ -951,11 +965,8 @@ class TodoSyncService {
   Future<T> _withStateLock<T>(
     String filePath,
     FutureOr<T> Function() action,
-  ) {
-    final normalized = p.normalize(filePath);
-    final lock = _fileLocks.putIfAbsent(normalized, Lock.new);
-    return lock.synchronized(action);
-  }
+  ) =>
+      withFileLock(p.normalize(filePath), action);
 
   Future<_SyncFileState> _ensureRoomState({
     required String userId,
@@ -1179,7 +1190,8 @@ class TodoSyncService {
             state.baseExtraFields.remove(env.entityId);
             state.extraFields.remove(env.entityId);
           } else {
-            state.baseExtraFields[env.entityId] = _deepCloneJsonMap(pushedExtras);
+            state.baseExtraFields[env.entityId] =
+                _deepCloneJsonMap(pushedExtras);
             state.extraFields[env.entityId] = _deepCloneJsonMap(pushedExtras);
           }
           state.itemMeta[env.entityId] = _ItemSyncMeta(
@@ -1428,7 +1440,8 @@ class TodoSyncService {
       return _DecodedMailboxRecord.poison(seq: record.seq);
     }
     if (rawContractVersion > todoSyncContractVersion) {
-      return _DecodedMailboxRecord.quarantine(seq: record.seq, rawEnvelope: map);
+      return _DecodedMailboxRecord.quarantine(
+          seq: record.seq, rawEnvelope: map);
     }
 
     final rawEntityType = map['entity_type'];
@@ -1436,7 +1449,8 @@ class TodoSyncService {
       return _DecodedMailboxRecord.poison(seq: record.seq);
     }
     if (rawEntityType != 'task') {
-      return _DecodedMailboxRecord.quarantine(seq: record.seq, rawEnvelope: map);
+      return _DecodedMailboxRecord.quarantine(
+          seq: record.seq, rawEnvelope: map);
     }
 
     try {
@@ -1471,9 +1485,10 @@ class TodoSyncService {
         return _DecodedMailboxRecord.poison(seq: record.seq);
       }
 
-      // Photos are local-only: a remote payload never sets them.
-      final remoteItem =
-          TodoItem.fromJson(payload).copyWith(attachments: const []);
+      // Photos and the planned day are local-only: a remote payload never
+      // sets them.
+      final remoteItem = TodoItem.fromJson(payload)
+          .copyWith(attachments: const [], clearPlannedDay: true);
       final remoteExtras = _extractExtraFields(payload);
       return _DecodedMailboxRecord.validTask(
         seq: record.seq,
@@ -1541,7 +1556,10 @@ class TodoSyncService {
     if (envelope.baseVersion == local.version &&
         !inOutbox &&
         (!isUnsynced || baseMatchesLocal)) {
-      items[localIndex] = remoteItem.copyWith(attachments: local.attachments);
+      items[localIndex] = remoteItem.copyWith(
+        attachments: local.attachments,
+        plannedDay: local.plannedDay,
+      );
       state.baseCopies[entityId] = remoteItem;
       _setExtraFields(state, entityId, remoteExtras);
       state.itemMeta[entityId] = _ItemSyncMeta(
@@ -1614,8 +1632,10 @@ class TodoSyncService {
     if (meta != null && meta.lastUpdatedAt.isNotEmpty) {
       return (updatedAt: meta.lastUpdatedAt, deviceId: meta.lastDeviceId);
     }
-    final fallbackTs =
-        local.deletedAt ?? local.doneAt ?? local.snoozedUntil ?? local.createdAt;
+    final fallbackTs = local.deletedAt ??
+        local.doneAt ??
+        local.snoozedUntil ??
+        local.createdAt;
     return (updatedAt: fallbackTs, deviceId: state.deviceId);
   }
 
@@ -1686,7 +1706,8 @@ class TodoSyncService {
     );
   }
 
-  Future<void> _markRevoked(String filePath) => _withStateLock(filePath, () async {
+  Future<void> _markRevoked(String filePath) =>
+      _withStateLock(filePath, () async {
         final state = await _readOrInitState(filePath);
         state.revoked = true;
         state.pendingPc = null;
@@ -1727,7 +1748,9 @@ class TodoSyncService {
       badgeState = TodoSyncBadgeState.offline;
     } else if (state.lastError != null && state.lastError!.isNotEmpty) {
       badgeState = TodoSyncBadgeState.error;
-    } else if (pendingOutbox > 0 || unsyncedIds.isNotEmpty || pendingPc == null) {
+    } else if (pendingOutbox > 0 ||
+        unsyncedIds.isNotEmpty ||
+        pendingPc == null) {
       badgeState = TodoSyncBadgeState.savedOnDevice;
     } else if (pendingPc > 0) {
       badgeState = TodoSyncBadgeState.waitingPc;
@@ -1777,8 +1800,18 @@ class TodoSyncService {
             return state;
           }
         }
+        // An unreadable disk is not a damaged file: let it fail and try again,
+        // instead of forgetting the edits still waiting to be sent.
+      } on FileSystemException {
+        rethrow;
       } catch (e) {
-        _logger.warning('Corrupted todo-sync-v1.json reset (${e.runtimeType})');
+        final kept =
+            '$filePath.corrupt-${DateTime.now().microsecondsSinceEpoch}';
+        await file.rename(kept);
+        _logger.warning(
+          'Damaged todo-sync-v1.json kept as ${p.basename(kept)} '
+          '(${e.runtimeType})',
+        );
       }
     }
 
@@ -1931,7 +1964,9 @@ int? _parseUtcMicros(String? raw) {
   required bool remoteWins,
 }) {
   final bothDiverged = baseText != null
-      ? localText != baseText && remoteText != baseText && localText != remoteText
+      ? localText != baseText &&
+          remoteText != baseText &&
+          localText != remoteText
       : localText != remoteText;
 
   if (bothDiverged) {
@@ -2157,7 +2192,8 @@ List<String> _collectSubtaskOrder({
 
     final List<TodoSubtask> firstSlice;
     final List<TodoSubtask> secondSlice;
-    if (_listEquals(rExisting, bExisting) && !_listEquals(lExisting, bExisting)) {
+    if (_listEquals(rExisting, bExisting) &&
+        !_listEquals(lExisting, bExisting)) {
       firstSlice = local;
       secondSlice = remote;
     } else if (_listEquals(lExisting, bExisting) &&
@@ -2524,8 +2560,7 @@ class _PendingBaseAncestor {
 
   static _PendingBaseAncestor fromJson(Map<String, dynamic> json) =>
       _PendingBaseAncestor(
-        pushedBaseVersion:
-            (json['pushed_base_version'] as num?)?.toInt() ?? 0,
+        pushedBaseVersion: (json['pushed_base_version'] as num?)?.toInt() ?? 0,
         item: json['item'] is Map
             ? TodoItem.fromJson((json['item'] as Map).cast<String, dynamic>())
             : null,
@@ -2605,7 +2640,8 @@ class _SyncFileState {
         'outbox': [for (final entry in outbox) entry.toJson()],
         'applied_mutations': [for (final m in appliedMutations) m.toJson()],
         'base_copies': {
-          for (final entry in baseCopies.entries) entry.key: entry.value.toJson(),
+          for (final entry in baseCopies.entries)
+            entry.key: entry.value.toJson(),
         },
         'base_extra_fields': baseExtraFields,
         'extra_fields': extraFields,
@@ -2613,7 +2649,8 @@ class _SyncFileState {
           for (final entry in itemMeta.entries) entry.key: entry.value.toJson(),
         },
         'conflicts': {
-          for (final entry in conflicts.entries) entry.key: entry.value.toJson(),
+          for (final entry in conflicts.entries)
+            entry.key: entry.value.toJson(),
         },
         'quarantined_envelopes': quarantinedEnvelopes,
         'poison_attempts': poisonAttempts,

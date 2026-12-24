@@ -12,8 +12,8 @@ import 'package:memex/domain/models/session_report.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/utils/logger.dart';
+import 'package:memex/utils/file_lock.dart';
 import 'package:path/path.dart' as p;
-import 'package:synchronized/synchronized.dart';
 import 'package:uuid/uuid.dart';
 
 /// Local Todo storage and the compatibility bridge used by session reports.
@@ -22,7 +22,10 @@ class TodoService {
       : _fileService = fileService,
         _syncService = syncService;
 
-  static final Lock _storageLock = Lock();
+  /// Every read and write of the Todo file. The background worker writes it too,
+  /// from its own isolate.
+  Future<T> _exclusive<T>(String userId, Future<T> Function() action) =>
+      withFileLock(_files.getTodoV2FilePath(userId), action);
 
   /// Test seam: production always uses [TodoAlarmService.instance].
   static Future<TodoAlarmStatus> Function(List<TodoItem> items)
@@ -34,12 +37,7 @@ class TodoService {
       widgetSnapshotSynchronizer =
       (items) => TodoWidgetSnapshotService.instance.push(items);
 
-  /// Seam for the ESP32 task sync: told about every local mutation. It runs
-  /// inside [_storageLock], so it must only start asynchronous work.
-  static void Function(String userId, List<TodoItem> changed)?
-      localMutationObserver;
-
-  // Alarm sync runs outside [_storageLock]. At most one run is active; a
+  // Alarm sync runs outside [_exclusive]. At most one run is active; a
   // request made meanwhile only sets [_alarmDirty], so exactly one more run
   // re-reads the newest list.
   static Future<TodoAlarmStatus>? _alarmRun;
@@ -57,7 +55,7 @@ class TodoService {
 
   /// Startup: the home-screen widget gets the stored list before any write.
   Future<void> refreshWidgetSnapshot(String userId) async {
-    final items = await _storageLock.synchronized(() => _readAll(userId));
+    final items = await _exclusive(userId, () => _readAll(userId));
     await _syncWidgetSnapshot(items);
   }
 
@@ -95,12 +93,12 @@ class TodoService {
   final _uuid = const Uuid();
 
   /// Applies remote sync mutations or conflict resolutions atomically under
-  /// [_storageLock], refreshing local alarms without echoing back to outbox.
+  /// [_exclusive], refreshing local alarms without echoing back to outbox.
   Future<bool> applyRemoteMutationBatch(
     String userId,
     FutureOr<List<TodoItem>?> Function(List<TodoItem> current) transform,
   ) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final current = await _readAll(userId);
         final updated = await transform(current);
         if (updated == null) return false;
@@ -112,7 +110,7 @@ class TodoService {
     String userId, {
     bool includeDeleted = false,
   }) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         return [
           for (final item in items)
@@ -127,6 +125,7 @@ class TodoService {
     String? due,
     String? dueDate,
     String? dueTime,
+    String? plannedDay,
     String timeZone = todoTimeZone,
     int alertMinutes = 20,
     TodoPriority priority = TodoPriority.normal,
@@ -136,7 +135,7 @@ class TodoService {
     DateTime? now,
     List<String> attachments = const [],
   }) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         if (id != null) {
           final existing = items.where((item) => item.id == id);
@@ -150,6 +149,7 @@ class TodoService {
           due: due,
           dueDate: dueDate,
           dueTime: dueTime,
+          plannedDay: plannedDay,
           timeZone: timeZone,
           alertMinutes: alertMinutes,
           priority: priority,
@@ -168,7 +168,7 @@ class TodoService {
     required ReportItem item,
     DateTime? now,
   }) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         if (item.kind != ReportItemKind.task ||
             item.status != ReportItemStatus.approved) {
           throw StateError('only an approved task can go to the Todo list');
@@ -215,6 +215,8 @@ class TodoService {
     required String due,
     String? dueDate,
     String? dueTime,
+    String? plannedDay,
+    bool clearPlannedDay = false,
     String? timeZone,
     int? alertMinutes,
     TodoPriority? priority,
@@ -225,6 +227,11 @@ class TodoService {
   }) async {
     if (text.trim().isEmpty) throw ArgumentError('todo text is empty');
     final schedule = _schedule(due, dueDate: dueDate, dueTime: dueTime);
+    final validPlannedDay = clearPlannedDay ? null : _validDate(plannedDay);
+    if (!clearPlannedDay && plannedDay != null && validPlannedDay == null) {
+      throw ArgumentError.value(
+          plannedDay, 'plannedDay', 'invalid calendar date');
+    }
     if (alertMinutes != null && alertMinutes < 0) {
       throw ArgumentError.value(alertMinutes, 'alertMinutes');
     }
@@ -239,8 +246,10 @@ class TodoService {
         due: schedule.label,
         dueDate: schedule.date,
         dueTime: schedule.time,
+        plannedDay: validPlannedDay,
         clearDueDate: schedule.date == null,
         clearDueTime: schedule.time == null,
+        clearPlannedDay: clearPlannedDay,
         timeZone: timeZone,
         alertMinutes: alertMinutes,
         priority: priority,
@@ -255,6 +264,112 @@ class TodoService {
     });
   }
 
+  /// Sets or clears the local-only planned day. It never syncs, so neither
+  /// the version nor the outbox changes.
+  Future<void> setPlannedDay({
+    required String userId,
+    required String id,
+    required String? day,
+  }) async {
+    if (day != null && _validDate(day) == null) {
+      throw ArgumentError.value(day, 'day', 'invalid calendar date');
+    }
+    await _exclusive(userId, () async {
+      final items = await _readAll(userId);
+      final index =
+          items.indexWhere((item) => item.id == id && !item.isTombstoned);
+      if (index < 0) throw StateError('todo item not found: $id');
+      items[index] =
+          items[index].copyWith(plannedDay: day, clearPlannedDay: day == null);
+      await _write(userId, items);
+    });
+  }
+
+  /// Takes one occurrence out of its series, so editing it leaves the others
+  /// alone. The series goes on from its next date.
+  Future<void> separateOccurrence({
+    required String userId,
+    required String id,
+    DateTime? now,
+  }) =>
+      _exclusive(userId, () async {
+        final items = await _readAll(userId);
+        final index =
+            items.indexWhere((item) => item.id == id && !item.isTombstoned);
+        if (index < 0) throw StateError('todo item not found: $id');
+        final item = items[index];
+        if (item.recurrence == null) return;
+        final next = _nextOccurrence(items, item, now ?? DateTime.now());
+        final separated = item.copyWith(
+          clearRecurrence: true,
+          clearSeriesId: true,
+          version: item.version + 1,
+        );
+        items[index] = separated;
+        if (next != null) items.add(next);
+        await _write(userId, items);
+        await _recordLocalSync(
+          userId,
+          [
+            (item: separated, baseVersion: item.version),
+            if (next != null) (item: next, baseVersion: 0),
+          ],
+          items,
+        );
+      });
+
+  /// The occurrence that follows [item], or null when the series already has
+  /// another open one.
+  TodoItem? _nextOccurrence(
+    List<TodoItem> items,
+    TodoItem item,
+    DateTime moment,
+  ) {
+    final dueDate = item.dueDate;
+    if (dueDate == null) {
+      throw StateError('a recurring Todo has no due date: ${item.id}');
+    }
+    final seriesId = item.seriesId ?? item.id;
+    final hasActiveSuccessor = items.any((candidate) =>
+        candidate.id != item.id &&
+        candidate.seriesId == seriesId &&
+        !candidate.done &&
+        !candidate.isTombstoned);
+    if (hasActiveSuccessor) return null;
+    final nextDate = TodoScheduleCalculator.nextUpcomingOccurrenceDate(
+      recurrence: item.recurrence!,
+      afterDate: DateTime.parse(dueDate),
+      now: moment,
+      timeZone: item.timeZone,
+      dueTime: item.dueTime,
+    );
+    final schedule = _schedule(
+      item.due,
+      dueDate: _dateOnly(nextDate),
+      dueTime: item.dueTime,
+    );
+    return TodoItem(
+      id: _uuid.v4(),
+      text: item.text,
+      due: schedule.label,
+      dueDate: schedule.date,
+      dueTime: schedule.time,
+      timeZone: item.timeZone,
+      alertMinutes: item.alertMinutes,
+      priority: item.priority,
+      subtasks: [
+        for (final subtask in item.subtasks)
+          TodoSubtask(id: _uuid.v4(), text: subtask.text),
+      ],
+      recurrence: item.recurrence,
+      seriesId: seriesId,
+      done: false,
+      createdAt: moment.toIso8601String(),
+      source: item.source,
+      sourceStale: item.sourceStale,
+    );
+  }
+
   Future<void> setDone({
     required String userId,
     required String id,
@@ -262,7 +377,7 @@ class TodoService {
     DateTime? now,
   }) async {
     final moment = now ?? DateTime.now();
-    await _storageLock.synchronized(() async {
+    await _exclusive(userId, () async {
       final items = await _readAll(userId);
       final index = items.indexWhere(
         (item) => item.id == id && !item.isTombstoned,
@@ -280,51 +395,8 @@ class TodoService {
       items[index] = updated;
       TodoItem? nextOccurrence;
       if (done && item.recurrence != null) {
-        final dueDate = item.dueDate;
-        if (dueDate == null) {
-          throw StateError('a recurring Todo has no due date: $id');
-        }
-        final seriesId = item.seriesId ?? item.id;
-        final hasActiveSuccessor = items.any((candidate) =>
-            candidate.id != item.id &&
-            candidate.seriesId == seriesId &&
-            !candidate.done &&
-            !candidate.isTombstoned);
-        if (!hasActiveSuccessor) {
-          final nextDate = TodoScheduleCalculator.nextUpcomingOccurrenceDate(
-            recurrence: item.recurrence!,
-            afterDate: DateTime.parse(dueDate),
-            now: moment,
-            timeZone: item.timeZone,
-            dueTime: item.dueTime,
-          );
-          final schedule = _schedule(
-            item.due,
-            dueDate: _dateOnly(nextDate),
-            dueTime: item.dueTime,
-          );
-          nextOccurrence = TodoItem(
-            id: _uuid.v4(),
-            text: item.text,
-            due: schedule.label,
-            dueDate: schedule.date,
-            dueTime: schedule.time,
-            timeZone: item.timeZone,
-            alertMinutes: item.alertMinutes,
-            priority: item.priority,
-            subtasks: [
-              for (final subtask in item.subtasks)
-                TodoSubtask(id: _uuid.v4(), text: subtask.text),
-            ],
-            recurrence: item.recurrence,
-            seriesId: seriesId,
-            done: false,
-            createdAt: moment.toIso8601String(),
-            source: item.source,
-            sourceStale: item.sourceStale,
-          );
-          items.add(nextOccurrence);
-        }
+        nextOccurrence = _nextOccurrence(items, item, moment);
+        if (nextOccurrence != null) items.add(nextOccurrence);
       }
       await _write(userId, items);
       await _recordLocalSync(
@@ -370,7 +442,7 @@ class TodoService {
   }
 
   Future<void> restore({required String userId, required String id}) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         final index = items.indexWhere((item) => item.id == id);
         if (index < 0) throw StateError('todo item not found: $id');
@@ -395,7 +467,7 @@ class TodoService {
     required String userId,
     required String sessionId,
   }) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         final now = DateTime.now().toIso8601String();
         final kept = <TodoItem>[];
@@ -422,7 +494,7 @@ class TodoService {
     required String sessionId,
     required String itemId,
   }) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         final updated = <TodoItem>[];
         final mutations = <({TodoItem item, int baseVersion})>[];
@@ -450,7 +522,7 @@ class TodoService {
     String id,
     TodoItem Function(TodoItem) change,
   ) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         final index =
             items.indexWhere((item) => item.id == id && !item.isTombstoned);
@@ -474,6 +546,7 @@ class TodoService {
     String? due,
     String? dueDate,
     String? dueTime,
+    String? plannedDay,
     String timeZone = todoTimeZone,
     int alertMinutes = 20,
     TodoPriority priority = TodoPriority.normal,
@@ -486,6 +559,11 @@ class TodoService {
     final clean = text.trim();
     if (clean.isEmpty) throw ArgumentError('todo text is empty');
     final schedule = _schedule(due ?? '', dueDate: dueDate, dueTime: dueTime);
+    final validPlannedDay = _validDate(plannedDay);
+    if (plannedDay != null && validPlannedDay == null) {
+      throw ArgumentError.value(
+          plannedDay, 'plannedDay', 'invalid calendar date');
+    }
     if (recurrence != null && schedule.date == null) {
       throw ArgumentError('a recurring Todo needs a due date');
     }
@@ -499,6 +577,7 @@ class TodoService {
       due: schedule.label,
       dueDate: schedule.date,
       dueTime: schedule.time,
+      plannedDay: validPlannedDay,
       timeZone: timeZone,
       alertMinutes: alertMinutes,
       priority: priority,
@@ -672,13 +751,6 @@ class TodoService {
   ) async {
     if (mutations.isEmpty) return;
     try {
-      localMutationObserver?.call(userId, [for (final m in mutations) m.item]);
-    } catch (error) {
-      _logger.warning(
-        'Local mutation observer failed (${error.runtimeType})',
-      );
-    }
-    try {
       final sync = _syncService ?? TodoSyncService.instance;
       final shouldPush = await sync.recordLocalMutations(
         userId: userId,
@@ -716,7 +788,7 @@ class TodoService {
     while (_alarmDirty) {
       _alarmDirty = false;
       try {
-        final items = await _storageLock.synchronized(() => _readAll(userId));
+        final items = await _exclusive(userId, () => _readAll(userId));
         status = await alarmSynchronizer(items);
       } catch (error, stackTrace) {
         _logger.warning('Could not synchronize Todo alarms', error, stackTrace);

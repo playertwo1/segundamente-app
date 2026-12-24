@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -12,8 +13,7 @@ class GalleryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<String> imageUrls =
-        (data['image_urls'] as List<dynamic>?)?.cast<String>() ?? [];
+    final List<String> imageUrls = cardTexts(data['image_urls']);
     final String? title =
         data['title'] is String && (data['title'] as String).isNotEmpty
             ? data['title'] as String

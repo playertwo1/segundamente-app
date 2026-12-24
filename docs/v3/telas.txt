@@ -1,0 +1,115 @@
+01 user_setup|Boas-vindas|Comece pelo diário|Usar só neste celular|Conectar o PC depois|Continuar|cadastro obrigatório
+01 lock_screen|Desbloquear|Seu diário está protegido|Biometria disponível|Usar código do aparelho|Desbloquear|prévia privada visível
+01 main_menu_drawer|Biblioteca|Diário e mídia|Conhecimento e temas|Memória e revisões|Abrir ajustes|14 destinos concorrentes
+01 global_search|Busca|Reunião|3 registros no diário|2 tarefas em andamento|Filtrar resultados|misturar tipos de resultado
+01 action_center|Capturar|O que você quer guardar?|Escrever uma nota|Gravar áudio|Criar tarefa|escolha de motor antes da intenção
+01 radial_menu|Atalhos|Acesso rápido|Nota por voz|Perguntar ao Lumen|Ver como lista|gesto difícil de descobrir
+01 speech_model_download|Voz offline|Português do Brasil|Modelo local • 82 MB|Baixar apenas no Wi-Fi|Baixar modelo|consumo inesperado
+01 floating_capture|Nota rápida|Ideia para o encontro|Anexar uma foto|Salvar no diário|Guardar nota|perder rascunho ao sair
+01 +home|Hoje|Terça, 12 de maio|09:30   Revisar pauta|Lia deixou uma sugestão|Capturar|perder urgências no histórico
+02 todo|Tarefas|Hoje   3     Próximas   5|Revisar pauta • 09:30|Reservar sala • 14:00|Nova tarefa|atrasos escondidos por filtros
+02 todo_search|Buscar tarefas|Pauta|Hoje • Revisar pauta|Concluída • Enviar pauta|Mostrar filtros|confundir concluídas com abertas
+02 todo_editor|Editar tarefa|Revisar pauta|Prazo • Hoje às 09:30|Lembrete • 10 min antes|Salvar tarefa|confusão entre alarme e prazo
+02 todo_quick_capture|Criar tarefa|Ligar amanhã às 10h|Data sugerida • 13 mai|Remover sugestão|Criar tarefa|data interpretada sem revisão
+02 todo_shortcut_settings|Atalhos de tarefas|Na tela inicial|Adicionar em um toque|Pedir desbloqueio|Aplicar atalhos|ação acidental na tela bloqueada
+02 floating_todo_add|Adicionar rápido|Comprar café|Sem prazo|Escolher lista|Adicionar|campos demais na captura
+02 floating_todo_complete|Concluir tarefa|Preparar o café|Hoje • 08:00|Só esta ocorrência|Concluir|encerrar série por engano
+02 calendar|Agenda|12 mai    Terça-feira|09:30   Revisar pauta|14:00   Reservar sala|Ver semana|confundir tarefa com evento
+02 +plan|Planejar o dia|2 escolhidas para hoje|Revisar pauta|Atrasada • Conferir ata|Incluir no meu dia|mudar vencimento ao planejar
+03 timeline|Diário|Terça, 12 de maio|08:20   Ideias para maio|07:45   Caminhada no parque|Novo registro|cartões extensos ocultam o dia
+03 timeline_card_detail|Registro|Caminhada no parque|07:45 • Nota de voz|Lembrei de levar água.|Ouvir áudio|origem do resumo incerta
+03 timeline_template_gallery|Modelos de registro|Diário de viagem|Foto, lugar e relato|Prévia • Um dia em Lisboa|Usar modelo|aplicar sem prévia
+03 location_picker|Escolher local|Buscar um lugar|Parque central|Usar localização aproximada|Confirmar local|precisão desnecessária
+03 share_preview|Compartilhar|Caminhada no parque|Incluir foto|Localização oculta|Escolher destino|vazar metadados
+03 media_library|Mídia|Maio • 12 arquivos|Foto • Parque central|Áudio • Ideias para maio|Selecionar|perder vínculo com registro
+03 knowledge_base|Conhecimento|Recentes|Guia de reuniões|Pasta • Referências|Buscar arquivos|árvore profunda
+03 knowledge_directory|Pasta|Referências|Equipe / Projetos|Guia de reuniões.md|Abrir arquivo|perder caminho de volta
+03 knowledge_file|Leitura|Guia de reuniões|Comece pela decisão.|Fontes • 2 registros|Ver fontes|linhas longas sem contexto
+03 topics|Temas|Assuntos recorrentes|Viagem • 8 registros|Trabalho • 6 registros|Explorar tema|confundir inferência com tag
+03 tag_tree|Etiquetas|Minhas etiquetas|Trabalho • 12|    Reuniões • 3|Criar etiqueta|recuos ilegíveis
+03 saved_views|Buscas salvas|Meus filtros|Áudios desta semana|Trabalho sem etiqueta|Editar filtros|filtro ativo invisível
+03 glossary|Glossário|Termos pessoais|Ata • resumo da reunião|Usado em 3 registros|Editar termo|alteração sem noção de impacto
+03 memory|Memória|O que o Lumen lembra|Prefiro reuniões curtas|Origem • Nota de 8 mai|Revisar memória|fato sem procedência
+03 memory_review|Revisar memória|Sugestão de atualização|Antes • Pela manhã|Agora • Após as 10h|Aceitar alteração|substituição silenciosa
+03 corrections|Correções|Trecho reconhecido|Ouviu • pasta|Correção • pauta|Confirmar correção|alterar original sem perceber
+03 report_revisions|Versões|Resumo semanal|Atual • 12 mai|Anterior • 5 mai|Comparar versões|restauração da versão errada
+03 thread_document|Documento|Plano da semana|Origem • Conversa com Lia|Três prioridades para hoje|Voltar à conversa|perder fio de origem
+04 insight|Insights|Sua semana|4 de 5 tarefas concluídas|Base • 5 tarefas locais|Ver análise|número sem denominador
+04 insight_detail|Análise|Manhãs mais livres|3 manhãs sem reuniões|Ver os 5 dias analisados|Planejar um bloco|confundir correlação com conselho
+04 insight_template_gallery|Modelos de análise|Revisão semanal|Usa tarefas e diário|Período • Últimos 7 dias|Gerar prévia|custo e dados pouco claros
+04 active_assistant|Assistente|Próxima ação|Pauta vence em 20 min|Adiar por 10 min|Abrir tarefa|interrupção sem saída
+04 active_assistant_settings|Assistente ativo|Quando me avisar|Somente tarefas com prazo|Silêncio • 21h a 8h|Salvar regras|avisos sobrepostos
+04 reminder_diagnosis|Diagnóstico|Lembretes aproximados|Canal de tarefas ativo|Horário exato indisponível|Ver ajustes Android|confundir permissão com entrega
+04 +inbox|Caixa|Novidades|Lia • Há 12 min|Resumo semanal pronto|Abrir conversa|perder aviso dispensado
+04 +delivery|Entrega do aviso|Salva às 09:04|Canal de persona bloqueado|Leitura não confirmada|Abrir canal|tratar publicação como leitura
+05 character_config|Personas|Lia • Organização|Mensagens diárias ativas|Editar estilo e limites|Conversar|papel pouco explícito
+05 character_config@edit|Editar persona|Lia|Função • Organizar o dia|Tom • Direto e gentil|Salvar persona|estilo confundido com poderes
+05 tavern_import|Importar persona|Prévia • Lia|Instruções externas|Sem acesso a ferramentas|Revisar importação|confiar em prompt externo
+05 persona_chat|Lia|Bom dia!|A pauta vence em 20 min.|Quer reservar um bloco?|Revisar sugestão|ação automática implícita
+05 persona_weekly_metrics|Semana da Lia|3 mensagens|2 marcadas como úteis|1 dispensada|Ajustar frequência|volume confundido com valor
+05 +limits|Contato da Lia|Sugestões pessoais|No máximo uma por dia|Pausar por 7 dias|Salvar preferência|fadiga de alertas
+06 lumen_pairing|Conectar Lumen|Abra o Lumen no PC|Leia o QR do computador|Usar link temporário|Ler código|QR pequeno no PC
+06 +devices|Dispositivos|Notebook autorizado|Última troca • 09:14|2 alterações na fila|Revisar acesso|estado online enganoso
+06 +conflict|Conflito|Duas edições da pauta|Celular • 09:30|Notebook • 10:00|Escolher versão|perder mudança concorrente
+07 agent_chat|Conversa|Lumen no celular|Você • Resuma meu dia|Há duas reuniões hoje.|Escrever mensagem|motor ativo ambíguo
+07 open_super_agent|Abrir assistente|Escolha o contexto|Consulta • Só leitura|Assistente • Com revisão|Continuar|modo de escrita pouco claro
+07 chat_history|Conversas|Recentes|Lia • Plano de terça|Lumen • Resumo do dia|Buscar conversa|misturar origens
+07 duplex_voice|Conversa por voz|Ouvindo…|Como está minha agenda?|Microfone ativo|Parar de ouvir|gravação imperceptível
+07 session_report|Resumo da conversa|Plano de terça|2 decisões • 1 sugestão|Ver transcrição|Revisar tarefa|resumo tomado como execução
+07 floating_chat|Conversa rápida|Consulta local|Qual é a próxima tarefa?|Revisar pauta às 09:30|Abrir conversa|perder contexto ao expandir
+07 +live|Lumen no PC|Notebook • Ao vivo|Você • Organize as ideias|Preparando resposta…|Interromper|cancelamento incerto
+07 +mission|Missão|Preparar resumo|Aguardando o notebook|Expira hoje às 18h|Solicitar cancelamento|execução tardia
+07 +review|Revisão|Criar tarefa local?|Revisar pauta amanhã|Origem • Conversa no PC|Confirmar criação|aceite remoto indevido
+08 +sources|Conexões|Contas e arquivos|Outlook e Gmail|Drive e GitHub|Escolher serviço|consentimento genérico
+08 +outlook|Outlook|Assuntos e remetentes|Sem corpo nem anexos|Abrir no Outlook|Conectar conta|acesso amplo à caixa
+08 +gmail|Gmail|Cabeçalhos de e-mail|Sem permissão de envio|Revogar a qualquer hora|Conectar Gmail|leitura integral desnecessária
+08 +drive|Google Drive|Selecionar arquivo|Pauta de maio.pdf|Só vincular referência|Abrir seletor|indexação involuntária
+08 +github|GitHub|Repositórios selecionados|Issues e PRs • Leitura|Sem código-fonte|Escolher repositórios|acesso à organização inteira
+08 +source|Item externo|Revisão solicitada|GitHub • PR 42|Abrir no aplicativo|Propor tarefa|duplicar tarefa por reimportação
+08 +revoke|Desconectar|Gmail neste aparelho|Remover cache local|Manter tarefas confirmadas|Desconectar Gmail|retenção invisível
+09 agent_activity|Atividade|Hoje • 09:12|Resumo concluído|Indexação em espera|Ver execução|fila sem resultado legível
+09 esp32_board|Placa|Mochi • MQTT|Último sinal há 2 min|Envio de avisos desligado|Testar conexão|confundir broker e relay
+09 agent_config_list|Motores e agentes|Agentes ativos|Diário • Modelo local|Memória • Sob demanda|Ajustar agente|nomes internos opacos
+09 agent_state_viewer|Estado do agente|Última execução|Resumo • 09:10|Detalhes pessoais ocultos|Ver etapas|expor prompt privado
+09 ai_service_setup|Configurar IA|Escolha o provedor|Local • Ollama|Nuvem • Conta própria|Testar conexão|enviar dados sem aviso
+09 async_task_list|Processamento|1 pendência|Gerar resumo • Em pausa|Sem conexão|Tentar novamente|repetir trabalho já salvo
+09 backup_restore_confirm|Confirmar restauração|Cópia de 10 mai|42 registros na cópia|Revisar diferenças|Revisar substituição|perda de dados recentes
+09 backup_restore|Cópias de segurança|Última cópia • 10 mai|Destino • Neste celular|Restaurar uma cópia|Criar cópia|confundir sync com backup
+09 custom_agent_config|Agente personalizado|Revisor de notas|Leitura • Diário|Escrita desativada|Revisar permissões|privilégios implícitos
+09 data_import|Importar|Arquivo selecionado|12 notas • 2 repetidas|Ignorar duplicadas|Revisar notas|duplicação em lote
+09 data_storage|Armazenamento|Neste aparelho|Mídia • 240 MB|Ver pasta atual|Gerenciar espaço|limpeza irreversível
+09 debug_settings_page|Ferramentas internas|Diagnóstico local|Eventos recentes|Ocultar conteúdo pessoal|Inspecionar|dados sensíveis em exportação
+09 debug_settings_screen|Depuração|Sessão de teste|Logs detalhados inativos|Somente nesta sessão|Abrir ferramentas|modo persistente esquecido
+09 experimental_lab|Laboratório|Recursos em teste|Voz experimental|Desativado por padrão|Ver riscos|ativar sem contexto
+09 location_context_settings|Localização|Contexto de lugar|Somente durante o uso|Não guardar coordenadas|Salvar preferência|coleta contínua
+09 log_viewer|Registros técnicos|Filtrar por serviço|09:12   Sync concluído|09:14   Sem rede|Copiar sem dados pessoais|copiar segredos
+09 model_config_edit|Editar modelo|Modelo local|Endereço do servidor|Credencial protegida|Testar modelo|erro só após salvar
+09 model_config_list|Modelos|Padrão • Local|Texto • Configurado|Voz • Sem modelo|Adicionar modelo|padrão incerto
+09 model_stats|Uso da IA|Últimos 7 dias|24 consultas|Custo não informado|Ver por modelo|custo ausente parecer zero
+09 personal_center|Perfil|Meu espaço|Personas e preferências|Conexões e dispositivos|Abrir ajustes|misturar identidade e sistema
+09 reprocess_cards|Reprocessar|8 registros selecionados|Usa o modelo configurado|Manter originais|Revisar lote|custo inesperado
+09 settings|Ajustes|Preferências|Privacidade e acesso|Dados e conexões|Buscar ajuste|opções técnicas prioritárias
+09 settings_search|Buscar ajuste|Avisos|Notificações de tarefas|Mensagens de personas|Ver todos os resultados|destino sem categoria
+09 skills_management|Habilidades|Disponíveis para a IA|Pesquisar notas • Leitura|Criar tarefa • Revisão|Ver acessos|poder de escrita oculto
+09 system_authorization|Permissões|Acesso no Android|Microfone • Permitido|Notificações • Negado|Abrir ajustes do sistema|pedir tudo de uma vez
+01 main|Início|Retomar de onde parei|Hoje • 3 tarefas|Última nota • Parque|Continuar|voltar à aba errada
+01 language_picker|Idioma|Idioma do aplicativo|Português|English|Aplicar idioma|troca sem prévia
+03 thread_documents_section|Novo documento|Título do documento|Plano de terça|Vincular à conversa|Criar documento|documento sem origem
+05 avatar_picker|Imagem da persona|Foto da Lia|Escolher da galeria|Remover foto|Aplicar imagem|substituição acidental
+07 session_report_view|Editar resumo|Ajustar decisão|Reunião às 10h|Preservar transcrição|Salvar ajuste|reescrever evidência
+07 send_confirmation_view|Revisar envio|Mensagem para o modelo|Texto e uma imagem|Retirar anexo|Confirmar envio|anexo inesperado
+09 memex_auth_section|Histórico da conta|Atividade da conta|Sessão atual|Ocultar identificação|Fechar histórico|expor identificador
+09 model_capability_matrix_view|Capacidades|Modelo local|Texto • Disponível|Visão • Indisponível|Trocar modelo|capacidade incompatível
+08 google_agenda_section|Google Agenda|Calendário vinculado|Somente leitura|Última atualização • 09:00|Gerenciar acesso|confundir conta com Gmail
+01 +orbit|Atividade atual|Transcrevendo áudio|Celular • Início às 09:40|Áudio salvo no diário|Parar transcrição|progresso fictício
+02 +done|Tarefa concluída|Pauta revisada|Concluída agora|Próxima • Amanhã às 9h|Desfazer conclusão|perder próxima ocorrência
+02 +repeat|Repetição|Toda terça-feira|Próxima • 19 mai|Alarme • 10 min antes|Salvar repetição|mudar toda a série
+03 +record|Gravar nota|00:14   Gravando|Microfone em uso|Pausar gravação|Encerrar e revisar|salvar gravação sem revisão
+03 +draft|Revisar nota|Ideia para o encontro|Texto transcrito • Editar|Áudio • 14 segundos|Salvar no diário|transcrição incorreta
+04 +test|Testar notificação|Teste local enviado|Android aceitou o pedido|Não vi o aviso|Confirmar que vi|atribuir leitura ao sistema
+05 +why|Por que recebi?|A pauta vence hoje|Fonte • Tarefa das 09:30|Não sugerir de novo|Marcar como útil|inferência opaca
+06 +pair|Confirmar vínculo|Notebook da sala|Confira o código nas telas|482 915 • Expira em 1 min|Confirmar aparelho|vincular PC incorreto
+07 +history|Histórico do PC|Conversa arquivada|Resumo de ontem|Leitura • Sem execução|Ver mensagens|reexecutar ao abrir
+07 +result|Resultado da missão|Resumo disponível|Notebook • Concluída|2 fontes compartilhadas|Revisar resultado|aceitar sem evidência
+08 +consent|Revisar acesso|Destino • Neste aparelho|Somente item escolhido|IA desativada|Autorizar leitura|enviar conteúdo ao modelo
+08 +connected|Conta conectada|Acesso concedido|Última consulta • Agora|Remover conexão|Ver itens recentes|conta ativa invisível

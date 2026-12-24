@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -10,9 +11,8 @@ class ProcedureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String title = data['title'] ?? 'Procedure';
-    final List<String> steps =
-        (data['steps'] as List<dynamic>?)?.cast<String>() ?? [];
+    final String title = cardText(data['title']) ?? 'Procedure';
+    final List<String> steps = cardTexts(data['steps']);
 
     return GlassCard(
       onTap: onTap,

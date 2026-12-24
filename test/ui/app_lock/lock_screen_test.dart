@@ -52,6 +52,11 @@ void main() {
       expect(find.text('Usar biometria'), findsOneWidget);
       expect(find.text('Usar PIN'), findsOneWidget);
 
+      final latchFinder = find.byKey(const Key('lock_biometric_latch_button'));
+      final latchSemantics = tester.getSemantics(latchFinder);
+      expect(latchSemantics.label, 'Usar biometria');
+      expect(latchSemantics.value, UserStorage.l10n.locked);
+
       await tester.tap(find.text('Usar PIN'));
       await tester.pump();
       expect(find.text('Digite seu PIN'), findsOneWidget);

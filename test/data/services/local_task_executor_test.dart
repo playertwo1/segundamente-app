@@ -1156,6 +1156,15 @@ void main() {
       );
     });
   });
+
+  test('each retry waits longer, up to ten minutes', () {
+    expect(
+      [
+        for (var i = 0; i < 7; i++) LocalTaskExecutor.retryBackoffSeconds(i),
+      ],
+      [30, 60, 120, 240, 480, 600, 600],
+    );
+  });
 }
 
 Future<Task> _insertTask(

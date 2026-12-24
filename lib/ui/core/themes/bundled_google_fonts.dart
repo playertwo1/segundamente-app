@@ -2,13 +2,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+bool _bundledGoogleFontsLicensesRegistered = false;
+
 /// Use the TTFs in `google_fonts/` instead of fetching families at runtime.
 ///
 /// First-run and offline devices cannot reach `fonts.gstatic.com`. The
 /// bundled files must keep the google_fonts API names (`Inter-Regular.ttf`,
-/// `BricolageGrotesque-ExtraBold.ttf`, `Imbue-Bold.ttf`).
+/// `BricolageGrotesque-ExtraBold.ttf`, `Imbue-Bold.ttf`,
+/// `Gelasio-{Regular,Medium,SemiBold,Bold}.ttf`).
 void configureBundledGoogleFonts() {
   GoogleFonts.config.allowRuntimeFetching = false;
+  if (_bundledGoogleFontsLicensesRegistered) return;
+  _bundledGoogleFontsLicensesRegistered = true;
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(
       ['google_fonts', 'Inter'],
@@ -21,6 +26,10 @@ void configureBundledGoogleFonts() {
     yield LicenseEntryWithLineBreaks(
       ['google_fonts', 'Imbue'],
       await rootBundle.loadString('google_fonts/OFL-Imbue.txt'),
+    );
+    yield LicenseEntryWithLineBreaks(
+      ['google_fonts', 'Gelasio'],
+      await rootBundle.loadString('google_fonts/OFL-Gelasio.txt'),
     );
   });
 }

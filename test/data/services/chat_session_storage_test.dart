@@ -38,6 +38,40 @@ void main() {
       }
     });
 
+    test('the cache rate adds up over the conversation', () async {
+      const sessionId = 'memex_agent_usage';
+      final storage = ChatSessionStorage.instance;
+      await storage.createSession(
+        userId: userId,
+        sessionId: sessionId,
+        metadata: {'agent_name': 'memex_agent', 'title': 'Uso'},
+      );
+
+      Map<String, dynamic>? total;
+      for (var turn = 1; turn <= 2; turn++) {
+        total = await storage.appendMessage(
+          userId: userId,
+          sessionId: sessionId,
+          message: {
+            'role': 'ai',
+            'turn_id': 'turn-$turn',
+            'content': [
+              {'type': 'text', 'text': 'ok'},
+            ],
+          },
+          usage: {
+            'prompt_tokens': 100,
+            'effective_prompt_tokens': 120,
+            'cached_tokens_for_rate': 30 * turn,
+          },
+        );
+      }
+
+      expect(total?['prompt_tokens'], 200);
+      expect(total?['effective_prompt_tokens'], 240);
+      expect(total?['cached_tokens_for_rate'], 90);
+    });
+
     test('migrates legacy YAML to metadata JSON and message JSONL', () async {
       const sessionId = 'memex_agent_legacy_storage';
       await _writeLegacyYaml(

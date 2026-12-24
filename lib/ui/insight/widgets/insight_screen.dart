@@ -4,8 +4,12 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'package:memex/data/services/engine_run_recorder.dart';
+import 'package:memex/domain/models/engine_run.dart';
 import 'package:memex/domain/models/insight_trigger.dart';
 import 'package:memex/domain/models/knowledge_insight_card.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/widgets/event_trail_indicator.dart';
 import 'package:memex/ui/insight/view_models/insight_viewmodel.dart';
 import 'insight_detail_page.dart';
 import 'package:memex/utils/toast_helper.dart';
@@ -17,11 +21,13 @@ import 'package:memex/utils/user_storage.dart';
 class InsightScreen extends StatefulWidget {
   final InsightViewModel viewModel;
   final bool isEmbedded;
+  final EngineRunRecorder? runRecorder;
 
   const InsightScreen({
     super.key,
     required this.viewModel,
     this.isEmbedded = false,
+    this.runRecorder,
   });
 
   @override
@@ -73,6 +79,28 @@ class _InsightScreenState extends State<InsightScreen> {
     InsightViewModel vm,
     KnowledgeInsightCard item,
   ) async {
+    final l10n = UserStorage.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.cardBackground,
+        title: Text(l10n.confirmDelete),
+        content: Text(l10n.confirmDeleteCardMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            key: const ValueKey('insight_confirm_delete'),
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     try {
       await vm.deleteCard(item);
       if (mounted) {
@@ -358,8 +386,11 @@ class _InsightScreenState extends State<InsightScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final listenable = widget.runRecorder == null
+        ? widget.viewModel
+        : Listenable.merge([widget.viewModel, widget.runRecorder!]);
     return ListenableBuilder(
-      listenable: widget.viewModel,
+      listenable: listenable,
       builder: (context, _) {
         final vm = widget.viewModel;
         return LayoutBuilder(
@@ -485,6 +516,10 @@ class _InsightScreenState extends State<InsightScreen> {
             ),
           if (_runMessage() case final message?) ...[
             const SizedBox(height: 14),
+            if (_runStateBadge(context) case final badge?) ...[
+              badge,
+              const SizedBox(height: 8),
+            ],
             Text(
               message,
               key: const ValueKey('insight_last_run'),
@@ -496,7 +531,104 @@ class _InsightScreenState extends State<InsightScreen> {
               ),
             ),
           ],
+          if (_buildRecorderTrail(context) case final trail?) ...[
+            const SizedBox(height: 14),
+            trail,
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget? _buildRecorderTrail(BuildContext context) {
+    final recorder = widget.runRecorder;
+    if (recorder == null) return null;
+    final run = recorder.latestForSource('insights') ?? recorder.latest;
+    if (run == null) return null;
+    final isPt = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt')
+        .toLowerCase()
+        .startsWith('pt');
+    final stages = isPt
+        ? const ['Iniciado', 'Salvo', 'Aceito', 'Lido']
+        : const ['Started', 'Saved', 'Accepted', 'Read'];
+    final activeIndex = switch (run.stage) {
+      EngineRunStage.scheduled => -1,
+      EngineRunStage.started => 0,
+      EngineRunStage.saved => 1,
+      EngineRunStage.attempted ||
+      EngineRunStage.blocked ||
+      EngineRunStage.accepted ||
+      EngineRunStage.opened =>
+        2,
+      EngineRunStage.read => 3,
+    };
+    return EventTrailIndicator(
+      key: const ValueKey('insight_engine_run_trail'),
+      stages: stages,
+      activeIndex: activeIndex,
+      activeColor: HorizonteTokens.copper,
+      inactiveColor: HorizonteTokens.divider,
+    );
+  }
+
+  /// Explicit status badge distinguishing no sample, awaiting model, outdated,
+  /// and error states (never showing zero as unavailable).
+  Widget? _runStateBadge(BuildContext context) {
+    final run = widget.viewModel.lastRun;
+    if (run == null || run.running) return null;
+    final isPt = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt')
+        .toLowerCase()
+        .startsWith('pt');
+
+    final isStale = run.at != null &&
+        DateTime.now().difference(run.at!) > const Duration(days: 7);
+
+    final (String keyName, String label, Color color) = run.failed
+        ? (
+            'insight_state_error',
+            isPt ? 'Erro na análise' : 'Analysis error',
+            AppColors.danger
+          )
+        : switch (run.outcome) {
+            InsightOutcome.tooFewRecords || InsightOutcome.noRecord => (
+                'insight_state_no_sample',
+                isPt ? 'Sem amostra suficiente' : 'Insufficient sample',
+                HorizonteTokens.muted,
+              ),
+            InsightOutcome.noModel => (
+                'insight_state_no_model',
+                isPt ? 'Aguardando modelo' : 'Awaiting model',
+                HorizonteTokens.copper,
+              ),
+            InsightOutcome.noPattern => (
+                'insight_state_no_pattern',
+                isPt ? 'Sem padrão observado' : 'No pattern observed',
+                HorizonteTokens.muted,
+              ),
+            InsightOutcome.saved when isStale => (
+                'insight_state_stale',
+                isPt ? 'Desatualizado' : 'Outdated',
+                HorizonteTokens.copper,
+              ),
+            _ => ('', '', Colors.transparent),
+          };
+
+    if (label.isEmpty) return null;
+    return Container(
+      key: ValueKey<String>(keyName),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
       ),
     );
   }

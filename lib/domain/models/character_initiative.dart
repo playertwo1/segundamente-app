@@ -1,4 +1,5 @@
 import 'package:memex/domain/models/character_message.dart';
+import 'package:memex/domain/models/persona_daily_message.dart';
 import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 
@@ -19,6 +20,7 @@ class CharacterInitiativeDecision {
     required this.reason,
     this.messages = const [],
     this.suggestedTask,
+    this.commitmentId,
   });
 
   CharacterInitiativeDecision.speak(
@@ -26,6 +28,7 @@ class CharacterInitiativeDecision {
     required DateTime wakeAt,
     required String reason,
     TodoProposal? suggestedTask,
+    String? commitmentId,
   }) : this._(
           action: CharacterInitiativeAction.speak,
           messages: List.unmodifiable(
@@ -34,6 +37,7 @@ class CharacterInitiativeDecision {
           wakeAt: wakeAt,
           reason: reason,
           suggestedTask: suggestedTask,
+          commitmentId: commitmentId,
         );
 
   const CharacterInitiativeDecision.sleepUntil({
@@ -51,6 +55,9 @@ class CharacterInitiativeDecision {
   final DateTime wakeAt;
   final String reason;
   final TodoProposal? suggestedTask;
+
+  /// Open commitment the messages talk about, when there is one.
+  final String? commitmentId;
 }
 
 /// A private intention the character explicitly chose to revisit later.
@@ -147,6 +154,8 @@ class CharacterInitiativeContext {
     this.wakeReason,
     this.latestPrivateMessageId = 0,
     this.conversationGeneration = 1,
+    this.openCommitments = const [],
+    this.unansweredContacts = 0,
     this.snoozedTaskIds = const [],
     this.recentDismissedSuggestions = const [],
   });
@@ -168,6 +177,12 @@ class CharacterInitiativeContext {
   /// Changes when the private conversation is cleared. Agent output generated
   /// against an older generation must not reappear after that reset.
   final int conversationGeneration;
+
+  /// The user's own open tasks worth talking about now, best first.
+  final List<PersonaDailyContextCandidate> openCommitments;
+
+  /// Contacts in a row from the character that got no answer.
+  final int unansweredContacts;
 
   /// Active snoozed task IDs that the persona should avoid nudging about.
   final List<String> snoozedTaskIds;

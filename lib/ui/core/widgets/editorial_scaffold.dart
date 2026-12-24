@@ -12,6 +12,7 @@ class EditorialScaffold extends StatelessWidget {
     required this.title,
     required this.body,
     this.subtitle,
+    this.titleStyle,
     this.actions = const [],
     this.bottom,
     this.showBack = true,
@@ -20,6 +21,7 @@ class EditorialScaffold extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+  final TextStyle? titleStyle;
   final Widget body;
   final List<Widget> actions;
 
@@ -75,12 +77,13 @@ class EditorialScaffold extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                        height: 1.15,
-                      ),
+                      style: titleStyle ??
+                          const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                            height: 1.15,
+                          ),
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 8),

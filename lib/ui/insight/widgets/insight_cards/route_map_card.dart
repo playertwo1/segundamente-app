@@ -283,5 +283,6 @@ class _RoutePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _RoutePainter oldDelegate) =>
+      !identical(oldDelegate.locations, locations);
 }

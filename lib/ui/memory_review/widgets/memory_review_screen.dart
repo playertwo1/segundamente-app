@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:memex/domain/models/memory_review_item.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_palco_patterns.dart';
 import 'package:memex/ui/memory_review/view_models/memory_review_viewmodel.dart';
 
 /// Prototype strings (English and Portuguese only, D-012). A real feature
@@ -78,9 +80,14 @@ class _MemoryReviewScreenState extends State<MemoryReviewScreen> {
         final vm = widget.viewModel;
         return EditorialScaffold(
           title: t.title,
+          titleStyle: HorizonteTokens.displayStyle(fontSize: 22),
           subtitle: t.prototype,
           body: vm.isLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: HorizonteTokens.copper,
+                  ),
+                )
               : DefaultTabController(
                   length: vm.scopes.length,
                   child: Column(
@@ -89,10 +96,10 @@ class _MemoryReviewScreenState extends State<MemoryReviewScreen> {
                         isScrollable: true,
                         tabAlignment: TabAlignment.start,
                         padding: const EdgeInsets.symmetric(horizontal: 20),
-                        labelColor: AppColors.primary,
-                        unselectedLabelColor: AppColors.textTertiary,
-                        indicatorColor: AppColors.primary,
-                        dividerColor: AppColors.divider,
+                        labelColor: HorizonteTokens.copper,
+                        unselectedLabelColor: HorizonteTokens.muted,
+                        indicatorColor: HorizonteTokens.copper,
+                        dividerColor: HorizonteTokens.divider,
                         tabs: [for (final s in vm.scopes) Tab(text: s.label)],
                       ),
                       Expanded(
@@ -201,10 +208,21 @@ class _ItemRow extends StatelessWidget {
                 style: const TextStyle(
                     fontSize: 12.5, color: AppColors.textSecondary)),
           if (conflictWith != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(t.conflict(conflictWith!.text),
                 key: Key('conflict-${item.id}'),
                 style: const TextStyle(fontSize: 12.5, color: AppColors.warning)),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: MediaQuery.textScalerOf(context).scale(148),
+              child: BeforeAfterSplit(
+                key: Key('before-after-${item.id}'),
+                beforeLabel: t.declared,
+                before: conflictWith!.text,
+                afterLabel: t.suggested,
+                after: item.text,
+              ),
+            ),
           ],
           const SizedBox(height: 6),
           Wrap(
@@ -213,11 +231,19 @@ class _ItemRow extends StatelessWidget {
               if (declared) ...[
                 TextButton(
                   key: Key('edit-${item.id}'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: HorizonteTokens.copper,
+                    minimumSize: const Size(48, 48),
+                  ),
                   onPressed: () => _edit(context),
                   child: Text(t.edit),
                 ),
                 TextButton(
                   key: Key('discard-${item.id}'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: HorizonteTokens.muted,
+                    minimumSize: const Size(48, 48),
+                  ),
                   onPressed: () => _run(context, () => vm.discard(item.id)),
                   child: Text(t.revoke),
                 ),
@@ -225,11 +251,19 @@ class _ItemRow extends StatelessWidget {
                 if (conflictWith != null) ...[
                   TextButton(
                     key: Key('keep-${item.id}'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: HorizonteTokens.ivory,
+                      minimumSize: const Size(48, 48),
+                    ),
                     onPressed: () => _run(context, () => vm.discard(item.id)),
                     child: Text(t.keepMine),
                   ),
                   TextButton(
                     key: Key('use-${item.id}'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: HorizonteTokens.copper,
+                      minimumSize: const Size(48, 48),
+                    ),
                     onPressed: () =>
                         _run(context, () => vm.useSuggestionInstead(item.id)),
                     child: Text(t.useThis),
@@ -238,11 +272,19 @@ class _ItemRow extends StatelessWidget {
                   if (!unusable)
                     TextButton(
                       key: Key('accept-${item.id}'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: HorizonteTokens.copper,
+                        minimumSize: const Size(48, 48),
+                      ),
                       onPressed: () => _run(context, () => vm.accept(item.id)),
                       child: Text(t.accept),
                     ),
                   TextButton(
                     key: Key('discard-${item.id}'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: HorizonteTokens.muted,
+                      minimumSize: const Size(48, 48),
+                    ),
                     onPressed: () => _run(context, () => vm.discard(item.id)),
                     child: Text(t.discard),
                   ),

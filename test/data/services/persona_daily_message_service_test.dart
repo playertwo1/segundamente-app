@@ -215,6 +215,8 @@ class _PostedNotification {
     required this.neutralBody,
     required this.payload,
     required this.channelName,
+    required this.userId,
+    required this.messageId,
   });
 
   final int id;
@@ -224,6 +226,8 @@ class _PostedNotification {
   final String neutralBody;
   final String payload;
   final String channelName;
+  final String? userId;
+  final int? messageId;
 }
 
 class _FakeNotificationBackend implements PersonaDailyNotificationBackend {
@@ -265,6 +269,8 @@ class _FakeNotificationBackend implements PersonaDailyNotificationBackend {
     required String payload,
     required String channelName,
     required DateTime timestamp,
+    String? userId,
+    int? messageId,
   }) async {
     if (failOnShow) return false;
     posted.add(
@@ -276,6 +282,8 @@ class _FakeNotificationBackend implements PersonaDailyNotificationBackend {
         neutralBody: neutralBody,
         payload: payload,
         channelName: channelName,
+        userId: userId,
+        messageId: messageId,
       ),
     );
     return true;
@@ -518,7 +526,9 @@ void main() {
     expect(history.saved.first.content, contains('memex://card/fact_123'));
     expect(notifications.posted.length, 1);
     expect(notifications.posted.first.payload, 'persona:aria:100');
-    // Lock screen body must stay neutral (not leak the idea text).
+    // The notifier shows this message; the fallback text stays neutral.
+    expect(notifications.posted.first.messageId, 100);
+    expect(notifications.posted.first.userId, 'u1');
     expect(
         notifications.posted.first.neutralBody, isNot(contains('local-first')));
 
@@ -537,6 +547,7 @@ void main() {
       PersonaDailyScheduler.localFallbackGreeting(
         characterName: 'Aria',
         languageCode: 'pt',
+        date: clock.now,
       ),
     );
     expect(notifications.posted.length, 2);
@@ -1005,6 +1016,42 @@ void main() {
     expect(followUp, PersonaDailyRunOutcome.alreadyDeliveredToday);
   });
 
+  test('a failure waits for tomorrow once the retry window is over', () async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 8, 0));
+    final scheduler = _FakeWorkScheduler();
+    final history = _FakeHistoryWriter()..throwOnSave = true;
+    final service = createService(
+      clock: clock,
+      prefs: _InMemoryPrefsStore(),
+      notifications: _FakeNotificationBackend(),
+      scheduler: scheduler,
+      contentGenerator: _FakeContentGenerator(),
+      historyWriter: history,
+    );
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+
+    Future<Duration> delayAfterFailureAt(int hour, int minute) async {
+      clock.now = DateTime(2026, 12, 7, hour, minute);
+      scheduler.scheduledDelays.clear();
+      expect(
+        await service.runScheduledCheck(userId: 'u1'),
+        PersonaDailyRunOutcome.failed,
+      );
+      return scheduler.scheduledDelays.single;
+    }
+
+    expect(await delayAfterFailureAt(11, 59), const Duration(minutes: 15));
+    expect(await delayAfterFailureAt(12, 0), const Duration(hours: 21));
+  });
+
   test('cleans up in-flight guard after failure so later checks can succeed',
       () async {
     final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
@@ -1087,7 +1134,8 @@ void main() {
       const PersonaDailyMessageSettings(
         enabled: true,
         characterId: 'aria',
-        hour: 9,
+        // Due in any machine time zone at 09:30 UTC, so silence decides.
+        hour: 0,
         minute: 0,
       ),
     );
@@ -1355,6 +1403,49 @@ void main() {
       PersonaDailyScheduler.localFallbackGreeting(
         characterName: 'Aria',
         languageCode: 'pt',
+        date: clock.now,
+      ),
+    );
+  });
+
+  test('offline fallback makes no AI call and writes the local-day greeting',
+      () async {
+    final clock = _FakeClock(DateTime(2026, 12, 31, 9, 0));
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final generator = _FakeContentGenerator();
+    final history = _FakeHistoryWriter();
+    final service = createService(
+      clock: clock,
+      prefs: prefs,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+    );
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+    generator.candidate = null;
+
+    final outcome = await service.runScheduledCheck(userId: 'u1');
+
+    expect(outcome, PersonaDailyRunOutcome.deliveredWithFallback);
+    expect(generator.generateCalls, 0);
+    expect(history.saved.single.factId, isNull);
+    expect(
+      history.saved.single.content,
+      PersonaDailyScheduler.localFallbackGreeting(
+        characterName: 'Aria',
+        languageCode: 'pt',
+        date: clock.now,
       ),
     );
   });
@@ -1571,8 +1662,7 @@ void main() {
     expect(notifications.posted.length, 1);
   });
 
-  test(
-      'schedules tomorrow on best-effort fallback when check fails after loading enabled settings',
+  test('retries today when the check fails after loading enabled settings',
       () async {
     final clock = _FakeClock(DateTime(2026, 12, 7, 9, 5));
     final prefs = _InMemoryPrefsStore();
@@ -1601,7 +1691,7 @@ void main() {
     scheduler.scheduledDelays.clear();
 
     // Downstream failure after settings loaded -> returns false via
-    // runBackgroundTask, and schedules tomorrow (~23h55m) as a fallback.
+    // runBackgroundTask, and tries again in 15 minutes.
     final result = await PersonaDailyMessageService.runBackgroundTask(
       service: service,
       initL10n: () async {},
@@ -1612,7 +1702,7 @@ void main() {
     expect(scheduler.scheduledDelays.length, 1);
     expect(
       scheduler.scheduledDelays.single,
-      const Duration(hours: 23, minutes: 55),
+      const Duration(minutes: 15),
     );
 
     // Even if best-effort scheduling also throws, failure is returned cleanly.
@@ -2144,7 +2234,8 @@ void main() {
         await failingService.runScheduledCheck(userId: 'u1'),
         PersonaDailyRunOutcome.failed,
       );
-      expect(scheduler.scheduledDelays.length, 1);
+      // Still close to the chosen time: tries again today.
+      expect(scheduler.scheduledDelays, [const Duration(minutes: 15)]);
 
       // Immediately after failure (same timestamp), connB can acquire and succeed.
       history.throwOnSave = false;

@@ -7,6 +7,7 @@ import 'package:memex/data/services/search/pkm_file_scanner.dart';
 import 'package:memex/domain/models/card_detail_model.dart';
 import 'package:memex/domain/models/tag_model.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
+import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/search/view_models/global_search_viewmodel.dart';
 import 'package:memex/ui/search/widgets/global_search_screen.dart';
@@ -20,6 +21,7 @@ class _FakeRouter implements MemexRouter {
 
   List<TimelineCardModel> cards = [];
   List<Map<String, dynamic>> files = [];
+  List<TodoItem> todos = [];
   List<TagModel> tags = [];
   final queries = <String>[];
   final scanTokens = <PkmScanCancellationToken?>[];
@@ -27,6 +29,18 @@ class _FakeRouter implements MemexRouter {
     String query,
     PkmScanCancellationToken? cancelToken,
   )? onSearchPkmFiles;
+  Future<Result<List<TodoItem>>> Function()? onLoadTodos;
+
+  @override
+  Future<Result<List<TodoItem>>> loadTodos({
+    bool includeDeleted = false,
+  }) {
+    final handler = onLoadTodos;
+    if (handler != null) {
+      return handler();
+    }
+    return Future.value(Ok(todos));
+  }
 
   @override
   Future<Result<List<TagModel>>> fetchTags() async => Ok(tags);
@@ -742,5 +756,282 @@ void main() {
     } finally {
       semantics.dispose();
     }
+  });
+
+  group('V3-01 loadTodos isolation and date search', () {
+    TodoItem todo(
+      String id,
+      String text, {
+      String due = '',
+      String? dueDate,
+      String? plannedDay,
+      String? deletedAt,
+    }) =>
+        TodoItem(
+          id: id,
+          text: text,
+          due: due,
+          dueDate: dueDate,
+          plannedDay: plannedDay,
+          done: false,
+          createdAt: '2026-12-20T09:00:00Z',
+          deletedAt: deletedAt,
+        );
+
+    test('Result.error from loadTodos preserves cards/files and clears stale todos',
+        () async {
+      router.cards = [_card('c1', 'Nota de projeto')];
+      router.files = [
+        {'name': 'projeto.md', 'path': 'Resources/projeto.md'},
+      ];
+      router.todos = [todo('t1', 'Revisar projeto')];
+
+      final vm = GlobalSearchViewModel(
+        router: router,
+        debounce: const Duration(milliseconds: 5),
+      );
+      addTearDown(vm.dispose);
+
+      // Seed a successful search containing stale todos.
+      await vm.search('projeto');
+      expect(vm.cards, hasLength(1));
+      expect(vm.files, hasLength(1));
+      expect(vm.todos, hasLength(1));
+
+      // Now loadTodos returns Error; cards & files must survive, todos cleared.
+      router.onLoadTodos = () async => Error(StateError('todo store offline'));
+      await vm.search('projeto');
+
+      expect(vm.cards.map((c) => c.id), ['c1']);
+      expect(vm.files.map((f) => f['path']), ['Resources/projeto.md']);
+      expect(vm.todos, isEmpty);
+      expect(vm.searching, isFalse);
+      expect(vm.searched, isTrue);
+    });
+
+    test('async exception from loadTodos preserves cards/files and clears stale todos',
+        () async {
+      router.cards = [_card('c1', 'Nota de projeto')];
+      router.files = [
+        {'name': 'projeto.md', 'path': 'Resources/projeto.md'},
+      ];
+      router.todos = [todo('t1', 'Revisar projeto')];
+
+      final vm = GlobalSearchViewModel(
+        router: router,
+        debounce: const Duration(milliseconds: 5),
+      );
+      addTearDown(vm.dispose);
+
+      await vm.search('projeto');
+      expect(vm.todos, hasLength(1));
+
+      router.onLoadTodos = () => Future<Result<List<TodoItem>>>.error(
+            StateError('corrupted todo cache'),
+          );
+      await vm.search('projeto');
+
+      expect(vm.cards.map((c) => c.id), ['c1']);
+      expect(vm.files.map((f) => f['path']), ['Resources/projeto.md']);
+      expect(vm.todos, isEmpty);
+      expect(vm.searching, isFalse);
+      expect(vm.searched, isTrue);
+    });
+
+    test('sync exception from loadTodos preserves cards/files and active scanToken cancellation',
+        () async {
+      final scanCompleter = Completer<Result<List<Map<String, dynamic>>>>();
+      router.cards = [_card('c1', 'Nota de projeto')];
+      router.onSearchPkmFiles = (query, token) => scanCompleter.future;
+      router.todos = [todo('t1', 'Revisar projeto')];
+
+      final vm = GlobalSearchViewModel(
+        router: router,
+        debounce: const Duration(milliseconds: 5),
+      );
+      addTearDown(vm.dispose);
+
+      router.onLoadTodos = () => throw StateError('sync todo failure');
+
+      final pendingSearch = vm.search('projeto');
+      final activeToken = router.scanTokens.single!;
+      expect(activeToken.isCancelled, isFalse);
+
+      // Completing scan resolves the search with cards & files preserved.
+      scanCompleter.complete(const Ok([
+        {'name': 'projeto.md', 'path': 'Resources/projeto.md'},
+      ]));
+      await pendingSearch;
+
+      expect(vm.cards.map((c) => c.id), ['c1']);
+      expect(vm.files.map((f) => f['path']), ['Resources/projeto.md']);
+      expect(vm.todos, isEmpty);
+      expect(vm.searching, isFalse);
+      expect(vm.searched, isTrue);
+
+      // Also verify cancellation still works while scan is in flight.
+      final secondScanCompleter =
+          Completer<Result<List<Map<String, dynamic>>>>();
+      router.onSearchPkmFiles = (query, token) => secondScanCompleter.future;
+      final secondSearch = vm.search('novo');
+      final secondToken = router.scanTokens.last!;
+      expect(secondToken.isCancelled, isFalse);
+      vm.onQueryChanged('outro');
+      expect(secondToken.isCancelled, isTrue);
+      secondScanCompleter.complete(const Ok([]));
+      await secondSearch;
+    });
+
+    test('late loadTodos failure from older query does not overwrite newer results',
+        () async {
+      final oldTodoCompleter = Completer<Result<List<TodoItem>>>();
+      final newTodoCompleter = Completer<Result<List<TodoItem>>>();
+      var callCount = 0;
+
+      router.cards = [_card('c1', 'Alfa')];
+      router.onLoadTodos = () {
+        callCount++;
+        return callCount == 1
+            ? oldTodoCompleter.future
+            : newTodoCompleter.future;
+      };
+
+      final vm = GlobalSearchViewModel(
+        router: router,
+        debounce: const Duration(milliseconds: 5),
+      );
+      addTearDown(vm.dispose);
+
+      final firstSearch = vm.search('alfa');
+      final secondSearch = vm.search('alfa');
+
+      newTodoCompleter.complete(Ok([todo('t-new', 'Alfa nova')]));
+      await secondSearch;
+      expect(vm.todos.map((t) => t.id), ['t-new']);
+      expect(vm.cards.map((c) => c.id), ['c1']);
+
+      oldTodoCompleter.completeError(StateError('stale failure'));
+      await firstSearch;
+
+      expect(vm.todos.map((t) => t.id), ['t-new']);
+      expect(vm.cards.map((c) => c.id), ['c1']);
+    });
+
+    test('search matches dueDate and plannedDay and excludes tombstoned todos',
+        () async {
+      router.todos = [
+        todo('t-due', 'Entregar relatório', dueDate: '2026-12-25'),
+        todo('t-plan', 'Organizar mesa', plannedDay: '2026-12-28'),
+        todo(
+          't-dead',
+          'Tarefa removida',
+          dueDate: '2026-12-25',
+          plannedDay: '2026-12-28',
+          deletedAt: '2026-12-20T12:00:00Z',
+        ),
+      ];
+
+      final vm = GlobalSearchViewModel(
+        router: router,
+        debounce: const Duration(milliseconds: 5),
+      );
+      addTearDown(vm.dispose);
+
+      await vm.search('2026-12-25');
+      expect(vm.todos.map((t) => t.id), ['t-due']);
+
+      await vm.search('2026-12-28');
+      expect(vm.todos.map((t) => t.id), ['t-plan']);
+    });
+
+    test('datePreset filters todos by dueDate and plannedDay instead of hiding them',
+        () async {
+      router.todos = [
+        todo('t-recent-due', 'Pagar conta', dueDate: '2026-12-18'),
+        todo('t-recent-plan', 'Revisar pauta', plannedDay: '2026-12-19'),
+        todo('t-old', 'Arquivo antigo', dueDate: '2025-11-01'),
+        todo('t-nodate', 'Sem prazo'),
+      ];
+
+      final vm = GlobalSearchViewModel(
+        router: router,
+        debounce: const Duration(milliseconds: 5),
+        nowProvider: () => DateTime(2026, 12, 20, 12),
+      );
+      addTearDown(vm.dispose);
+
+      await vm.search('a');
+      vm.toggleDatePreset(SearchDatePreset.last7Days);
+
+      expect(vm.todos.map((t) => t.id), ['t-recent-due', 't-recent-plan']);
+
+      // Media filter hides todos and sets hasCardMediaOrTagFilters.
+      vm.toggleHasPhoto();
+      expect(vm.hasCardMediaOrTagFilters, isTrue);
+      expect(vm.todos, isEmpty);
+    });
+
+    test(
+        'last7Days and last30Days exclude future dates and respect midnight boundary',
+        () async {
+      router.cards = [
+        _card(
+          'c-today-late',
+          'Nota de hoje à noite',
+          timestamp: DateTime(2026, 12, 20, 23, 59),
+        ),
+        _card(
+          'c-future',
+          'Nota futura',
+          timestamp: DateTime(2026, 12, 21, 0, 1),
+        ),
+      ];
+      router.todos = [
+        todo('t-today', 'Tarefa de hoje', dueDate: '2026-12-20'),
+        todo('t-tomorrow', 'Tarefa de amanhã', dueDate: '2026-12-21'),
+        todo('t-next-month', 'Tarefa futura', plannedDay: '2027-01-15'),
+      ];
+
+      final vm = GlobalSearchViewModel(
+        router: router,
+        debounce: const Duration(milliseconds: 5),
+        nowProvider: () => DateTime(2026, 12, 20, 8, 0),
+      );
+      addTearDown(vm.dispose);
+
+      await vm.search('a');
+      vm.toggleDatePreset(SearchDatePreset.last7Days);
+
+      expect(vm.cards.map((c) => c.id), ['c-today-late']);
+      expect(vm.todos.map((t) => t.id), ['t-today']);
+
+      vm.toggleDatePreset(SearchDatePreset.last30Days);
+      expect(vm.cards.map((c) => c.id), ['c-today-late']);
+      expect(vm.todos.map((t) => t.id), ['t-today']);
+    });
+
+    testWidgets('Buscar title uses Horizonte serif display font (Gelasio)',
+        (tester) async {
+      final vm = GlobalSearchViewModel(
+        router: router,
+        debounce: const Duration(milliseconds: 5),
+      );
+      addTearDown(vm.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GlobalSearchScreen(
+            viewModel: vm,
+            onOpenCard: (_) {},
+            onOpenFile: (_) {},
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final titleWidget =
+          tester.widget<Text>(find.text(UserStorage.l10n.globalSearchTitle));
+      expect(titleWidget.style?.fontFamily, 'Gelasio');
+    });
   });
 }

@@ -26,7 +26,6 @@ import 'package:memex/data/services/card_detail_notifier.dart';
 import 'package:memex/data/services/agent_background_coordinator.dart';
 import 'package:memex/data/services/agent_background_task_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
-import 'package:memex/data/services/app_update_service.dart';
 import 'package:memex/data/services/user_notification_service.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/user_stats_service.dart';
@@ -67,11 +66,9 @@ import 'package:memex/domain/models/todo_alarm_status.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/data/services/glossary_service.dart';
-import 'package:memex/data/services/related_sessions_service.dart';
 import 'package:memex/data/services/saved_view_service.dart';
 import 'package:memex/data/services/topic_service.dart';
 import 'package:memex/data/services/transcript_correction_service.dart';
-import 'package:memex/domain/models/related_sessions.dart';
 import 'package:memex/domain/models/saved_view.dart';
 import 'package:memex/domain/models/report_memory.dart';
 import 'package:memex/domain/models/topic.dart';
@@ -305,7 +302,8 @@ class MemexRouter {
       subscription: EventTaskSubscription(
         subscriptionId: 'comment_agent',
         taskType: 'comment_agent_task',
-        requiresSuccessOf: const ['character_perception'],
+        // Ordering only: a failed private digest must not silence comments.
+        dependsOn: const ['character_perception'],
         payloadBuilder: (_, event) {
           final p = event.payload as UserInputSubmittedPayload;
           return Future.value({
@@ -727,10 +725,6 @@ class MemexRouter {
   AgentActivityService get agentActivityService =>
       LocalAgentActivityService.instance;
 
-  Future<String?> getToken() async {
-    return null;
-  }
-
   Future<List<String>> checkProcessedHashes(List<String> hashes) async {
     await _ensureInitialized();
     if (hashes.isEmpty) return [];
@@ -771,36 +765,6 @@ class MemexRouter {
       _logger.info('LocalMode: fetchTags called');
       return getTags();
     });
-  }
-
-  Future<List<TagModel>> fetchTagsByPeriod({
-    DateTime? dateFrom,
-    DateTime? dateTo,
-  }) async {
-    await _ensureInitialized();
-    _logger.info(
-      'LocalMode: fetchTagsByPeriod called: dateFrom=$dateFrom, dateTo=$dateTo',
-    );
-
-    // Get all cards in the period with a large limit to capture all tags
-    final cards = await getTimelineCards(
-      page: 1,
-      limit: 1000, // Large limit to get all cards in period
-      dateFrom: dateFrom,
-      dateTo: dateTo,
-    );
-
-    // Extract unique tag names from cards
-    final Set<String> uniqueTagNames = {};
-    for (final card in cards) {
-      uniqueTagNames.addAll(card.tags);
-    }
-
-    // Get all tag definitions
-    final allTags = await getTags();
-
-    // Filter to only tags that exist in the period
-    return allTags.where((tag) => uniqueTagNames.contains(tag.name)).toList();
   }
 
   Future<Result<List<TimelineCardModel>>> fetchTimelineCards({
@@ -951,42 +915,6 @@ class MemexRouter {
     final userId = await UserStorage.getUserId();
     if (userId == null) return;
     await CommentSettingsService.save(userId, settings);
-  }
-
-  Future<AppUpdateSettings> getAppUpdateSettings() {
-    return AppUpdateService.instance.loadSettings();
-  }
-
-  Future<void> saveAppUpdateSettings(AppUpdateSettings settings) {
-    return AppUpdateService.instance.saveSettings(settings);
-  }
-
-  Future<Result<AppUpdateCheckResult>> checkEarlyUpdate({
-    bool manual = false,
-    bool respectWifi = false,
-  }) {
-    return runResult(() {
-      return AppUpdateService.instance.checkForUpdate(
-        manual: manual,
-        respectWifi: respectWifi,
-      );
-    });
-  }
-
-  Future<Result<AppUpdateDownloadResult>> downloadEarlyUpdate(
-    AppUpdateInfo update, {
-    void Function(int receivedBytes, int totalBytes)? onProgress,
-  }) {
-    return runResult(() {
-      return AppUpdateService.instance.downloadUpdate(
-        update,
-        onProgress: onProgress,
-      );
-    });
-  }
-
-  Future<Result<AppUpdateInstallResult>> installEarlyUpdate(String apkPath) {
-    return runResult(() => AppUpdateService.instance.installUpdate(apkPath));
   }
 
   Future<void> enqueueTask({
@@ -1387,18 +1315,6 @@ class MemexRouter {
     });
   }
 
-  Future<List<String>> fetchInsightTags() async {
-    await _ensureInitialized();
-    try {
-      final userId = await UserStorage.getUserId();
-      if (userId == null) return [];
-      return await fileSystemService.readInsightTags(userId);
-    } catch (e) {
-      _logger.severe('Failed to fetch insight tags: $e');
-      return [];
-    }
-  }
-
   Future<bool> deleteCard(String id) async {
     await _ensureInitialized();
     _logger.info('LocalMode: deleteCard called: id=$id');
@@ -1639,24 +1555,6 @@ class MemexRouter {
     });
   }
 
-  Future<Result<SessionReport>> applySessionReportJson({
-    required String sessionId,
-    required ReportKind kind,
-    required String? customTitle,
-    required Map<String, dynamic> json,
-  }) {
-    return runResult(() async {
-      final userId = await _reportUserId();
-      return SessionReportService().applyModelJson(
-        userId: userId,
-        sessionId: sessionId,
-        kind: kind,
-        customTitle: customTitle,
-        json: json,
-      );
-    });
-  }
-
   Future<Result<SessionReport>> editSessionReportItem({
     required String sessionId,
     required String itemId,
@@ -1858,13 +1756,6 @@ class MemexRouter {
     });
   }
 
-  Future<Result<List<ReportHit>>> searchSessionReports(String query) {
-    return runResult(() async {
-      final userId = await _reportUserId();
-      return SessionReportService().search(userId: userId, query: query);
-    });
-  }
-
   /// Proposed fixes (not yet stored) and the stored ones for a session.
   Future<Result<({List<TextFix> proposed, List<TextFix> stored})>>
       loadTranscriptFixes(String sessionId) {
@@ -1937,15 +1828,10 @@ class MemexRouter {
     });
   }
 
-  /// Sessions to read for [question]: the text hits plus topic siblings.
-  Future<Result<List<RelatedSession>>> findRelatedSessions(String question) {
-    return runResult(() async {
-      return RelatedSessionsService().find(await _reportUserId(), question);
-    });
-  }
-
   Future<Result<List<TodoItem>>> loadTodos({bool includeDeleted = false}) {
     return runResult(() async {
+      // The Todo tab loads with the first frame, before the workspace is open.
+      await _ensureInitialized();
       return (await _todoRepository.load(
         await _reportUserId(),
         includeDeleted: includeDeleted,
@@ -2051,6 +1937,27 @@ class MemexRouter {
   }
 
   /// Copies picked photos into the workspace; returns their `fs://` references.
+  Future<Result<void>> setTodoPlannedDay({
+    required String id,
+    required String? day,
+  }) =>
+      runResult(() async {
+        (await _todoRepository.setPlannedDay(
+          userId: await _reportUserId(),
+          id: id,
+          day: day,
+        ))
+            .valueOrThrow;
+      });
+
+  Future<Result<void>> separateTodoOccurrence(String id) => runResult(() async {
+        (await _todoRepository.separateOccurrence(
+          userId: await _reportUserId(),
+          id: id,
+        ))
+            .valueOrThrow;
+      });
+
   Future<Result<List<String>>> storeTodoPhotos(List<String> sourcePaths) =>
       runResult(() async => (await _todoRepository.storePhotos(
             userId: await _reportUserId(),
@@ -2122,13 +2029,6 @@ class MemexRouter {
         id: id,
       ))
           .valueOrThrow;
-    });
-  }
-
-  Future<Result<Map<String, ReportRevision>>> loadReportTextChanges() {
-    return runResult(() async {
-      final userId = await _reportUserId();
-      return SessionReportService().latestTextChanges(userId: userId);
     });
   }
 
@@ -2316,18 +2216,6 @@ class MemexRouter {
         userAvatar: await getUserAvatar(),
       );
     });
-  }
-
-  Future<CharacterModel> fetchCharacter(String characterId) async {
-    await _ensureInitialized();
-    _logger.info('LocalMode: fetchCharacter called: characterId=$characterId');
-
-    try {
-      return await getCharacter(characterId);
-    } catch (e) {
-      _logger.severe('Failed to fetch character $characterId: $e');
-      rethrow;
-    }
   }
 
   Future<CharacterModel> createCharacter({
@@ -2655,26 +2543,6 @@ class MemexRouter {
       _logger.severe('Failed to get agent usages: $e');
       return [];
     }
-  }
-
-  Future<bool> uploadWorkspace(String targetUserId) async {
-    await _ensureInitialized();
-    _logger.info('LocalMode: uploadWorkspace not supported (client-only)');
-    return false;
-  }
-
-  Future<List<Map<String, dynamic>>> listSharedWorkspaces() async {
-    await _ensureInitialized();
-    return [];
-  }
-
-  Future<bool> downloadWorkspace(
-    String workspaceName, {
-    void Function(int received, int total)? onReceiveProgress,
-  }) async {
-    await _ensureInitialized();
-    _logger.info('LocalMode: downloadWorkspace not supported (client-only)');
-    return false;
   }
 
   Future<List<LLMConfig>> getLLMConfigs() => UserStorage.getLLMConfigs();

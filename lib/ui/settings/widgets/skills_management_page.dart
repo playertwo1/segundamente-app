@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:memex/utils/safe_archive_path.dart';
 import 'package:path/path.dart' as path;
 
 import 'package:memex/data/services/file_system_service.dart';
@@ -12,6 +13,7 @@ import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 /// Skills directory browser & downloader.
 /// Root is `_UserSettings/skills/` under the user workspace.
@@ -88,8 +90,11 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
         _errorMessage = null;
       });
     }
+    final target = _currentDir;
+    // A slow listing must not fill the folder opened after it.
+    bool isCurrent() => mounted && target == _currentDir;
     try {
-      final dir = Directory(_currentDir);
+      final dir = Directory(target);
       final list = await dir.list().toList();
       list.sort((a, b) {
         final aIsDir = a is Directory;
@@ -97,7 +102,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
         if (aIsDir != bIsDir) return aIsDir ? -1 : 1;
         return path.basename(a.path).compareTo(path.basename(b.path));
       });
-      if (mounted) {
+      if (isCurrent()) {
         setState(() {
           _entries = list;
           _errorMessage = null;
@@ -105,7 +110,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (isCurrent()) {
         setState(() {
           _entries = [];
           _errorMessage = UserStorage.l10n.skillsDirectoryLoadFailed;
@@ -286,20 +291,29 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        backgroundColor: AppColors.cardBackground,
-        content: Row(
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(width: 16),
-            Expanded(child: Text(l10n.downloading)),
-          ],
+      // Back must not close it: the end of the download pops this dialog.
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: AppColors.cardBackground,
+          content: Row(
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(width: 16),
+              Expanded(child: Text(l10n.downloading)),
+            ],
+          ),
         ),
       ),
     );
 
     try {
-      final dio = Dio();
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 20),
+          receiveTimeout: const Duration(seconds: 60),
+        ),
+      );
       final response = await dio.get<List<int>>(
         url,
         options: Options(responseType: ResponseType.bytes),
@@ -314,12 +328,16 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
       if (commonRoot == null) {
         // No common root in zip — create a wrapper directory.
         final folderName = _deriveZipName(url, response.headers);
-        extractBase = path.join(_currentDir, folderName);
+        extractBase = safeArchivePath(_currentDir, folderName);
         await Directory(extractBase).create(recursive: true);
       }
 
-      for (final file in archive) {
-        final filePath = path.join(extractBase, file.name);
+      // Check every entry before writing any of them.
+      final targets = {
+        for (final file in archive)
+          file: safeArchivePath(extractBase, file.name),
+      };
+      for (final MapEntry(key: file, value: filePath) in targets.entries) {
         if (file.isFile) {
           final outFile = File(filePath);
           await outFile.parent.create(recursive: true);
@@ -405,23 +423,30 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
         _goBack();
       },
       child: Scaffold(
+        backgroundColor: AppColors.background,
         appBar: AppBar(
           leading: _canGoBack ? AppBackButton(onTap: _goBack) : null,
-          title: Text(l10n.skillsManagement),
+          title: Text(
+            l10n.skillsManagement,
+            style: HorizonteTokens.displayStyle(fontSize: 22),
+          ),
           backgroundColor: AppColors.background,
           surfaceTintColor: AppColors.background,
           actions: [
             IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.create_new_folder_outlined),
               tooltip: l10n.newFolder,
               onPressed: _hasWorkspace ? _showNewFolderDialog : null,
             ),
             IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.note_add_outlined),
               tooltip: l10n.newFile,
               onPressed: _hasWorkspace ? _showNewFileDialog : null,
             ),
             IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.download),
               tooltip: l10n.downloadSkill,
               onPressed: _hasWorkspace ? _showDownloadDialog : null,

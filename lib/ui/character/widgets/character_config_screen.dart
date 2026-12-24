@@ -19,6 +19,8 @@ import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_palco_patterns.dart';
 
 @visibleForTesting
 String characterImageImportFailureMessage(String? errorMessage) =>
@@ -37,6 +39,8 @@ class CharacterConfigScreen extends StatefulWidget {
 }
 
 class _CharacterConfigScreenState extends State<CharacterConfigScreen> {
+  int _wheelSelectedIndex = 0;
+
   @override
   void initState() {
     super.initState();
@@ -190,6 +194,8 @@ class _CharacterConfigScreenState extends State<CharacterConfigScreen> {
                 ),
               ),
               if (!vm.isLoading) _buildDailyMessageEntryRow(vm),
+              if (!vm.isLoading && vm.characters.isNotEmpty)
+                _buildPersonaWheelSection(vm),
               Expanded(
                 child: vm.isLoading
                     ? const Center(child: AgentLogoLoading())
@@ -222,6 +228,55 @@ class _CharacterConfigScreenState extends State<CharacterConfigScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildPersonaWheelSection(CharacterViewModel vm) {
+    final safeIndex = _wheelSelectedIndex.clamp(0, vm.characters.length - 1);
+    final selected = vm.characters[safeIndex];
+    final isPt = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt')
+        .toLowerCase()
+        .startsWith('pt');
+    return Padding(
+      key: const ValueKey('persona_wheel_section'),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PersonaWheel(
+            names: vm.characters.map((c) => c.name).toList(growable: false),
+            selectedIndex: safeIndex,
+            onSelect: (index) => setState(() => _wheelSelectedIndex = index),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isPt
+                      ? 'Seleção local: ${selected.name}'
+                      : 'Local selection: ${selected.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              TextButton(
+                key: const ValueKey('persona_wheel_open_selected'),
+                onPressed: () => _showEditCharacterDialog(vm, selected),
+                style: TextButton.styleFrom(
+                  foregroundColor: HorizonteTokens.copper,
+                  minimumSize: const Size(48, 40),
+                ),
+                child: Text(isPt ? 'Editar' : 'Edit'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -798,6 +853,28 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
+              Container(
+                key: const ValueKey('character_role_limits_banner'),
+                margin: const EdgeInsets.only(bottom: 20),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: HorizonteTokens.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: HorizonteTokens.divider),
+                ),
+                child: Text(
+                  (Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt')
+                          .toLowerCase()
+                          .startsWith('pt')
+                      ? 'Estilo e tom não concedem acesso automático a ferramentas ou dados.'
+                      : 'Style and tone do not grant automatic access to tools or data.',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ),
               // Avatar — tap to change
               Center(
                 child: GestureDetector(

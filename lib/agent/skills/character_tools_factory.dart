@@ -2,7 +2,6 @@ import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:memex/agent/built_in_tools/file_tools.dart';
 import 'package:memex/agent/security/file_permission_manager.dart';
 import 'package:memex/agent/skills/comment_agent/tools/comment_tools.dart';
-import 'package:memex/agent/skills/comment_agent/tools/memory_tools.dart';
 
 class CharacterToolsFactory {
   CharacterToolsFactory._();
@@ -42,18 +41,6 @@ class CharacterToolsFactory {
       if (includeSkipCommentTool) {
         tools.add(commentFactory.buildSkipCommentTool());
       }
-    }
-
-    if (characterId != null) {
-      final memoryFactory = MemoryToolFactory(
-        userId: userId,
-        defaultCharacterId: characterId,
-      );
-      tools.add(memoryFactory.buildMemoryReadTool());
-      tools.add(memoryFactory.buildMemoryWriteTool());
-      tools.add(memoryFactory.buildMemoryEditTool());
-      tools.add(memoryFactory.buildMemoryRemoveTool());
-      tools.add(memoryFactory.buildHistorySearchTool());
     }
 
     return tools;

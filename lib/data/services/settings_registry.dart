@@ -6,12 +6,6 @@ import 'package:memex/config/app_config.dart';
 import 'package:memex/config/app_flavor.dart';
 import 'package:memex/domain/models/settings_item.dart';
 import 'package:memex/data/repositories/memex_router.dart';
-import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_agent_alerts.dart';
-import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_notification_forwarder.dart';
-import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_service.dart';
-import 'package:memex/data/services/esp32_mqtt/esp32_mqtt_task_sync.dart';
-import 'package:memex/ui/esp32/view_models/esp32_board_viewmodel.dart';
-import 'package:memex/ui/esp32/widgets/esp32_board_page.dart';
 import 'package:memex/ui/settings/widgets/ai_service_setup_page.dart';
 import 'package:memex/ui/settings/widgets/system_authorization_page.dart';
 import 'package:memex/ui/settings/widgets/agent_config_list_page.dart';
@@ -812,44 +806,6 @@ class SettingsRegistry {
           icon: Icons.my_location_outlined,
           navigationTarget: NavigationTarget(
             pageBuilder: (_) => const LocationContextSettingsPage(),
-          ),
-          parentPathGetter: () => [
-            UserStorage.l10n.personalCenter,
-            UserStorage.l10n.settings,
-          ],
-        ),
-        SettingsItem(
-          id: 'settings.esp32_board',
-          titleGetter: () => UserStorage.l10n.esp32BoardTitle,
-          descriptionGetter: () => UserStorage.l10n.esp32BoardSubtitle,
-          keywords: const [
-            'esp32',
-            'esp32-s3',
-            'placa',
-            'placa esp32',
-            'pareamento',
-            'notificações',
-            'tarefas',
-            'relógio',
-            'esp32 board',
-            'board',
-            'mqtt',
-            'pairing',
-            'notifications',
-            'tasks',
-            'watch',
-            'hardware',
-          ],
-          icon: Icons.watch_outlined,
-          navigationTarget: NavigationTarget(
-            pageBuilder: (_) => Esp32BoardPage(
-              viewModel: Esp32BoardViewModel(
-                service: Esp32MqttService.instance,
-                taskSync: Esp32MqttTaskSync.instance,
-                forwarder: Esp32MqttNotificationForwarder.instance,
-                agentAlerts: Esp32MqttAgentAlerts.instance,
-              ),
-            ),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,

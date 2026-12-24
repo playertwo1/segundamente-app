@@ -143,4 +143,42 @@ void main() {
       'Europe/Lisbon',
     );
   });
+
+  test('plannedDay is optional, round-trips, clears, and sets no alarm', () {
+    const withoutPlanned = TodoItem(
+      id: 'plan-1',
+      text: 'Sem dia planejado',
+      due: '',
+      done: false,
+      createdAt: '2026-12-20T09:00:00.000',
+    );
+    expect(withoutPlanned.plannedDay, isNull);
+    expect(withoutPlanned.toJson().containsKey('planned_day'), isFalse);
+
+    const withPlanned = TodoItem(
+      id: 'plan-2',
+      text: 'Com dia planejado',
+      due: '',
+      plannedDay: '2026-12-21',
+      done: false,
+      createdAt: '2026-12-20T09:00:00.000',
+    );
+    expect(withPlanned.plannedDay, '2026-12-21');
+    expect(withPlanned.hasAlarmTime, isFalse);
+
+    final json = withPlanned.toJson();
+    expect(json['planned_day'], '2026-12-21');
+    final restored = TodoItem.fromJson(json);
+    expect(restored.plannedDay, '2026-12-21');
+    expect(restored.dueDate, isNull);
+    expect(restored.dueTime, isNull);
+    expect(restored.hasAlarmTime, isFalse);
+
+    expect(withPlanned.copyWith(text: 'Renomeada').plannedDay, '2026-12-21');
+    expect(
+      withPlanned.copyWith(plannedDay: '2026-12-22').plannedDay,
+      '2026-12-22',
+    );
+    expect(withPlanned.copyWith(clearPlannedDay: true).plannedDay, isNull);
+  });
 }

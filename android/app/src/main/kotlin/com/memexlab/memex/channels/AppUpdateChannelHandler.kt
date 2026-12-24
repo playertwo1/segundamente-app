@@ -26,6 +26,12 @@ class AppUpdateChannelHandler(private val activity: Activity) {
     companion object {
         private const val CHANNEL = "com.memexlab.memex/app_update"
 
+        internal fun hasWifiInternet(
+            hasWifiTransport: Boolean,
+            hasInternetCapability: Boolean,
+            hasValidatedCapability: Boolean,
+        ): Boolean = hasWifiTransport && hasInternetCapability && hasValidatedCapability
+
         fun register(flutterEngine: FlutterEngine, activity: Activity) {
             val handler = AppUpdateChannelHandler(activity)
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
@@ -65,7 +71,13 @@ class AppUpdateChannelHandler(private val activity: Activity) {
             activity.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = connectivityManager.activeNetwork ?: return false
         val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
-        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        return hasWifiInternet(
+            hasWifiTransport = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+            hasInternetCapability =
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+            hasValidatedCapability =
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+        )
     }
 
     private fun canInstallApk(): Boolean {

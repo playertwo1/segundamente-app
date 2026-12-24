@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_gestos.dart';
 import 'package:memex/utils/user_storage.dart';
 
 /// "Revisar antes de enviar" (reference 22): the exact text that will leave
 /// the phone, the privacy notes, and an explicit back / send choice.
-class SendConfirmationView extends StatelessWidget {
+///
+/// Wraps the preview in [PrivacyCurtain] so users can mask sensitive excerpts
+/// on screen while reviewing (masking never removes text from the payload).
+class SendConfirmationView extends StatefulWidget {
   const SendConfirmationView({
     super.key,
     required this.outgoingText,
@@ -24,9 +28,17 @@ class SendConfirmationView extends StatelessWidget {
   final VoidCallback onCancel;
 
   @override
+  State<SendConfirmationView> createState() => _SendConfirmationViewState();
+}
+
+class _SendConfirmationViewState extends State<SendConfirmationView> {
+  bool _previewObscured = false;
+
+  @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
-    final canConfirm = outgoingText.trim().isNotEmpty;
+    final canConfirm = widget.outgoingText.trim().isNotEmpty;
+    final isPt = l10n.localeName.toLowerCase().startsWith('pt');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -37,9 +49,9 @@ class SendConfirmationView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (sourceFileNames.isNotEmpty) ...[
+                if (widget.sourceFileNames.isNotEmpty) ...[
                   EditorialSectionLabel(l10n.selectedFiles),
-                  ...sourceFileNames.map(
+                  ...widget.sourceFileNames.map(
                     (name) => EditorialRow(
                       title: name,
                       subtitle: l10n.plainTextFile,
@@ -50,14 +62,46 @@ class SendConfirmationView extends StatelessWidget {
                 ],
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Text(
-                    outgoingText,
-                    key: const ValueKey('send_outgoing_text'),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      height: 1.45,
-                      color: AppColors.textPrimary,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          key: const ValueKey('send_privacy_curtain_toggle'),
+                          onPressed: () => setState(
+                            () => _previewObscured = !_previewObscured,
+                          ),
+                          icon: Icon(
+                            _previewObscured
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            size: 16,
+                          ),
+                          label: Text(
+                            _previewObscured
+                                ? (isPt ? 'Mostrar prévia' : 'Show preview')
+                                : (isPt ? 'Ocultar prévia' : 'Hide preview'),
+                          ),
+                        ),
+                      ),
+                      PrivacyCurtain(
+                        key: const ValueKey('send_privacy_curtain'),
+                        obscured: _previewObscured,
+                        label: isPt
+                            ? 'Prévia oculta (envio inalterado)'
+                            : 'Preview hidden (payload unchanged)',
+                        child: Text(
+                          widget.outgoingText,
+                          key: const ValueKey('send_outgoing_text'),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            height: 1.45,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -70,13 +114,13 @@ class SendConfirmationView extends StatelessWidget {
           text: l10n.sendLeavesDeviceTitle,
           textKey: const ValueKey('send_leaves_device_title'),
         ),
-        if (!timestampsFound)
+        if (!widget.timestampsFound)
           _Note(
             icon: Icons.schedule_outlined,
             text: l10n.noTimestampsFound,
             textKey: const ValueKey('send_no_timestamps'),
           ),
-        if (pdfUnsupported)
+        if (widget.pdfUnsupported)
           _Note(
             icon: Icons.picture_as_pdf_outlined,
             text: l10n.pdfImportUnsupported,
@@ -94,7 +138,7 @@ class SendConfirmationView extends StatelessWidget {
             children: [
               TextButton(
                 key: const ValueKey('send_confirmation_cancel'),
-                onPressed: onCancel,
+                onPressed: widget.onCancel,
                 style: TextButton.styleFrom(minimumSize: const Size(96, 52)),
                 child: Text(
                   l10n.sendBack,
@@ -110,7 +154,7 @@ class SendConfirmationView extends StatelessWidget {
                   height: 52,
                   child: FilledButton(
                     key: const ValueKey('send_confirmation_confirm'),
-                    onPressed: canConfirm ? onConfirm : null,
+                    onPressed: canConfirm ? widget.onConfirm : null,
                     child: Text(l10n.sendNow),
                   ),
                 ),

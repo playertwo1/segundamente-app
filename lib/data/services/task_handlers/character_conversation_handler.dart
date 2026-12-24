@@ -11,7 +11,50 @@ import 'package:memex/db/app_database.dart';
 import 'package:memex/domain/models/character_conversation.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/domain/models/task_exceptions.dart';
 import 'package:memex/utils/logger.dart';
+import 'package:memex/utils/user_storage.dart';
+
+class _NonRetryableConversationException implements NonRetryableTaskException {
+  _NonRetryableConversationException(this.message, {this.originalError});
+
+  @override
+  final String message;
+  final Object? originalError;
+
+  @override
+  String toString() => 'NonRetryableConversationException: $message';
+}
+
+String _safeLocalizedErrorMessage(LlmErrorCategory category) {
+  final l10n = UserStorage.l10n;
+  return switch (category) {
+    LlmErrorCategory.authenticationError => l10n.llmAuthError,
+    LlmErrorCategory.badRequest => l10n.llmBadRequestError,
+    LlmErrorCategory.rateLimit => l10n.llmRateLimitError,
+    LlmErrorCategory.serverError => l10n.llmServerError,
+    LlmErrorCategory.networkError => l10n.llmNetworkError,
+    LlmErrorCategory.unknownError => l10n.llmUnknownError,
+  };
+}
+
+void _emitTerminalFailureNotification(
+  EventBusService eventBus,
+  Object error,
+) {
+  try {
+    final category = classifyError(error);
+    eventBus.emitEvent(
+      ErrorNotificationMessage(
+        errorCategory: category.name,
+        errorMessage: _safeLocalizedErrorMessage(category),
+      ),
+    );
+  } catch (e) {
+    getLogger('CharacterConversationTaskHandler')
+        .warning('Failed to emit terminal error notification: $e');
+  }
+}
 
 typedef CharacterConversationDecider = Future<CharacterConversationDecision>
     Function({
@@ -65,7 +108,15 @@ class CharacterConversationTaskHandler {
       throw ArgumentError('character_conversation_task needs character_id.');
     }
     final character = await _characterLoader(userId, characterId);
-    if (character == null || !character.enabled) return;
+    if (character == null || !character.enabled) {
+      _eventBus.emitEvent(
+        PersonaChatMessageAddedMessage(
+          characterId: characterId,
+          replyPending: false,
+        ),
+      );
+      return;
+    }
 
     await _executionCoordinator.run(
       userId: userId,
@@ -125,15 +176,22 @@ class CharacterConversationTaskHandler {
       var replyPending = false;
       switch (decision.action) {
         case CharacterConversationAction.speak:
-          await _chatService.completeConversationEpisode(
-            characterId: character.id,
-            consumedThroughMessageId: incoming.last.id,
-            characterMessages: decision.messages,
-            episodeId: turnId,
-            timestamp: _clock(),
-            expectedGeneration: conversationGeneration,
-            userId: userId,
-          );
+          try {
+            await _chatService.completeConversationEpisode(
+              characterId: character.id,
+              consumedThroughMessageId: incoming.last.id,
+              characterMessages: decision.messages,
+              episodeId: turnId,
+              timestamp: _clock(),
+              expectedGeneration: conversationGeneration,
+              userId: userId,
+            );
+          } on StateError catch (error) {
+            throw _NonRetryableConversationException(
+              'Conversation state changed before saving reply.',
+              originalError: error,
+            );
+          }
           _logger.info(
             'Character ${character.id} replied with '
             '${decision.messages.length} message(s)',
@@ -147,7 +205,9 @@ class CharacterConversationTaskHandler {
           final wakeAt = decision.wakeAt;
           final reason = decision.reason?.trim() ?? '';
           if (wakeAt == null || !wakeAt.isAfter(_clock()) || reason.isEmpty) {
-            throw StateError('Invalid ThinkLater conversation decision.');
+            throw _NonRetryableConversationException(
+              'Invalid ThinkLater conversation decision.',
+            );
           }
           final latestPending = await _chatService.getPendingUserMessages(
             character.id,
@@ -201,6 +261,9 @@ class CharacterConversationTaskHandler {
         error,
         stackTrace,
       );
+      if (error is NonRetryableTaskException) {
+        rethrow;
+      }
       rethrowIfNonRetryable(error);
     }
   }
@@ -244,7 +307,7 @@ Future<void> handleCharacterConversationFailure(
     error,
     stackTrace,
   );
-  if (characterId != null) {
+  if (characterId != null && characterId.trim().isNotEmpty) {
     EventBusService.instance.emitEvent(
       PersonaChatMessageAddedMessage(
         characterId: characterId,
@@ -252,4 +315,5 @@ Future<void> handleCharacterConversationFailure(
       ),
     );
   }
+  _emitTerminalFailureNotification(EventBusService.instance, error);
 }

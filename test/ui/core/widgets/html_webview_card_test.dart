@@ -679,4 +679,20 @@ void main() {
       expect(disableScript, isNot(contains("overflowY = 'auto'")));
     });
   });
+
+  test('a card shows only its own document, but still loads resources', () {
+    const base = 'http://127.0.0.1:8080/api/v1';
+    bool allows(String url, {bool isMainFrame = true}) =>
+        HtmlWebViewCard.allowsNavigation(
+          url: url,
+          isMainFrame: isMainFrame,
+          baseUrl: base,
+        );
+
+    expect(allows('about:blank'), isTrue);
+    expect(allows('$base/#top'), isTrue);
+    expect(allows('https://example.com/?d=segredo'), isFalse);
+    expect(allows('$base.example.com'), isFalse);
+    expect(allows('https://example.com/map', isMainFrame: false), isTrue);
+  });
 }

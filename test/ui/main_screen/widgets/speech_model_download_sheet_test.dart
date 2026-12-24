@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/whisper_service.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -15,11 +16,27 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({'language': 'en'});
     await UserStorage.initL10n();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('com.memexlab.memex/app_update'),
+      (call) async => call.method == 'isWifiConnected' ? true : null,
+    );
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('com.memexlab.memex/app_update'),
+      null,
+    );
   });
 
   Widget wrapWithTrigger({
     required SpeechModelDownloader downloadModel,
     VoidCallback? onOpenSettings,
+    Future<bool?> Function()? checkWifiConnected,
+    bool? initialWifiOnly,
+    bool autoStart = true,
   }) {
     return MaterialApp(
       home: Scaffold(
@@ -31,6 +48,9 @@ void main() {
                   context,
                   downloadModel: downloadModel,
                   onOpenSettings: onOpenSettings,
+                  checkWifiConnected: checkWifiConnected,
+                  initialWifiOnly: initialWifiOnly,
+                  autoStart: autoStart,
                 );
               },
               child: const Text('Open'),
@@ -234,5 +254,192 @@ void main() {
     expect(find.text(l10n.retry), findsOneWidget);
     expect(find.text(l10n.goToModelConfig), findsOneWidget);
     expect(find.text(l10n.close), findsOneWidget);
+  });
+
+  testWidgets(
+      'blocks download on non-Wi-Fi when Wi-Fi-only is on and starts when turned off',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'pt'});
+    await UserStorage.initL10n();
+    var downloadCalls = 0;
+
+    await tester.pumpWidget(
+      wrapWithTrigger(
+        checkWifiConnected: () async => false,
+        downloadModel: ({required onProgress, required cancelToken}) async {
+          downloadCalls++;
+        },
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    final l10n = UserStorage.l10n;
+    expect(downloadCalls, 0);
+    expect(
+      find.byKey(const Key('speech_model_wifi_waiting_message')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.speechModelWifiWaiting), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('speech_model_wifi_only_switch')));
+    await tester.pumpAndSettle();
+
+    expect(downloadCalls, 1);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(speechModelWifiOnlyPrefsKey), isFalse);
+  });
+
+  testWidgets('starts download immediately when Wi-Fi is connected',
+      (tester) async {
+    final completer = Completer<void>();
+    var downloadCalls = 0;
+
+    await tester.pumpWidget(
+      wrapWithTrigger(
+        checkWifiConnected: () async => true,
+        downloadModel: ({required onProgress, required cancelToken}) {
+          downloadCalls++;
+          return completer.future;
+        },
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(downloadCalls, 1);
+    expect(find.text(UserStorage.l10n.speechModelDownloading), findsOneWidget);
+    completer.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'blocks download when Wi-Fi check returns null on start or when toggled on',
+      (tester) async {
+    var downloadCalls = 0;
+    bool? wifiState = true;
+    final downloadCompleter = Completer<void>();
+
+    await tester.pumpWidget(
+      wrapWithTrigger(
+        checkWifiConnected: () async => wifiState,
+        downloadModel: ({required onProgress, required cancelToken}) {
+          downloadCalls++;
+          return downloadCompleter.future;
+        },
+        initialWifiOnly: false,
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(downloadCalls, 1);
+
+    // Wi-Fi check now returns null (unknown/unavailable) while user toggles Wi-Fi-only ON.
+    wifiState = null;
+    await tester.tap(find.byKey(const Key('speech_model_wifi_only_switch')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('speech_model_wifi_waiting_message')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'blocks download on MissingPluginException and MethodChannel timeout when Wi-Fi-only is on',
+      (tester) async {
+    var downloadCalls = 0;
+
+    // 1. MissingPluginException (no handler registered)
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('com.memexlab.memex/app_update'),
+      null,
+    );
+
+    await tester.pumpWidget(
+      wrapWithTrigger(
+        downloadModel: ({required onProgress, required cancelToken}) async {
+          downloadCalls++;
+        },
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(downloadCalls, 0);
+    expect(
+      find.byKey(const Key('speech_model_wifi_waiting_message')),
+      findsOneWidget,
+    );
+
+    // Close sheet before testing timeout
+    await tester.tap(find.widgetWithText(OutlinedButton, UserStorage.l10n.close));
+    await tester.pumpAndSettle();
+
+    // 2. Timeout (> 2s)
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('com.memexlab.memex/app_update'),
+      (call) => Completer<bool?>().future,
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    expect(downloadCalls, 0);
+    expect(
+      find.byKey(const Key('speech_model_wifi_waiting_message')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'default preview shows size and Wi-Fi toggle without downloading until explicit confirm (EN/PT)',
+      (tester) async {
+    for (final lang in ['en', 'pt']) {
+      SharedPreferences.setMockInitialValues({'language': lang});
+      await UserStorage.initL10n();
+      var downloadCalls = 0;
+      final completer = Completer<void>();
+
+      await tester.pumpWidget(
+        wrapWithTrigger(
+          autoStart: false,
+          checkWifiConnected: () async => true,
+          downloadModel: ({required onProgress, required cancelToken}) {
+            downloadCalls++;
+            return completer.future;
+          },
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final l10n = UserStorage.l10n;
+      expect(downloadCalls, 0);
+      expect(find.text('538 MB'), findsOneWidget);
+      expect(find.byKey(const Key('speech_model_wifi_only_switch')), findsOneWidget);
+      expect(find.text(l10n.speechModelStartDownload), findsOneWidget);
+
+      // Explicit confirm starts download once (double-tap does not duplicate).
+      final confirmBtn = find.byKey(const Key('speech_model_confirm_download'));
+      await tester.tap(confirmBtn);
+      await tester.tap(confirmBtn, warnIfMissed: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(downloadCalls, 1);
+      completer.complete();
+      await tester.pumpAndSettle();
+    }
   });
 }

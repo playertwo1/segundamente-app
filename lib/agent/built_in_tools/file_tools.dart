@@ -129,6 +129,13 @@ class FileToolFactory {
       },
       executable: (String path) async {
         final imagePath = _resolveImagePath(path);
+        // Record attachments are open to every agent that has this tool; any
+        // other file needs read permission.
+        final assets = p.join(workingDirectory, 'Facts', 'assets');
+        if (!p.isWithin(assets, imagePath) &&
+            !permissionManager.allowsRead(imagePath)) {
+          throw ApiException('File ${_displayPath(imagePath)} does not exist');
+        }
 
         final extension = p.extension(imagePath).toLowerCase();
         if (!_viewImageExtensions.contains(extension)) {

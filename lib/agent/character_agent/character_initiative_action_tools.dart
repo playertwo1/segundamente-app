@@ -9,16 +9,18 @@ import 'package:uuid/uuid.dart';
 abstract final class CharacterInitiativeActionTools {
   static List<Tool> build({
     required DateTime now,
+    List<String> commitmentIds = const [],
     required void Function(
       List<CharacterOutgoingMessage> messages,
       DateTime wakeAt,
       String reason,
+      String? commitmentId,
     ) onSpeak,
     required void Function(DateTime wakeAt, String reason) onSleepUntil,
     void Function(TodoProposal proposal)? onSuggestTask,
   }) {
     return [
-      _speak(now, onSpeak),
+      _speak(now, commitmentIds, onSpeak),
       _sleepUntil(now, onSleepUntil),
       if (onSuggestTask != null) _suggestTask(onSuggestTask),
     ];
@@ -26,7 +28,9 @@ abstract final class CharacterInitiativeActionTools {
 
   static Tool _speak(
     DateTime now,
-    void Function(List<CharacterOutgoingMessage>, DateTime, String) onSpeak,
+    List<String> commitmentIds,
+    void Function(List<CharacterOutgoingMessage>, DateTime, String, String?)
+        onSpeak,
   ) {
     return Tool(
       name: 'Speak',
@@ -58,6 +62,13 @@ abstract final class CharacterInitiativeActionTools {
             'description': 'Why your future self may want to reconsider '
                 'contact then. Never shown to the user.',
           },
+          if (commitmentIds.isNotEmpty)
+            'commitment_id': {
+              'type': 'string',
+              'enum': commitmentIds,
+              'description': 'The open commitment these messages talk about, '
+                  'if any, so it is not brought up again soon.',
+            },
         },
         'required': ['next_wake_at', 'next_wake_reason'],
       },
@@ -65,8 +76,10 @@ abstract final class CharacterInitiativeActionTools {
         List<dynamic>? messages,
         String? emoji,
         String next_wake_at,
-        String next_wake_reason,
-      ) {
+        String next_wake_reason, [
+        // Passed only when the schema above declares it.
+        String? commitment_id,
+      ]) {
         final normalized = parseCharacterOutgoingMessages(
           messages,
           emojiId: emoji,
@@ -76,7 +89,12 @@ abstract final class CharacterInitiativeActionTools {
           wakeAtText: next_wake_at,
           reason: next_wake_reason,
         );
-        onSpeak(normalized, wake.wakeAt, wake.reason);
+        onSpeak(
+          normalized,
+          wake.wakeAt,
+          wake.reason,
+          commitmentIds.contains(commitment_id) ? commitment_id : null,
+        );
         return AgentToolResult(
           content: TextPart('Private messages and next wake selected.'),
           stopFlag: true,
