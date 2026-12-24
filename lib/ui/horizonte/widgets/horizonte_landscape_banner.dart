@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:memex/ui/core/themes/horizonte_palette.dart';
 
 /// Custom-painted Horizonte landscape banner linked to the local hour
 /// (*Primeira luz* / *Última luz*).
@@ -76,7 +77,8 @@ class _HorizonteLandscapeBannerState extends State<HorizonteLandscapeBanner>
     _lifecycleListener?.dispose();
     _lifecycleListener = null;
     if (widget._dateTime != null) return;
-    _lifecycleListener = AppLifecycleListener(onResume: _refreshFromSystemClock);
+    _lifecycleListener =
+        AppLifecycleListener(onResume: _refreshFromSystemClock);
     _clockTimer = Timer.periodic(
       const Duration(minutes: 1),
       (_) => _refreshFromSystemClock(),
@@ -176,8 +178,10 @@ class _LandscapePainter extends CustomPainter {
 
     // Sky gradient.
     final skyColors = [
-      Color.lerp(const Color(0xFF7D8E8E), const Color(0xFFC89B7B), warmFactor)!,
-      Color.lerp(const Color(0xFF8C9B98), const Color(0xFFB58668), warmFactor)!,
+      Color.lerp(HorizontePalette.skyTopCool, HorizontePalette.skyTopWarm,
+          warmFactor)!,
+      Color.lerp(HorizontePalette.skyBottomCool, HorizontePalette.skyBottomWarm,
+          warmFactor)!,
     ];
     final skyPaint = Paint()
       ..shader = LinearGradient(
@@ -193,15 +197,15 @@ class _LandscapePainter extends CustomPainter {
     final sunY = h * (0.38 - 0.14 * arc);
     const sunR = 26.0;
     final sunColor = Color.lerp(
-      const Color(0xFFF0DEC0),
-      const Color(0xFFF3DAA7),
+      HorizontePalette.sunCool,
+      HorizontePalette.sunWarm,
       warmFactor,
     )!;
     canvas.drawCircle(Offset(sunX, sunY), sunR, Paint()..color = sunColor);
 
     // Tiny birds in the sky.
     final birdPaint = Paint()
-      ..color = const Color(0xFF2E3436).withValues(alpha: 0.75)
+      ..color = HorizontePalette.bird.withValues(alpha: 0.75)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4
       ..strokeCap = StrokeCap.round;
@@ -219,8 +223,8 @@ class _LandscapePainter extends CustomPainter {
 
     // Distant mountain ridge.
     final farHillColor = Color.lerp(
-      const Color(0xFF536362),
-      const Color(0xFF7D625B),
+      HorizontePalette.farHillCool,
+      HorizontePalette.farHillWarm,
       warmFactor,
     )!;
     final farHill = Path()
@@ -234,8 +238,8 @@ class _LandscapePainter extends CustomPainter {
 
     // Nearer hill ridge.
     final nearHillColor = Color.lerp(
-      const Color(0xFF3E4D4E),
-      const Color(0xFF584443),
+      HorizontePalette.nearHillCool,
+      HorizontePalette.nearHillWarm,
       warmFactor,
     )!;
     final nearHill = Path()
@@ -249,8 +253,10 @@ class _LandscapePainter extends CustomPainter {
 
     // Lake water surface.
     final waterColors = [
-      Color.lerp(const Color(0xFF425152), const Color(0xFF5C4748), warmFactor)!,
-      Color.lerp(const Color(0xFF283436), const Color(0xFF372C30), warmFactor)!,
+      Color.lerp(HorizontePalette.waterTopCool, HorizontePalette.waterTopWarm,
+          warmFactor)!,
+      Color.lerp(HorizontePalette.waterBottomCool,
+          HorizontePalette.waterBottomWarm, warmFactor)!,
     ];
     final waterPaint = Paint()
       ..shader = LinearGradient(
@@ -262,7 +268,7 @@ class _LandscapePainter extends CustomPainter {
 
     // Horizontal water ripples.
     final ripplePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.14)
+      ..color = HorizontePalette.ripple.withValues(alpha: 0.14)
       ..strokeWidth = 1.1;
     final rng = math.Random(42);
     for (var i = 0; i < 24; i++) {
@@ -292,8 +298,8 @@ class _LandscapePainter extends CustomPainter {
     // Foreground pine silhouettes on left & right banks.
     final pinePaint = Paint()
       ..color = Color.lerp(
-        const Color(0xFF1D2627),
-        const Color(0xFF281F22),
+        HorizontePalette.pineCool,
+        HorizontePalette.pineWarm,
         warmFactor,
       )!;
     void drawPine(double px, double baseY, double heightP, double halfW) {

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:memex/ui/core/themes/horizonte_palette.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 /// *Antes e depois* (`dupla` in `docs/v3/palco.html`).
@@ -80,8 +81,7 @@ class _BeforeAfterSplitState extends State<BeforeAfterSplit> {
 
     return Semantics(
       container: true,
-      label:
-          widget.semanticLabel ??
+      label: widget.semanticLabel ??
           '${widget.beforeLabel}: ${widget.before}. '
               '${widget.afterLabel}: ${widget.after}',
       child: Container(
@@ -92,9 +92,8 @@ class _BeforeAfterSplitState extends State<BeforeAfterSplit> {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final totalWidth = constraints.maxWidth.isFinite
-                ? constraints.maxWidth
-                : 320.0;
+            final totalWidth =
+                constraints.maxWidth.isFinite ? constraints.maxWidth : 320.0;
             final leftWidth = (totalWidth * _split).clamp(
               totalWidth * _minSplit,
               totalWidth * _maxSplit,
@@ -252,9 +251,8 @@ class PersonaWheel extends StatelessWidget {
     if (names.isEmpty) return const SizedBox.shrink();
 
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final duration = disableAnimations
-        ? Duration.zero
-        : HorizonteTokens.tabDuration;
+    final duration =
+        disableAnimations ? Duration.zero : HorizonteTokens.tabDuration;
     final textTheme = Theme.of(context).textTheme;
 
     return Semantics(
@@ -345,9 +343,8 @@ class _PersonaWheelItem extends StatelessWidget {
                         color: selected
                             ? HorizonteTokens.copperSoft
                             : HorizonteTokens.ivory,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
                       ),
                     ),
                   ),
@@ -448,8 +445,7 @@ class _ConnectionRadarState extends State<ConnectionRadar>
 
   @override
   Widget build(BuildContext context) {
-    final label =
-        widget.semanticLabel ??
+    final label = widget.semanticLabel ??
         (widget.scanning ? 'Procurando dispositivo' : 'Radar inativo');
 
     return Semantics(
@@ -491,7 +487,7 @@ class _ConnectionRadarPainter extends CustomPainter {
   final bool scanning;
   final bool reducedMotion;
 
-  static const Color _mintCenter = Color(0xFF94D4BF);
+  static const Color _mintCenter = HorizontePalette.mint;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -611,7 +607,8 @@ class _LockLatchState extends State<LockLatch>
 
   @override
   Widget build(BuildContext context) {
-    final statusText = widget.locked ? widget.lockedLabel : widget.unlockedLabel;
+    final statusText =
+        widget.locked ? widget.lockedLabel : widget.unlockedLabel;
     final textTheme = Theme.of(context).textTheme;
 
     return Semantics(
@@ -693,7 +690,11 @@ class _LockLatchPainter extends CustomPainter {
         radius: Radius.circular(shackleRadius),
         clockwise: true,
       )
-      ..lineTo(shackleRight, shackleTopY + (h * 0.08) + t * (shackleBaseY - shackleTopY - h * 0.08));
+      ..lineTo(
+          shackleRight,
+          shackleTopY +
+              (h * 0.08) +
+              t * (shackleBaseY - shackleTopY - h * 0.08));
 
     final shacklePaint = Paint()
       ..color = shackleColor

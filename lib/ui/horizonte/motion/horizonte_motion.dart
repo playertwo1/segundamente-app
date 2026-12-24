@@ -1,26 +1,27 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:memex/ui/core/themes/horizonte_palette.dart';
 
 /// Shared Horizonte design and motion tokens from `docs/v3/movimento.html`
 /// and `docs/v3/HORIZONTE.md`.
 abstract final class HorizonteTokens {
-  static const Color bg = Color(0xFF000000);
-  static const Color surface = Color(0xFF141312);
-  static const Color ivory = Color(0xFFF3EEE6);
-  static const Color muted = Color(0xFFAAA6A0);
-  static const Color copper = Color(0xFFE99A3D);
-  static const Color copperSoft = Color(0xFFFFB26E);
-  static const Color divider = Color(0xFF33312E);
+  static const Color bg = HorizontePalette.bg;
+  static const Color surface = HorizontePalette.surface;
+  static const Color ivory = HorizontePalette.ivory;
+  static const Color muted = HorizontePalette.muted;
+  static const Color copper = HorizontePalette.copper;
+  static const Color copperSoft = HorizontePalette.copperSoft;
+  static const Color divider = HorizontePalette.divider;
 
   /// Surface color for the suggestion bottom sheet (`#22211F` in `movimento.html`).
-  static const Color sheetBackground = Color(0xFF22211F);
+  static const Color sheetBackground = HorizontePalette.sheetBackground;
 
   /// Inactive bar color for `VoiceWaveformBar` (`#77736E` in `movimento.html`).
-  static const Color waveInactive = Color(0xFF77736E);
+  static const Color waveInactive = HorizontePalette.waveInactive;
 
   /// Checkmark ink stroke drawn over `copperSoft` (`#17120C` in `movimento.html`).
-  static const Color inkDark = Color(0xFF17120C);
+  static const Color inkDark = HorizontePalette.inkDark;
 
   /// Modal sheet curve `cubic-bezier(0.22, 0.8, 0.25, 1.0)`.
   static const Curve sheetCurve = Cubic(0.22, 0.8, 0.25, 1.0);

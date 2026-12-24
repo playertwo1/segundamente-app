@@ -1,26 +1,27 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:memex/ui/core/themes/horizonte_palette.dart';
 
 /// Shared color tokens for Horizonte gesture components.
 abstract final class HorizonteGestosColors {
   /// Active copper accent (`#E99A3D`).
-  static const Color copper = Color(0xFFE99A3D);
+  static const Color copper = HorizontePalette.copper;
 
   /// Inactive track / connector color (`#33312E`).
-  static const Color inactiveTrack = Color(0xFF33312E);
+  static const Color inactiveTrack = HorizontePalette.divider;
 
   /// Privacy curtain mask fill (`#141312`).
-  static const Color curtainMask = Color(0xFF141312);
+  static const Color curtainMask = HorizontePalette.surface;
 
   /// Primary light ink on dark surfaces (`#F3EEE6`).
-  static const Color ivory = Color(0xFFF3EEE6);
+  static const Color ivory = HorizontePalette.ivory;
 
   /// Secondary muted ink (`#BDB4A9`).
-  static const Color muted = Color(0xFFBDB4A9);
+  static const Color muted = HorizontePalette.mutedWarm;
 
   /// Dark ink used on top of copper fills (`#191816`).
-  static const Color inkOnCopper = Color(0xFF191816);
+  static const Color inkOnCopper = HorizontePalette.inkOnCopper;
 }
 
 /// *Rastro do evento* / *Travessia*.
@@ -119,18 +120,18 @@ class EventTrailIndicator extends StatelessWidget {
                         textAlign: i == 0
                             ? TextAlign.left
                             : i == stages.length - 1
-                            ? TextAlign.right
-                            : TextAlign.center,
+                                ? TextAlign.right
+                                : TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: i <= activeIndex
-                              ? HorizonteGestosColors.ivory
-                              : HorizonteGestosColors.muted,
-                          fontWeight: i == activeIndex
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                        ),
+                              color: i <= activeIndex
+                                  ? HorizonteGestosColors.ivory
+                                  : HorizonteGestosColors.muted,
+                              fontWeight: i == activeIndex
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
                       ),
                     ),
                   ),
@@ -232,9 +233,8 @@ class PrivacyCurtain extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final Duration effectiveDuration = disableAnimations
-        ? Duration.zero
-        : duration;
+    final Duration effectiveDuration =
+        disableAnimations ? Duration.zero : duration;
 
     return Stack(
       alignment: Alignment.center,
@@ -283,7 +283,9 @@ class PrivacyCurtain extends StatelessWidget {
                                 label,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
                                     ?.copyWith(
                                       color: HorizonteGestosColors.ivory,
                                     ),
@@ -419,11 +421,11 @@ class _ConstellationChip extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: isCenter
-              ? HorizonteGestosColors.inkOnCopper
-              : HorizonteGestosColors.ivory,
-          fontWeight: isCenter ? FontWeight.w600 : FontWeight.w400,
-        ),
+              color: isCenter
+                  ? HorizonteGestosColors.inkOnCopper
+                  : HorizonteGestosColors.ivory,
+              fontWeight: isCenter ? FontWeight.w600 : FontWeight.w400,
+            ),
       ),
     );
   }
