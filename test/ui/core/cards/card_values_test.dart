@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:memex/ui/core/cards/native_card_factory.dart';
 import 'package:memex/ui/core/cards/native_widget_factory.dart';
+import 'package:memex/ui/insight/widgets/insight_cards/route_map_card.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -83,6 +84,59 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  const oddInsights = <String, Map<String, dynamic>>{
+    'bar_chart_card_v1': {
+      'items': [
+        {'label': 'a', 'value': -3, 'is_highlight': 'true'},
+      ],
+    },
+    'trend_chart_card_v1': {
+      'points': [
+        {'label': 'a', 'value': -30, 'is_highlight': 1},
+        {'label': 'b', 'value': 4},
+      ],
+    },
+    'progress_chart_card_v1': {'current': 0, 'target': 0},
+    'radar_chart_card_v1': {
+      'dimensions': [
+        {'label': 'a', 'value': 500, 'max': 100},
+        {'label': 'b', 'value': -5},
+        {'label': 'c', 'value': 50},
+      ],
+    },
+    'timeline_card_v1': {
+      'items': [
+        {'time': 9, 'is_filled_dot': 'yes'},
+      ],
+    },
+    'contrast_card_v1': {
+      'context_section': {'content': 1},
+      'highlight_section': {'title': 2, 'content': 3},
+    },
+    'summary_card_v1': {
+      'badge': {'text': 7},
+    },
+  };
+  for (final MapEntry(key: template, value: data) in oddInsights.entries) {
+    testWidgets('insight $template survives odd values', (tester) async {
+      final card = NativeWidgetFactory.build(template, data);
+      expect(card, isNotNull);
+      await show(tester, card!);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('map places accept text coordinates and drop impossible ones', () {
+    final card = NativeWidgetFactory.build('route_map_card_v1', {
+      'locations': [
+        {'lat': '-23,5', 'lng': '-46.6', 'name': 'Praça'},
+        {'lat': 200, 'lng': 0},
+        {'lat': null, 'lng': 1},
+      ],
+    });
+    expect((card! as RouteMapCard).locations.single.name, 'Praça');
+  });
 
   testWidgets('insight cards skip broken items', (tester) async {
     final card = NativeWidgetFactory.build('bar_chart_card_v1', {

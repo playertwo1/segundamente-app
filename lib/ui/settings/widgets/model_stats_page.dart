@@ -87,7 +87,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
               );
       final records = await loader(
         startDate: _dateRange?.start,
-        endDate: _dateRange?.end,
+        endDate: _endOfLastDay(_dateRange?.end),
       );
 
       // 2. Perform aggregation locally
@@ -110,6 +110,12 @@ class _ModelStatsPageState extends State<ModelStatsPage>
       }
     }
   }
+
+  /// The picker answers with midnight, which would leave the last day out.
+  DateTime? _endOfLastDay(DateTime? end) => end == null
+      ? null
+      : DateTime(end.year, end.month, end.day + 1)
+          .subtract(const Duration(microseconds: 1));
 
   Future<void> _selectDateRange() async {
     final picked = widget.pickDateRange != null

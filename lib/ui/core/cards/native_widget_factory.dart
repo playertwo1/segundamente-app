@@ -104,7 +104,7 @@ class NativeWidgetFactory {
       final relatedFacts = data['related_fact_ids'] ?? data['related_facts'];
       if (relatedFacts is List && relatedFacts.isNotEmpty) {
         final factIds = relatedFacts
-            .map((e) => e is Map ? e['id'] as String? : e.toString())
+            .map((e) => e is Map ? cardText(e['id']) : e.toString())
             .where((e) => e != null && e.isNotEmpty)
             .cast<String>()
             .toList();
@@ -160,6 +160,15 @@ class NativeWidgetFactory {
     );
   }
 
+  /// The places on the globe; anything else the model wrote is left out.
+  static List<MapLocation> _mapLocations(List<dynamic> items) => [
+        for (final item in cardMaps(items))
+          if ((cardDouble(item['lat']), cardDouble(item['lng']))
+              case (final lat?, final lng?)
+              when lat.abs() <= 90 && lng.abs() <= 180)
+            MapLocation(point: LatLng(lat, lng), name: cardText(item['name'])),
+      ];
+
   /// MapCard builder
   static Widget? _buildMapCard(Map<String, dynamic> data,
       {bool isDetail = false}) {
@@ -169,22 +178,7 @@ class NativeWidgetFactory {
       return null;
     }
 
-    final locations = locationsList
-        .map((l) {
-          if (l is Map && l.containsKey('lat') && l.containsKey('lng')) {
-            try {
-              final lat = (l['lat'] as num).toDouble();
-              final lng = (l['lng'] as num).toDouble();
-              final name = cardText(l['name']);
-              return MapLocation(point: LatLng(lat, lng), name: name);
-            } catch (e) {
-              return null;
-            }
-          }
-          return null;
-        })
-        .whereType<MapLocation>()
-        .toList();
+    final locations = _mapLocations(locationsList);
 
     // If no valid locations found after parsing, return null
     if (locations.isEmpty) {
@@ -221,22 +215,7 @@ class NativeWidgetFactory {
       return null;
     }
 
-    final locations = locationsList
-        .map((l) {
-          if (l is Map && l.containsKey('lat') && l.containsKey('lng')) {
-            try {
-              final lat = (l['lat'] as num).toDouble();
-              final lng = (l['lng'] as num).toDouble();
-              final name = cardText(l['name']);
-              return MapLocation(point: LatLng(lat, lng), name: name);
-            } catch (e) {
-              return null;
-            }
-          }
-          return null;
-        })
-        .whereType<MapLocation>()
-        .toList();
+    final locations = _mapLocations(locationsList);
 
     // If no valid locations found after parsing, return null
     if (locations.isEmpty) {

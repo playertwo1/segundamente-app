@@ -42,6 +42,7 @@ import 'package:memex/ui/core/themes/app_theme.dart';
 import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
 
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:memex/ui/main_screen/quick_recording_transcript.dart';
 import 'package:memex/ui/main_screen/quick_voice_capture_helper.dart';

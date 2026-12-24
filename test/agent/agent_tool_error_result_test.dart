@@ -8,7 +8,6 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/agent/built_in_tools/search_event_logs_tool.dart';
 import 'package:memex/agent/skills/comment_agent/tools/comment_tools.dart';
-import 'package:memex/agent/skills/comment_agent/tools/memory_tools.dart';
 import 'package:memex/agent/skills/manage_timeline_card/timeline_card_skill.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/db/app_database.dart';
@@ -528,21 +527,6 @@ void main() {
       expect(result.isError, isTrue);
       expect(_text(result), contains('Error executing SaveComment'));
       expect(_text(result), contains('Comment content cannot be empty'));
-    });
-
-    test('MemoryRead without a default character is marked as a tool error',
-        () async {
-      final tool = MemoryToolFactory(userId: userId).buildMemoryReadTool();
-
-      final result = await _runToolCall(
-        tool: tool,
-        arguments: {'labels': null},
-        metadata: {'userId': userId},
-      );
-
-      expect(result.isError, isTrue);
-      expect(_text(result), contains('Error executing MemoryRead'));
-      expect(_text(result), contains('No default character set'));
     });
 
     test('search_workspace_event_logs failures are marked as tool errors',

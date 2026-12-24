@@ -137,10 +137,11 @@ class _CustomAgentConfigPageState extends State<CustomAgentConfigPage> {
     );
     if (result != null && _userId != null) {
       try {
-        if (existing != null && existing.agentName != result.agentName) {
-          await _configService.delete(_userId!, existing.agentName);
-        }
+        // The new file first: if saving fails, the old agent is still there.
         await _configService.saveAndReload(_userId!, result);
+        if (existing != null && existing.agentName != result.agentName) {
+          await _configService.deleteAndReload(_userId!, existing.agentName);
+        }
         await _load();
         if (mounted) ToastHelper.showSuccess(context, UserStorage.l10n.saved);
       } catch (e) {

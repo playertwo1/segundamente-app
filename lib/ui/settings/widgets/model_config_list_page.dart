@@ -192,11 +192,26 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
   }
 
   Future<void> _deleteConfig(LLMConfig config) async {
-    if (await _confirmDeleteConfig(config)) {
-      setState(() {
-        _configs.removeWhere((item) => item.key == config.key);
-      });
-      await MemexRouter().saveLLMConfigs(_configs);
+    if (await _confirmDeleteConfig(config)) await _removeConfig(config);
+  }
+
+  /// Takes the row out at once (a dismissed one must go) and puts it back when
+  /// saving fails.
+  Future<void> _removeConfig(LLMConfig config) async {
+    if (!mounted) return;
+    final before = _configs;
+    final remaining = before.where((item) => item.key != config.key).toList();
+    setState(() => _configs = remaining);
+    try {
+      await MemexRouter().saveLLMConfigs(remaining);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _configs = before);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(UserStorage.l10n.saveConfigFailed(e.toString())),
+        ),
+      );
     }
   }
 
@@ -563,14 +578,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                         confirmDismiss: (direction) async {
                           return _confirmDeleteConfig(config);
                         },
-                        onDismissed: (direction) async {
-                          setState(() {
-                            _configs.removeWhere(
-                              (item) => item.key == config.key,
-                            );
-                          });
-                          await MemexRouter().saveLLMConfigs(_configs);
-                        },
+                        onDismissed: (_) => _removeConfig(config),
                         child: ListTile(
                           title: Row(
                             mainAxisSize: MainAxisSize.max,

@@ -9,6 +9,7 @@ import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/data/services/task_handlers/llm_error_utils.dart';
 import 'package:memex/domain/models/custom_agent_config.dart';
 import 'package:memex/domain/models/system_event.dart';
+import 'package:memex/utils/atomic_write.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/time_context.dart';
 
@@ -252,7 +253,7 @@ class CustomAgentConfigService {
       await dir.create(recursive: true);
     }
     final file = File(path.join(dir.path, '${config.agentName}.json'));
-    await file.writeAsString(config.toJsonString());
+    await writeStringAtomically(file, config.toJsonString());
     _logger.info('Saved custom agent config: ${config.agentName}');
   }
 

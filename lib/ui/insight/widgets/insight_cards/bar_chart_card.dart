@@ -25,7 +25,7 @@ class BarItem {
       value: (cardNumber(json['value']) ?? 0).toDouble(),
       icon: cardText(json['icon']),
       color: cardText(json['color']),
-      isHighlight: json['is_highlight'] as bool? ?? false,
+      isHighlight: cardBool(json['is_highlight']) ?? false,
     );
   }
 }
@@ -53,7 +53,7 @@ class BarChartCard extends StatelessWidget {
     double maxY = items.isNotEmpty
         ? items.map((e) => e.value).reduce((a, b) => a > b ? a : b)
         : 10;
-    if (maxY == 0) maxY = 1;
+    if (maxY <= 0) maxY = 1;
 
     return GestureDetector(
       onTap: onTap,

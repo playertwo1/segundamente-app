@@ -203,7 +203,7 @@ class _RadarPainter extends CustomPainter {
     for (int i = 0; i <= n; i++) {
       final idx = i % n;
       final d = dimensions[idx];
-      final ratio = d.max > 0 ? (d.value / d.max) : 0.0;
+      final ratio = d.max > 0 ? (d.value / d.max).clamp(0.0, 1.0) : 0.0;
       final r = radius * ratio;
       final angle = startAngle + angleStep * idx;
       final x = center.dx + r * cos(angle);

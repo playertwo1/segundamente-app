@@ -192,6 +192,8 @@ void main() {
         loadUsages: ({DateTime? startDate, DateTime? endDate}) async {
           if (startDate != null && endDate != null) {
             requestedRanges.add(DateTimeRange(start: startDate, end: endDate));
+            // A record from the evening of the last day must be in.
+            expect(endDate.hour, 23);
           }
           return const [];
         },
@@ -200,13 +202,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('2026-11-01 – 2026-11-30'), findsOneWidget);
-    expect(requestedRanges, [defaultRange]);
+    expect(requestedRanges.map(DateUtils.datesOnly), [
+      DateUtils.datesOnly(defaultRange),
+    ]);
 
     await tester.tap(find.byKey(const ValueKey('model-stats-date-range-chip')));
     await tester.pumpAndSettle();
 
     expect(find.text('2026-11-10 – 2026-11-20'), findsOneWidget);
-    expect(requestedRanges, [defaultRange, updatedRange]);
+    expect(requestedRanges.map(DateUtils.datesOnly), [
+      DateUtils.datesOnly(defaultRange),
+      DateUtils.datesOnly(updatedRange),
+    ]);
   });
 
   testWidgets(

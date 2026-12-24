@@ -30,6 +30,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
   Timer? _refreshTimer;
   int _currentFileOffset = 0;
   bool _isLoading = false;
+  bool _isReadingNew = false;
   bool _isSearching = false;
   bool _privacyObscured = false;
   final ScrollController _scrollController = ScrollController();
@@ -103,10 +104,13 @@ class _LogViewerPageState extends State<LogViewerPage> {
         return;
       }
 
-      final content = await file.readAsLines();
+      // Decoded from the bytes read, so nothing written meanwhile is skipped.
+      final bytes = await file.readAsBytes();
+      final content = const LineSplitter()
+          .convert(utf8.decode(bytes, allowMalformed: true));
       _logLines.clear();
       _logLines.addAll(content);
-      _currentFileOffset = await file.length(); // Update offset to end of file
+      _currentFileOffset = bytes.length;
 
       setState(() {});
 
@@ -128,8 +132,10 @@ class _LogViewerPageState extends State<LogViewerPage> {
 
   /// Incremental load
   Future<void> _checkAndLoadNewLogs() async {
-    if (_selectedFile == null) return;
+    // A read slower than the 1 s timer would add the same lines twice.
+    if (_selectedFile == null || _isReadingNew) return;
 
+    _isReadingNew = true;
     try {
       final file = _selectedFile!;
       if (!await file.exists()) return;
@@ -144,7 +150,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             .toList();
 
         if (newLines.isNotEmpty) {
-          if (mounted) {
+          if (mounted && !_isLoading && file.path == _selectedFile?.path) {
             setState(() {
               _logLines.addAll(newLines);
               _currentFileOffset = len;
@@ -154,6 +160,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
               final pos = _scrollController.position;
               if (pos.pixels >= pos.maxScrollExtent - 50) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!_scrollController.hasClients) return;
                   _scrollController.animateTo(
                     _scrollController.position.maxScrollExtent,
                     duration: const Duration(milliseconds: 200),
@@ -170,6 +177,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
       }
     } catch (e) {
       debugPrint('Error reading new logs: $e');
+    } finally {
+      _isReadingNew = false;
     }
   }
 

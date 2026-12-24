@@ -19,7 +19,7 @@ class TrendPoint {
     return TrendPoint(
       label: cardText(json['label']) ?? '',
       value: (cardNumber(json['value']) ?? 0).toDouble(),
-      isHighlight: json['is_highlight'] as bool? ?? false,
+      isHighlight: cardBool(json['is_highlight']) ?? false,
     );
   }
 }
@@ -58,8 +58,9 @@ class TrendChartCard extends StatelessWidget {
     // Round up to nearest even number for clean grid
     maxY = ((maxY / 2).ceil() * 2).toDouble();
     if (maxY < 10) maxY = 10;
-    const double minY = 0;
-    final interval = maxY / 5;
+    final lowest = points.fold(0.0, (low, p) => p.value < low ? p.value : low);
+    final minY = (lowest / 2).floor() * 2.0;
+    final interval = (maxY - minY) / 5;
 
     return GestureDetector(
       onTap: onTap,
@@ -172,7 +173,7 @@ class TrendChartCard extends StatelessWidget {
                   ),
                   borderData: FlBorderData(show: false),
                   minX: 0,
-                  maxX: (points.length - 1).toDouble(),
+                  maxX: points.length > 1 ? points.length - 1.0 : 1,
                   minY: minY,
                   maxY: maxY,
                   lineBarsData: [

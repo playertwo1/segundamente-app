@@ -28,7 +28,7 @@ class TimelineItem {
       content: cardText(json['content']),
       icon: cardText(json['icon']),
       color: cardText(json['color']),
-      isFilledDot: json['is_filled_dot'] as bool? ?? false,
+      isFilledDot: cardBool(json['is_filled_dot']) ?? false,
     );
   }
 }

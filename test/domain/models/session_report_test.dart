@@ -610,6 +610,29 @@ void main() {
       }
     });
 
+    test('one malformed item does not lose the whole report', () {
+      for (final bad in <Object?>[
+        'texto solto',
+        {...item('seg_0', 'x'), 'kind': 'inventado'},
+        {...item('seg_0', 'x'), 'text': ' '},
+      ]) {
+        final skipped = <String>[];
+        final report = sessionReportFromModelJson(
+          sessionId: 's',
+          kind: ReportKind.reuniao,
+          customTitle: null,
+          segments: segments,
+          json: {
+            'schema_version': 1,
+            'items': [bad, item('seg_0', 'fechar o escopo')],
+          },
+          onSkip: skipped.add,
+        );
+        expect(report.items.single.text, 'fechar o escopo');
+        expect(skipped, hasLength(1));
+      }
+    });
+
     test('a reply where every excerpt is missing still throws', () {
       expect(
         () => sessionReportFromModelJson(

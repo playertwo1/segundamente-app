@@ -105,7 +105,7 @@ class SummaryCard extends StatelessWidget {
                           ),
                         if (badge!['icon'] != null) const SizedBox(width: 4),
                         Text(
-                          badge!['text'] ?? '',
+                          cardText(badge!['text']) ?? '',
                           style: GoogleFonts.inter(
                             fontSize: 14,
                             fontWeight: FontWeight.w400,

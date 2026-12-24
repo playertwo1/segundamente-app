@@ -88,7 +88,7 @@ class ProgressChartCard extends StatelessWidget {
                         Center(
                           child: Text(
                             centerText ??
-                                '${((current / target) * 100).toInt()}%',
+                                '${target > 0 ? (current / target * 100).toInt() : 0}%',
                             style: GoogleFonts.inter(
                               fontSize: 24,
                               fontWeight: FontWeight.w700,

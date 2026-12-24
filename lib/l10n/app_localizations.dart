@@ -170,12 +170,6 @@ abstract class AppLocalizations {
   /// **'User cleared'**
   String get tokenCleared;
 
-  /// No description provided for @clearTokenFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to clear user: {error}'**
-  String clearTokenFailed(Object error);
-
   /// No description provided for @selectDateRangeOptional.
   ///
   /// In en, this message translates to:
@@ -523,12 +517,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Schedule'**
   String get schedule;
-
-  /// No description provided for @appLockConfig.
-  ///
-  /// In en, this message translates to:
-  /// **'App lock config'**
-  String get appLockConfig;
 
   /// No description provided for @loadStatsFailed.
   ///
@@ -938,18 +926,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t read clipboard image'**
   String get clipboardPreviewImageFailed;
 
-  /// No description provided for @tellAiWhatHappened.
-  ///
-  /// In en, this message translates to:
-  /// **'Tell AI what happened...'**
-  String get tellAiWhatHappened;
-
-  /// No description provided for @recordingWithDuration.
-  ///
-  /// In en, this message translates to:
-  /// **'Recording: {duration}'**
-  String recordingWithDuration(Object duration);
-
   /// No description provided for @playing.
   ///
   /// In en, this message translates to:
@@ -973,6 +949,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent {count} file(s)'**
   String attachedFilesMessage(Object count);
+
+  /// No description provided for @knowledgeItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String knowledgeItemsCount(int count);
+
+  /// No description provided for @knowledgeSourceLink.
+  ///
+  /// In en, this message translates to:
+  /// **'source'**
+  String get knowledgeSourceLink;
 
   /// No description provided for @noTaskData.
   ///
@@ -1057,18 +1045,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Locked'**
   String get locked;
-
-  /// No description provided for @wrongPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Wrong password'**
-  String get wrongPassword;
-
-  /// No description provided for @enterPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter password'**
-  String get enterPassword;
 
   /// No description provided for @memexLocked.
   ///
@@ -1273,18 +1249,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Don\'t close the app'**
   String get keepAppOpen;
-
-  /// No description provided for @activityDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'Activity Detail'**
-  String get activityDetail;
-
-  /// No description provided for @noAgentActivityYet.
-  ///
-  /// In en, this message translates to:
-  /// **'No agent activity yet'**
-  String get noAgentActivityYet;
 
   /// No description provided for @processingEllipsis.
   ///
@@ -1497,12 +1461,6 @@ abstract class AppLocalizations {
   /// **'Change the app display language'**
   String get languageSettingsDesc;
 
-  /// No description provided for @noPendingActionsToast.
-  ///
-  /// In en, this message translates to:
-  /// **'No pending actions'**
-  String get noPendingActionsToast;
-
   /// No description provided for @knowledgeNewDiscovery.
   ///
   /// In en, this message translates to:
@@ -1641,18 +1599,6 @@ abstract class AppLocalizations {
   /// **'This will be used to personalize your experience.'**
   String get userIdTip;
 
-  /// No description provided for @setupModelConfigTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Set up an AI model'**
-  String get setupModelConfigTitle;
-
-  /// No description provided for @setupModelConfigSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Segunda Mente needs a frontier AI model to organize records, analyze images, and generate insights. Choose one connection method.'**
-  String get setupModelConfigSubtitle;
-
   /// No description provided for @setupModelConfigComplete.
   ///
   /// In en, this message translates to:
@@ -1785,95 +1731,17 @@ abstract class AppLocalizations {
   /// **'Add your own provider and API key.'**
   String get aiSetupCustomRouteDescription;
 
-  /// No description provided for @aiSetupCustomPageTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom AI service'**
-  String get aiSetupCustomPageTitle;
-
-  /// No description provided for @aiSetupCustomPageSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Configure provider credentials first, then choose the model Segunda Mente should use.'**
-  String get aiSetupCustomPageSubtitle;
-
-  /// No description provided for @aiSetupProviderCredentialsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Provider and API keys'**
-  String get aiSetupProviderCredentialsTitle;
-
-  /// No description provided for @aiSetupProviderCredentialsDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Add or edit OpenAI, Anthropic, Gemini, OpenRouter, Ollama, or another compatible provider.'**
-  String get aiSetupProviderCredentialsDescription;
-
   /// No description provided for @modelRolesTitle.
   ///
   /// In en, this message translates to:
   /// **'Choose primary model'**
   String get modelRolesTitle;
 
-  /// No description provided for @modelRolesDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Super Agent uses one model for text and image inputs. Advanced agent overrides stay available below.'**
-  String get modelRolesDescription;
-
   /// No description provided for @textModelRoleTitle.
   ///
   /// In en, this message translates to:
   /// **'Primary model'**
   String get textModelRoleTitle;
-
-  /// No description provided for @textModelRoleDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Used by Super Agent for text, images, cards, knowledge, insights, chat, comments, and memory.'**
-  String get textModelRoleDescription;
-
-  /// No description provided for @modelConnectionsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Model providers and API keys'**
-  String get modelConnectionsTitle;
-
-  /// No description provided for @modelConnectionsDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Add your provider credentials for Segunda Mente to use.'**
-  String get modelConnectionsDescription;
-
-  /// No description provided for @relatedAiCapabilitiesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Advanced and related capabilities'**
-  String get relatedAiCapabilitiesTitle;
-
-  /// No description provided for @relatedAiCapabilitiesDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Fine-tune agent assignments, location provider, and speech transcription behavior.'**
-  String get relatedAiCapabilitiesDescription;
-
-  /// No description provided for @aiSetupServiceCapabilitiesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Service capabilities'**
-  String get aiSetupServiceCapabilitiesTitle;
-
-  /// No description provided for @aiSetupServiceCapabilitiesDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose the providers Segunda Mente uses for adjacent AI-powered capabilities such as speech and reverse geocoding.'**
-  String get aiSetupServiceCapabilitiesDescription;
-
-  /// No description provided for @aiSetupAdvancedCustomizationTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Advanced model routing'**
-  String get aiSetupAdvancedCustomizationTitle;
 
   /// No description provided for @aiSetupAdvancedCustomizationDescription.
   ///
@@ -1905,41 +1773,17 @@ abstract class AppLocalizations {
   /// **'Override individual agents'**
   String get openAdvancedAgentModelAssignments;
 
-  /// No description provided for @noConfiguredModelOptions.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a provider or API key before choosing model roles.'**
-  String get noConfiguredModelOptions;
-
-  /// No description provided for @modelSlotUpdated.
-  ///
-  /// In en, this message translates to:
-  /// **'Model role updated'**
-  String get modelSlotUpdated;
-
   /// No description provided for @aiServiceMemexRouteTitle.
   ///
   /// In en, this message translates to:
   /// **'Connect through Segunda Mente'**
   String get aiServiceMemexRouteTitle;
 
-  /// No description provided for @aiServiceLongDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Segunda Mente uses a multi-agent system to organize life records, knowledge notes, and social context, discover deeper insights, and provide AI companionship with persistent memory. Your data is stored as plain-text Markdown, preserving data freedom and portability.'**
-  String get aiServiceLongDescription;
-
   /// No description provided for @aiServiceCustomApiRouteTitle.
   ///
   /// In en, this message translates to:
   /// **'I have an API key'**
   String get aiServiceCustomApiRouteTitle;
-
-  /// No description provided for @aiServiceCustomModelDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose this first if you already have an API key from OpenAI, Anthropic, Gemini, or another provider.'**
-  String get aiServiceCustomModelDescription;
 
   /// No description provided for @enableAiService.
   ///
@@ -1958,12 +1802,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'If you do not have an API key, use a Segunda Mente account to connect to mainstream model services.'**
   String get aiServiceSettingsDescription;
-
-  /// No description provided for @advancedModelConfiguration.
-  ///
-  /// In en, this message translates to:
-  /// **'Configure API key'**
-  String get advancedModelConfiguration;
 
   /// No description provided for @skipForNow.
   ///
@@ -2283,18 +2121,6 @@ abstract class AppLocalizations {
   /// **'Operation failed: {error}'**
   String operationFailed(Object error);
 
-  /// No description provided for @refreshingInsightData.
-  ///
-  /// In en, this message translates to:
-  /// **'Refreshing insight data, this may take a moment...'**
-  String get refreshingInsightData;
-
-  /// No description provided for @refreshFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Refresh failed: {error}'**
-  String refreshFailed(Object error);
-
   /// No description provided for @sortUpdated.
   ///
   /// In en, this message translates to:
@@ -2331,18 +2157,6 @@ abstract class AppLocalizations {
   /// **'Complete sort'**
   String get completeSort;
 
-  /// No description provided for @noKnowledgeInsight.
-  ///
-  /// In en, this message translates to:
-  /// **'No knowledge insight'**
-  String get noKnowledgeInsight;
-
-  /// No description provided for @insightProcessingBacklogMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} background tasks are still processing.'**
-  String insightProcessingBacklogMessage(Object count);
-
   /// No description provided for @insightUnavailableMessage.
   ///
   /// In en, this message translates to:
@@ -2378,90 +2192,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disabled'**
   String get disabled;
-
-  /// No description provided for @appLockOn.
-  ///
-  /// In en, this message translates to:
-  /// **'App lock enabled'**
-  String get appLockOn;
-
-  /// No description provided for @appLockOff.
-  ///
-  /// In en, this message translates to:
-  /// **'App lock disabled'**
-  String get appLockOff;
-
-  /// No description provided for @enableAppLockFirst.
-  ///
-  /// In en, this message translates to:
-  /// **'Please enable app lock first'**
-  String get enableAppLockFirst;
-
-  /// No description provided for @enterFourDigitPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter 4-digit password'**
-  String get enterFourDigitPassword;
-
-  /// No description provided for @passwordSetAndLockOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Password set and app lock enabled'**
-  String get passwordSetAndLockOn;
-
-  /// No description provided for @appLockSettings.
-  ///
-  /// In en, this message translates to:
-  /// **'App lock settings'**
-  String get appLockSettings;
-
-  /// No description provided for @enableAppLock.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable app lock'**
-  String get enableAppLock;
-
-  /// No description provided for @enableAppLockSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Password required when launching the app'**
-  String get enableAppLockSubtitle;
-
-  /// No description provided for @enableBiometrics.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable biometrics'**
-  String get enableBiometrics;
-
-  /// No description provided for @biometricsSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Use Face ID or Touch ID to unlock'**
-  String get biometricsSubtitle;
-
-  /// No description provided for @changePassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Change password'**
-  String get changePassword;
-
-  /// No description provided for @setFourDigitPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Set 4-digit password'**
-  String get setFourDigitPassword;
-
-  /// No description provided for @reenterPasswordToConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Re-enter password to confirm'**
-  String get reenterPasswordToConfirm;
-
-  /// No description provided for @passwordMismatch.
-  ///
-  /// In en, this message translates to:
-  /// **'Passwords do not match. Please try again.'**
-  String get passwordMismatch;
 
   /// No description provided for @confirmDeleteCharacter.
   ///
@@ -2847,12 +2577,6 @@ abstract class AppLocalizations {
   /// **'Timeline card templates'**
   String get timelineTemplateGalleryTitle;
 
-  /// No description provided for @categoryTextual.
-  ///
-  /// In en, this message translates to:
-  /// **'Textual'**
-  String get categoryTextual;
-
   /// No description provided for @timelineFilterAll.
   ///
   /// In en, this message translates to:
@@ -2918,12 +2642,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recent Buffer'**
   String get recentBuffer;
-
-  /// No description provided for @errorLoadingMemory.
-  ///
-  /// In en, this message translates to:
-  /// **'Error loading memory: {error}'**
-  String errorLoadingMemory(Object error);
 
   /// No description provided for @agentConfiguration.
   ///
@@ -3651,12 +3369,6 @@ abstract class AppLocalizations {
   /// **'AI model not configured yet. Set it up to unlock all features.'**
   String get modelNotConfiguredBanner;
 
-  /// No description provided for @modelNotConfiguredSubmitHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Please configure an AI model before publishing'**
-  String get modelNotConfiguredSubmitHint;
-
   /// No description provided for @processingStatus.
   ///
   /// In en, this message translates to:
@@ -3777,12 +3489,6 @@ abstract class AppLocalizations {
   /// **'Pack all your data (cards, knowledge base, insights, settings) into a .memex file. Save it to iCloud Drive, Google Drive, or any location via the share sheet.'**
   String get backupDescription;
 
-  /// No description provided for @restoreDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Select a .memex backup file to restore all data. This will overwrite current data.'**
-  String get restoreDescription;
-
   /// No description provided for @selectBackupFile.
   ///
   /// In en, this message translates to:
@@ -3866,18 +3572,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Automatic Backup'**
   String get automaticBackup;
-
-  /// No description provided for @autoBackupDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'When enabled, Segunda Mente creates at most one local snapshot per day after startup or when returning to the foreground.'**
-  String get autoBackupDescription;
-
-  /// No description provided for @backupSensitiveSettingsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Backups include settings and model provider keys. Keep backup files somewhere you trust.'**
-  String get backupSensitiveSettingsHint;
 
   /// No description provided for @backupLocation.
   ///
@@ -3980,12 +3674,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Storage cap'**
   String get autoBackupMaxSize;
-
-  /// No description provided for @autoBackupRetentionLimitHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Automatic cleanup keeps automatic snapshots under {size}. Safety snapshots and manual exports are kept separately.'**
-  String autoBackupRetentionLimitHint(Object size);
 
   /// No description provided for @createSnapshotNow.
   ///
@@ -4365,18 +4053,6 @@ abstract class AppLocalizations {
   /// **'API Key not set — tap to configure'**
   String get apiKeyNotSet;
 
-  /// No description provided for @bottomNavTimeline.
-  ///
-  /// In en, this message translates to:
-  /// **'Timeline'**
-  String get bottomNavTimeline;
-
-  /// No description provided for @bottomNavLibrary.
-  ///
-  /// In en, this message translates to:
-  /// **'Library'**
-  String get bottomNavLibrary;
-
   /// No description provided for @aiGeneratedLabel.
   ///
   /// In en, this message translates to:
@@ -4406,24 +4082,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waiting for background tasks to finish...'**
   String get deleteAccountBusySubtitle;
-
-  /// No description provided for @deleteAccountFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not delete the account right now.'**
-  String get deleteAccountFailed;
-
-  /// No description provided for @activeTasksTimeoutError.
-  ///
-  /// In en, this message translates to:
-  /// **'Background tasks are still running; try again after they finish.'**
-  String get activeTasksTimeoutError;
-
-  /// No description provided for @clearTokenUnexpectedError.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not clear the local user right now.'**
-  String get clearTokenUnexpectedError;
 
   /// No description provided for @deleteAccountConfirmTitle.
   ///
@@ -4743,12 +4401,6 @@ abstract class AppLocalizations {
   /// **'Download Skill'**
   String get downloadSkill;
 
-  /// No description provided for @downloadFile.
-  ///
-  /// In en, this message translates to:
-  /// **'Download file'**
-  String get downloadFile;
-
   /// No description provided for @downloading.
   ///
   /// In en, this message translates to:
@@ -5007,12 +4659,6 @@ abstract class AppLocalizations {
   /// **'Download model (~{sizeMB} MB)'**
   String speechModelDownloadButton(Object sizeMB);
 
-  /// No description provided for @speechModelDownloadFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to download the speech model: {error}'**
-  String speechModelDownloadFailed(Object error);
-
   /// No description provided for @deleteSpeechModel.
   ///
   /// In en, this message translates to:
@@ -5150,12 +4796,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap to see AI-generated insights'**
   String get demoTapInsight;
-
-  /// No description provided for @demoTapInsightUpdate.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to generate insights from your records'**
-  String get demoTapInsightUpdate;
 
   /// No description provided for @demoTapKnowledge.
   ///
@@ -6219,36 +5859,6 @@ abstract class AppLocalizations {
   /// **'Segunda Mente will organize this import in the background.'**
   String get dataImportQueued;
 
-  /// No description provided for @dataImportResultTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Import complete'**
-  String get dataImportResultTitle;
-
-  /// No description provided for @dataImportResultSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} files have been saved. You can organize them now or leave them as original source material.'**
-  String dataImportResultSummary(Object count);
-
-  /// No description provided for @dataImportRenamedConflicts.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} item(s) had the same name and were renamed to avoid overwriting anything.'**
-  String dataImportRenamedConflicts(Object count);
-
-  /// No description provided for @dataImportSkippedUnsafeEntries.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} unusual archive item(s) were skipped; the rest was imported normally.'**
-  String dataImportSkippedUnsafeEntries(Object count);
-
-  /// No description provided for @dataImportChooseProcessing.
-  ///
-  /// In en, this message translates to:
-  /// **'Organize these files'**
-  String get dataImportChooseProcessing;
-
   /// No description provided for @dataImportProcessTitle.
   ///
   /// In en, this message translates to:
@@ -6747,12 +6357,6 @@ abstract class AppLocalizations {
   /// **'No item matches this search.'**
   String get todoNoResults;
 
-  /// No description provided for @todoFilter.
-  ///
-  /// In en, this message translates to:
-  /// **'Filter'**
-  String get todoFilter;
-
   /// No description provided for @todoPriorityFilterTitle.
   ///
   /// In en, this message translates to:
@@ -6987,29 +6591,11 @@ abstract class AppLocalizations {
   /// **'What needs to be done'**
   String get todoTextHint;
 
-  /// No description provided for @todoDueHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Due date (optional)'**
-  String get todoDueHint;
-
   /// No description provided for @todoSave.
   ///
   /// In en, this message translates to:
   /// **'Save'**
   String get todoSave;
-
-  /// No description provided for @todoAlertMinutesLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Alert before (minutes)'**
-  String get todoAlertMinutesLabel;
-
-  /// No description provided for @todoAlertMinutesInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a whole number of zero or more minutes.'**
-  String get todoAlertMinutesInvalid;
 
   /// No description provided for @todoProposalHeading.
   ///
@@ -7550,12 +7136,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open calendar'**
   String get horizonteTodayOpenCalendar;
-
-  /// No description provided for @horizonteInboxSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Updates from your personas and your PC.'**
-  String get horizonteInboxSubtitle;
 
   /// No description provided for @horizonteInboxFilterUnread.
   ///
@@ -9063,18 +8643,6 @@ abstract class AppLocalizations {
   /// **'No time: day task, no alarm.'**
   String get todoNoTime;
 
-  /// No description provided for @todoTimeLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Time (optional)'**
-  String get todoTimeLabel;
-
-  /// No description provided for @todoTimeHint.
-  ///
-  /// In en, this message translates to:
-  /// **'HH:mm'**
-  String get todoTimeHint;
-
   /// No description provided for @todoTimeRequiresDate.
   ///
   /// In en, this message translates to:
@@ -9086,12 +8654,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter the time as HH:mm.'**
   String get todoTimeInvalid;
-
-  /// No description provided for @todoRepeatTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Repeat'**
-  String get todoRepeatTitle;
 
   /// No description provided for @todoRepeatNone.
   ///
@@ -9494,18 +9056,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No tasks match this priority.'**
   String get todoFilterEmpty;
-
-  /// No description provided for @todoPickDate.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose date'**
-  String get todoPickDate;
-
-  /// No description provided for @todoPickTime.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose time'**
-  String get todoPickTime;
 
   /// No description provided for @todoNewTask.
   ///
@@ -10509,18 +10059,6 @@ abstract class AppLocalizations {
   /// **'Android notifications are disabled for this app. Enable them to receive daily persona messages.'**
   String get personaDailyNotificationsBlocked;
 
-  /// No description provided for @personaDailyChannelBlocked.
-  ///
-  /// In en, this message translates to:
-  /// **'The \"Persona messages\" notification channel is blocked in Android settings.'**
-  String get personaDailyChannelBlocked;
-
-  /// No description provided for @personaDailyOpenSettings.
-  ///
-  /// In en, this message translates to:
-  /// **'Open notification settings'**
-  String get personaDailyOpenSettings;
-
   /// No description provided for @personaDailyLastPosted.
   ///
   /// In en, this message translates to:
@@ -10886,12 +10424,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Period: {start} to {end} ({days} days)'**
   String personaWeeklyMetricsPeriod(String start, String end, int days);
-
-  /// No description provided for @personaWeeklyMetricsStatusLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Baseline status'**
-  String get personaWeeklyMetricsStatusLabel;
 
   /// No description provided for @personaWeeklyMetricsStatusInsufficient.
   ///
@@ -11261,12 +10793,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use on this phone only · connect PC later'**
   String get horizonteSetupLocalHint;
-
-  /// No description provided for @horizonteLockBiometricHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Biometrics available on this device'**
-  String get horizonteLockBiometricHint;
 
   /// No description provided for @horizonteLanguageApply.
   ///

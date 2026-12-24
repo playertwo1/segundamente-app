@@ -150,7 +150,17 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     unawaited(_loadPageData(includeEstimatedSize: false));
   }
 
+  /// Never throws: a backup or restore that worked must not be reported as
+  /// failed because the list could not be read afterwards.
   Future<void> _loadPageData({bool includeEstimatedSize = true}) async {
+    try {
+      await _readPageData(includeEstimatedSize: includeEstimatedSize);
+    } catch (e, stack) {
+      _logger.warning('Failed to load the backup page data: $e', e, stack);
+    }
+  }
+
+  Future<void> _readPageData({required bool includeEstimatedSize}) async {
     final userId = await UserStorage.getUserId();
     final size = includeEstimatedSize
         ? await (widget.estimateBackupSize ??

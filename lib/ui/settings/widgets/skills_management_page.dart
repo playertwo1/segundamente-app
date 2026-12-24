@@ -90,8 +90,11 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
         _errorMessage = null;
       });
     }
+    final target = _currentDir;
+    // A slow listing must not fill the folder opened after it.
+    bool isCurrent() => mounted && target == _currentDir;
     try {
-      final dir = Directory(_currentDir);
+      final dir = Directory(target);
       final list = await dir.list().toList();
       list.sort((a, b) {
         final aIsDir = a is Directory;
@@ -99,7 +102,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
         if (aIsDir != bIsDir) return aIsDir ? -1 : 1;
         return path.basename(a.path).compareTo(path.basename(b.path));
       });
-      if (mounted) {
+      if (isCurrent()) {
         setState(() {
           _entries = list;
           _errorMessage = null;
@@ -107,7 +110,7 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (isCurrent()) {
         setState(() {
           _entries = [];
           _errorMessage = UserStorage.l10n.skillsDirectoryLoadFailed;
@@ -288,20 +291,29 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        backgroundColor: AppColors.cardBackground,
-        content: Row(
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(width: 16),
-            Expanded(child: Text(l10n.downloading)),
-          ],
+      // Back must not close it: the end of the download pops this dialog.
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: AppColors.cardBackground,
+          content: Row(
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(width: 16),
+              Expanded(child: Text(l10n.downloading)),
+            ],
+          ),
         ),
       ),
     );
 
     try {
-      final dio = Dio();
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 20),
+          receiveTimeout: const Duration(seconds: 60),
+        ),
+      );
       final response = await dio.get<List<int>>(
         url,
         options: Options(responseType: ResponseType.bytes),

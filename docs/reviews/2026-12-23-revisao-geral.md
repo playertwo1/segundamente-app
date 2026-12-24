@@ -4,7 +4,23 @@
 
 **Corrigidos em 2026-12-23, com teste:** D1 (`8db5948a`), D2 (`6af033f0`), B2 (`b6f57a84`), D3, D4 e B1 (`be8ee5e5`). Instalação e conferência no S25: `NOT_RUN`.
 
-Cobertura parcial: depois da segunda rodada, ainda faltam a maioria das telas de conhecimento, os gráficos de insight, parte das telas de ajustes, modelos pequenos e os canais Kotlin.
+**Corrigidos em 2026-12-24:** todos os demais itens das tabelas, exceto os da lista abaixo. Os commits citam o código de cada item. Instalação e conferência no S25: `NOT_RUN`.
+
+| Em aberto | Situação |
+|---|---|
+| C2 | Precisa de uso real para medir o cache. `NOT_RUN` |
+| C3 | As 80 chamadas continuam, porque há teste que fixa esse limite. Teto de tokens é decisão do dono |
+| C5 | Precisa de medição de quadros no S25 antes de mexer. `NOT_RUN` |
+| C6 | O cartão não navega mais para fora, mas JavaScript e imagens de rede continuam: uma imagem ainda pode levar dados na URL |
+| C9 | Sem mudança: o Android já exige a mesma assinatura |
+| B13 | Corrigidos `setState` após sair e o listener em `memex_auth_section.dart`. Os controllers de diálogo não seguram recurso nativo e ficaram como estão |
+| `icon_map.dart` | Mantido: uma lista curada pode trocar o ícone de cartões antigos |
+| Sugestão de fotos, modo de execução e banner de saúde | Mantidos: o banner está em uso e os outros dois ainda têm código ligado no chat |
+| Arquivos gigantes | Não divididos: é refatoração, um por vez |
+
+Sem teste automático próprio: D8, B11, B13, D6 em `health_service.dart`, D10, N13 a N16, N18 e N19.
+
+Cobertura: a terceira varredura (seção 6) leu os canais Kotlin, as telas de conhecimento, os gráficos de insight, as telas de ajustes e os principais modelos. Ficaram sem leitura completa as telas de depuração, `memex_auth_section.dart` e `session_report_export.dart`.
 
 ## 1. Risco de perder dados
 
@@ -95,11 +111,39 @@ Arquivos a dividir, sem mudar comportamento: `agent_chat_dialog.dart` (5.263), `
 
 Descartado: toque duplo em "Adicionar ao Todo" não duplica tarefa, porque o serviço já confere a origem. A prévia nos Recentes só importa com o bloqueio do app ligado, que o dono não usa. Os demais achados leves (caches sem limite, `dispose`, conversões de tipo) não foram relidos.
 
-## Ordem proposta
+## 6. Terceira varredura (2026-12-24)
 
-1. ~~D1, D2, D3 e B1.~~ Feito, com D4 e B2.
-2. N1, N3, N4 e N8; depois N2.
-3. B3 a B9, N5 a N7 e N9 a N14.
-4. C1 e medição de C2; N15 a N17.
-5. D5 e D6, antes de religar o sync com o Lumen (F12).
-6. Remover código morto; depois dividir um arquivo gigante por vez.
+Leitura direta, sem subagentes. Tudo confirmado por leitura e corrigido no mesmo dia, exceto o que está em "Em aberto". Conferência no S25: `NOT_RUN`.
+
+| # | Grav. | Problema | Local |
+|---|---|---|---|
+| K1 | HIGH | Com a fila pausada, o serviço em primeiro plano nunca parava. O Android 15+ dá 6 h por dia a esse tipo e derruba o app que não trata o limite | `AgentBackgroundService.kt` |
+| K2 | MEDIUM | Reabrir o app pelos Recentes, ou depois que o Android o encerra, importava de novo o arquivo aberto ou compartilhado antes | `MainActivity.kt` |
+| K3 | MEDIUM | Áudio HE-AAC virava WAV em velocidade errada, o que estraga a transcrição; decodificador não era liberado em erro | `AudioConverterChannelHandler.kt` |
+| K4 | MEDIUM | Evento podia ir para uma agenda só de leitura (feriados) e falhar | `SystemActionsChannelHandler.kt` |
+| K5 | LOW | Salvar em Downloads travava a tela e deixava arquivo vazio se falhasse | `SystemActionsChannelHandler.kt` |
+| K6 | LOW | Imagem gerada de HTML da IA podia navegar para fora | `WebViewChannelHandler.kt` |
+| K7 | LOW | Aviso de segundo plano em inglês e com o nome Memex | `AgentBackgroundService.kt` |
+| T1 | MEDIUM | Estatística de uso deixava de fora o último dia do período escolhido | `model_stats_page.dart` |
+| T2 | MEDIUM | Renomear agente apagava o antigo antes de salvar o novo | `custom_agent_config_page.dart` |
+| T3 | MEDIUM | Um item malformado na resposta da IA derrubava o relatório inteiro | `session_report.dart` |
+| T4 | MEDIUM | Gráficos de insight quebravam com tipo inesperado ou meta zero; valores negativos saíam da área | `insight_cards/`, `native_widget_factory.dart` |
+| T5 | LOW | Backup ou restauração que deu certo aparecia como falha se a lista não pudesse ser lida depois | `backup_restore_page.dart` |
+| T6 | LOW | Excluir modelo sumia da lista mesmo se a gravação falhasse | `model_config_list_page.dart` |
+| T7 | LOW | "items" e "source" em inglês na base de conhecimento; links da web nas notas não abriam | `knowledge_directory_page.dart`, `knowledge_file_page.dart` |
+| T8 | LOW | Visor de logs podia repetir ou pular linhas | `log_viewer_page.dart` |
+| T9 | LOW | Voltar durante o download de uma skill fechava a tela errada; download sem limite de tempo; pasta trocada rápido mostrava a lista errada | `skills_management_page.dart` |
+| T10 | LOW | Cartão com data futura mostrava só o dia da semana | `timeline_card_model.dart` |
+
+Sem teste automático próprio: K1, K4 a K7, T6, T8, T9 e o link da web de T7.
+
+Em aberto:
+
+- **Auto Backup do Android (decisão do dono):** só o armazenamento seguro está excluído, então o diário pode ir para a cópia do Google Drive da conta, até 25 MB. Excluir o resto reforça o "local-first", mas tira uma cópia de segurança automática.
+- **LOW:** abrir um arquivo cuja cópia falha não avisa; a leitura em voz alta perde o controle da fala ao trocar de tela nativa; a escolha da pasta de backup se perde se o Android recriar a tela.
+
+## Próximos passos
+
+1. Instalar o APK release no S25 e conferir as correções.
+2. Medir C2 e C5 no aparelho.
+3. Dividir um arquivo gigante por vez, se o dono quiser.

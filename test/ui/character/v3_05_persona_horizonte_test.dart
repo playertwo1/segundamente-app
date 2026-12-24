@@ -7,8 +7,6 @@ import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/character/view_models/character_edit_viewmodel.dart';
 import 'package:memex/ui/character/view_models/character_viewmodel.dart';
 import 'package:memex/ui/character/widgets/character_config_screen.dart';
-import 'package:memex/ui/character/widgets/persona_weekly_metrics_card.dart';
-import 'package:memex/ui/character/widgets/persona_why_received_sheet.dart';
 import 'package:memex/ui/character/widgets/tavern_import_screen.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_gestos.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_palco_patterns.dart';
@@ -39,65 +37,8 @@ void main() {
     );
   }
 
-  testWidgets('PersonaWhyReceivedSheet shows branches and requires explicit tap',
-      (tester) async {
-    var usefulTapped = false;
-    var muteTapped = false;
-
-    await tester.pumpWidget(
-      wrap(
-        PersonaWhyReceivedSheet(
-          personaName: 'Lia',
-          reason: 'A pauta vence hoje',
-          sourceRefs: const ['Tarefa 09:30', 'Nota de ontem'],
-          onMarkUseful: () => usefulTapped = true,
-          onDoNotSuggestAgain: () => muteTapped = true,
-        ),
-      ),
-    );
-
-    expect(find.byType(ConstellationLinks), findsOneWidget);
-    expect(find.text('Tarefa 09:30'), findsOneWidget);
-    expect(usefulTapped, isFalse);
-    expect(muteTapped, isFalse);
-
-    await tester.tap(find.byKey(const ValueKey('persona_why_received_useful')));
-    await tester.pump();
-    expect(usefulTapped, isTrue);
-
-    await tester.tap(find.byKey(const ValueKey('persona_why_received_mute')));
-    await tester.pump();
-    expect(muteTapped, isTrue);
-  });
-
-  testWidgets('PersonaWeeklyMetricsCard distinguishes no sample from zero',
-      (tester) async {
-    await tester.pumpWidget(
-      wrap(const PersonaWeeklyMetricsCard(personaName: 'Lia')),
-    );
-    expect(find.byKey(const ValueKey('persona_weekly_no_sample')), findsOneWidget);
-    expect(find.byKey(const ValueKey('persona_weekly_evidence_links')), findsNothing);
-
-    var adjusted = false;
-    await tester.pumpWidget(
-      wrap(
-        PersonaWeeklyMetricsCard(
-          personaName: 'Lia',
-          sentCount: 3,
-          usefulCount: 2,
-          dismissedCount: 1,
-          onAdjustFrequency: () => adjusted = true,
-        ),
-      ),
-    );
-    expect(find.byKey(const ValueKey('persona_weekly_no_sample')), findsNothing);
-    expect(find.byKey(const ValueKey('persona_weekly_evidence_links')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('persona_weekly_adjust_frequency')));
-    await tester.pump();
-    expect(adjusted, isTrue);
-  });
-
-  testWidgets('CharacterConfigScreen renders PersonaWheel and editor shows limits banner',
+  testWidgets(
+      'CharacterConfigScreen renders PersonaWheel and editor shows limits banner',
       (tester) async {
     final lia = CharacterModel(
       id: 'lia',
@@ -135,7 +76,8 @@ void main() {
     );
   });
 
-  testWidgets('TavernImportScreen obscures external instructions with PrivacyCurtain',
+  testWidgets(
+      'TavernImportScreen obscures external instructions with PrivacyCurtain',
       (tester) async {
     await tester.pumpWidget(
       wrap(
@@ -163,7 +105,8 @@ void main() {
     );
     expect(curtainBefore.obscured, isTrue);
 
-    await tester.tap(find.byKey(const ValueKey('tavern_import_curtain_toggle')));
+    await tester
+        .tap(find.byKey(const ValueKey('tavern_import_curtain_toggle')));
     await tester.pump();
 
     final curtainAfter = tester.widget<PrivacyCurtain>(

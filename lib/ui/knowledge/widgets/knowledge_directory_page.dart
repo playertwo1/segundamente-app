@@ -201,7 +201,9 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
                           fontWeight: FontWeight.w600,
                           color: HorizonteTokens.ivory)),
                   const SizedBox(height: 4),
-                  Text('${item['item_count'] ?? 0} items',
+                  Text(
+                      UserStorage.l10n.knowledgeItemsCount(
+                          (item['item_count'] as num?)?.toInt() ?? 0),
                       style: const TextStyle(
                           fontSize: 13,
                           color: HorizonteTokens.muted,

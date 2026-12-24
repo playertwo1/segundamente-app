@@ -17,12 +17,6 @@
   "cancel": "Cancelar",
   "confirm": "Confirmar",
   "tokenCleared": "Usuário limpo",
-  "clearTokenFailed": "Falha ao limpar usuário: {error}",
-  "@clearTokenFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
   "selectDateRangeOptional": "Selecionar intervalo de datas (opcional):",
   "startDate": "Data inicial",
   "endDate": "Data final",
@@ -111,7 +105,6 @@
   "lineCount": "Contagem de linhas: ",
   "all": "Todos",
   "schedule": "Agenda",
-  "appLockConfig": "Configuração de bloqueio do app",
   "loadStatsFailed": "Falha ao carregar estatísticas: {error}",
   "@loadStatsFailed": {
     "placeholders": {
@@ -215,13 +208,6 @@
   "clipboardPreviewPasteToInput": "Colar na entrada",
   "clipboardPreviewAddImageToInput": "Adicionar imagem",
   "clipboardPreviewImageFailed": "Não foi possível ler a imagem da área de transferência",
-  "tellAiWhatHappened": "Conte ao AI o que aconteceu...",
-  "recordingWithDuration": "Gravando: {duration}",
-  "@recordingWithDuration": {
-    "placeholders": {
-      "duration": {}
-    }
-  },
   "playing": "Reproduzindo...",
   "sendLabel": "Enviar",
   "attachedImagesMessage": "{count} imagem(ns) enviada(s)",
@@ -236,6 +222,15 @@
       "count": {}
     }
   },
+  "knowledgeItemsCount": "{count, plural, =1{1 item} other{{count} itens}}",
+  "@knowledgeItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "knowledgeSourceLink": "fonte",
   "noTaskData": "Sem dados da tarefa",
   "createdAtDate": "Criado: {date}",
   "@createdAtDate": {
@@ -280,8 +275,6 @@
   "noRelatedRecords": "Sem registros relacionados",
   "useFingerprintToUnlock": "Use a impressão digital para desbloquear",
   "locked": "Bloqueado",
-  "wrongPassword": "Senha incorreta",
-  "enterPassword": "Digite a senha",
   "memexLocked": "Segunda Mente está bloqueada",
   "calendarShortSun": "Dom",
   "calendarShortMon": "Seg",
@@ -333,8 +326,6 @@
   "nothingHereHint": "Toque no botão abaixo para criar seu primeiro cartão",
   "agentProcessing": "AI está processando...",
   "keepAppOpen": "Não feche o app",
-  "activityDetail": "Detalhe da atividade",
-  "noAgentActivityYet": "Ainda não há atividade de agente",
   "processingEllipsis": "Processando...",
   "agentBackgroundTitle": "Agente da Segunda Mente",
   "agentBackgroundPausedTitle": "Agente da Segunda Mente pausado",
@@ -392,7 +383,6 @@
   "settings": "Configurações",
   "languageSettings": "Idioma",
   "languageSettingsDesc": "Alterar o idioma de exibição do app",
-  "noPendingActionsToast": "Nenhuma ação pendente",
   "knowledgeNewDiscovery": "Nova descoberta de conhecimento",
   "discoveredNewInsightsCount": "{count} novo(s) insight(s) descoberto(s)",
   "@discoveredNewInsightsCount": {
@@ -432,8 +422,6 @@
   "userIdMaxLength": "O nome não deve exceder 50 caracteres",
   "startUsing": "Continuar",
   "userIdTip": "Isso será usado para personalizar sua experiência.",
-  "setupModelConfigTitle": "Configurar um modelo AI",
-  "setupModelConfigSubtitle": "Segunda Mente precisa de um modelo AI de fronteira para organizar registros, analisar imagens e gerar insights. Escolha um método de conexão.",
   "setupModelConfigComplete": "Concluir e seguir",
   "aiService": "Serviço de modelos Segunda Mente",
   "aiModelHubTitle": "Modelos e serviços AI",
@@ -459,36 +447,18 @@
   "aiSetupChooseConnectionDescription": "Comece pelo caminho que combina com a forma como você quer que Segunda Mente acesse modelos AI.",
   "aiSetupOfficialRouteDescription": "Entre no Segunda Mente para usar o serviço oficial de IA.",
   "aiSetupCustomRouteDescription": "Adicione seu próprio provedor e sua chave de API.",
-  "aiSetupCustomPageTitle": "Serviço AI personalizado",
-  "aiSetupCustomPageSubtitle": "Configure credenciais do provedor primeiro, depois escolha o modelo que Segunda Mente deve usar.",
-  "aiSetupProviderCredentialsTitle": "Provedor e chaves API",
-  "aiSetupProviderCredentialsDescription": "Adicione ou edite OpenAI, Anthropic, Gemini, OpenRouter, Ollama ou outro provedor compatível.",
   "modelRolesTitle": "Escolha o modelo principal",
-  "modelRolesDescription": "Super Agent usa um modelo para entradas de texto e imagem. Overrides avançados por agente ficam disponíveis abaixo.",
   "textModelRoleTitle": "Modelo principal",
-  "textModelRoleDescription": "Usado pelo Super Agent para texto, imagens, cartões, conhecimento, insights, chat, comentários e memória.",
-  "modelConnectionsTitle": "Provedores de modelo e chaves API",
-  "modelConnectionsDescription": "Adicione as credenciais do seu provedor para a Segunda Mente usar.",
-  "relatedAiCapabilitiesTitle": "Capacidades avançadas e relacionadas",
-  "relatedAiCapabilitiesDescription": "Ajuste atribuições de agentes, provedor de localização e comportamento de speech transcription.",
-  "aiSetupServiceCapabilitiesTitle": "Capacidades do serviço",
-  "aiSetupServiceCapabilitiesDescription": "Escolha os provedores que Segunda Mente usa para capacidades AI adjacentes, como speech e reverse geocoding.",
-  "aiSetupAdvancedCustomizationTitle": "Roteamento avançado de modelos",
   "aiSetupAdvancedCustomizationDescription": "Para usuários avançados que querem que agentes individuais usem provedores ou configurações de modelo diferentes.",
   "locationProviderSettings": "Provedor de localização",
   "speechProviderSettings": "Transcrição de fala",
   "advancedAgentModelAssignments": "Atribuições de modelo por agente",
   "openAdvancedAgentModelAssignments": "Substituir agentes individuais",
-  "noConfiguredModelOptions": "Adicione um provedor ou chave API antes de escolher papéis de modelo.",
-  "modelSlotUpdated": "Papel do modelo atualizado",
   "aiServiceMemexRouteTitle": "Conectar pelo Segunda Mente",
-  "aiServiceLongDescription": "Segunda Mente usa um sistema multiagente para organizar registros de vida, notas de conhecimento e contexto social, descobrir insights mais profundos e oferecer companhia AI com memória persistente. Seus dados são armazenados como Markdown em texto puro, preservando liberdade e portabilidade dos dados.",
   "aiServiceCustomApiRouteTitle": "Tenho uma chave API",
-  "aiServiceCustomModelDescription": "Escolha isto primeiro se você já tem uma chave API da OpenAI, Anthropic, Gemini ou outro provedor.",
   "enableAiService": "Conectar com Segunda Mente",
   "aiServiceReadyToast": "Organização AI ativada",
   "aiServiceSettingsDescription": "Se você não tem uma chave API, use uma conta Segunda Mente para conectar a serviços de modelos populares.",
-  "advancedModelConfiguration": "Configurar chave API",
   "skipForNow": "Pular por enquanto",
   "clearAuth": "Limpar autorização",
   "authorizing": "Autorizando...",
@@ -592,13 +562,6 @@
       "error": {}
     }
   },
-  "refreshingInsightData": "Atualizando dados de insight, isso pode levar um momento...",
-  "refreshFailed": "Falha ao atualizar: {error}",
-  "@refreshFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
   "sortUpdated": "Ordem de classificação atualizada",
   "sortSaveFailed": "Falha ao salvar classificação: {error}",
   "@sortSaveFailed": {
@@ -615,33 +578,12 @@
   },
   "knowledgeInsight": "Insight de conhecimento",
   "completeSort": "Concluir classificação",
-  "noKnowledgeInsight": "Sem insight de conhecimento",
-  "insightProcessingBacklogMessage": "{count} tarefas em segundo plano ainda estão processando.",
-  "@insightProcessingBacklogMessage": {
-    "placeholders": {
-      "count": {}
-    }
-  },
   "insightUnavailableMessage": "Este insight ainda está sendo gerado ou foi atualizado. Atualize os insights e tente novamente depois.",
   "artifactOpen": "Abrir",
   "updating": "Atualizando...",
   "update": "Atualizar",
   "enabled": "Ativado",
   "disabled": "Desativado",
-  "appLockOn": "Bloqueio do app ativado",
-  "appLockOff": "Bloqueio do app desativado",
-  "enableAppLockFirst": "Ative o bloqueio do app primeiro",
-  "enterFourDigitPassword": "Digite uma senha de 4 dígitos",
-  "passwordSetAndLockOn": "Senha definida e bloqueio do app ativado",
-  "appLockSettings": "Configurações de bloqueio do app",
-  "enableAppLock": "Ativar bloqueio do app",
-  "enableAppLockSubtitle": "Senha necessária ao iniciar o app",
-  "enableBiometrics": "Ativar biometria",
-  "biometricsSubtitle": "Use Face ID ou Touch ID para desbloquear",
-  "changePassword": "Alterar senha",
-  "setFourDigitPassword": "Definir senha de 4 dígitos",
-  "reenterPasswordToConfirm": "Digite a senha novamente para confirmar",
-  "passwordMismatch": "As senhas não coincidem. Tente novamente.",
   "confirmDeleteCharacter": "Excluir personagem \"{name}\"? Isso não pode ser desfeito.",
   "@confirmDeleteCharacter": {
     "placeholders": {
@@ -738,7 +680,6 @@
   "replySent": "Resposta enviada",
   "insightTemplateGalleryTitle": "Modelos de cartões de insight",
   "timelineTemplateGalleryTitle": "Modelos de cartões de timeline",
-  "categoryTextual": "Categoria textual",
   "timelineFilterAll": "TODOS",
   "timelineFilterFavorites": "Favoritos",
   "addToFavorites": "Adicionar aos favoritos",
@@ -750,12 +691,6 @@
   "memoryTitle": "Memória",
   "longTermProfile": "Perfil de longo prazo",
   "recentBuffer": "Buffer recente",
-  "errorLoadingMemory": "Erro ao carregar memória: {error}",
-  "@errorLoadingMemory": {
-    "placeholders": {
-      "error": {}
-    }
-  },
   "agentConfiguration": "Configuração de agente",
   "resetToDefaults": "Restaurar padrões",
   "resetAllAgentConfigurationsTitle": "Restaurar todas as configurações de agentes",
@@ -917,7 +852,6 @@
   "chooseAvatar": "Escolher avatar",
   "configureNow": "Configurar agora",
   "modelNotConfiguredBanner": "Modelo AI ainda não configurado. Configure para liberar todos os recursos.",
-  "modelNotConfiguredSubmitHint": "Configure um modelo AI antes de publicar",
   "processingStatus": "Processando",
   "failedStatus": "Falhou",
   "failureReason": "Motivo da falha",
@@ -943,7 +877,6 @@
   "createBackup": "Criar backup",
   "restoreBackup": "Restaurar backup",
   "backupDescription": "Empacote todos os seus dados (cartões, base de conhecimento, insights, configurações) em um arquivo .memex. Salve no iCloud Drive, Google Drive ou qualquer local pelo share sheet.",
-  "restoreDescription": "Selecione um arquivo de backup .memex para restaurar todos os dados. Isso substituirá os dados atuais.",
   "selectBackupFile": "Selecionar arquivo de backup",
   "estimatedSize": "Tamanho estimado",
   "backupComplete": "Backup criado",
@@ -968,8 +901,6 @@
   },
   "invalidBackupFile": "Arquivo de backup inválido. Selecione um arquivo .memex.",
   "automaticBackup": "Backup automático",
-  "autoBackupDescription": "Quando ativado, Segunda Mente cria no máximo um snapshot local por dia depois da inicialização ou ao voltar ao foreground.",
-  "backupSensitiveSettingsHint": "Backups incluem configurações e chaves de provedores de modelo. Guarde os arquivos de backup em um lugar confiável.",
   "backupLocation": "Local",
   "backupLocationDetails": "Detalhes do local",
   "backupLocationSummary": "Mostrado no app",
@@ -1002,12 +933,6 @@
   },
   "autoBackupRetentionForever": "Manter para sempre",
   "autoBackupMaxSize": "Limite de armazenamento",
-  "autoBackupRetentionLimitHint": "A limpeza automática mantém snapshots automáticos abaixo de {size}. Snapshots de segurança e exports manuais são mantidos separadamente.",
-  "@autoBackupRetentionLimitHint": {
-    "placeholders": {
-      "size": {}
-    }
-  },
   "createSnapshotNow": "Fazer backup agora",
   "backupLocationMenu": "Alterar local",
   "defaultBackupLocation": "Pasta padrão de backup",
@@ -1106,8 +1031,6 @@
   "customFolderAccessDenied": "Não é possível ler ou escrever nesta pasta. Conceda permissão de armazenamento ou escolha outro local.",
   "configured": "Configurado",
   "apiKeyNotSet": "API Key não definida — toque para configurar",
-  "bottomNavTimeline": "Aba Timeline",
-  "bottomNavLibrary": "Biblioteca",
   "aiGeneratedLabel": "Gerado por AI",
   "sourceTraceWithCount": "RASTRO DE FONTE ({count})",
   "@sourceTraceWithCount": {
@@ -1118,9 +1041,6 @@
   "deleteAccount": "Excluir conta",
   "deleteAccountDesc": "Excluir permanentemente todos os dados locais e redefinir o app.",
   "deleteAccountBusySubtitle": "Aguardando tarefas em segundo plano terminarem...",
-  "deleteAccountFailed": "Não foi possível excluir a conta agora.",
-  "activeTasksTimeoutError": "Há tarefas em segundo plano em andamento; tente novamente quando terminarem.",
-  "clearTokenUnexpectedError": "Não foi possível limpar o usuário local agora.",
   "deleteAccountConfirmTitle": "Excluir conta?",
   "deleteAccountConfirmMessage": "Isso excluirá permanentemente todos os seus dados, incluindo cartões de timeline, base de conhecimento, gravações e configurações. Esta ação não pode ser desfeita.",
   "deleteAccountTypeName": "Digite \"{name}\" para confirmar",
@@ -1189,7 +1109,6 @@
   "skillsDirectoryLoadFailed": "Não foi possível carregar esta pasta de skills.",
   "skillsFileLoadFailed": "Não foi possível ler este arquivo de skill.",
   "downloadSkill": "Baixar skill",
-  "downloadFile": "Baixar arquivo",
   "downloading": "Baixando...",
   "downloadSuccess": "Skill baixada com sucesso",
   "downloadFailed": "Download falhou: {error}",
@@ -1277,12 +1196,6 @@
       "sizeMB": {}
     }
   },
-  "speechModelDownloadFailed": "Falha ao baixar o modelo de fala: {error}",
-  "@speechModelDownloadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
   "deleteSpeechModel": "Excluir modelo de fala",
   "confirmDeleteSpeechModelMessage": "Excluir os arquivos do modelo local de reconhecimento de fala baixado? Eles serão baixados novamente na próxima vez que local speech-to-text for usado.",
   "speechModelDeletedSuccess": "Arquivos do modelo de fala excluídos",
@@ -1311,7 +1224,6 @@
   "demoTapCard": "Toque para ver como AI organizou seu registro",
   "demoDetailHint": "Este é o detalhe do seu registro organizado pela AI. Explore e depois volte para continuar a tour.",
   "demoTapInsight": "Toque para ver insights gerados por AI",
-  "demoTapInsightUpdate": "Toque para gerar insights a partir dos seus registros",
   "demoTapKnowledge": "Veja seus arquivos de conhecimento organizados automaticamente",
   "demoDone": "Comece a registrar sua vida.",
   "demoStartTour": "Começar",
@@ -1582,26 +1494,6 @@
   "dataImportSuccess": "Arquivos salvos na Segunda Mente",
   "dataImportOnlyStored": "Arquivos salvos. Nenhuma organização iniciada.",
   "dataImportQueued": "A Segunda Mente organizará esta importação em segundo plano.",
-  "dataImportResultTitle": "Importação concluída",
-  "dataImportResultSummary": "{count} arquivos foram salvos. Você pode organizá-los agora ou mantê-los como material original.",
-  "@dataImportResultSummary": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "dataImportRenamedConflicts": "{count} itens tinham o mesmo nome e foram renomeados para evitar sobrescrever qualquer coisa.",
-  "@dataImportRenamedConflicts": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "dataImportSkippedUnsafeEntries": "{count} itens incomuns do arquivo compactado foram ignorados; o restante foi importado normalmente.",
-  "@dataImportSkippedUnsafeEntries": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "dataImportChooseProcessing": "Organizar estes arquivos",
   "dataImportProcessTitle": "Organizar esta importação?",
   "dataImportProcessPrompt": "Você importou {count} arquivos. Escolha se a Segunda Mente deve organizá-los agora ou apenas manter os originais.",
   "@dataImportProcessPrompt": {
@@ -1725,7 +1617,6 @@
   "@todoSearchResultsCount": {"placeholders": {"count": {"type": "int"}}},
   "todoSearchStart": "Digite para buscar em todas as tarefas.",
   "todoNoResults": "Nenhum item combina com a busca.",
-  "todoFilter": "Filtrar",
   "todoPriorityFilterTitle": "Filtrar por prioridade",
   "todoFilterAll": "Todas as prioridades",
   "todoFilterClear": "Limpar filtro",
@@ -1769,10 +1660,7 @@
   "todoAdd": "Adicionar tarefa",
   "todoEdit": "Editar tarefa",
   "todoTextHint": "O que precisa ser feito",
-  "todoDueHint": "Prazo (opcional)",
   "todoSave": "Salvar",
-  "todoAlertMinutesLabel": "Avisar antes (minutos)",
-  "todoAlertMinutesInvalid": "Informe um número inteiro igual ou maior que zero.",
   "todoProposalHeading": "Proposta de tarefa",
   "todoProposalReview": "Revisar e adicionar",
   "todoProposalReviewTitle": "Revisar proposta de tarefa",
@@ -1870,7 +1758,6 @@
   "horizonteTodayOpenJournal": "Abrir diário",
   "horizonteTodayOpenTasks": "Ver tarefas",
   "horizonteTodayOpenCalendar": "Abrir agenda",
-  "horizonteInboxSubtitle": "Avisos das suas personas e do seu PC.",
   "horizonteInboxFilterUnread": "Não lidos",
   "horizonteInboxFilterPersonas": "Personas",
   "horizonteInboxFilterPc": "PC",
@@ -2148,11 +2035,8 @@
   "todoShortcutInThreeDays": "Daqui a 3 dias",
   "todoShortcutNextMonday": "Semana que vem",
   "todoNoTime": "Sem horário: tarefa do dia, sem alarme.",
-  "todoTimeLabel": "Horário (opcional)",
-  "todoTimeHint": "HH:mm",
   "todoTimeRequiresDate": "Escolha uma data antes de definir um horário.",
   "todoTimeInvalid": "Digite o horário no formato HH:mm.",
-  "todoRepeatTitle": "Repetir",
   "todoRepeatNone": "Não repetir",
   "todoRepeatDaily": "Diariamente",
   "todoRepeatWeekly": "Semanalmente",
@@ -2224,8 +2108,6 @@
   "todoConflictUseRemote": "Usar do PC",
   "todoTextRequired": "Digite o que precisa ser feito.",
   "todoFilterEmpty": "Nenhuma tarefa com essa prioridade.",
-  "todoPickDate": "Escolher data",
-  "todoPickTime": "Escolher horário",
   "todoNewTask": "Nova tarefa",
   "todoEditorDate": "Data",
   "todoEditorTime": "Hora",
@@ -2423,8 +2305,6 @@
   "personaDailyPermissionExplanationBody": "As notificações servem apenas para avisar quando a persona escolhida enviar a mensagem diária. A permissão de alarme exato não é solicitada.",
   "personaDailyPermissionAllow": "Permitir avisos",
   "personaDailyNotificationsBlocked": "As notificações do Android estão desativadas para este app. Ative-as para receber a mensagem diária.",
-  "personaDailyChannelBlocked": "O canal \"Mensagens das personas\" está bloqueado nas configurações do Android.",
-  "personaDailyOpenSettings": "Abrir configurações",
   "personaDailyLastPosted": "Último aviso publicado em {date}.",
   "@personaDailyLastPosted": {"placeholders": {"date": {"type": "String"}}},
   "personaDailySavedNotNotified": "Mensagem salva na conversa em {date}, mas o Android bloqueou a notificação.",
@@ -2507,7 +2387,6 @@
       }
     }
   },
-  "personaWeeklyMetricsStatusLabel": "Status da base",
   "personaWeeklyMetricsStatusInsufficient": "Dados insuficientes",
   "personaWeeklyMetricsStatusEstablishing": "Estabelecendo base",
   "personaWeeklyMetricsStatusEstablished": "Base estabelecida",
@@ -2630,7 +2509,6 @@
   "horizonteShortcutsViewAsList": "Ver como lista",
   "horizonteSetupHeadline": "Comece pelo diário",
   "horizonteSetupLocalHint": "Usar só neste celular · conectar o PC depois",
-  "horizonteLockBiometricHint": "Biometria disponível neste aparelho",
   "horizonteLanguageApply": "Aplicar idioma",
   "horizonteLanguagePreviewLabel": "Prévia",
   "speechModelWifiWaiting": "Aguardando Wi-Fi para evitar consumo de dados móveis. Desligue \"Baixar somente no Wi-Fi\" para baixar agora.",

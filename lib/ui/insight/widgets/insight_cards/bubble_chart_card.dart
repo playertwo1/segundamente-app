@@ -24,7 +24,7 @@ class InsightBubble {
       value: cardNumber(json['value']) ?? 1,
       color: cardText(json['color']) ?? '#F3EEE6',
       subLabel: cardText(json['sub_label']),
-      isHighlight: json['is_highlight'] as bool? ?? false,
+      isHighlight: cardBool(json['is_highlight']) ?? false,
     );
   }
 }

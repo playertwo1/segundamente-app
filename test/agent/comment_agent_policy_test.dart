@@ -394,7 +394,7 @@ void main() {
         );
 
     expect(
-      profile.allMatches(skill('# P\n$profile').systemPrompt!),
+      profile.allMatches(skill('# P\n$profile').systemPrompt),
       hasLength(1),
     );
     expect(skill('# Outro').systemPrompt, contains(profile));
