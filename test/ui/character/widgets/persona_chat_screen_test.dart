@@ -701,13 +701,14 @@ void main() {
       addTearDown(goRouter.dispose);
       await tester.pumpWidget(MaterialApp.router(routerConfig: goRouter));
       await settle(tester);
-      await receive(tester, router, viewModel, '[open note](memex://card/f1)');
+      await receive(tester, router, viewModel,
+          '[open note](memex://card/2026/12/24.md#ts_1)');
       expect(viewModel.isTypingIndicatorVisible, isTrue);
 
       await tester.tap(find.text('open note'));
       await settle(tester);
 
-      expect(find.text('card f1'), findsOneWidget);
+      expect(find.text('card 2026/12/24.md#ts_1'), findsOneWidget);
       expect(viewModel.isTypingIndicatorVisible, isFalse);
     });
 

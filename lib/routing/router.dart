@@ -155,7 +155,7 @@ GoRouter createAppRouter(
         builder: (context, state) => GlobalSearchScreen(
           viewModel: GlobalSearchViewModel(router: context.read<MemexRouter>()),
           onOpenCard: (card) =>
-              context.push('${AppRoutes.timelineCardDetail}/${card.id}'),
+              context.push(AppRoutes.timelineCardDetailFor(card.id)),
           onOpenFile: (path) => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => KnowledgeFilePage(filePath: path),

@@ -917,24 +917,18 @@ class PersonaChatMessageBubble extends StatelessWidget {
                             styleSheet: _cachedMarkdownStyle,
                             onTapLink: (_, href, __) {
                               if (href == null) return;
-                              final uri = Uri.tryParse(href);
-                              if (uri != null &&
-                                  uri.scheme == 'memex' &&
-                                  uri.host == 'card' &&
-                                  uri.pathSegments.isNotEmpty) {
-                                final factId = uri.pathSegments.first;
-                                if (factId.isNotEmpty) {
-                                  unawaited(
-                                    PersonaMetricsService.instance
-                                        .recordMeaningfulReturn(
-                                      characterId: characterId,
-                                      action: PersonaReturnAction.revisitNote,
-                                    ),
-                                  );
-                                  context.push(
-                                    '${AppRoutes.timelineCardDetail}/$factId',
-                                  );
-                                }
+                              final factId = AppRoutes.cardIdFromLink(href);
+                              if (factId != null) {
+                                unawaited(
+                                  PersonaMetricsService.instance
+                                      .recordMeaningfulReturn(
+                                    characterId: characterId,
+                                    action: PersonaReturnAction.revisitNote,
+                                  ),
+                                );
+                                context.push(
+                                  AppRoutes.timelineCardDetailFor(factId),
+                                );
                               }
                             },
                           ),

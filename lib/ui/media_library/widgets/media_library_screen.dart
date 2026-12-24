@@ -666,7 +666,7 @@ class _MediaAudioSheet extends StatelessWidget {
                     onPressed: () {
                       Navigator.of(context).pop();
                       context.push(
-                        '${AppRoutes.timelineCardDetail}/${item.cardId}',
+                        AppRoutes.timelineCardDetailFor(item.cardId!),
                       );
                     },
                     icon: const Icon(Icons.open_in_new),
@@ -705,7 +705,7 @@ PreferredSizeWidget _viewerAppBar(
           tooltip: l10n.mediaLibraryOpenRecord,
           icon: const Icon(Icons.open_in_new),
           onPressed: () =>
-              context.push('${AppRoutes.timelineCardDetail}/${item.cardId}'),
+              context.push(AppRoutes.timelineCardDetailFor(item.cardId!)),
         ),
       IconButton(
         tooltip: l10n.mediaLibraryShare,

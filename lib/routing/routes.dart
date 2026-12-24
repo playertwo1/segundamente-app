@@ -51,8 +51,27 @@ abstract final class AppRoutes {
   /// Personal center (settings).
   static const String personalCenter = '/personal-center';
 
-  /// Timeline card detail; push as '/card/$cardId'.
+  /// Timeline card detail; push with [timelineCardDetailFor].
   static const String timelineCardDetail = '/card';
+
+  /// Record ids look like `2026/12/24.md#ts_1`, so they must be encoded to fit
+  /// in one path segment.
+  static String timelineCardDetailFor(String cardId) =>
+      '$timelineCardDetail/${Uri.encodeComponent(cardId)}';
+
+  static const String _cardLinkPrefix = 'memex://card/';
+
+  /// The record id in a `memex://card/<id>` chat link, encoded or not.
+  static String? cardIdFromLink(String href) {
+    if (!href.startsWith(_cardLinkPrefix)) return null;
+    final raw = href.substring(_cardLinkPrefix.length);
+    if (raw.isEmpty) return null;
+    try {
+      return Uri.decodeComponent(raw);
+    } on ArgumentError {
+      return raw;
+    }
+  }
 
   /// Calendar (push with extra: DateTime initialDate).
   static const String calendar = '/calendar';
