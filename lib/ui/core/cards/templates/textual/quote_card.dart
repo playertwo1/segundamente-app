@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -10,9 +11,9 @@ class QuoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String content = data['content'] ?? '';
-    final String? author = data['author'];
-    final String? source = data['source'];
+    final String content = cardText(data['content']) ?? '';
+    final String? author = cardText(data['author']);
+    final String? source = cardText(data['source']);
 
     return GlassCard(
       onTap: onTap,

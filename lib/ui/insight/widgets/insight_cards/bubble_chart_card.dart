@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -19,10 +20,10 @@ class InsightBubble {
 
   factory InsightBubble.fromJson(Map<String, dynamic> json) {
     return InsightBubble(
-      label: json['label'] as String? ?? '',
-      value: json['value'] as num? ?? 1,
-      color: json['color'] as String? ?? '#F3EEE6',
-      subLabel: json['sub_label'] as String?,
+      label: cardText(json['label']) ?? '',
+      value: cardNumber(json['value']) ?? 1,
+      color: cardText(json['color']) ?? '#F3EEE6',
+      subLabel: cardText(json['sub_label']),
       isHighlight: json['is_highlight'] as bool? ?? false,
     );
   }

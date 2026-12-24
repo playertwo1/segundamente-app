@@ -183,6 +183,16 @@ void main() {
     expect(find.text(UserStorage.l10n.delete), findsOneWidget);
     expect(find.byTooltip(UserStorage.l10n.cancel), findsOneWidget);
 
+    // Deleting asks first, and backing out keeps the insight.
+    await tester.tap(find.text(UserStorage.l10n.delete));
+    await tester.pumpAndSettle();
+    expect(
+        find.text(UserStorage.l10n.confirmDeleteCardMessage), findsOneWidget);
+    await tester.tap(find.text(UserStorage.l10n.cancel));
+    await tester.pumpAndSettle();
+    expect(viewModel.insights, hasLength(1));
+    expect(find.text(UserStorage.l10n.confirmDeleteCardMessage), findsNothing);
+
     await tester.tap(find.byTooltip(UserStorage.l10n.cancel));
     await tester.pump();
     expect(viewModel.activeCardId, isNull);

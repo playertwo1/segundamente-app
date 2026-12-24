@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -11,8 +12,8 @@ class RoutineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final habitName = data['habit_name'] as String? ?? '';
-    final streak = (data['streak'] as num?)?.toInt() ?? 0;
+    final habitName = cardText(data['habit_name']) ?? '';
+    final streak = (cardNumber(data['streak']))?.toInt() ?? 0;
     final rawHistory = data['history'];
     final allHistory = rawHistory is List
         ? rawHistory.map((value) => value == true).toList()

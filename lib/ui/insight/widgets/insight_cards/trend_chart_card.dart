@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,8 +17,8 @@ class TrendPoint {
 
   factory TrendPoint.fromJson(Map<String, dynamic> json) {
     return TrendPoint(
-      label: json['label'] as String? ?? '',
-      value: (json['value'] as num? ?? 0).toDouble(),
+      label: cardText(json['label']) ?? '',
+      value: (cardNumber(json['value']) ?? 0).toDouble(),
       isHighlight: json['is_highlight'] as bool? ?? false,
     );
   }

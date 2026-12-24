@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -15,10 +16,10 @@ class SummaryMetric {
 
   factory SummaryMetric.fromJson(Map<String, dynamic> json) {
     return SummaryMetric(
-      label: json['label'] as String? ?? '',
+      label: cardText(json['label']) ?? '',
       value: (json['value'] ?? '').toString(),
-      color: json['color'] as String?,
-      icon: json['icon'] as String?,
+      color: cardText(json['color']),
+      icon: cardText(json['icon']),
     );
   }
 }
@@ -31,8 +32,8 @@ class SummaryHighlight {
 
   factory SummaryHighlight.fromJson(Map<String, dynamic> json) {
     return SummaryHighlight(
-      url: json['url'] as String? ?? '',
-      label: json['label'] as String?,
+      url: cardText(json['url']) ?? '',
+      label: cardText(json['label']),
     );
   }
 }

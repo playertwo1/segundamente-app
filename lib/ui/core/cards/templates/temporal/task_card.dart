@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:memex/domain/models/card_props.dart';
@@ -49,7 +50,7 @@ class _TaskCardState extends State<TaskCard> {
   }
 
   void _initializeState() {
-    _subtasks = (widget.data['subtasks'] as List? ?? const [])
+    _subtasks = (cardList(widget.data['subtasks']) ?? const [])
         .whereType<Map>()
         .map((task) => Map<String, dynamic>.from(task))
         .toList();
@@ -96,7 +97,7 @@ class _TaskCardState extends State<TaskCard> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context) ?? AppLocalizationsEn();
-    final String title = widget.data['title'] ?? 'Task';
+    final String title = cardText(widget.data['title']) ?? 'Task';
     final bool hasSubtasks = _subtasks.isNotEmpty;
     final dueDate = parseLocalDateTime(widget.data['due_date']);
     final dueDateLabel = dueDate == null
@@ -116,9 +117,8 @@ class _TaskCardState extends State<TaskCard> {
                 key: widget.cardId == null
                     ? null
                     : ValueKey('task_card_toggle_${widget.cardId}'),
-                semanticLabel: _isCompleted
-                    ? l10n.todoReopenTask
-                    : l10n.todoMarkDone,
+                semanticLabel:
+                    _isCompleted ? l10n.todoReopenTask : l10n.todoMarkDone,
                 checked: _isCompleted,
                 onTap: _toggleCompletion,
                 child: Container(
@@ -176,9 +176,8 @@ class _TaskCardState extends State<TaskCard> {
                         : ValueKey(
                             'task_card_subtask_${widget.cardId}_$index',
                           ),
-                    semanticLabel: done
-                        ? l10n.todoReopenTask
-                        : l10n.todoMarkDone,
+                    semanticLabel:
+                        done ? l10n.todoReopenTask : l10n.todoMarkDone,
                     checked: done,
                     onTap: () => _toggleSubtask(index),
                     child: Icon(

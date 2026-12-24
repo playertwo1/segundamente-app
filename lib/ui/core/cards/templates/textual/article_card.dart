@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
@@ -12,9 +13,9 @@ class ArticleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String title = (data['title'] as String?)?.trim() ?? '';
-    final String body = data['body'] ?? '';
-    final String? imageUrl = data['image_url'];
+    final String title = (cardText(data['title']))?.trim() ?? '';
+    final String body = cardText(data['body']) ?? '';
+    final String? imageUrl = cardText(data['image_url']);
 
     return GlassCard(
       onTap: onTap,

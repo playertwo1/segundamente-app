@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
@@ -11,10 +12,9 @@ class SnippetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String text = data['text'] ?? '';
-    final String style = data['style'] ?? 'default';
-    final List<String> tags =
-        (data['tags'] as List<dynamic>?)?.cast<String>() ?? [];
+    final String text = cardText(data['text']) ?? '';
+    final String style = cardText(data['style']) ?? 'default';
+    final List<String> tags = cardTexts(data['tags']);
 
     return SizedBox(
       width: double.infinity,

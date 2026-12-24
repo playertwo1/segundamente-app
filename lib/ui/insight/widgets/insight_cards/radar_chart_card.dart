@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,9 +17,9 @@ class RadarDimension {
 
   factory RadarDimension.fromJson(Map<String, dynamic> json) {
     return RadarDimension(
-      label: json['label'] as String? ?? '',
-      value: (json['value'] as num? ?? 0).toDouble(),
-      max: (json['max'] as num? ?? 100).toDouble(),
+      label: cardText(json['label']) ?? '',
+      value: (cardNumber(json['value']) ?? 0).toDouble(),
+      max: (cardNumber(json['max']) ?? 100).toDouble(),
     );
   }
 }

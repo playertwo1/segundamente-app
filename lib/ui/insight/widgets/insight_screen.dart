@@ -79,6 +79,28 @@ class _InsightScreenState extends State<InsightScreen> {
     InsightViewModel vm,
     KnowledgeInsightCard item,
   ) async {
+    final l10n = UserStorage.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.cardBackground,
+        title: Text(l10n.confirmDelete),
+        content: Text(l10n.confirmDeleteCardMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            key: const ValueKey('insight_confirm_delete'),
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     try {
       await vm.deleteCard(item);
       if (mounted) {
@@ -562,11 +584,13 @@ class _InsightScreenState extends State<InsightScreen> {
         DateTime.now().difference(run.at!) > const Duration(days: 7);
 
     final (String keyName, String label, Color color) = run.failed
-        ? ('insight_state_error', isPt ? 'Erro na análise' : 'Analysis error', AppColors.danger)
+        ? (
+            'insight_state_error',
+            isPt ? 'Erro na análise' : 'Analysis error',
+            AppColors.danger
+          )
         : switch (run.outcome) {
-            InsightOutcome.tooFewRecords ||
-            InsightOutcome.noRecord =>
-              (
+            InsightOutcome.tooFewRecords || InsightOutcome.noRecord => (
                 'insight_state_no_sample',
                 isPt ? 'Sem amostra suficiente' : 'Insufficient sample',
                 HorizonteTokens.muted,

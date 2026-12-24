@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:memex/ui/core/widgets/emoji_icon.dart';
@@ -20,10 +21,10 @@ class BarItem {
 
   factory BarItem.fromJson(Map<String, dynamic> json) {
     return BarItem(
-      label: json['label'] as String? ?? '',
-      value: (json['value'] as num? ?? 0).toDouble(),
-      icon: json['icon'] as String?,
-      color: json['color'] as String?,
+      label: cardText(json['label']) ?? '',
+      value: (cardNumber(json['value']) ?? 0).toDouble(),
+      icon: cardText(json['icon']),
+      color: cardText(json['color']),
       isHighlight: json['is_highlight'] as bool? ?? false,
     );
   }

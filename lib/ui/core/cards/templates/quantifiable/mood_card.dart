@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
@@ -11,8 +12,9 @@ class MoodCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String moodName = data['mood_name'] ?? data['mood'] ?? '';
-    final int intensity = (data['intensity'] as num?)?.toInt() ?? 5;
+    final String moodName =
+        cardText(data['mood_name']) ?? cardText(data['mood']) ?? '';
+    final int intensity = (cardNumber(data['intensity']))?.toInt() ?? 5;
     final IconData moodIcon = _getMoodIcon(moodName);
 
     return GlassCard(
@@ -45,10 +47,10 @@ class MoodCard extends StatelessWidget {
                     color: AppColors.textPrimary,
                   ),
                 ),
-                if (data.containsKey('trigger')) ...[
+                if (cardText(data['trigger']) case final trigger?) ...[
                   const SizedBox(height: 4),
                   Text(
-                    data['trigger'],
+                    trigger,
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w400,

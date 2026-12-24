@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:memex/ui/insight/widgets/insight_cards/map_card.dart';
@@ -93,7 +94,7 @@ class NativeWidgetFactory {
     // 1. Extension HTML
     // Try snake_case first, then camelCase
     final extHtml = data['ext_html'] ?? data['extHtml'];
-    if (extHtml != null && (extHtml as String).isNotEmpty) {
+    if (extHtml is String && extHtml.isNotEmpty) {
       children.add(_buildSnippet(extHtml));
     }
 
@@ -134,33 +135,27 @@ class NativeWidgetFactory {
 
   /// SummaryCard builder
   static Widget? _buildSummaryCard(Map<String, dynamic> data) {
-    final metrics = (data['metrics'] as List?)
-            ?.map((e) =>
-                SummaryMetric.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList() ??
-        [];
+    final metrics =
+        cardMaps(data['metrics']).map(SummaryMetric.fromJson).toList();
 
-    final highlights = (data['highlights'] as List?)
-            ?.map((e) =>
-                SummaryHighlight.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList() ??
-        [];
+    final highlights =
+        cardMaps(data['highlights']).map(SummaryHighlight.fromJson).toList();
 
-    final badge = data['badge'] as Map<String, dynamic>?;
+    final badge = cardMap(data['badge']);
 
     // Use generic insight key or fallback
-    final insightContent = data['insight'] as String? ?? '';
-    final insightTitle = data['insight_title'] as String? ?? 'Agent Insight';
+    final insightContent = cardText(data['insight']) ?? '';
+    final insightTitle = cardText(data['insight_title']) ?? 'Agent Insight';
 
     return SummaryCard(
-      tag: data['tag'] as String? ?? 'REVIEW',
-      title: data['title'] as String? ?? 'Summary',
-      date: data['date'] as String? ?? '',
+      tag: cardText(data['tag']) ?? 'REVIEW',
+      title: cardText(data['title']) ?? 'Summary',
+      date: cardText(data['date']) ?? '',
       badge: badge,
       insightTitle: insightTitle,
       insightContent: insightContent,
       metrics: metrics,
-      highlightsTitle: data['highlights_title'] as String? ?? 'Highlights',
+      highlightsTitle: cardText(data['highlights_title']) ?? 'Highlights',
       highlights: highlights,
     );
   }
@@ -180,7 +175,7 @@ class NativeWidgetFactory {
             try {
               final lat = (l['lat'] as num).toDouble();
               final lng = (l['lng'] as num).toDouble();
-              final name = l['name'] as String?;
+              final name = cardText(l['name']);
               return MapLocation(point: LatLng(lat, lng), name: name);
             } catch (e) {
               return null;
@@ -197,11 +192,11 @@ class NativeWidgetFactory {
     }
 
     return MapCard(
-      title: data['title'] as String? ?? UserStorage.l10n.footprintMap,
+      title: cardText(data['title']) ?? UserStorage.l10n.footprintMap,
       // Support both snake_case (legacy/internal) and camelCase (server) keys
-      infoTitle: (data['infoTitle'] ?? data['info_title']) as String?,
-      infoDetail: (data['infoDetail'] ?? data['info_detail']) as String?,
-      insight: data['insight'] as String?,
+      infoTitle: cardText(data['infoTitle'] ?? data['info_title']),
+      infoDetail: cardText(data['infoDetail'] ?? data['info_detail']),
+      insight: cardText(data['insight']),
       locations: locations,
       isDetail: isDetail,
     );
@@ -232,7 +227,7 @@ class NativeWidgetFactory {
             try {
               final lat = (l['lat'] as num).toDouble();
               final lng = (l['lng'] as num).toDouble();
-              final name = l['name'] as String?;
+              final name = cardText(l['name']);
               return MapLocation(point: LatLng(lat, lng), name: name);
             } catch (e) {
               return null;
@@ -249,9 +244,9 @@ class NativeWidgetFactory {
     }
 
     return RouteMapCard(
-      title: data['title'] as String? ?? UserStorage.l10n.footprintPath,
+      title: cardText(data['title']) ?? UserStorage.l10n.footprintPath,
       locations: locations,
-      insight: data['insight'] as String?,
+      insight: cardText(data['insight']),
       isDetail: isDetail,
     );
   }
@@ -259,174 +254,142 @@ class NativeWidgetFactory {
   /// QuoteCard builder
   static Widget? _buildQuoteCard(Map<String, dynamic> data) {
     return HighlightCard(
-      title: data['title'] as String? ?? 'INSIGHT',
-      quoteContent: data['quote_content'] as String? ?? '',
-      quoteHighlight: data['quote_highlight'] as String?,
-      footer: data['footer'] as String?,
-      theme: data['theme'] as String?,
-      date: data['date'] as String?,
-      insight: data['insight'] as String?,
+      title: cardText(data['title']) ?? 'INSIGHT',
+      quoteContent: cardText(data['quote_content']) ?? '',
+      quoteHighlight: cardText(data['quote_highlight']),
+      footer: cardText(data['footer']),
+      theme: cardText(data['theme']),
+      date: cardText(data['date']),
+      insight: cardText(data['insight']),
     );
   }
 
   /// CompositionCard builder
   static Widget? _buildCompositionCard(Map<String, dynamic> data) {
-    final headlineItems = (data['headline_items'] as List?)
-            ?.map((e) =>
-                HeadlineItem.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList() ??
-        [];
-    final items = (data['items'] as List?)
-            ?.map((e) =>
-                CompositionItem.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList() ??
-        [];
+    final headlineItems =
+        cardMaps(data['headline_items']).map(HeadlineItem.fromJson).toList();
+    final items =
+        cardMaps(data['items']).map(CompositionItem.fromJson).toList();
 
     return CompositionCard(
-      title: data['title'] as String? ?? UserStorage.l10n.lifeCompositionTable,
-      badge: data['badge'] as String?,
+      title: cardText(data['title']) ?? UserStorage.l10n.lifeCompositionTable,
+      badge: cardText(data['badge']),
       headlineItems: headlineItems,
       items: items,
-      footer: data['footer'] as String?,
-      insight: data['insight'] as String?,
+      footer: cardText(data['footer']),
+      insight: cardText(data['insight']),
     );
   }
 
   /// ReframingCard builder
   static Widget? _buildReframingCard(Map<String, dynamic> data) {
     return ContrastCard(
-      title: data['title'] as String? ?? UserStorage.l10n.emotionReframe,
-      emotion: data['emotion'] as String? ?? 'negative',
+      title: cardText(data['title']) ?? UserStorage.l10n.emotionReframe,
+      emotion: cardText(data['emotion']) ?? 'negative',
       // Support new generic keys (context_section/highlight_section) and legacy specific keys
-      oldPerspective: data['context_section'] as Map<String, dynamic>? ??
-          data['old_perspective'] as Map<String, dynamic>? ??
+      oldPerspective: cardMap(data['context_section']) ??
+          cardMap(data['old_perspective']) ??
           <String, dynamic>{},
-      newPerspective: data['highlight_section'] as Map<String, dynamic>? ??
-          data['new_perspective'] as Map<String, dynamic>? ??
+      newPerspective: cardMap(data['highlight_section']) ??
+          cardMap(data['new_perspective']) ??
           <String, dynamic>{},
-      insight: data['insight'] as String?,
+      insight: cardText(data['insight']),
     );
   }
 
   /// ChronicleCard builder
   static Widget? _buildChronicleCard(Map<String, dynamic> data) {
-    final images = (data['images'] as List?)
-            ?.map((e) =>
-                ChronicleImage.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList() ??
-        [];
+    final images =
+        cardMaps(data['images']).map(ChronicleImage.fromJson).toList();
 
     return GalleryCard(
-      title: data['title'] as String? ?? UserStorage.l10n.chronicleOfThings,
-      headline: data['headline'] as String? ?? '',
+      title: cardText(data['title']) ?? UserStorage.l10n.chronicleOfThings,
+      headline: cardText(data['headline']) ?? '',
       images: images,
-      content: data['content'] as String?,
-      insight: data['insight'] as String?,
+      content: cardText(data['content']),
+      insight: cardText(data['insight']),
     );
   }
 
   /// BubbleCard builder
   static Widget? _buildBubbleCard(Map<String, dynamic> data) {
-    final bubbles = (data['bubbles'] as List?)
-            ?.map((e) =>
-                InsightBubble.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList() ??
-        [];
+    final bubbles =
+        cardMaps(data['bubbles']).map(InsightBubble.fromJson).toList();
 
     return BubbleChartCard(
-      title: data['title'] as String? ?? 'KEYWORDS',
+      title: cardText(data['title']) ?? 'KEYWORDS',
       bubbles: bubbles,
-      footer: data['footer'] as String?,
-      insight: data['insight'] as String?,
+      footer: cardText(data['footer']),
+      insight: cardText(data['insight']),
     );
   }
 
   /// ProgressCard builder
   static Widget? _buildProgressCard(Map<String, dynamic> data) {
-    final items = (data['items'] as List?)
-            ?.map((e) =>
-                ProgressItem.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList() ??
-        [];
+    final items = cardMaps(data['items']).map(ProgressItem.fromJson).toList();
 
     return ProgressChartCard(
-      title: data['title'] as String? ?? UserStorage.l10n.goalProgress,
-      subtitle: data['subtitle'] as String?,
-      current: (data['current'] as num? ?? 0).toDouble(),
-      target: (data['target'] as num? ?? 100).toDouble(),
-      centerText: data['center_text'] as String?,
+      title: cardText(data['title']) ?? UserStorage.l10n.goalProgress,
+      subtitle: cardText(data['subtitle']),
+      current: (cardNumber(data['current']) ?? 0).toDouble(),
+      target: (cardNumber(data['target']) ?? 100).toDouble(),
+      centerText: cardText(data['center_text']),
       items: items,
-      insight: data['insight'] as String?,
+      insight: cardText(data['insight']),
     );
   }
 
   /// RadarCard builder
   static Widget? _buildRadarCard(Map<String, dynamic> data) {
-    final dimensions = (data['dimensions'] as List?)
-            ?.map((e) =>
-                RadarDimension.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList() ??
-        [];
+    final dimensions =
+        cardMaps(data['dimensions']).map(RadarDimension.fromJson).toList();
 
     return RadarChartCard(
-      title: data['title'] as String? ?? 'BALANCE',
-      badge: data['badge'] as String?,
-      centerValue:
-          (data['center_value'] ?? data['centerValue']) as String? ?? '0',
-      centerLabel:
-          (data['center_label'] ?? data['centerLabel']) as String? ?? '',
-      color: data['color'] as String? ?? '#8B5CF6',
+      title: cardText(data['title']) ?? 'BALANCE',
+      badge: cardText(data['badge']),
+      centerValue: cardText(data['center_value'] ?? data['centerValue']) ?? '0',
+      centerLabel: cardText(data['center_label'] ?? data['centerLabel']) ?? '',
+      color: cardText(data['color']) ?? '#8B5CF6',
       dimensions: dimensions,
-      insight: data['insight'] as String?,
+      insight: cardText(data['insight']),
     );
   }
 
   /// TrendCard builder
   static Widget? _buildTrendCard(Map<String, dynamic> data) {
-    final points = (data['points'] as List?)
-            ?.map(
-                (e) => TrendPoint.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList() ??
-        [];
+    final points = cardMaps(data['points']).map(TrendPoint.fromJson).toList();
 
     return TrendChartCard(
-      title: data['title'] as String? ?? UserStorage.l10n.trendChart,
-      topRightText: (data['top_right_text'] ?? data['topRightText']) as String?,
+      title: cardText(data['title']) ?? UserStorage.l10n.trendChart,
+      topRightText: cardText(data['top_right_text'] ?? data['topRightText']),
       points: points,
-      highlightInfo: data['highlight_info'] as Map<String, dynamic>?,
-      color: data['color'] as String? ?? '#6366F1',
-      insight: data['insight'] as String?,
+      highlightInfo: cardMap(data['highlight_info']),
+      color: cardText(data['color']) ?? '#6366F1',
+      insight: cardText(data['insight']),
     );
   }
 
   /// BarCard builder
   static Widget? _buildBarCard(Map<String, dynamic> data) {
-    final items = (data['items'] as List?)
-            ?.map((e) => BarItem.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList() ??
-        [];
+    final items = cardMaps(data['items']).map(BarItem.fromJson).toList();
 
     return BarChartCard(
-      title: data['title'] as String? ?? UserStorage.l10n.comparisonChart,
-      subtitle: data['subtitle'] as String?,
-      unit: data['unit'] as String? ?? '',
+      title: cardText(data['title']) ?? UserStorage.l10n.comparisonChart,
+      subtitle: cardText(data['subtitle']),
+      unit: cardText(data['unit']) ?? '',
       items: items,
-      insight: data['insight'] as String?,
+      insight: cardText(data['insight']),
     );
   }
 
   /// TimelineCard builder
   static Widget? _buildTimelineCard(Map<String, dynamic> data) {
-    final items = (data['items'] as List?)
-            ?.map((e) =>
-                TimelineItem.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList() ??
-        [];
+    final items = cardMaps(data['items']).map(TimelineItem.fromJson).toList();
 
     return TimelineCard(
-      title: data['title'] as String? ?? UserStorage.l10n.todayTimeFlow,
+      title: cardText(data['title']) ?? UserStorage.l10n.todayTimeFlow,
       items: items,
-      insight: data['insight'] as String?,
+      insight: cardText(data['insight']),
     );
   }
 }

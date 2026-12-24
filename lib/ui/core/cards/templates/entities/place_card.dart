@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -12,10 +13,10 @@ class PlaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String name = data['name'] ?? data['title'] ?? '';
-    final String address = data['address'] ?? '';
-    final double? lat = (data['latitude'] ?? data['lat']) as double?;
-    final double? lng = (data['longitude'] ?? data['lng']) as double?;
+    final String name = cardText(data['name']) ?? cardText(data['title']) ?? '';
+    final String address = cardText(data['address']) ?? '';
+    final double? lat = cardDouble(data['latitude'] ?? data['lat']);
+    final double? lng = cardDouble(data['longitude'] ?? data['lng']);
     final bool hasCoordinates = lat != null && lng != null;
 
     return GlassCard(

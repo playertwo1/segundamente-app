@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -10,8 +11,8 @@ class ChronicleImage {
 
   factory ChronicleImage.fromJson(Map<String, dynamic> json) {
     return ChronicleImage(
-      url: json['url'] as String? ?? '',
-      label: json['label'] as String? ?? '',
+      url: cardText(json['url']) ?? '',
+      label: cardText(json['label']) ?? '',
     );
   }
 }

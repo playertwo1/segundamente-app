@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/widgets/adaptive_icon.dart';
 import 'package:memex/domain/models/tag_model.dart';
@@ -20,8 +21,8 @@ class CompactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String title = data['title'] ?? '';
-    final String? icon = data['icon'];
+    final String title = cardText(data['title']) ?? '';
+    final String? icon = cardText(data['icon']);
     // Support 'details' as List or String (if joined previously)
     final List<String> details = _getDetails();
 
