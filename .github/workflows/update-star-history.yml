@@ -13,6 +13,12 @@ concurrency:
   group: update-star-history
   cancel-in-progress: true
 
+# Optional repository secret:
+# - STAR_HISTORY_TOKEN: fine-grained or read-only PAT with public repository read
+#   access for GraphQL repository.stargazers queries (the default GITHUB_TOKEN is
+#   rejected by GitHub). When unset, chart generation and publishing are skipped
+#   with a warning while script unit tests still run.
+
 jobs:
   generate-star-history:
     name: Generate star history chart
@@ -20,6 +26,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    outputs:
+      ready: ${{ steps.secrets.outputs.ready }}
 
     steps:
       - name: Check out repository
@@ -28,14 +36,29 @@ jobs:
       - name: Test chart generator
         run: python3 .github/scripts/test_generate_star_history.py
 
-      - name: Generate star history SVG
+      - name: Check star history token
+        id: secrets
+        shell: bash
+        run: |
+          if [ -z "$STAR_HISTORY_TOKEN" ]; then
+            echo "::warning::Star history update skipped. Missing secret: STAR_HISTORY_TOKEN"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          STAR_HISTORY_TOKEN: ${{ secrets.STAR_HISTORY_TOKEN }}
+
+      - name: Generate star history SVG
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.STAR_HISTORY_TOKEN }}
         run: |
           python3 .github/scripts/generate_star_history.py \
             --output /tmp/star-history.svg
 
       - name: Upload star history SVG
+        if: steps.secrets.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: star-history-svg
@@ -46,6 +69,7 @@ jobs:
   publish-star-history:
     name: Publish star history chart
     needs: generate-star-history
+    if: needs.generate-star-history.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
