@@ -9,6 +9,7 @@ import android.os.Looper
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import io.flutter.embedding.engine.FlutterEngine
@@ -101,6 +102,12 @@ class WebViewChannelHandler(private val activity: Activity) {
                 webView.setBackgroundColor(Color.TRANSPARENT)
 
                 webView.webViewClient = object : WebViewClient() {
+                    // The page is the given HTML only; it never goes elsewhere.
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView,
+                        request: WebResourceRequest,
+                    ): Boolean = true
+
                     override fun onPageFinished(view: WebView, url: String) {
                         // Measure real content height, then layout + capture.
                         view.evaluateJavascript("document.body.scrollHeight") { value ->

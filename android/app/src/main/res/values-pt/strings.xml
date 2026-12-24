@@ -31,4 +31,9 @@
     <string name="widget_more_options">Mais opções</string>
     <!-- F15-06: rótulo do botão no painel rápido. -->
     <string name="tile_conversar">Conversar</string>
+    <!-- Notificação do trabalho em segundo plano. -->
+    <string name="agent_channel_name">Trabalho em segundo plano</string>
+    <string name="agent_channel_description">Mostra o que o app está processando em segundo plano</string>
+    <string name="agent_paused_stage">Pausado</string>
+    <string name="agent_paused_detail">Continua sozinho mais tarde.</string>
 </resources>
