@@ -394,7 +394,7 @@ class SettingsRegistry {
           keywords: const [
             'diário',
             'lembrete',
-            'diário',
+            'lembrete diário',
             'notificação',
             'horário',
             'escrever',
