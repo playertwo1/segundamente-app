@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:logging/logging.dart';
 import 'package:memex/domain/models/journal_reminder_settings.dart';
+import 'package:memex/domain/models/todo_item.dart' show todoTimeZone;
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -286,7 +287,9 @@ class JournalReminderService {
     required int minute,
   }) {
     _ensureTimeZoneInitialized();
-    final location = tz.local;
+    // `tz.local` is UTC here: the app never sets it. Use the same zone as the
+    // Todo alarms so the reminder fires at the time the user picked.
+    final location = tz.getLocation(todoTimeZone);
     final localNow = tz.TZDateTime.from(now, location);
     var candidate = tz.TZDateTime(
       location,
