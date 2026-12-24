@@ -91,6 +91,7 @@ Mapa de toda a documentação. Agentes: comecem pelo [AGENTS.md](../AGENTS.md).
 
 - [Checklist dos sete critérios F5-01](arquivadas/fases/F5-01-checklist.md)
 - [Privacidade F5-02](arquivadas/fases/F5-02-privacidade.md)
+- [Plano F12-06 — personas, comentários e preferências com o Lumen](fases/F12-06-personas-comentarios-preferencias.md)
 - [Viabilidade F8-01 (NotebookLM)](fases/F8-01-viabilidade.md)
 - [Mapeamento F9-01](fases/F9-01-mapeamento.md)
 - [Corpus F9-02](fases/F9-02-corpus.md)

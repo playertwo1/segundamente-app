@@ -20,4 +20,21 @@ Até o checkpoint da ponte, esta é a única lista de trabalho dos dois reposit�
 | 8 | SM | Cifra contra os vetores; outbox e aplicação idempotente das tarefas; consulta ao abrir e a cada 1 hora; status visível | F12-04 | Feito; validado no S25 + notebook em 2026-11-15 |
 | 9 | SM + Lumen | Avisos cancelados no outro aparelho; checkpoint da ponte | F12-05 / L6.4 (tarefas) | **Feito em 2026-11-15:** checkpoint da ponte PASS no S25 Ultra e no notebook (Lumen 0.7.3), com T06, AC-02, T08, AC-08, T05, T18 e WorkManager; roteiro e achados em `docs/testes/F12-checkpoint-ponte-s25.md` |
 
-**Depois do checkpoint (fora da trilha, por dependência):** LAN TLS e WebSocket ao vivo; v1.1 das entidades (F12-06 / L6.4); testes de caos (F12-07).
+**Depois do checkpoint (fora da trilha, por dependência):** LAN TLS e WebSocket ao vivo; testes de caos (F12-07).
+
+## Etapa 2 — personas, comentários e preferências (F12-06 / L6.4)
+
+Aberta em 2026-12-24. [Plano](../fases/F12-06-personas-comentarios-preferencias.md). Um passo por vez; as tarefas não podem mudar de comportamento em nenhum deles. Quem recebe um tipo é publicado antes de quem envia.
+
+| # | Lado | Passo | Fatia | Estado |
+|---|---|---|---|---|
+| 10 | SM | Campos finais da v1.1, `peer_info`, partes e exemplos no contrato, com teste Dart | F12-06a | A fazer |
+| 11 | Lumen | Teste Rust dos mesmos exemplos | F12-06a | A fazer |
+| 12 | Dono | Aceitar o contrato v1.1 (fecha também o passo 1) | F12-06a | A fazer |
+| 13 | SM + Lumen | Motor comum, sem tipo novo ligado | F12-06b | A fazer |
+| 14 | SM + Lumen | Preferências nos dois sentidos | F12-06c | A fazer |
+| 15 | SM + Lumen | Personas: o celular envia, o Lumen aplica e devolve só `enabled` | F12-06d | A fazer |
+| 16 | SM | Receber, juntar, guardar e mostrar notas | F12-06e | A fazer |
+| 17 | Lumen | Enviar notas prontas, em partes e em ritmo | F12-06e | A fazer |
+| 18 | SM + Lumen | Comentários e respostas | F12-06f | A fazer |
+| 19 | SM + Lumen + dono | Caos e checkpoint no S25 e no notebook | F12-06g / F12-07 | A fazer |

@@ -15,7 +15,22 @@
 | F12-03 | Pareamento Segunda Mente ↔ Lumen por QR (protocolo do Coucou), com revogação | P0 | F12-01 | DONE (2026-11-15: pareado no S25 e no notebook pelo link; T18 PASS com revogação real; roteiro `docs/testes/F12-checkpoint-ponte-s25.md`. Leitura do QR pela câmera falhou: QR pequeno no Lumen, achado aberto) | Pareamento no S25 e no notebook; aparelho revogado não recebe nada novo (T18) |
 | F12-04 | Outbox e aplicação idempotente no Android, com status de sync visível; consulta ao abrir e a cada 1 hora (D-066) | P0 | F12-02, F12-03 | DONE (2026-11-15 no S25 + notebook: T06, AC-02, T08 e WorkManager em segundo plano PASS; roteiro `docs/testes/F12-checkpoint-ponte-s25.md`) | Replay não duplica; exclusão offline não ressuscita (T06, T08, AC-02) |
 | F12-05 | Avisos nos dois aparelhos: concluir/adiar num cancela no outro | P0 | F12-04, F11-04 | DONE (2026-11-15 no S25 + notebook: AC-08 nos dois aparelhos, concluir no PC cancela alarme e notificação no S25, adiar no S25 tira o toast do PC; roteiro `docs/testes/F12-checkpoint-ponte-s25.md`) | AC-08 e T05 nos dois aparelhos |
-| F12-06 | Personas, comentários e preferências sincronizados sem duplicar comentário | P0 | F12-04 | READY (checkpoint da ponte fechado em 2026-11-15; D-066) | AC-04, T10, T20 |
+| F12-06 | Personas, comentários e preferências sincronizados sem duplicar comentário | P0 | F12-04 | READY (checkpoint da ponte fechado em 2026-11-15; D-066). [Plano](../fases/F12-06-personas-comentarios-preferencias.md) de 2026-12-24, em sete fatias abaixo | AC-04, T10, T20 |
 | F12-07 | Testes de caos: offline, troca de rede, edição simultânea, relógio errado | P0 | F12-04 | IN_PROGRESS (2026-12-24: lado do celular coberto por `test/data/services/todo_sync_chaos_test.dart`, com o segundo aparelho simulado pelo código do app; achou e corrigiu a perda do conflito de texto. Falta repetir com o S25 e o Lumen reais: `NOT_RUN`) | T02, T07 e cenários registrados sem perda |
+| F12-08 | Conversas com persona e memória resumida entre os dois apps (contrato, §9: `conversation_turn` e `memory_entry`; D10 e D11 do questionário) | P1 | F12-06 | BACKLOG (separada da F12-06 em 2026-12-24; fora do Portão F12) | Conversa do PC aparece uma vez no celular e entra na memória sem chamada de IA ao receber; o Lumen só lê a memória |
+
+### Fatias da F12-06
+
+Uma por vez, nesta ordem. Detalhes, arquivos e testes no [plano](../fases/F12-06-personas-comentarios-preferencias.md).
+
+| Fatia | Entrega | Lado | Depende de | Estado |
+|---|---|---|---|---|
+| F12-06a | Contrato v1.1 fechado, com exemplos testados em Dart e Rust | SM + Lumen | — | READY |
+| F12-06b | Motor comum: um consumidor, anúncio de suporte, quarentena reaproveitada | SM + Lumen | a | BACKLOG |
+| F12-06c | Preferências | SM + Lumen | b | BACKLOG |
+| F12-06d | Personas, com exclusão e primeiro encontro | SM + Lumen | c; decisão 2 | BACKLOG |
+| F12-06e | Notas do Lumen no celular, só leitura, em partes | SM + Lumen | b; decisão 1 | BACKLOG |
+| F12-06f | Comentários das notas e resposta pelo celular | SM + Lumen | d, e; decisão 3 | BACKLOG |
+| F12-06g | Caos com os tipos novos e checkpoint no S25 + notebook | SM + Lumen + dono | f | BACKLOG |
 
 **Portão F12:** AC-02, AC-04 e AC-08 aprovados no S25 e no notebook; nenhuma perda ou duplicação.
