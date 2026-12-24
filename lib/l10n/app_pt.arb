@@ -2713,6 +2713,8 @@
   "journalReminderWeekdaySun": "Dom",
   "journalReminderScheduleSaved": "Lembrete diário atualizado.",
   "journalReminderScheduleError": "Não foi possível atualizar o agendamento do lembrete.",
+  "journalReminderLoadError": "Não foi possível carregar as configurações de lembrete.",
+  "journalReminderMinOneDaySelected": "Selecione pelo menos um dia ou desative o lembrete diário acima.",
   "loadingStoredBackups": "Carregando backups salvos...",
   "storedBackupsLoadError": "Não foi possível carregar os backups salvos.",
   "estimatedSizeLoadError": "Não foi possível calcular o tamanho do backup.",
