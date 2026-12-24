@@ -20,6 +20,7 @@ import 'package:memex/ui/settings/widgets/debug_settings_screen.dart';
 import 'package:memex/ui/settings/widgets/data_storage_page.dart';
 import 'package:memex/ui/settings/widgets/data_import_page.dart';
 import 'package:memex/ui/settings/widgets/backup_restore_page.dart';
+import 'package:memex/ui/settings/widgets/journal_reminder_settings_page.dart';
 import 'package:memex/ui/settings/widgets/location_context_settings_page.dart';
 import 'package:memex/ui/settings/widgets/experimental_lab_page.dart';
 import 'package:memex/ui/lumen/view_models/lumen_pairing_viewmodel.dart';
@@ -380,6 +381,33 @@ class SettingsRegistry {
           icon: Icons.language,
           navigationTarget: NavigationTarget(
             pageBuilder: (_) => const SettingsPage(),
+          ),
+          parentPathGetter: () => [
+            UserStorage.l10n.personalCenter,
+            UserStorage.l10n.settings,
+          ],
+        ),
+        SettingsItem(
+          id: 'settings.journal_reminder',
+          titleGetter: () => UserStorage.l10n.journalReminderTitle,
+          descriptionGetter: () => UserStorage.l10n.journalReminderDescription,
+          keywords: const [
+            'diário',
+            'lembrete',
+            'diário',
+            'notificação',
+            'horário',
+            'escrever',
+            'journal',
+            'reminder',
+            'daily',
+            'notification',
+            'schedule',
+            'prompt',
+          ],
+          icon: Icons.notifications_active_outlined,
+          navigationTarget: NavigationTarget(
+            pageBuilder: (_) => const JournalReminderSettingsPage(),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,

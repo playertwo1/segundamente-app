@@ -102,6 +102,13 @@ class BackupRestorePage extends StatefulWidget {
 
 class _BackupRestorePageState extends State<BackupRestorePage> {
   final Logger _logger = getLogger('BackupRestorePage');
+  int _loadGeneration = 0;
+  bool _isLoadingPageData = false;
+  bool _isLoadingEstimatedSize = false;
+  bool _isLoadingStoredBackups = false;
+  String? _estimatedSizeError;
+  String? _storedBackupsError;
+  String? _locationError;
   bool _isBackingUp = false;
   bool _isExportingMarkdown = false;
   bool _isExportingPdf = false;
@@ -162,40 +169,102 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
   }
 
   Future<void> _loadPageData({bool includeEstimatedSize = true}) async {
-    final userId = await UserStorage.getUserId();
-    final size = includeEstimatedSize
-        ? await (widget.estimateBackupSize ??
-            BackupService.estimateBackupSize)()
-        : null;
-    final location = await _resolveBackupLocationInfo();
-    final snapshots =
-        await (widget.listStoredBackups ?? BackupService.listStoredBackups)();
-    final autoEnabled = userId != null && userId.isNotEmpty
-        ? await UserStorage.isAutoBackupEnabled(userId)
-        : false;
-    final lastAutoBackupAt = userId != null && userId.isNotEmpty
-        ? await UserStorage.getLastAutoBackupAt(userId)
-        : null;
-    final retentionDays = userId != null && userId.isNotEmpty
-        ? await UserStorage.getAutoBackupRetentionDays(userId)
-        : UserStorage.defaultAutoBackupRetentionDays;
-    final maxBytes = userId != null && userId.isNotEmpty
-        ? await UserStorage.getAutoBackupMaxBytes(userId)
-        : UserStorage.defaultAutoBackupMaxBytes;
-
+    final generation = ++_loadGeneration;
     if (mounted) {
       setState(() {
+        _isLoadingPageData = true;
+        _isLoadingStoredBackups = true;
+        _storedBackupsError = null;
+        _locationError = null;
+        if (includeEstimatedSize) {
+          _isLoadingEstimatedSize = true;
+          _estimatedSizeError = null;
+        }
+      });
+    }
+
+    String? userId;
+    try {
+      userId = await UserStorage.getUserId();
+    } catch (e, st) {
+      _logger.warning('Failed to read userId for backup page', e, st);
+    }
+
+    int? size;
+    String? estimatedSizeError;
+    if (includeEstimatedSize) {
+      try {
+        size = await (widget.estimateBackupSize ??
+            BackupService.estimateBackupSize)();
+      } catch (e, st) {
+        _logger.warning('Failed to estimate backup size', e, st);
+        estimatedSizeError = UserStorage.l10n.estimatedSizeLoadError;
+      }
+    }
+
+    BackupLocationInfo? location;
+    String? locationError;
+    try {
+      location = await _resolveBackupLocationInfo();
+    } catch (e, st) {
+      _logger.warning('Failed to resolve backup location', e, st);
+      locationError = UserStorage.l10n.backupLocationLoadError;
+    }
+
+    List<BackupSnapshot>? snapshots;
+    String? storedBackupsError;
+    try {
+      snapshots =
+          await (widget.listStoredBackups ?? BackupService.listStoredBackups)();
+    } catch (e, st) {
+      _logger.warning('Failed to list stored backups', e, st);
+      storedBackupsError = UserStorage.l10n.storedBackupsLoadError;
+    }
+
+    var autoEnabled = _autoBackupEnabled;
+    DateTime? lastAutoBackupAt = _lastAutoBackupAt;
+    int? retentionDays = _autoBackupRetentionDays;
+    var maxBytes = _autoBackupMaxBytes;
+    if (userId != null && userId.isNotEmpty) {
+      try {
+        autoEnabled = await UserStorage.isAutoBackupEnabled(userId);
+        lastAutoBackupAt = await UserStorage.getLastAutoBackupAt(userId);
+        retentionDays = await UserStorage.getAutoBackupRetentionDays(userId);
+        maxBytes = await UserStorage.getAutoBackupMaxBytes(userId);
+      } catch (e, st) {
+        _logger.warning('Failed to read auto-backup preferences', e, st);
+      }
+    } else {
+      autoEnabled = false;
+      lastAutoBackupAt = null;
+      retentionDays = UserStorage.defaultAutoBackupRetentionDays;
+      maxBytes = UserStorage.defaultAutoBackupMaxBytes;
+    }
+
+    if (!mounted || generation != _loadGeneration) return;
+    setState(() {
+      _isLoadingPageData = false;
+      _isLoadingStoredBackups = false;
+      if (includeEstimatedSize) {
+        _isLoadingEstimatedSize = false;
+        _estimatedSizeError = estimatedSizeError;
         if (size != null) {
           _estimatedSize = _formatBytes(size);
         }
+      }
+      _locationError = locationError;
+      if (location != null) {
         _backupLocationInfo = location;
+      }
+      _storedBackupsError = storedBackupsError;
+      if (snapshots != null) {
         _storedBackups = snapshots;
-        _autoBackupEnabled = autoEnabled;
-        _lastAutoBackupAt = lastAutoBackupAt;
-        _autoBackupRetentionDays = retentionDays;
-        _autoBackupMaxBytes = maxBytes;
-      });
-    }
+      }
+      _autoBackupEnabled = autoEnabled;
+      _lastAutoBackupAt = lastAutoBackupAt;
+      _autoBackupRetentionDays = retentionDays;
+      _autoBackupMaxBytes = maxBytes;
+    });
   }
 
   String _formatBytes(int bytes) {
@@ -427,41 +496,103 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
               required String title,
             }) {
               final selected = selectedPreset == preset;
-              return InkWell(
-                key: key,
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => setDialogState(() => selectedPreset = preset),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        selected
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_off,
-                        size: 20,
-                        color: selected
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
+              return Semantics(
+                inMutuallyExclusiveGroup: true,
+                selected: selected,
+                button: true,
+                label: title,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: InkWell(
+                    key: key,
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => setDialogState(() => selectedPreset = preset),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 12,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 15,
+                      child: Row(
+                        children: [
+                          ExcludeSemantics(
+                            child: Icon(
+                              selected
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_off,
+                              size: 20,
+                              color: selected
+                                  ? AppColors.primary
+                                  : AppColors.textSecondary,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ExcludeSemantics(
+                              child: Text(
+                                title,
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               );
             }
+
+            Widget customDateButton({
+              required Key key,
+              required String label,
+              required DateTime date,
+              required VoidCallback onPressed,
+            }) {
+              final formatted = formatDate(date);
+              return Semantics(
+                button: true,
+                label: '$label: $formatted',
+                child: OutlinedButton(
+                  key: key,
+                  onPressed: onPressed,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    side: const BorderSide(
+                      color: AppColors.divider,
+                    ),
+                    foregroundColor: AppColors.textPrimary,
+                  ),
+                  child: ExcludeSemantics(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          formatted,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            final useVerticalDateButtons =
+                MediaQuery.textScalerOf(dialogContext).scale(1) >= 1.3;
 
             JournalPdfExportOptions buildOptions() {
               return switch (selectedPreset) {
@@ -483,7 +614,10 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
             }
 
             return AlertDialog(
-              backgroundColor: AppColors.cardBackground,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: AppColors.divider),
+              ),
               title: Text(
                 l10n.exportPdfDialogTitle,
                 style: const TextStyle(color: AppColors.textPrimary),
@@ -515,63 +649,47 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                     ),
                     if (selectedPreset == JournalPdfDateRangePreset.custom) ...[
                       const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
+                      if (useVerticalDateButtons)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            customDateButton(
                               key: const ValueKey('export-pdf-custom-start'),
+                              label: l10n.exportPdfStartDate,
+                              date: customStart,
                               onPressed: pickStartDate,
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(
-                                  color: AppColors.divider,
-                                ),
-                                foregroundColor: AppColors.textPrimary,
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    l10n.exportPdfStartDate,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(formatDate(customStart)),
-                                ],
-                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: OutlinedButton(
+                            const SizedBox(height: 8),
+                            customDateButton(
                               key: const ValueKey('export-pdf-custom-end'),
+                              label: l10n.exportPdfEndDate,
+                              date: customEnd,
                               onPressed: pickEndDate,
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(
-                                  color: AppColors.divider,
-                                ),
-                                foregroundColor: AppColors.textPrimary,
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    l10n.exportPdfEndDate,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(formatDate(customEnd)),
-                                ],
+                            ),
+                          ],
+                        )
+                      else
+                        Row(
+                          children: [
+                            Expanded(
+                              child: customDateButton(
+                                key: const ValueKey('export-pdf-custom-start'),
+                                label: l10n.exportPdfStartDate,
+                                date: customStart,
+                                onPressed: pickStartDate,
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: customDateButton(
+                                key: const ValueKey('export-pdf-custom-end'),
+                                label: l10n.exportPdfEndDate,
+                                date: customEnd,
+                                onPressed: pickEndDate,
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
                   ],
                 ),
@@ -1281,7 +1399,30 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         title: UserStorage.l10n.autoBackupStatus,
         subtitle: lastBackupText,
       ),
-      if (_estimatedSize.isNotEmpty)
+      if (_estimatedSizeError != null)
+        EditorialRow(
+          key: const ValueKey('estimated-size-error'),
+          title: UserStorage.l10n.estimatedSize,
+          subtitle: _estimatedSizeError,
+          trailing: TextButton(
+            key: const ValueKey('estimated-size-retry'),
+            onPressed: (isBusy || _isLoadingPageData)
+                ? null
+                : () => _loadPageData(includeEstimatedSize: true),
+            child: Text(UserStorage.l10n.retry),
+          ),
+        )
+      else if (_isLoadingEstimatedSize && _estimatedSize.isEmpty)
+        EditorialRow(
+          key: const ValueKey('estimated-size-loading'),
+          title: UserStorage.l10n.estimatedSize,
+          trailing: const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        )
+      else if (_estimatedSize.isNotEmpty)
         EditorialRow(
           title: UserStorage.l10n.estimatedSize,
           subtitle: _estimatedSize,
@@ -1549,20 +1690,102 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
               child: EditorialSectionLabel(UserStorage.l10n.storedBackups),
             ),
             IconButton(
+              key: const ValueKey('stored-backups-refresh'),
               tooltip: UserStorage.l10n.refresh,
-              onPressed: isBusy ? null : _loadPageData,
+              onPressed: (isBusy || _isLoadingPageData) ? null : _loadPageData,
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: const Icon(
-                Icons.refresh,
-                size: 20,
-                color: AppColors.textSecondary,
-              ),
+              icon: _isLoadingStoredBackups
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(
+                      Icons.refresh,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
             ),
           ],
         ),
       ),
       const Divider(height: 1, color: AppColors.divider),
-      if (_storedBackups.isEmpty)
+      if (_isLoadingStoredBackups && _storedBackups.isEmpty)
+        Padding(
+          key: const ValueKey('stored-backups-loading'),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          child: Row(
+            children: [
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  UserStorage.l10n.loadingStoredBackups,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        )
+      else if (_storedBackupsError != null)
+        Padding(
+          key: const ValueKey('stored-backups-error'),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.dangerSurface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.dangerBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 18,
+                      color: AppColors.danger,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _storedBackupsError!,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textPrimary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  key: const ValueKey('stored-backups-retry'),
+                  onPressed:
+                      (isBusy || _isLoadingPageData) ? null : _loadPageData,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    side: const BorderSide(color: AppColors.dangerBorder),
+                    foregroundColor: AppColors.textPrimary,
+                  ),
+                  child: Text(UserStorage.l10n.retry),
+                ),
+              ],
+            ),
+          ),
+        )
+      else if (_storedBackups.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Text(
@@ -1591,7 +1814,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
 
   Widget _backupLocationRow() {
     final info = _backupLocationInfo;
-    final summary = info == null ? '' : _formatBackupLocationSummary(info);
+    final summary = info == null
+        ? (_locationError ?? '')
+        : _formatBackupLocationSummary(info);
 
     return EditorialRow(
       key: const ValueKey('backup-location-row'),
@@ -1603,7 +1828,12 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
               size: 20,
               color: AppColors.textSecondary,
             )
-          : null,
+          : (_locationError != null
+              ? TextButton(
+                  onPressed: _isLoadingPageData ? null : _loadPageData,
+                  child: Text(UserStorage.l10n.retry),
+                )
+              : null),
       onTap: info == null ? null : _showBackupLocationDetails,
     );
   }

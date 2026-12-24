@@ -193,9 +193,8 @@ class _CardDetailNotificationWidgetState
               Text(
                 _relativeTime(),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color:
-                          colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                      fontSize: 11,
+                      color: colorScheme.onSurfaceVariant,
+                      fontSize: 12,
                     ),
               ),
             ],

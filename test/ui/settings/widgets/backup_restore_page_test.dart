@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1209,6 +1210,204 @@ void main() {
       expect(shareCalled, isFalse);
       expect(find.text(UserStorage.l10n.exportPdfEmpty), findsOneWidget);
       expect(find.byKey(const ValueKey('backup-status-banner')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'PDF export range dialog uses dialogTheme surface, 48dp radio rows with semantics, and no overflow at 1.5x text scale',
+    (tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(useMaterial3: true).copyWith(
+              dialogTheme: const DialogThemeData(
+                backgroundColor: AppColors.surface,
+              ),
+            ),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.5),
+              ),
+              child: child!,
+            ),
+            home: BackupRestorePage(
+              isAndroidOverride: false,
+              estimateBackupSize: () async => 0,
+              currentBackupLocationLabel: () async => '/tmp/Backups',
+              listStoredBackups: () async => const [],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final pdfRowFinder = find.byKey(const ValueKey('export-pdf-row'));
+        await _scrollUntilVisible(tester, pdfRowFinder);
+        await tester.tap(pdfRowFinder);
+        await tester.pumpAndSettle();
+
+        // AlertDialog does not override backgroundColor to pure black; inherits dialogTheme AppColors.surface.
+        final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+        expect(dialog.backgroundColor, isNull);
+        final themeDialogBg = Theme.of(
+          tester.element(find.byType(AlertDialog)),
+        ).dialogTheme.backgroundColor;
+        expect(themeDialogBg, AppColors.surface);
+
+        // Verify 48dp minimum height and mutually-exclusive radio semantics on preset rows.
+        for (final keyName in [
+          'export-pdf-range-all',
+          'export-pdf-range-30d',
+          'export-pdf-range-year',
+          'export-pdf-range-custom',
+        ]) {
+          final rowFinder = find.byKey(ValueKey(keyName));
+          expect(tester.getSize(rowFinder).height, greaterThanOrEqualTo(48));
+        }
+
+        final allSemantics = tester.getSemantics(
+          find.ancestor(
+            of: find.byKey(const ValueKey('export-pdf-range-all')),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is Semantics &&
+                  w.properties.inMutuallyExclusiveGroup == true,
+            ),
+          ),
+        );
+        expect(allSemantics.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
+        expect(allSemantics.flagsCollection.isSelected, Tristate.isTrue);
+
+        // Select custom preset and verify vertical date buttons render cleanly at 1.5x scale with >=48dp height.
+        await tester.tap(find.byKey(const ValueKey('export-pdf-range-custom')));
+        await tester.pumpAndSettle();
+
+        final startBtn = find.byKey(const ValueKey('export-pdf-custom-start'));
+        final endBtn = find.byKey(const ValueKey('export-pdf-custom-end'));
+        expect(startBtn, findsOneWidget);
+        expect(endBtn, findsOneWidget);
+        expect(tester.getSize(startBtn).height, greaterThanOrEqualTo(48));
+        expect(tester.getSize(endBtn).height, greaterThanOrEqualTo(48));
+        expect(tester.takeException(), isNull);
+      } finally {
+        semanticsHandle.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'shows explicit loading state while stored backups load and transitions to true empty state',
+    (tester) async {
+      final backupsCompleter = Completer<List<BackupSnapshot>>();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(useMaterial3: true),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: BackupRestorePage(
+            isAndroidOverride: false,
+            estimateBackupSize: () async => 2048,
+            currentBackupLocationLabel: () async => '/tmp/Backups',
+            listStoredBackups: () => backupsCompleter.future,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await _scrollUntilVisible(
+        tester,
+        find.byKey(const ValueKey('stored-backups-loading')),
+      );
+      expect(
+          find.byKey(const ValueKey('stored-backups-loading')), findsOneWidget);
+      expect(find.text(UserStorage.l10n.noStoredBackups), findsNothing);
+
+      // Refresh button is disabled while loading.
+      final refreshBtn = tester.widget<IconButton>(
+        find.byKey(const ValueKey('stored-backups-refresh')),
+      );
+      expect(refreshBtn.onPressed, isNull);
+
+      backupsCompleter.complete(const []);
+      await tester.pumpAndSettle();
+
+      expect(
+          find.byKey(const ValueKey('stored-backups-loading')), findsNothing);
+      expect(find.text(UserStorage.l10n.noStoredBackups), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'isolates estimateBackupSize failure so stored backups still render',
+    (tester) async {
+      final snapshot = BackupSnapshot(
+        id: 'snap-1',
+        name: 'memex_auto_2026-05-15T10-00-00.memex',
+        createdAt: DateTime(2026, 5, 15, 10),
+        sizeBytes: 1024,
+        filePath: '/tmp/memex_auto_2026-05-15T10-00-00.memex',
+      );
+
+      await _pumpBackupPage(
+        tester,
+        estimateBackupSize: () async => throw Exception('disk read error'),
+        listStoredBackups: () async => [snapshot],
+      );
+
+      expect(
+          find.byKey(const ValueKey('estimated-size-error')), findsOneWidget);
+      expect(
+          find.text(UserStorage.l10n.estimatedSizeLoadError), findsOneWidget);
+
+      await _scrollUntilVisible(tester, find.text(snapshot.name));
+      expect(find.text(snapshot.name), findsOneWidget);
+      expect(find.text(UserStorage.l10n.noStoredBackups), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'shows inline error with Retry when listStoredBackups fails and recovers on Retry tap',
+    (tester) async {
+      var attempts = 0;
+      final snapshot = BackupSnapshot(
+        id: 'recovered-1',
+        name: 'memex_backup_recovered.memex',
+        createdAt: DateTime(2026, 5, 16, 12),
+        sizeBytes: 4096,
+        filePath: '/tmp/memex_backup_recovered.memex',
+      );
+
+      await _pumpBackupPage(
+        tester,
+        estimateBackupSize: () async => 4096,
+        listStoredBackups: () async {
+          attempts += 1;
+          if (attempts == 1) {
+            throw Exception('SAF permission revoked');
+          }
+          return [snapshot];
+        },
+      );
+
+      await _scrollUntilVisible(
+        tester,
+        find.byKey(const ValueKey('stored-backups-error')),
+      );
+      expect(
+          find.byKey(const ValueKey('stored-backups-error')), findsOneWidget);
+      expect(
+          find.text(UserStorage.l10n.storedBackupsLoadError), findsOneWidget);
+      expect(find.text(UserStorage.l10n.noStoredBackups), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('stored-backups-retry')));
+      await tester.pumpAndSettle();
+
+      expect(attempts, 2);
+      expect(find.byKey(const ValueKey('stored-backups-error')), findsNothing);
+      expect(find.text(snapshot.name), findsOneWidget);
     },
   );
 }

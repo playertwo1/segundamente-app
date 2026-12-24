@@ -670,4 +670,85 @@ deleted: $deleted
       );
     });
   });
+
+  group('per-card read and parse error isolation', () {
+    test(
+      'skips malformed cards with invalid field types and still exports valid entries',
+      () async {
+        await writeCardYaml(
+          '2026/05/10_ts_valid.yaml',
+          factId: '2026/05/10.md#ts_valid',
+          timestampSeconds:
+              DateTime(2026, 5, 10, 9, 0).millisecondsSinceEpoch ~/ 1000,
+          title: 'Valid May entry',
+          fact: 'This entry should be exported.',
+        );
+
+        final badTimestampFile = File(
+          p.join(fs.getCardsPath(userId), '2026/05/11_ts_bad_ts.yaml'),
+        );
+        await badTimestampFile.parent.create(recursive: true);
+        await badTimestampFile.writeAsString('''
+fact_id: "2026/05/11.md#ts_bad_ts"
+timestamp: "not-an-int"
+status: "completed"
+title: "Bad timestamp"
+fact: "Should be skipped."
+tags: []
+ui_configs: []
+''');
+
+        final badDeletedFile = File(
+          p.join(fs.getCardsPath(userId), '2026/05/12_ts_bad_del.yaml'),
+        );
+        await badDeletedFile.parent.create(recursive: true);
+        await badDeletedFile.writeAsString('''
+fact_id: "2026/05/12.md#ts_bad_del"
+timestamp: 1778580000
+status: "completed"
+deleted: "not-a-bool"
+title: "Bad deleted flag"
+fact: "Should be skipped."
+tags: []
+ui_configs: []
+''');
+
+        final entries =
+            await JournalPdfExportService.collectFilteredEntriesForTesting(
+          cardsPath: fs.getCardsPath(userId),
+          options: JournalPdfExportOptions(
+            startDate: DateTime(2026, 5, 1),
+            endDate: DateTime(2026, 5, 31),
+          ),
+        );
+
+        expect(entries.map((e) => e.factId).toList(), [
+          '2026/05/10.md#ts_valid',
+        ]);
+      },
+    );
+
+    test(
+      'returns empty entries list when all cards in range are malformed',
+      () async {
+        final badFile = File(
+          p.join(fs.getCardsPath(userId), '2026/05/11_ts_bad.yaml'),
+        );
+        await badFile.parent.create(recursive: true);
+        await badFile.writeAsString('''
+fact_id: "2026/05/11.md#ts_bad"
+timestamp: "invalid"
+deleted: "invalid"
+status: "completed"
+''');
+
+        final entries =
+            await JournalPdfExportService.collectFilteredEntriesForTesting(
+          cardsPath: fs.getCardsPath(userId),
+        );
+
+        expect(entries, isEmpty);
+      },
+    );
+  });
 }

@@ -646,11 +646,21 @@ Future<JournalPdfEntry?> _readAndParseCardEntry(
   File file,
   JournalPdfExportOptions options,
 ) async {
-  final rawText = await file.readAsString();
-  final parsed = _parseYamlMapSafe(rawText);
-  if (parsed.isEmpty) return null;
+  final CardData card;
+  try {
+    final rawText = await file.readAsString();
+    final parsed = _parseYamlMapSafe(rawText);
+    if (parsed.isEmpty) return null;
 
-  final card = CardData.fromJson(parsed);
+    card = CardData.fromJson(parsed);
+  } catch (e, st) {
+    getLogger('JournalPdfExportService').warning(
+      'Skipping unreadable or malformed card during PDF export: ${file.path}',
+      e,
+      st,
+    );
+    return null;
+  }
   if (card.deleted == true) return null;
 
   final factId = card.factId.trim().isNotEmpty

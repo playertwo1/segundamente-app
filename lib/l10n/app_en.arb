@@ -2797,5 +2797,34 @@
         "type": "int"
       }
     }
-  }
+  },
+  "journalReminderTitle": "Daily journaling reminder",
+  "journalReminderDescription": "Schedule a local notification to open a new journal entry",
+  "journalReminderEnableLabel": "Daily reminder",
+  "journalReminderEnableSubtitle": "Send a local reminder on selected days",
+  "journalReminderTimeLabel": "Reminder time",
+  "journalReminderDaysLabel": "Repeat on",
+  "journalReminderCustomPromptLabel": "Custom prompt (optional)",
+  "journalReminderCustomPromptHint": "e.g. What stood out today?",
+  "journalReminderChannelName": "Daily journaling reminders",
+  "journalReminderChannelDescription": "Scheduled local reminders to write a journal entry",
+  "journalReminderDefaultNotificationTitle": "Time to journal",
+  "journalReminderDefaultNotificationBody": "Take a minute to capture a thought or memory.",
+  "journalReminderPermissionBlockedTitle": "Notifications are disabled",
+  "journalReminderPermissionBlockedBody": "Allow notifications so your daily journaling reminder can be delivered.",
+  "journalReminderRequestPermission": "Allow notifications",
+  "journalReminderOpenSystemSettings": "System settings",
+  "journalReminderWeekdayMon": "Mon",
+  "journalReminderWeekdayTue": "Tue",
+  "journalReminderWeekdayWed": "Wed",
+  "journalReminderWeekdayThu": "Thu",
+  "journalReminderWeekdayFri": "Fri",
+  "journalReminderWeekdaySat": "Sat",
+  "journalReminderWeekdaySun": "Sun",
+  "journalReminderScheduleSaved": "Daily reminder updated.",
+  "journalReminderScheduleError": "Could not update the reminder schedule.",
+  "loadingStoredBackups": "Loading stored backups...",
+  "storedBackupsLoadError": "Could not load stored backups.",
+  "estimatedSizeLoadError": "Could not calculate backup size.",
+  "backupLocationLoadError": "Could not read backup location."
 }

@@ -146,26 +146,25 @@ class TimelineTemplateGalleryPage extends StatelessWidget {
             ),
           ),
         ),
-        GestureDetector(
-          onTap: () => _openPreview(context, templateId, data, title),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            decoration: BoxDecoration(
-              color: AppColors.cardBackground,
+        Semantics(
+          button: true,
+          label: label,
+          child: Material(
+            color: AppColors.cardBackground,
+            borderRadius: BorderRadius.circular(20),
+            child: InkWell(
               borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 16,
-                  offset: const Offset(0, 2),
+              onTap: () => _openPreview(context, templateId, data, title),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                child: NativeCardFactory.build(
+                  templateId: templateId,
+                  data: data,
+                  title: title,
+                  status: 'completed',
                 ),
-              ],
-            ),
-            child: NativeCardFactory.build(
-              templateId: templateId,
-              data: data,
-              title: title,
-              status: 'completed',
+              ),
             ),
           ),
         ),
