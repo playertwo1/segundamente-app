@@ -288,8 +288,12 @@ class _ThreadDocumentScreenState extends State<ThreadDocumentScreen> {
                     ? null
                     : () async {
                         final text = _revise.text;
-                        _revise.clear();
-                        await vm.revise(text);
+                        // Keep the text when the request does not go through.
+                        if (await vm.revise(text) &&
+                            mounted &&
+                            _revise.text == text) {
+                          _revise.clear();
+                        }
                       },
                 child: Text(l10n.threadDocRevise),
               ),

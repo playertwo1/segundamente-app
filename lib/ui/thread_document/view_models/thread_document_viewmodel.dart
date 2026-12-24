@@ -53,9 +53,10 @@ class ThreadDocumentViewModel extends ChangeNotifier {
   }
 
   /// Queues a revision of the latest version; the new one appears when ready.
-  Future<void> revise(String instruction) async {
+  /// Returns whether the request was accepted.
+  Future<bool> revise(String instruction) async {
     final current = doc;
-    if (current == null || instruction.trim().isEmpty || waiting) return;
+    if (current == null || instruction.trim().isEmpty || waiting) return false;
     issue = ThreadDocumentIssue.none;
     final result = await _router.requestThreadDocument(
       cardId: current.cardId,
@@ -65,9 +66,10 @@ class ThreadDocumentViewModel extends ChangeNotifier {
     );
     if (result.isError) {
       issue = ThreadDocumentIssue.failed;
-      notifyListeners();
-      return;
+      if (!_disposed) notifyListeners();
+      return false;
     }
+    if (_disposed) return true;
     waiting = true;
     notifyListeners();
     var polls = 0;
@@ -88,6 +90,7 @@ class ThreadDocumentViewModel extends ChangeNotifier {
         if (!_disposed) notifyListeners();
       }
     });
+    return true;
   }
 
   /// The text to show: charts and record photos drawn in; the plain text when
