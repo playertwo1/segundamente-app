@@ -238,10 +238,16 @@ Rules:
       if (sourcePath != null && mimeType != 'audio/wav') {
         final wavPath = await AudioConverter.toWav16kMono(sourcePath);
         if (wavPath != null) {
-          return _transcribeWavInChunks(
-            client,
-            await File(wavPath).readAsBytes(),
-          );
+          final wav = File(wavPath);
+          final Uint8List wavBytes;
+          try {
+            wavBytes = await wav.readAsBytes();
+          } finally {
+            if (wavPath != sourcePath && await wav.exists()) {
+              await wav.delete();
+            }
+          }
+          return _transcribeWavInChunks(client, wavBytes);
         }
       }
       return transcribeViaChatGpt(client, bytes, mimeType: mimeType);
@@ -287,13 +293,19 @@ Rules:
         bytes,
         filename: 'audio.$ext',
       ));
-    final response =
-        await http.Client().send(request).timeout(const Duration(minutes: 5));
-    if (response.statusCode != 200) {
-      throw Exception('ChatGPT transcribe failed: ${response.statusCode}');
+    final httpClient = http.Client();
+    final String body;
+    try {
+      final response =
+          await httpClient.send(request).timeout(const Duration(minutes: 5));
+      if (response.statusCode != 200) {
+        throw Exception('ChatGPT transcribe failed: ${response.statusCode}');
+      }
+      // Sem charset no cabeçalho o http decodifica como Latin-1; força UTF-8.
+      body = utf8.decode(await response.stream.toBytes());
+    } finally {
+      httpClient.close();
     }
-    // Sem charset no cabeçalho o http decodifica como Latin-1; força UTF-8.
-    final body = utf8.decode(await response.stream.toBytes());
     final text = (jsonDecode(body) as Map<String, dynamic>)['text'];
     return SpeechTranscriptionResult(
       text: text is String ? text.trim() : null,
