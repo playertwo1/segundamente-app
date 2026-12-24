@@ -202,7 +202,7 @@ const _optionalFields = {'source', 'source_stale'};
 
 /// Named exclusions: fields the phone keeps locally and the contract never
 /// carries. Must match [todoLocalOnlyFields]; the first test checks that.
-const _localOnlyFields = {'attachments'};
+const _localOnlyFields = {'attachments', 'planned_day'};
 
 final _mutationIdPattern = RegExp(r'^[A-Za-z0-9_-]{8,48}$');
 

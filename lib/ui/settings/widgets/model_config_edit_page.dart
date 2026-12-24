@@ -14,6 +14,7 @@ import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/ui/core/widgets/searchable_dropdown.dart';
 import 'package:memex/config/app_config.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/settings/widgets/bottom_primary_action_bar.dart';
 import 'package:memex/ui/settings/widgets/model_capability_matrix_view.dart';
 
@@ -992,7 +993,20 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
     super.dispose();
   }
 
+  bool _saving = false;
+
+  /// A second tap while the first save runs would add the model twice.
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveConfig();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _saveConfig() async {
     if (!_formKey.currentState!.validate()) return;
     if (widget.simpleSetupMode && _keyController.text.trim().isEmpty) {
       _keyController.text = await _nextSimpleConfigKey();
@@ -1573,6 +1587,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
         }
       },
       child: Scaffold(
+        backgroundColor: AppColors.background,
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
           backgroundColor: AppColors.background,
@@ -1583,12 +1598,15 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                     ? UserStorage.l10n.duplicateConfiguration
                     : UserStorage.l10n.addConfiguration)
                 : UserStorage.l10n.editConfiguration,
+            style: HorizonteTokens.displayStyle(fontSize: 20),
           ),
           actions: widget.simpleSetupMode
               ? null
               : [
                   if (isBuiltInDefault)
                     IconButton(
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
                       icon: const Icon(Icons.restore),
                       tooltip: UserStorage.l10n.resetToDefaults,
                       onPressed: _resetToDefault,
@@ -1596,15 +1614,19 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                   AnimatedBuilder(
                     animation: _animationController,
                     builder: (context, child) {
+                      final disableAnimations =
+                          MediaQuery.disableAnimationsOf(context);
                       return Transform.scale(
-                        scale: _hasChanges
+                        scale: (_hasChanges && !disableAnimations)
                             ? 1.0 + (_animationController.value * 0.2)
                             : 1.0,
                         child: IconButton(
+                          constraints:
+                              const BoxConstraints(minWidth: 48, minHeight: 48),
                           tooltip: UserStorage.l10n.save,
                           icon: Icon(
                             Icons.save,
-                            color: _hasChanges ? AppColors.primary : null,
+                            color: _hasChanges ? HorizonteTokens.copper : null,
                           ),
                           onPressed: _save,
                         ),

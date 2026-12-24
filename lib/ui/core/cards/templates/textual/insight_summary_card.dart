@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/ui/core/cards/card_action_notification.dart';
@@ -19,14 +20,14 @@ class InsightSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<dynamic> added = data['added_insight_cards'] ?? [];
-    final List<dynamic> updated = data['updated_insight_cards'] ?? [];
+    final List<dynamic> added = cardList(data['added_insight_cards']) ?? [];
+    final List<dynamic> updated = cardList(data['updated_insight_cards']) ?? [];
 
     final l10n = UserStorage.l10n;
     String title = l10n
         .knowledgeNewDiscovery; //data['title'] ?? l10n.knowledgeNewDiscovery;
 
-    String content = data['content'] ?? '';
+    String content = cardText(data['content']) ?? '';
     final List<String> parts = [];
     if (added.isNotEmpty) {
       parts.add(l10n.discoveredNewInsightsCount(added.length));
@@ -132,8 +133,8 @@ class InsightSummaryCard extends StatelessWidget {
           const SizedBox(height: 8),
           ...items.map((item) {
             final String itemTitle =
-                item['title'] ?? UserStorage.l10n.unnamedInsight;
-            final String? itemId = item['id'];
+                cardText(item['title']) ?? UserStorage.l10n.unnamedInsight;
+            final String? itemId = cardText(item['id']);
             return InkWell(
               onTap: itemId != null
                   ? () {

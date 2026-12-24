@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -53,15 +54,17 @@ class _DurationCardState extends State<DurationCard>
 
   void _initializeState() {
     // 'elapsed' is used as the total duration to count down from
-    _totalDuration = (widget.data['elapsed'] as num?)?.toInt() ?? 0;
+    _totalDuration = (cardNumber(widget.data['elapsed']))?.toInt() ?? 0;
 
     // 'remaining' is the current countdown value. If null, start from total.
-    _remaining = (widget.data['remaining'] as num?)?.toInt() ?? _totalDuration;
+    _remaining =
+        (cardNumber(widget.data['remaining']))?.toInt() ?? _totalDuration;
 
-    _completionCount = (widget.data['completion_count'] as num?)?.toInt() ?? 0;
+    _completionCount =
+        (cardNumber(widget.data['completion_count']))?.toInt() ?? 0;
 
     _isRunning = widget.data['is_running'] ?? false;
-    final lastTickStr = widget.data['last_tick'] as String?;
+    final lastTickStr = cardText(widget.data['last_tick']);
     if (lastTickStr != null) {
       _lastTick = DateTime.tryParse(lastTickStr);
     }
@@ -177,7 +180,7 @@ class _DurationCardState extends State<DurationCard>
 
   @override
   Widget build(BuildContext context) {
-    final String title = widget.data['title'] ?? 'Duration';
+    final String title = cardText(widget.data['title']) ?? 'Duration';
     final String durationStr = _formatDuration(_remaining);
 
     return GlassCard(

@@ -26,6 +26,24 @@ CharacterModel _char(
     );
 
 void main() {
+  group('requireFirstReply', () {
+    test('only the strongest pick is obliged to answer', () {
+      final queue = requireFirstReply([_char('a'), _char('b')]);
+      expect(queue.map((e) => e.character.id), ['a', 'b']);
+      expect(queue.map((e) => e.forceReply), [true, false]);
+    });
+
+    test('the fallback answers when the selector chose nobody', () {
+      final queue = requireFirstReply(const [], fallback: _char('main'));
+      expect(queue.single.character.id, 'main');
+      expect(queue.single.forceReply, isTrue);
+    });
+
+    test('stays empty when there is no active persona', () {
+      expect(requireFirstReply(const []), isEmpty);
+    });
+  });
+
   group('remainingPersonaTurns', () {
     test('initial persona comment never opens a debate', () {
       expect(remainingPersonaTurns([_c('a1', ai: true)]), 0);
@@ -226,7 +244,8 @@ void main() {
       );
     });
 
-    test('wakes @mentioned personas from Wave 1 with forceReply and adds coordinator followups within budget',
+    test(
+        'wakes @mentioned personas from Wave 1 with forceReply and adds coordinator followups within budget',
         () async {
       final chars = <CharacterModel>[
         CharacterModel(

@@ -122,3 +122,36 @@ String todoPriorityLabel(AppLocalizations l10n, TodoPriority priority) =>
 /// Colour never stands alone: every use also shows the priority label.
 Color todoPriorityColor(TodoPriority priority) =>
     TodoPriorityStyle.of(priority).color;
+
+/// Computes the next local calendar date for [recurrence] after [anchor]
+/// for explicit UI previews (02-03). Never mutates the underlying series.
+DateTime? todoPreviewNextOccurrence(
+  DateTime anchor,
+  TodoRecurrence? recurrence,
+) {
+  if (recurrence == null) return null;
+  final base = DateTime(anchor.year, anchor.month, anchor.day);
+  return switch (recurrence.frequency) {
+    TodoRepeatFrequency.daily => base.add(const Duration(days: 1)),
+    TodoRepeatFrequency.weekly => () {
+        if (recurrence.weekdays.isEmpty) {
+          return base.add(const Duration(days: 7));
+        }
+        for (var offset = 1; offset <= 7; offset++) {
+          final candidate = base.add(Duration(days: offset));
+          if (recurrence.weekdays.contains(candidate.weekday)) {
+            return candidate;
+          }
+        }
+        return base.add(const Duration(days: 7));
+      }(),
+    TodoRepeatFrequency.monthly => () {
+        final targetDay = recurrence.dayOfMonth ?? base.day;
+        final nextMonth = base.month == 12 ? 1 : base.month + 1;
+        final nextYear = base.month == 12 ? base.year + 1 : base.year;
+        final daysInNextMonth = DateTime(nextYear, nextMonth + 1, 0).day;
+        final day = targetDay.clamp(1, daysInNextMonth);
+        return DateTime(nextYear, nextMonth, day);
+      }(),
+  };
+}

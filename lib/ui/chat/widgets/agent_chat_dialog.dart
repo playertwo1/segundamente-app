@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:memex/config/app_config.dart';
+import 'package:memex/ui/chat/widgets/chat_message_entrance.dart';
 import 'package:memex/ui/chat/widgets/duplex_voice_screen.dart';
 import 'package:memex/ui/chat/widgets/transcript_file_import_button.dart';
 import 'dart:async';
@@ -33,6 +34,7 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/input_draft_service.dart';
 import 'package:memex/data/services/speech_transcription_service.dart';
 import 'package:memex/ui/card_attachments/widgets/system_action_card.dart';
+import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/ui/core/widgets/content_notice.dart';
 import 'package:memex/ui/core/widgets/icon_action_button.dart';
 import 'package:memex/ui/floating_chat/floating_chat_host.dart';
@@ -40,12 +42,16 @@ import 'package:memex/ui/floating_chat/view_models/listen_once_viewmodel.dart';
 import 'package:memex/ui/core/widgets/html_webview_card.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
 import 'package:memex/ui/core/widgets/reliable_asset_picker.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_header.dart';
 import 'package:memex/ui/insight/widgets/insight_detail_page.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge_file_page.dart';
 import 'package:memex/ui/timeline/widgets/timeline_card_detail_screen.dart';
 import 'package:memex/data/services/photo_suggestion_service.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/domain/models/agent_definitions.dart';
+import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/domain/use_cases/persona_reply_segments.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
@@ -552,6 +558,8 @@ class AgentChatDialog extends StatefulWidget {
       imagePickerForTesting;
   @visibleForTesting
   final MemexRouter? routerForTesting;
+  @visibleForTesting
+  final List<CharacterModel>? personasForTesting;
 
   const AgentChatDialog({
     super.key,
@@ -577,6 +585,7 @@ class AgentChatDialog extends StatefulWidget {
     this.photoSuggestionsForTesting,
     this.imagePickerForTesting,
     this.routerForTesting,
+    this.personasForTesting,
   });
 
   @override
@@ -604,6 +613,10 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   // State
   List<ChatDisplayItem> _items = [];
+
+  /// Items already on screen once; only the others play the entrance.
+  final Set<ChatDisplayItem> _settledItems = Set.identity();
+  List<CharacterModel> _personas = const [];
   String? _currentSessionId;
   bool _isLoading = false;
   bool _isPreparingVoice = false;
@@ -698,6 +711,9 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     );
     _currentSessionId = widget.initialSessionId;
     _items = List<ChatDisplayItem>.from(widget.initialItems);
+    _settledItems.addAll(_items);
+    _personas = widget.personasForTesting ?? const [];
+    if (widget.personasForTesting == null) unawaited(_loadPersonas());
     _isLoadingAgent = widget.initialIsLoadingAgent;
     _lastTokenUsage = widget.initialTokenUsage;
     final initialDraftText = widget.initialDraftText;
@@ -721,13 +737,15 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
     // Animations
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 300),
+      duration: HorizonteTokens.actionDuration,
       vsync: this,
     );
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.16),
       end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+    ).animate(
+      CurvedAnimation(parent: _controller, curve: HorizonteTokens.sheetCurve),
+    );
     _fadeAnimation = Tween<double>(
       begin: 0,
       end: 1,
@@ -755,6 +773,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       });
     }
     _lifecycleListener = AppLifecycleListener(onHide: _releaseMicrophone);
+    _voice.onInterruptedText = _appendDictation;
     if (widget.listenOnStart) {
       final listenOnce = widget.listenOnceForTesting ?? ListenOnceViewModel();
       listenOnce.onText = _onListenedText;
@@ -903,6 +922,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
       setState(() {
         _items = historyItems;
+        _settledItems.addAll(historyItems);
         _lastTokenUsage = restoredUsage;
         _olderHistoryCursor = sessionData['older_cursor'] as String?;
         _hasMoreHistory =
@@ -950,6 +970,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
       setState(() {
         _items = [...olderItems, ..._items];
+        _settledItems.addAll(olderItems);
         _olderHistoryCursor = sessionData['older_cursor'] as String?;
         _hasMoreHistory =
             sessionData['has_more_messages'] == true && messagesData.isNotEmpty;
@@ -1493,6 +1514,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   void _handleChatStreamError(Object error, {String? turnId}) {
     if (!mounted) return;
+    _chatEventBatcher.flush();
     final errorEvent = buildChatErrorEvent(turnId ?? '', error);
     setState(() {
       _applyChatErrorEvent(errorEvent, fallbackTurnId: turnId);
@@ -1504,6 +1526,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   void _handleChatStreamDone() {
     if (!mounted) return;
+    // The last chunks may still be waiting for the next frame.
+    _chatEventBatcher.flush();
     setState(() {
       _isStreaming = false;
       _isLoadingAgent = false;
@@ -1901,6 +1925,17 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       return;
     }
 
+    if (event is ChatReplyCorrectedEvent) {
+      final reply = _items
+          .whereType<AIMessageItem>()
+          .where((item) => item.turnId == event.turnId)
+          .lastOrNull;
+      if (reply != null) {
+        reply.text = reply.text.replaceFirst(event.original, event.corrected);
+      }
+      return;
+    }
+
     // Handle Response (Finish Progress)
     if (event is ChatResponseChunkEvent) {
       _confirmAcceptedSendDraftClear();
@@ -1959,6 +1994,12 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     final failedTurn =
         resolvedTurnId != null ? _pendingTurnsById[resolvedTurnId] : null;
     _restoreDraftInServiceAfterFailure(failedTurn);
+    // One failed turn can report its error twice (agent stream and task).
+    if (resolvedTurnId != null) {
+      _items.removeWhere(
+        (item) => item is ErrorItem && item.turnId == resolvedTurnId,
+      );
+    }
     _items.add(
       ErrorItem(
         event.error,
@@ -2135,31 +2176,27 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   }
 
   Widget _buildAgentThinkingItem() {
-    return const Padding(
-      padding: EdgeInsets.only(bottom: 24),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 12,
-            backgroundColor: AppColors.iconBgLight,
-            child: SizedBox(
-              width: 12,
-              height: 12,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.primary,
+    return ChatMessageEntrance(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 24),
+        child: Semantics(
+          liveRegion: true,
+          child: Row(
+            children: [
+              const ExcludeSemantics(
+                child: HorizonteOrbitMark(isActive: true),
               ),
-            ),
+              const SizedBox(width: 10),
+              Text(
+                UserStorage.l10n.personaChatThinking,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: HorizonteTokens.muted,
+                ),
+              ),
+            ],
           ),
-          SizedBox(width: 8),
-          Text(
-            'Thinking...',
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.textTertiary,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -2189,7 +2226,14 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       mainAxisSize: MainAxisSize.min,
       children: [
         if (_shouldShowTimeDivider(itemIndex)) _buildTimeDivider(item),
-        _buildItem(item),
+        ChatMessageEntrance(
+          key: ObjectKey(item),
+          animate: _settledItems.add(item),
+          alignment: item is UserMessageItem
+              ? Alignment.bottomRight
+              : Alignment.bottomLeft,
+          child: _buildItem(item),
+        ),
       ],
     );
   }
@@ -2212,20 +2256,12 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 16),
       child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.divider),
-          ),
-          child: Text(
-            formatSuperAgentTimeDivider(timestamp),
-            style: const TextStyle(
-              fontSize: 11,
-              color: AppColors.textTertiary,
-              height: 1.2,
-            ),
+        child: Text(
+          formatSuperAgentTimeDivider(timestamp),
+          style: const TextStyle(
+            fontSize: 12,
+            color: HorizonteTokens.muted,
+            height: 1.2,
           ),
         ),
       ),
@@ -2428,8 +2464,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildAgentMark(size: 32),
-          const SizedBox(height: 6),
+          const HorizonteOrbitMark(),
+          const SizedBox(height: 14),
           Text(
             UserStorage.l10n.aiInputHint,
             style: const TextStyle(
@@ -2488,8 +2524,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         bottom: 10,
       ),
       decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.background)),
+        color: HorizonteTokens.bg,
+        border: Border(bottom: BorderSide(color: HorizonteTokens.divider)),
       ),
       child: SizedBox(
         height: 48,
@@ -2502,20 +2538,16 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               bottom: 0,
               child: Row(
                 children: [
-                  _buildAgentMark(size: 22),
-                  const SizedBox(width: 8),
-                  const Flexible(
+                  Flexible(
                     child: Text(
                       'Segunda Mente',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
+                      style: HorizonteTokens.displayStyle(fontSize: 21),
                     ),
                   ),
+                  const SizedBox(width: 4),
+                  _buildHeaderOrbit(),
                 ],
               ),
             ),
@@ -2534,13 +2566,13 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   /// Floating sheet header: the two text actions replace the icon buttons.
   Widget _buildFloatingHeader(FloatingChatHost host) {
     final l10n = UserStorage.l10n;
-    final titleStyle = Theme.of(context).textTheme.titleMedium;
+    final titleStyle = HorizonteTokens.displayStyle(fontSize: 19);
     return Container(
       width: double.infinity,
       padding: const EdgeInsetsDirectional.only(start: 24, end: 4),
       decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.background)),
+        color: HorizonteTokens.bg,
+        border: Border(bottom: BorderSide(color: HorizonteTokens.divider)),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
@@ -2549,8 +2581,6 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               MediaQuery.textScalerOf(context).scale(14) > 18;
           return Row(
             children: [
-              _buildAgentMark(size: 22),
-              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Segunda Mente',
@@ -2615,21 +2645,120 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       semanticLabel: tooltip,
       tooltip: tooltip,
       onTap: onPressed,
-      child: Icon(icon, size: iconSize, color: AppColors.textTertiary),
+      child: Icon(icon, size: iconSize, color: HorizonteTokens.ivory),
     );
   }
 
-  Widget _buildAgentMark({double size = 24}) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(size * 0.28),
-      child: Image.asset(
-        'assets/icon.png',
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
+  /// The horizon mark orbits only while a reply is really being produced.
+  /// Hidden when large text needs the room for the title.
+  Widget _buildHeaderOrbit() {
+    if (MediaQuery.textScalerOf(context).scale(14) > 18 ||
+        MediaQuery.sizeOf(context).width < 390) {
+      return const SizedBox.shrink();
+    }
+    return ExcludeSemantics(
+      child: Transform.scale(
+        scale: 0.8,
+        child: HorizonteOrbitMark(isActive: _isStreaming || _isLoadingAgent),
       ),
     );
   }
+
+  Future<void> _loadPersonas() async {
+    try {
+      final result = await _router.fetchCharacters();
+      result.when(
+        onOk: (personas) {
+          if (mounted) setState(() => _personas = personas);
+        },
+        onError: (e, _) => _logger.warning('Personas unavailable: $e'),
+      );
+    } catch (e) {
+      _logger.warning('Personas unavailable: $e');
+    }
+  }
+
+  /// One reply, split by speaker: Segunda Mente's text sits open on the page
+  /// and each persona gets its portrait and name.
+  Widget _buildReplySegment(PersonaReplySegment segment) {
+    final persona =
+        _personas.where((c) => c.name.trim() == segment.persona).firstOrNull;
+    final label = Text(
+      persona?.name ?? 'Segunda Mente',
+      style: const TextStyle(
+        fontSize: 13,
+        height: 1.3,
+        fontWeight: FontWeight.w600,
+        color: HorizonteTokens.copperSoft,
+      ),
+    );
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        label,
+        const SizedBox(height: 6),
+        MarkdownBody(
+          data: segment.text,
+          selectable: true,
+          softLineBreak: true,
+          styleSheet: _replyMarkdownStyle,
+        ),
+      ],
+    );
+    if (persona == null) return body;
+    return ChatMessageEntrance(
+      key: ValueKey('chat_persona_reply_${persona.id}'),
+      animate: _isStreaming,
+      alignment: Alignment.topLeft,
+      duration: HorizonteTokens.actionDuration,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: CharacterAvatar(
+                avatar: persona.avatar,
+                name: persona.name,
+                size: 40,
+                backgroundColor: AppColors.iconBgLight,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: body),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static final MarkdownStyleSheet _replyMarkdownStyle = MarkdownStyleSheet(
+    p: const TextStyle(
+      fontSize: 15,
+      color: HorizonteTokens.ivory,
+      height: 1.5,
+    ),
+    strong: const TextStyle(fontWeight: FontWeight.w700),
+    em: const TextStyle(fontStyle: FontStyle.italic),
+    listBullet: const TextStyle(color: AppColors.primary),
+    code: const TextStyle(
+      fontSize: 13,
+      color: AppColors.textPrimary,
+      backgroundColor: AppColors.surface,
+      fontFamily: 'monospace',
+    ),
+    codeblockDecoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    blockquote: const TextStyle(
+      color: AppColors.textSecondary,
+      fontStyle: FontStyle.italic,
+    ),
+    blockquoteDecoration: const BoxDecoration(
+      border: Border(left: BorderSide(color: AppColors.primary, width: 3)),
+    ),
+  );
 
   Widget _buildInput() {
     return _buildSuperAgentInput();
@@ -2708,8 +2837,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
           Container(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
             decoration: BoxDecoration(
-              color: AppColors.cardBackground,
-              border: Border.all(color: AppColors.divider),
+              color: HorizonteTokens.surface,
+              border: Border.all(color: HorizonteTokens.divider),
               borderRadius: BorderRadius.circular(28),
             ),
             child: Column(
@@ -3147,7 +3276,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: recording ? AppColors.primary : AppColors.background,
+                color: recording ? AppColors.primary : Colors.transparent,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: busy
@@ -3160,7 +3289,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                       size: 22,
                       color: recording
                           ? AppColors.onPrimary
-                          : AppColors.textSecondary,
+                          : HorizonteTokens.copperSoft,
                     ),
             ),
           ),
@@ -3195,15 +3324,20 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       if (text.trim().isEmpty) {
         ToastHelper.showInfo(context, l10n.voiceNothingHeard);
       } else {
-        final current = _messageController.text.trimRight();
-        final next = current.isEmpty ? text.trim() : '$current ${text.trim()}';
-        _messageController.value = TextEditingValue(
-          text: next,
-          selection: TextSelection.collapsed(offset: next.length),
-        );
+        _appendDictation(text);
         _messageFocusNode.requestFocus();
       }
     }
+  }
+
+  void _appendDictation(String text) {
+    if (!mounted) return;
+    final current = _messageController.text.trimRight();
+    final next = current.isEmpty ? text.trim() : '$current ${text.trim()}';
+    _messageController.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
   }
 
   /// The mic only dictates: the local model is downloaded in Settings, so a
@@ -3288,10 +3422,9 @@ class _AgentChatDialogState extends State<AgentChatDialog>
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: AppColors.background,
             borderRadius: BorderRadius.circular(24),
           ),
-          child: Icon(icon, size: 20, color: AppColors.textSecondary),
+          child: Icon(icon, size: 22, color: HorizonteTokens.copperSoft),
         ),
       ),
     );
@@ -3467,13 +3600,10 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               constraints: BoxConstraints(
                 maxWidth: MediaQuery.of(context).size.width * 0.75,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border.all(color: AppColors.divider),
-                borderRadius: BorderRadius.circular(
-                  16,
-                ).copyWith(bottomRight: const Radius.circular(4)),
+                color: AppColors.chatOwnBubble,
+                borderRadius: BorderRadius.circular(22),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -3528,7 +3658,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   SelectableText(
                     item.text,
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: 15,
                       color: AppColors.textPrimary,
                       height: 1.5,
                     ),
@@ -3540,108 +3670,36 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         ),
       );
     } else if (item is AIMessageItem) {
+      final segments =
+          splitPersonaReply(item.text, _personas.map((c) => c.name));
+      final main = segments.where((s) => s.persona == null);
+      final personas = segments.where((s) => s.persona != null);
       return Padding(
-        padding: const EdgeInsets.only(bottom: 24),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CircleAvatar(
-              radius: 12,
-              backgroundColor: AppColors.iconBgLight,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: Image.asset(
-                  'assets/icon.png',
-                  width: 16,
-                  height: 16,
-                  fit: BoxFit.cover,
+        padding: const EdgeInsets.only(bottom: 28),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final segment in main) _buildReplySegment(segment),
+              if (item.artifacts.isNotEmpty)
+                _buildAssistantArtifactSection(item.artifacts),
+              for (final segment in personas) _buildReplySegment(segment),
+              if (!item.isStreaming && item.text.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: _CopyMessageButton(
+                    text: item.text,
+                    onCopied: () {
+                      ToastHelper.showSuccess(
+                        context,
+                        UserStorage.l10n.copiedToClipboard,
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (item.text.trim().isNotEmpty)
-                    Container(
-                      constraints: BoxConstraints(
-                        maxWidth: MediaQuery.of(context).size.width * 0.75,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.cardBackground,
-                        borderRadius: BorderRadius.circular(
-                          16,
-                        ).copyWith(topLeft: const Radius.circular(4)),
-                        border: Border.all(color: AppColors.background),
-                      ),
-                      child: MarkdownBody(
-                        data: item.text,
-                        selectable: true,
-                        softLineBreak: true,
-                        styleSheet: MarkdownStyleSheet(
-                          p: const TextStyle(
-                            fontSize: 14,
-                            color: AppColors.textSecondary,
-                            height: 1.5,
-                          ),
-                          strong: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                          em: const TextStyle(fontStyle: FontStyle.italic),
-                          listBullet: const TextStyle(color: AppColors.primary),
-                          code: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textPrimary,
-                            backgroundColor: AppColors.background,
-                            fontFamily: 'monospace',
-                          ),
-                          codeblockDecoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          blockquote: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontStyle: FontStyle.italic,
-                          ),
-                          blockquoteDecoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(8),
-                            border: const Border(
-                              left: BorderSide(
-                                color: AppColors.primary,
-                                width: 3,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (item.artifacts.isNotEmpty)
-                    _buildAssistantArtifactSection(item.artifacts),
-                  if (!item.isStreaming && item.text.trim().isNotEmpty)
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.only(start: 2, top: 6),
-                      child: _CopyMessageButton(
-                        text: item.text,
-                        onCopied: () {
-                          ToastHelper.showSuccess(
-                            context,
-                            UserStorage.l10n.copiedToClipboard,
-                          );
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     } else if (item is ProcessItem) {
@@ -3650,7 +3708,6 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(width: 32), // Indent
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
@@ -3785,7 +3842,6 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(width: 32),
           Expanded(
             child: Semantics(
               container: true,
@@ -3949,7 +4005,6 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(width: 32),
           Expanded(
             child: Container(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -4297,7 +4352,6 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(width: 32),
             Expanded(child: card),
           ],
         ),
@@ -4324,7 +4378,6 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(width: 32),
             Expanded(child: actionCard),
           ],
         ),
@@ -4339,11 +4392,9 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     final artifactMedia = _buildArtifactMediaSection(artifact);
 
     final content = Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(16, 4, 0, 4),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.divider),
+        border: Border(left: BorderSide(color: accentColor, width: 3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4431,7 +4482,11 @@ class _AgentChatDialogState extends State<AgentChatDialog>
           if (artifact.summary != null) ...[
             const SizedBox(height: 6),
             Text(
-              artifact.summary!,
+              // Notes come as Markdown; the preview shows only their words.
+              artifact.summary!.replaceAll(
+                RegExp(r'^#{1,6}\s+|\n(?=\s*\n)', multiLine: true),
+                '',
+              ),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -4518,7 +4573,6 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(width: 32),
           Expanded(child: wrapped),
         ],
       ),

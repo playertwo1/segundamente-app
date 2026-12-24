@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:memex/data/services/whisper_service.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/settings/widgets/model_stats_page.dart';
 import 'package:memex/ui/insight/widgets/insight_template_gallery_page.dart';
@@ -100,10 +101,17 @@ class DebugSettingsPage extends StatelessWidget {
       canPop: !isClearingToken,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(UserStorage.l10n.debugging),
+          backgroundColor: AppColors.background,
+          surfaceTintColor: AppColors.background,
+          title: Text(
+            UserStorage.l10n.debugging,
+            style: HorizonteTokens.displayStyle(fontSize: 22),
+          ),
           leading: isClearingToken && canPopRoute
               ? IconButton(
                   key: const ValueKey('debug-settings-back-button'),
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: const Icon(
                     Icons.arrow_back,
                     color: AppColors.textTertiary,

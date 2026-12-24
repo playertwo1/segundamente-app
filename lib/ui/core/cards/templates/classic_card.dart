@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -36,14 +37,12 @@ class _ClassicCardState extends State<ClassicCard> {
   StreamSubscription? _completeSubscription;
 
   String get content => (widget.data['content']) as String? ?? '';
-  List<String> get tags =>
-      (widget.data['tags'] as List<dynamic>?)?.cast<String>() ?? [];
-  List<String> get imageUrls =>
-      (widget.data['images'] as List<dynamic>?)?.cast<String>() ?? [];
-  String? get audioUrl => widget.data['audioUrl'] as String?;
-  String get status => widget.data['status'] as String? ?? 'completed';
-  String? get transcript => widget.data['transcript'] as String?;
-  String? get failureReason => widget.data['failure_reason'] as String?;
+  List<String> get tags => cardTexts(widget.data['tags']);
+  List<String> get imageUrls => cardTexts(widget.data['images']);
+  String? get audioUrl => cardText(widget.data['audioUrl']);
+  String get status => cardText(widget.data['status']) ?? 'completed';
+  String? get transcript => cardText(widget.data['transcript']);
+  String? get failureReason => cardText(widget.data['failure_reason']);
 
   Duration _duration = Duration.zero;
   Duration _position = Duration.zero;

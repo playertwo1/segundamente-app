@@ -20,6 +20,7 @@ Mapa de toda a documentação. Agentes: comecem pelo [AGENTS.md](../AGENTS.md).
 - [Pacote de planejamento original](lumen/README.md): proposta de 2026-11-12; onde divergir, valem as decisões
 - Fases: [F11 Todo](arquivadas/roadmap/F11-todo-robusto-celular.md) · [F12 Sync](roadmap/F12-sync-com-o-lumen.md) · [F13 Google](roadmap/F13-google.md) · [F14 Assistente ativo](roadmap/F14-assistente-ativo.md) · [F15 Widget](roadmap/F15-widget-e-atalhos-android.md)
 - [F18 — Assistente pessoal Android](roadmap/F18-assistente-android/README.md) · [Órbita](roadmap/F18-assistente-android/orbita.md) · [Relay](roadmap/F18-assistente-android/relay.md) · [Testes](roadmap/F18-assistente-android/validacao.md)
+- [F19 — Conversa natural](roadmap/F19-conversa-natural.md): fatias para o assistente e as personas soarem menos como IA
 - Lado desktop: `docs/roadmap/fase-l-lumen.md` no repositório `playertwo1/coucou`
 - [Prompts para o Codex](prompts/codex-segundamente-lumen.md): um para cada repositório
 
@@ -99,5 +100,6 @@ Mapa de toda a documentação. Agentes: comecem pelo [AGENTS.md](../AGENTS.md).
 - [Medições F5-03](arquivadas/fases/F5-03-medicoes.md)
 - [Revisão F5](reviews/F5.md)
 - [Revisão F9](reviews/F9-2026-11-06.md)
+- [Revisão geral do app, 2026-12-23](reviews/2026-12-23-revisao-geral.md)
 - [Captura do S25 Ultra](imagens/s25_screenshot.png)
 - `docs/fases/EXTRACAO-DOCUMENTOS.md`: regras de leitura para atas e documentos, com fontes e o que foi aplicado nos prompts.

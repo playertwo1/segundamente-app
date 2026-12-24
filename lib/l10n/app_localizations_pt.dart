@@ -49,11 +49,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get tokenCleared => 'Usuário limpo';
 
   @override
-  String clearTokenFailed(Object error) {
-    return 'Falha ao limpar usuário: $error';
-  }
-
-  @override
   String get selectDateRangeOptional =>
       'Selecionar intervalo de datas (opcional):';
 
@@ -253,9 +248,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get schedule => 'Agenda';
-
-  @override
-  String get appLockConfig => 'Configuração de bloqueio do app';
 
   @override
   String loadStatsFailed(Object error) {
@@ -481,14 +473,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível ler a imagem da área de transferência';
 
   @override
-  String get tellAiWhatHappened => 'Conte ao AI o que aconteceu...';
-
-  @override
-  String recordingWithDuration(Object duration) {
-    return 'Gravando: $duration';
-  }
-
-  @override
   String get playing => 'Reproduzindo...';
 
   @override
@@ -503,6 +487,20 @@ class AppLocalizationsPt extends AppLocalizations {
   String attachedFilesMessage(Object count) {
     return '$count arquivo(s) enviado(s)';
   }
+
+  @override
+  String knowledgeItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count itens',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get knowledgeSourceLink => 'fonte';
 
   @override
   String get noTaskData => 'Sem dados da tarefa';
@@ -559,12 +557,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get locked => 'Bloqueado';
-
-  @override
-  String get wrongPassword => 'Senha incorreta';
-
-  @override
-  String get enterPassword => 'Digite a senha';
 
   @override
   String get memexLocked => 'Segunda Mente está bloqueada';
@@ -687,12 +679,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get keepAppOpen => 'Não feche o app';
-
-  @override
-  String get activityDetail => 'Detalhe da atividade';
-
-  @override
-  String get noAgentActivityYet => 'Ainda não há atividade de agente';
 
   @override
   String get processingEllipsis => 'Processando...';
@@ -820,9 +806,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get languageSettingsDesc => 'Alterar o idioma de exibição do app';
 
   @override
-  String get noPendingActionsToast => 'Nenhuma ação pendente';
-
-  @override
   String get knowledgeNewDiscovery => 'Nova descoberta de conhecimento';
 
   @override
@@ -897,13 +880,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get userIdTip => 'Isso será usado para personalizar sua experiência.';
-
-  @override
-  String get setupModelConfigTitle => 'Configurar um modelo AI';
-
-  @override
-  String get setupModelConfigSubtitle =>
-      'Segunda Mente precisa de um modelo AI de fronteira para organizar registros, analisar imagens e gerar insights. Escolha um método de conexão.';
 
   @override
   String get setupModelConfigComplete => 'Concluir e seguir';
@@ -988,58 +964,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Adicione seu próprio provedor e sua chave de API.';
 
   @override
-  String get aiSetupCustomPageTitle => 'Serviço AI personalizado';
-
-  @override
-  String get aiSetupCustomPageSubtitle =>
-      'Configure credenciais do provedor primeiro, depois escolha o modelo que Segunda Mente deve usar.';
-
-  @override
-  String get aiSetupProviderCredentialsTitle => 'Provedor e chaves API';
-
-  @override
-  String get aiSetupProviderCredentialsDescription =>
-      'Adicione ou edite OpenAI, Anthropic, Gemini, OpenRouter, Ollama ou outro provedor compatível.';
-
-  @override
   String get modelRolesTitle => 'Escolha o modelo principal';
 
   @override
-  String get modelRolesDescription =>
-      'Super Agent usa um modelo para entradas de texto e imagem. Overrides avançados por agente ficam disponíveis abaixo.';
-
-  @override
   String get textModelRoleTitle => 'Modelo principal';
-
-  @override
-  String get textModelRoleDescription =>
-      'Usado pelo Super Agent para texto, imagens, cartões, conhecimento, insights, chat, comentários e memória.';
-
-  @override
-  String get modelConnectionsTitle => 'Provedores de modelo e chaves API';
-
-  @override
-  String get modelConnectionsDescription =>
-      'Adicione as credenciais do seu provedor para a Segunda Mente usar.';
-
-  @override
-  String get relatedAiCapabilitiesTitle =>
-      'Capacidades avançadas e relacionadas';
-
-  @override
-  String get relatedAiCapabilitiesDescription =>
-      'Ajuste atribuições de agentes, provedor de localização e comportamento de speech transcription.';
-
-  @override
-  String get aiSetupServiceCapabilitiesTitle => 'Capacidades do serviço';
-
-  @override
-  String get aiSetupServiceCapabilitiesDescription =>
-      'Escolha os provedores que Segunda Mente usa para capacidades AI adjacentes, como speech e reverse geocoding.';
-
-  @override
-  String get aiSetupAdvancedCustomizationTitle =>
-      'Roteamento avançado de modelos';
 
   @override
   String get aiSetupAdvancedCustomizationDescription =>
@@ -1060,25 +988,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Substituir agentes individuais';
 
   @override
-  String get noConfiguredModelOptions =>
-      'Adicione um provedor ou chave API antes de escolher papéis de modelo.';
-
-  @override
-  String get modelSlotUpdated => 'Papel do modelo atualizado';
-
-  @override
   String get aiServiceMemexRouteTitle => 'Conectar pelo Segunda Mente';
 
   @override
-  String get aiServiceLongDescription =>
-      'Segunda Mente usa um sistema multiagente para organizar registros de vida, notas de conhecimento e contexto social, descobrir insights mais profundos e oferecer companhia AI com memória persistente. Seus dados são armazenados como Markdown em texto puro, preservando liberdade e portabilidade dos dados.';
-
-  @override
   String get aiServiceCustomApiRouteTitle => 'Tenho uma chave API';
-
-  @override
-  String get aiServiceCustomModelDescription =>
-      'Escolha isto primeiro se você já tem uma chave API da OpenAI, Anthropic, Gemini ou outro provedor.';
 
   @override
   String get enableAiService => 'Conectar com Segunda Mente';
@@ -1089,9 +1002,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get aiServiceSettingsDescription =>
       'Se você não tem uma chave API, use uma conta Segunda Mente para conectar a serviços de modelos populares.';
-
-  @override
-  String get advancedModelConfiguration => 'Configurar chave API';
 
   @override
   String get skipForNow => 'Pular por enquanto';
@@ -1278,15 +1188,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get refreshingInsightData =>
-      'Atualizando dados de insight, isso pode levar um momento...';
-
-  @override
-  String refreshFailed(Object error) {
-    return 'Falha ao atualizar: $error';
-  }
-
-  @override
   String get sortUpdated => 'Ordem de classificação atualizada';
 
   @override
@@ -1309,14 +1210,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get completeSort => 'Concluir classificação';
 
   @override
-  String get noKnowledgeInsight => 'Sem insight de conhecimento';
-
-  @override
-  String insightProcessingBacklogMessage(Object count) {
-    return '$count tarefas em segundo plano ainda estão processando.';
-  }
-
-  @override
   String get insightUnavailableMessage =>
       'Este insight ainda está sendo gerado ou foi atualizado. Atualize os insights e tente novamente depois.';
 
@@ -1334,49 +1227,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get disabled => 'Desativado';
-
-  @override
-  String get appLockOn => 'Bloqueio do app ativado';
-
-  @override
-  String get appLockOff => 'Bloqueio do app desativado';
-
-  @override
-  String get enableAppLockFirst => 'Ative o bloqueio do app primeiro';
-
-  @override
-  String get enterFourDigitPassword => 'Digite uma senha de 4 dígitos';
-
-  @override
-  String get passwordSetAndLockOn => 'Senha definida e bloqueio do app ativado';
-
-  @override
-  String get appLockSettings => 'Configurações de bloqueio do app';
-
-  @override
-  String get enableAppLock => 'Ativar bloqueio do app';
-
-  @override
-  String get enableAppLockSubtitle => 'Senha necessária ao iniciar o app';
-
-  @override
-  String get enableBiometrics => 'Ativar biometria';
-
-  @override
-  String get biometricsSubtitle => 'Use Face ID ou Touch ID para desbloquear';
-
-  @override
-  String get changePassword => 'Alterar senha';
-
-  @override
-  String get setFourDigitPassword => 'Definir senha de 4 dígitos';
-
-  @override
-  String get reenterPasswordToConfirm =>
-      'Digite a senha novamente para confirmar';
-
-  @override
-  String get passwordMismatch => 'As senhas não coincidem. Tente novamente.';
 
   @override
   String confirmDeleteCharacter(Object name) {
@@ -1600,9 +1450,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get timelineTemplateGalleryTitle => 'Modelos de cartões de timeline';
 
   @override
-  String get categoryTextual => 'Categoria textual';
-
-  @override
   String get timelineFilterAll => 'TODOS';
 
   @override
@@ -1635,11 +1482,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get recentBuffer => 'Buffer recente';
-
-  @override
-  String errorLoadingMemory(Object error) {
-    return 'Erro ao carregar memória: $error';
-  }
 
   @override
   String get agentConfiguration => 'Configuração de agente';
@@ -2039,10 +1881,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Modelo AI ainda não configurado. Configure para liberar todos os recursos.';
 
   @override
-  String get modelNotConfiguredSubmitHint =>
-      'Configure um modelo AI antes de publicar';
-
-  @override
   String get processingStatus => 'Processando';
 
   @override
@@ -2111,10 +1949,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Empacote todos os seus dados (cartões, base de conhecimento, insights, configurações) em um arquivo .memex. Salve no iCloud Drive, Google Drive ou qualquer local pelo share sheet.';
 
   @override
-  String get restoreDescription =>
-      'Selecione um arquivo de backup .memex para restaurar todos os dados. Isso substituirá os dados atuais.';
-
-  @override
   String get selectBackupFile => 'Selecionar arquivo de backup';
 
   @override
@@ -2164,14 +1998,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get automaticBackup => 'Backup automático';
-
-  @override
-  String get autoBackupDescription =>
-      'Quando ativado, Segunda Mente cria no máximo um snapshot local por dia depois da inicialização ou ao voltar ao foreground.';
-
-  @override
-  String get backupSensitiveSettingsHint =>
-      'Backups incluem configurações e chaves de provedores de modelo. Guarde os arquivos de backup em um lugar confiável.';
 
   @override
   String get backupLocation => 'Local';
@@ -2230,11 +2056,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get autoBackupMaxSize => 'Limite de armazenamento';
-
-  @override
-  String autoBackupRetentionLimitHint(Object size) {
-    return 'A limpeza automática mantém snapshots automáticos abaixo de $size. Snapshots de segurança e exports manuais são mantidos separadamente.';
-  }
 
   @override
   String get createSnapshotNow => 'Fazer backup agora';
@@ -2510,12 +2331,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get apiKeyNotSet => 'API Key não definida — toque para configurar';
 
   @override
-  String get bottomNavTimeline => 'Aba Timeline';
-
-  @override
-  String get bottomNavLibrary => 'Biblioteca';
-
-  @override
   String get aiGeneratedLabel => 'Gerado por AI';
 
   @override
@@ -2533,17 +2348,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get deleteAccountBusySubtitle =>
       'Aguardando tarefas em segundo plano terminarem...';
-
-  @override
-  String get deleteAccountFailed => 'Não foi possível excluir a conta agora.';
-
-  @override
-  String get activeTasksTimeoutError =>
-      'Há tarefas em segundo plano em andamento; tente novamente quando terminarem.';
-
-  @override
-  String get clearTokenUnexpectedError =>
-      'Não foi possível limpar o usuário local agora.';
 
   @override
   String get deleteAccountConfirmTitle => 'Excluir conta?';
@@ -2724,9 +2528,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get downloadSkill => 'Baixar skill';
 
   @override
-  String get downloadFile => 'Baixar arquivo';
-
-  @override
   String get downloading => 'Baixando...';
 
   @override
@@ -2882,11 +2683,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String speechModelDownloadFailed(Object error) {
-    return 'Falha ao baixar o modelo de fala: $error';
-  }
-
-  @override
   String get deleteSpeechModel => 'Excluir modelo de fala';
 
   @override
@@ -2967,10 +2763,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get demoTapInsight => 'Toque para ver insights gerados por AI';
-
-  @override
-  String get demoTapInsightUpdate =>
-      'Toque para gerar insights a partir dos seus registros';
 
   @override
   String get demoTapKnowledge =>
@@ -3587,27 +3379,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'A Segunda Mente organizará esta importação em segundo plano.';
 
   @override
-  String get dataImportResultTitle => 'Importação concluída';
-
-  @override
-  String dataImportResultSummary(Object count) {
-    return '$count arquivos foram salvos. Você pode organizá-los agora ou mantê-los como material original.';
-  }
-
-  @override
-  String dataImportRenamedConflicts(Object count) {
-    return '$count itens tinham o mesmo nome e foram renomeados para evitar sobrescrever qualquer coisa.';
-  }
-
-  @override
-  String dataImportSkippedUnsafeEntries(Object count) {
-    return '$count itens incomuns do arquivo compactado foram ignorados; o restante foi importado normalmente.';
-  }
-
-  @override
-  String get dataImportChooseProcessing => 'Organizar estes arquivos';
-
-  @override
   String get dataImportProcessTitle => 'Organizar esta importação?';
 
   @override
@@ -3913,9 +3684,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get todoNoResults => 'Nenhum item combina com a busca.';
 
   @override
-  String get todoFilter => 'Filtrar';
-
-  @override
   String get todoPriorityFilterTitle => 'Filtrar por prioridade';
 
   @override
@@ -4053,17 +3821,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get todoTextHint => 'O que precisa ser feito';
 
   @override
-  String get todoDueHint => 'Prazo (opcional)';
-
-  @override
   String get todoSave => 'Salvar';
-
-  @override
-  String get todoAlertMinutesLabel => 'Avisar antes (minutos)';
-
-  @override
-  String get todoAlertMinutesInvalid =>
-      'Informe um número inteiro igual ou maior que zero.';
 
   @override
   String get todoProposalHeading => 'Proposta de tarefa';
@@ -4335,6 +4093,59 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get navKnowledge => 'Conhecimento';
+
+  @override
+  String get navToday => 'Hoje';
+
+  @override
+  String get navTasks => 'Tarefas';
+
+  @override
+  String get navJournal => 'Diário';
+
+  @override
+  String get navInbox => 'Caixa';
+
+  @override
+  String get horizonteTodayGreeting => 'Bom te ver por aqui';
+
+  @override
+  String get horizonteTodaySubtitle => 'Sua visão tranquila do dia.';
+
+  @override
+  String get horizonteTodayShortcutsLabel => 'ACESSO RÁPIDO';
+
+  @override
+  String get horizonteTodayOpenJournal => 'Abrir diário';
+
+  @override
+  String get horizonteTodayOpenTasks => 'Ver tarefas';
+
+  @override
+  String get horizonteTodayOpenCalendar => 'Abrir agenda';
+
+  @override
+  String get horizonteInboxFilterUnread => 'Não lidos';
+
+  @override
+  String get horizonteInboxFilterPersonas => 'Personas';
+
+  @override
+  String get horizonteInboxFilterPc => 'PC';
+
+  @override
+  String get horizonteInboxEmptyUnread =>
+      'Tudo em dia por aqui. Nenhum item não lido agora.';
+
+  @override
+  String get horizonteInboxEmptyPersonas =>
+      'Nenhuma atualização de persona ainda.';
+
+  @override
+  String get horizonteInboxEmptyPc => 'Nada vindo do seu PC agora.';
+
+  @override
+  String get horizonteOrbitSyncInProgress => 'Sincronização em andamento';
 
   @override
   String get tagTreeTitle => 'Tags';
@@ -5215,20 +5026,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get todoNoTime => 'Sem horário: tarefa do dia, sem alarme.';
 
   @override
-  String get todoTimeLabel => 'Horário (opcional)';
-
-  @override
-  String get todoTimeHint => 'HH:mm';
-
-  @override
   String get todoTimeRequiresDate =>
       'Escolha uma data antes de definir um horário.';
 
   @override
   String get todoTimeInvalid => 'Digite o horário no formato HH:mm.';
-
-  @override
-  String get todoRepeatTitle => 'Repetir';
 
   @override
   String get todoRepeatNone => 'Não repetir';
@@ -5455,12 +5257,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get todoFilterEmpty => 'Nenhuma tarefa com essa prioridade.';
 
   @override
-  String get todoPickDate => 'Escolher data';
-
-  @override
-  String get todoPickTime => 'Escolher horário';
-
-  @override
   String get todoNewTask => 'Nova tarefa';
 
   @override
@@ -5676,162 +5472,6 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get esp32BoardTitle => 'Placa ESP32-S3';
-
-  @override
-  String get esp32SectionStatus => 'Estado';
-
-  @override
-  String get esp32LinkNotPaired => 'Não pareado';
-
-  @override
-  String get esp32LinkDisconnected => 'Desconectado';
-
-  @override
-  String get esp32LinkConnecting => 'Conectando…';
-
-  @override
-  String get esp32LinkConnected => 'Conectado';
-
-  @override
-  String get esp32BoardOnline => 'Placa online';
-
-  @override
-  String get esp32BoardOffline => 'Placa offline';
-
-  @override
-  String get esp32KeyRejectedWarning =>
-      'A placa trocou a chave. Leia o QR novo.';
-
-  @override
-  String get esp32BadCredentialsWarning =>
-      'O servidor MQTT recusou o usuário ou a senha.';
-
-  @override
-  String get esp32SyncNow => 'Sincronizar agora';
-
-  @override
-  String get esp32ConnectNow => 'Conectar';
-
-  @override
-  String get esp32SectionPairing => 'Pareamento';
-
-  @override
-  String get esp32PairingUnpairedHint =>
-      'Leia o QR code da placa ou cole o texto dele para parear este celular.';
-
-  @override
-  String get esp32PairingPairedHint =>
-      'Este celular está pareado com a placa. Esquecer a placa apaga a chave guardada.';
-
-  @override
-  String get esp32ScanQr => 'Ler QR da placa';
-
-  @override
-  String get esp32ScannerTitle => 'Aponte a câmera para o QR da placa';
-
-  @override
-  String get esp32PasteCodeLabel => 'Colar código';
-
-  @override
-  String get esp32PairButton => 'Parear';
-
-  @override
-  String get esp32ForgetBoard => 'Esquecer placa';
-
-  @override
-  String get esp32ForgetConfirmTitle => 'Esquecer a placa?';
-
-  @override
-  String get esp32ForgetConfirmBody =>
-      'Este celular deixa de sincronizar com a placa até você ler um QR novo. A chave guardada é apagada.';
-
-  @override
-  String get esp32ForgetConfirmAction => 'Esquecer';
-
-  @override
-  String get esp32PairErrorNotJson => 'Este texto não é um código da placa.';
-
-  @override
-  String get esp32PairErrorWrongType => 'Este QR code não é da placa ESP32-S3.';
-
-  @override
-  String get esp32PairErrorUnsupportedVersion =>
-      'A versão deste código não é suportada. Atualize o app ou a placa.';
-
-  @override
-  String get esp32PairErrorBadUri =>
-      'O endereço do broker no código é inválido.';
-
-  @override
-  String get esp32PairErrorMissingCredentials =>
-      'O código não traz usuário ou senha do MQTT.';
-
-  @override
-  String get esp32PairErrorBadRoom =>
-      'O identificador da sala no código é inválido.';
-
-  @override
-  String get esp32PairErrorBadKey => 'A chave da sala no código é inválida.';
-
-  @override
-  String get esp32SectionNotifications => 'Notificações encaminhadas';
-
-  @override
-  String get esp32NotifAccessHint =>
-      'Para encaminhar notificações, permita que o Segunda Mente as leia nas configurações do Android.';
-
-  @override
-  String get esp32EnableNotifAccess => 'Habilitar acesso a notificações';
-
-  @override
-  String get esp32NotifAppWhatsapp => 'WhatsApp';
-
-  @override
-  String get esp32NotifAppCall => 'Chamadas';
-
-  @override
-  String get esp32NotifAppMessages => 'Mensagens (SMS)';
-
-  @override
-  String get esp32NotifAppCalendar => 'Agenda';
-
-  @override
-  String esp32AgentNeedsYou(String provider, String project) {
-    return '$provider precisa de você em $project';
-  }
-
-  @override
-  String get esp32AgentUnknownProject => 'um projeto';
-
-  @override
-  String get esp32AgentActionApprove => 'Aprovar';
-
-  @override
-  String get esp32AgentActionDeny => 'Negar';
-
-  @override
-  String get esp32AgentActionTerminal => 'Deixar no PC';
-
-  @override
-  String get esp32AgentChannelName => 'Agentes do PC';
-
-  @override
-  String get esp32SectionAgents => 'Agentes no PC';
-
-  @override
-  String get esp32AgentsNoneActive => 'Nenhum agente ativo agora.';
-
-  @override
-  String get esp32AgentStateWorking => 'trabalhando';
-
-  @override
-  String get esp32AgentStateWaiting => 'esperando você';
-
-  @override
-  String get esp32AgentStateError => 'erro';
 
   @override
   String activeAssistantStalledMany(int count) {
@@ -6211,13 +5851,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'As notificações do Android estão desativadas para este app. Ative-as para receber a mensagem diária.';
 
   @override
-  String get personaDailyChannelBlocked =>
-      'O canal \"Mensagens das personas\" está bloqueado nas configurações do Android.';
-
-  @override
-  String get personaDailyOpenSettings => 'Abrir configurações';
-
-  @override
   String personaDailyLastPosted(String date) {
     return 'Último aviso publicado em $date.';
   }
@@ -6338,9 +5971,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get clearSearchTooltip => 'Limpar busca';
 
   @override
-  String get esp32BoardSubtitle => 'Pareamento MQTT, tarefas e notificações';
-
-  @override
   String get modelFallbackNoProviders => 'Nenhum provedor configurado';
 
   @override
@@ -6434,9 +6064,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String personaWeeklyMetricsPeriod(String start, String end, int days) {
     return 'Período: $start a $end ($days dias)';
   }
-
-  @override
-  String get personaWeeklyMetricsStatusLabel => 'Status da base';
 
   @override
   String get personaWeeklyMetricsStatusInsufficient => 'Dados insuficientes';
@@ -6581,6 +6208,122 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get personaRelevanceSaveErrorSnackbar =>
       'Não foi possível salvar a avaliação de relevância. Tente novamente.';
+
+  @override
+  String get horizonteTodayNextTask => 'Próxima tarefa';
+
+  @override
+  String get horizonteTodayCaptureAction => 'Capturar';
+
+  @override
+  String get horizonteTodayLastLightExplore => 'Explorar luz do dia';
+
+  @override
+  String get horizonteActivityTitle => 'Atividade atual';
+
+  @override
+  String get horizonteActivityIdleTitle => 'Tudo calmo agora';
+
+  @override
+  String get horizonteActivityIdleSubtitle =>
+      'Nenhuma atividade em andamento neste aparelho.';
+
+  @override
+  String get horizonteActivityPausedTitle => 'Processamento pausado';
+
+  @override
+  String get horizonteActivityPausedSubtitle =>
+      'Seu conteúdo está salvo neste aparelho.';
+
+  @override
+  String get horizonteActivityResume => 'Retomar';
+
+  @override
+  String get horizonteActivityStop => 'Parar atividade';
+
+  @override
+  String get horizonteCaptureTitle => 'O que você quer guardar?';
+
+  @override
+  String get horizonteCaptureWriteNote => 'Escrever uma nota';
+
+  @override
+  String get horizonteCaptureRecordAudio => 'Gravar áudio';
+
+  @override
+  String get horizonteCaptureCreateTask => 'Criar tarefa';
+
+  @override
+  String get horizonteCaptureDraftPreserved => 'Rascunho preservado';
+
+  @override
+  String get horizonteCaptureDraftSubtitle => 'Volte para continuar';
+
+  @override
+  String get horizonteDrawerGroupLibrary => 'Biblioteca';
+
+  @override
+  String get horizonteDrawerGroupIntelligence => 'Inteligência';
+
+  @override
+  String get horizonteDrawerGroupAccount => 'Conta';
+
+  @override
+  String get horizonteShortcutsListTitle => 'Acesso rápido';
+
+  @override
+  String get horizonteShortcutsViewAsList => 'Ver como lista';
+
+  @override
+  String get horizonteSetupHeadline => 'Comece pelo diário';
+
+  @override
+  String get horizonteSetupLocalHint =>
+      'Usar só neste celular · conectar o PC depois';
+
+  @override
+  String get horizonteLanguageApply => 'Aplicar idioma';
+
+  @override
+  String get horizonteLanguagePreviewLabel => 'Prévia';
+
+  @override
+  String get speechModelWifiWaiting =>
+      'Aguardando Wi-Fi para evitar consumo de dados móveis. Desligue \"Baixar somente no Wi-Fi\" para baixar agora.';
+
+  @override
+  String get horizonteVoiceCaptureTitle => 'Gravar nota';
+
+  @override
+  String get horizonteVoiceReviewHint =>
+      'Revise e edite a transcrição antes de enviar.';
+
+  @override
+  String get horizonteVoiceContinue => 'Continuar para revisão';
+
+  @override
+  String get horizonteVoiceTryAgain => 'Gravar novamente';
+
+  @override
+  String get horizonteVoiceInterruptedInBackground =>
+      'A gravação foi interrompida em segundo plano. Grave novamente quando quiser.';
+
+  @override
+  String get globalSearchCardOnlyFiltersHint =>
+      'Filtros de mídia e etiqueta exibem apenas registros do diário.';
+
+  @override
+  String get horizonteActivityPause => 'Pausar gravação';
+
+  @override
+  String horizonteActivityActiveCount(int count) {
+    return '$count em andamento';
+  }
+
+  @override
+  String horizonteActivityBatchProgress(int done, int total) {
+    return '$done de $total concluídas';
+  }
 
   @override
   String get journalingStatsTitle => 'Estatísticas do diário';

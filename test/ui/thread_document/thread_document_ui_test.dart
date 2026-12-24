@@ -14,6 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Keeps documents in memory; the real storage and queue have their own tests.
 class _FakeRouter implements MemexRouter {
+  bool refuseRequests = false;
+
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
 
@@ -46,6 +48,7 @@ class _FakeRouter implements MemexRouter {
       'docId': docId,
       if (relatedIds.isNotEmpty) 'related': relatedIds,
     });
+    if (refuseRequests) return Error(StateError('offline'));
     return const Ok('req');
   }
 
@@ -268,6 +271,16 @@ void main() {
     expect(router.requests.single,
         {'instruction': 'mais curto', 'docId': 'doc_1'});
     expect(find.byKey(const ValueKey('thread_doc_waiting')), findsOneWidget);
+  });
+
+  testWidgets('a refused request keeps the text that was typed',
+      (tester) async {
+    await pumpScreen(tester, _FakeRouter([_doc()])..refuseRequests = true);
+    final field = find.byKey(const ValueKey('thread_doc_revise_text'));
+    await tester.enterText(field, 'mais curto');
+    await tester.tap(find.byKey(const ValueKey('thread_doc_revise')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, 'mais curto');
   });
 
   testWidgets('export offers markdown, pdf and docx', (tester) async {

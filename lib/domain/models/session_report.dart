@@ -298,7 +298,7 @@ List<ReportImage> _reportImages(Object? raw) {
 /// A model reply may suggest a person, a date, or a confirmed status.
 /// Those fields are discarded. The stored item stays unconfirmed, with the
 /// fixed literals for an absent assignee and due date.
-/// Items with an unknown segment, a missing excerpt, an excerpt not found in
+/// Items with an unknown kind, no text, an unknown segment, a missing excerpt, an excerpt not found in
 /// the segment, or a wrong clock are skipped and reported through onSkip; the reply fails only
 /// when no item survives.
 SessionReport sessionReportFromModelJson({
@@ -319,17 +319,25 @@ SessionReport sessionReportFromModelJson({
   final items = <ReportItem>[];
   final seen = <String, String>{};
   for (var i = 0; i < rawItems.length; i++) {
-    final raw = rawItems[i];
-    if (raw is! Map) throw FormatException('item $i is not an object');
-    final map = raw.cast<String, dynamic>();
-    final itemKind = _itemKind(map['kind']);
-    if (!sections.contains(itemKind)) {
-      throw FormatException('${itemKind.name} is outside $kind');
+    final Map<String, dynamic> map;
+    final ReportItemKind itemKind;
+    final String text;
+    final String segmentId;
+    try {
+      final raw = rawItems[i];
+      if (raw is! Map) throw const FormatException('not an object');
+      map = raw.cast<String, dynamic>();
+      itemKind = _itemKind(map['kind']);
+      if (!sections.contains(itemKind)) {
+        throw FormatException('${itemKind.name} is outside $kind');
+      }
+      text = _requiredText(map['text']);
+      // Models sometimes copy the whole label ("seg_1 p.2"); the id is its first word.
+      segmentId = _requiredText(map['segment_id']).split(RegExp(r'\s+')).first;
+    } on FormatException catch (e) {
+      onSkip?.call('item $i: ${e.message}');
+      continue;
     }
-    final text = _requiredText(map['text']);
-    // Models sometimes copy the whole label ("seg_1 p.2"); the id is its first word.
-    final segmentId =
-        _requiredText(map['segment_id']).split(RegExp(r'\s+')).first;
     final segment = byId[segmentId];
     if (segment == null) {
       onSkip?.call('item $i: unknown segment $segmentId');

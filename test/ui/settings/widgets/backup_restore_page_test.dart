@@ -294,6 +294,41 @@ void main() {
     );
   });
 
+  testWidgets(
+      'a snapshot that worked is not reported as failed when the list '
+      'cannot be read afterwards', (tester) async {
+    var listCalls = 0;
+    final snapshot = BackupSnapshot(
+      id: 'manual',
+      name: 'memex_auto_2026-05-15T11-15-00.memex',
+      createdAt: DateTime(2026, 5, 15, 11, 15),
+      sizeBytes: 8,
+      filePath: '/tmp/memex_auto_2026-05-15T11-15-00.memex',
+    );
+    await _pumpBackupPage(
+      tester,
+      listStoredBackups: () async {
+        if (++listCalls > 1) throw Exception('LIST_BOOM');
+        return const [];
+      },
+      createAutoBackup: ({
+        String trigger = 'automatic',
+        bool force = false,
+        BackupProgressCallback? onProgress,
+      }) async =>
+          snapshot,
+    );
+
+    await tester.tap(find.text(UserStorage.l10n.createSnapshotNow));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(UserStorage.l10n.autoBackupCreated(snapshot.name)),
+      findsOneWidget,
+    );
+    expect(find.textContaining('LIST_BOOM'), findsNothing);
+  });
+
   testWidgets('manual snapshot refresh does not rescan estimated source size', (
     tester,
   ) async {

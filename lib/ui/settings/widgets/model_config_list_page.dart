@@ -3,6 +3,7 @@ import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/settings/widgets/agent_config_list_page.dart';
 import 'package:memex/ui/settings/widgets/bottom_primary_action_bar.dart';
 import 'model_config_edit_page.dart';
@@ -191,11 +192,26 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
   }
 
   Future<void> _deleteConfig(LLMConfig config) async {
-    if (await _confirmDeleteConfig(config)) {
-      setState(() {
-        _configs.removeWhere((item) => item.key == config.key);
-      });
-      await MemexRouter().saveLLMConfigs(_configs);
+    if (await _confirmDeleteConfig(config)) await _removeConfig(config);
+  }
+
+  /// Takes the row out at once (a dismissed one must go) and puts it back when
+  /// saving fails.
+  Future<void> _removeConfig(LLMConfig config) async {
+    if (!mounted) return;
+    final before = _configs;
+    final remaining = before.where((item) => item.key != config.key).toList();
+    setState(() => _configs = remaining);
+    try {
+      await MemexRouter().saveLLMConfigs(remaining);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _configs = before);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(UserStorage.l10n.saveConfigFailed(e.toString())),
+        ),
+      );
     }
   }
 
@@ -462,12 +478,17 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(UserStorage.l10n.modelConfiguration),
+        title: Text(
+          UserStorage.l10n.modelConfiguration,
+          style: HorizonteTokens.displayStyle(fontSize: 22),
+        ),
         backgroundColor: AppColors.background,
         surfaceTintColor: AppColors.background,
         actions: [
           IconButton(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             icon: const Icon(Icons.restore_page),
             tooltip: UserStorage.l10n.resetToDefaults,
             onPressed: () async {
@@ -557,14 +578,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                         confirmDismiss: (direction) async {
                           return _confirmDeleteConfig(config);
                         },
-                        onDismissed: (direction) async {
-                          setState(() {
-                            _configs.removeWhere(
-                              (item) => item.key == config.key,
-                            );
-                          });
-                          await MemexRouter().saveLLMConfigs(_configs);
-                        },
+                        onDismissed: (_) => _removeConfig(config),
                         child: ListTile(
                           title: Row(
                             mainAxisSize: MainAxisSize.max,

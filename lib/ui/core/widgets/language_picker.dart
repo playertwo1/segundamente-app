@@ -1,19 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/l10n/supported_languages.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 Future<String?> showLanguagePickerSheet({
   required BuildContext context,
   required String selectedLocaleTag,
   required String title,
 }) {
-  return showModalBottomSheet<String>(
+  return showHorizonteSuggestionSheet<String>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: AppColors.cardBackground,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (context) => LanguagePickerSheet(
       selectedLocaleTag: selectedLocaleTag,
       title: title,
@@ -166,7 +163,7 @@ class _CompactLanguageValueButton extends StatelessWidget {
   }
 }
 
-class LanguagePickerSheet extends StatelessWidget {
+class LanguagePickerSheet extends StatefulWidget {
   const LanguagePickerSheet({
     super.key,
     required this.selectedLocaleTag,
@@ -177,8 +174,35 @@ class LanguagePickerSheet extends StatelessWidget {
   final String title;
 
   @override
+  State<LanguagePickerSheet> createState() => _LanguagePickerSheetState();
+}
+
+class _LanguagePickerSheetState extends State<LanguagePickerSheet> {
+  late String _pendingLocaleTag;
+
+  @override
+  void initState() {
+    super.initState();
+    _pendingLocaleTag = widget.selectedLocaleTag;
+  }
+
+  AppLocalizations _previewLocalizations(String localeTag) {
+    final code = localeTag.split(RegExp(r'[-_]')).first;
+    try {
+      return lookupAppLocalizations(Locale(code));
+    } catch (_) {
+      return lookupAppLocalizations(const Locale('en'));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.72;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.78;
+    final previewL10n = _previewLocalizations(_pendingLocaleTag);
+    final hasChanged = _pendingLocaleTag != widget.selectedLocaleTag;
+    final currentL10n = AppLocalizations.of(context);
+    final cancelLabel = currentL10n?.cancel ??
+        MaterialLocalizations.of(context).cancelButtonLabel;
 
     return SafeArea(
       child: ConstrainedBox(
@@ -201,7 +225,7 @@ class LanguagePickerSheet extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      title,
+                      widget.title,
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
@@ -221,48 +245,135 @@ class LanguagePickerSheet extends StatelessWidget {
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 itemCount: supportedLanguages.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 4),
                 itemBuilder: (context, index) {
                   final language = supportedLanguages[index];
-                  final selected = language.localeTag == selectedLocaleTag;
+                  final selected = language.localeTag == _pendingLocaleTag;
 
-                  return ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
+                  return Semantics(
                     selected: selected,
-                    selectedTileColor:
-                        AppColors.primary.withValues(alpha: 0.08),
-                    title: Text(
-                      language.nativeName,
+                    child: ListTile(
+                      minTileHeight: 52,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      selected: selected,
+                      selectedTileColor:
+                          AppColors.primary.withValues(alpha: 0.08),
+                      title: Text(
+                        language.nativeName,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        language.englishName,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      trailing: selected
+                          ? const Icon(
+                              Icons.check_rounded,
+                              color: AppColors.primary,
+                            )
+                          : null,
+                      onTap: () => setState(
+                        () => _pendingLocaleTag = language.localeTag,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: Container(
+                key: const Key('language_picker_preview'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.divider),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      previewL10n.horizonteLanguagePreviewLabel,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: HorizonteTokens.copper,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      previewL10n.horizonteTodayGreeting,
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    subtitle: Text(
-                      language.englishName,
+                    const SizedBox(height: 2),
+                    Text(
+                      '${previewL10n.navToday} · ${previewL10n.navTasks} · ${previewL10n.navJournal}',
                       style: const TextStyle(
                         fontSize: 13,
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    trailing: selected
-                        ? const Icon(
-                            Icons.check_rounded,
-                            color: AppColors.primary,
-                          )
-                        : null,
-                    onTap: () => Navigator.pop(context, language.localeTag),
-                  );
-                },
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const Key('language_picker_cancel'),
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.textPrimary,
+                        side: const BorderSide(color: AppColors.divider),
+                        minimumSize: const Size.fromHeight(48),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(cancelLabel),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      key: const Key('language_picker_apply'),
+                      onPressed: hasChanged
+                          ? () => Navigator.pop(context, _pendingLocaleTag)
+                          : null,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: HorizonteTokens.copperSoft,
+                        foregroundColor: HorizonteTokens.inkDark,
+                        minimumSize: const Size.fromHeight(48),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(previewL10n.horizonteLanguageApply),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

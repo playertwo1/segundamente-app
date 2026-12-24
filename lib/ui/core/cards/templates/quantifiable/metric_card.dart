@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -11,10 +12,10 @@ class MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     List<Map<String, dynamic>> items = [];
-    final String cardTitle = data['title'] ?? '';
+    final String cardTitle = cardText(data['title']) ?? '';
 
     if (data.containsKey('items') && data['items'] is List) {
-      items = List<Map<String, dynamic>>.from(data['items']);
+      items = cardMaps(data['items']);
     } else {
       items = [data];
     }
@@ -118,9 +119,9 @@ class MetricCard extends StatelessWidget {
   }
 
   Widget _buildGridItem(BuildContext context, Map<String, dynamic> itemData) {
-    final String title = itemData['title'] ?? '';
+    final String title = cardText(itemData['title']) ?? '';
 
-    final num valueNum = itemData['value'] as num? ?? 0.0;
+    final num valueNum = cardNumber(itemData['value']) ?? 0.0;
     String valueStr = valueNum % 1 == 0
         ? valueNum.toInt().toString()
         : valueNum.toStringAsFixed(4);
@@ -130,10 +131,10 @@ class MetricCard extends StatelessWidget {
           .replaceAll(RegExp(r'\.$'), '');
     }
 
-    final String unit = itemData['unit'] ?? '';
-    final String label = itemData['label'] ?? '';
-    final String trend = itemData['trend'] ?? 'neutral';
-    final String colorTheme = itemData['color'] ?? 'indigo';
+    final String unit = cardText(itemData['unit']) ?? '';
+    final String label = cardText(itemData['label']) ?? '';
+    final String trend = cardText(itemData['trend']) ?? 'neutral';
+    final String colorTheme = cardText(itemData['color']) ?? 'indigo';
 
     final Map<String, dynamic> theme = _getTheme(colorTheme);
     final Color primaryColor = theme['primary'];
@@ -279,10 +280,10 @@ class MetricCard extends StatelessWidget {
   }
 
   Widget _buildMetricRow(BuildContext context, Map<String, dynamic> itemData) {
-    final String title = itemData['title'] ?? '';
+    final String title = cardText(itemData['title']) ?? '';
 
     // Handle value formatting gracefully
-    final num valueNum = itemData['value'] as num? ?? 0.0;
+    final num valueNum = cardNumber(itemData['value']) ?? 0.0;
     String valueStr = valueNum % 1 == 0
         ? valueNum.toInt().toString()
         : valueNum.toStringAsFixed(4);
@@ -294,10 +295,10 @@ class MetricCard extends StatelessWidget {
           .replaceAll(RegExp(r'\.$'), '');
     }
 
-    final String unit = itemData['unit'] ?? '';
-    final String label = itemData['label'] ?? '';
-    final String trend = itemData['trend'] ?? 'neutral';
-    final String colorTheme = itemData['color'] ?? 'indigo';
+    final String unit = cardText(itemData['unit']) ?? '';
+    final String label = cardText(itemData['label']) ?? '';
+    final String trend = cardText(itemData['trend']) ?? 'neutral';
+    final String colorTheme = cardText(itemData['color']) ?? 'indigo';
 
     final Map<String, dynamic> theme = _getTheme(colorTheme);
     final Color primaryColor = theme['primary'];

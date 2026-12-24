@@ -19,6 +19,20 @@ import 'package:memex/utils/time_context.dart';
 
 final _logger = Logger('CommentAgentHandler');
 
+/// Without an explicit mention the strongest pick must reply and only the
+/// others may pass. [fallback] answers when the selector chose nobody.
+@visibleForTesting
+List<({CharacterModel character, bool forceReply})> requireFirstReply(
+  List<CharacterModel> picked, {
+  CharacterModel? fallback,
+}) {
+  final characters = picked.isEmpty && fallback != null ? [fallback] : picked;
+  return [
+    for (var i = 0; i < characters.length; i++)
+      (character: characters[i], forceReply: i == 0),
+  ];
+}
+
 Future<void> handleCommentAgentImpl(
   String userId,
   Map<String, dynamic> payload,
@@ -67,7 +81,8 @@ Future<void> handleCommentAgentImpl(
     }
 
     // Support multiple @mentions in the post text (even if auto comments are off)
-    final mentionedChars = resolveMentionedCharacters(combinedText, allCharacters);
+    final mentionedChars =
+        resolveMentionedCharacters(combinedText, allCharacters);
     final hasExplicitMention = mentionedChars.isNotEmpty;
 
     if (!hasExplicitMention && !settings.enableCharacterComment) {
@@ -93,11 +108,12 @@ Future<void> handleCommentAgentImpl(
 
     final maxChars = settings.maxCommentCharacters;
     ({LLMClient client, ModelConfig modelConfig})? cachedResources;
-    Future<({LLMClient client, ModelConfig modelConfig})> ensureResources() async =>
-        cachedResources ??= await UserStorage.getAgentLLMResources(
-          AgentDefinitions.commentAgent,
-          defaultClientKey: LLMConfig.defaultClientKey,
-        );
+    Future<({LLMClient client, ModelConfig modelConfig})>
+        ensureResources() async =>
+            cachedResources ??= await UserStorage.getAgentLLMResources(
+              AgentDefinitions.commentAgent,
+              defaultClientKey: LLMConfig.defaultClientKey,
+            );
 
     if (settings.enableCharacterComment) {
       if (maxChars <= 1 && !hasExplicitMention) {
@@ -127,6 +143,20 @@ Future<void> handleCommentAgentImpl(
           wave1Queue.add((character: char, forceReply: false));
         }
       }
+    }
+
+    // Every record gets at least one answer (D-090).
+    if (!hasExplicitMention) {
+      final picked = [for (final item in wave1Queue) item.character];
+      final fallback = picked.isEmpty
+          ? await CharacterSelectionService.selectAnsweringCharacter(
+              userId: userId,
+              inputContent: combinedText,
+            )
+          : null;
+      wave1Queue
+        ..clear()
+        ..addAll(requireFirstReply(picked, fallback: fallback));
     }
 
     if (wave1Queue.isEmpty) {
@@ -250,14 +280,12 @@ Future<void> handleProcessAiReplyImpl(
     return;
   }
 
-  final normalizedCommentId =
-      (commentId != null && commentId.trim().isNotEmpty)
-          ? commentId.trim()
-          : null;
-  final normalizedReplyToId =
-      (replyToId != null && replyToId.trim().isNotEmpty)
-          ? replyToId.trim()
-          : null;
+  final normalizedCommentId = (commentId != null && commentId.trim().isNotEmpty)
+      ? commentId.trim()
+      : null;
+  final normalizedReplyToId = (replyToId != null && replyToId.trim().isNotEmpty)
+      ? replyToId.trim()
+      : null;
 
   final wave1Comments = <CardComment>[];
   final spokenIds = <String>{};

@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -10,10 +11,10 @@ class PersonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String name = data['name'] ?? '';
-    final String? avatarUrl = data['image_url'];
-    final String? relation = data['relation'];
-    final String? status = data['status']; // Online, Busy, etc.
+    final String name = cardText(data['name']) ?? '';
+    final String? avatarUrl = cardText(data['image_url']);
+    final String? relation = cardText(data['relation']);
+    final String? status = cardText(data['status']); // Online, Busy, etc.
 
     return GlassCard(
       onTap: onTap,

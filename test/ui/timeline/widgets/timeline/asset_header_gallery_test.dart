@@ -5,6 +5,7 @@ import 'package:memex/domain/models/card_detail_model.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/timeline/widgets/timeline/asset_header_gallery.dart';
 import 'package:memex/utils/user_storage.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -122,7 +123,7 @@ void main() {
         .first;
     expect(audioContainer.color, AppColors.background);
 
-    // AudioPlayerWidget card uses AppColors.surface, AppColors.divider border, and no BoxShadow.
+    // AudioPlayerWidget card uses the Horizonte surface and border, and no BoxShadow.
     final playerCard = tester.widget<Container>(
       find.descendant(
         of: find.byType(AudioPlayerWidget),
@@ -130,45 +131,36 @@ void main() {
       ),
     );
     final cardDecoration = playerCard.decoration as BoxDecoration;
-    expect(cardDecoration.color, AppColors.surface);
+    expect(cardDecoration.color, HorizonteTokens.surface);
     expect(cardDecoration.boxShadow, isNull);
     expect(
       (cardDecoration.border as Border).top.color,
-      AppColors.divider,
+      HorizonteTokens.divider,
     );
 
-    // Music note and play icons use AppColors.textPrimary.
-    final musicIcon =
-        tester.widget<Icon>(find.byIcon(Icons.music_note_rounded));
-    expect(musicIcon.color, AppColors.textPrimary);
+    // The play control, slider and timestamps keep the Horizonte contrast.
+    final playIcon = tester.widget<Icon>(find.byIcon(Icons.play_arrow_rounded));
+    expect(playIcon.color, HorizonteTokens.copper);
 
-    final playIcon =
-        tester.widget<Icon>(find.byIcon(Icons.play_circle_fill_rounded));
-    expect(playIcon.color, AppColors.textPrimary);
-
-    // Slider uses AppColors.primary and AppColors.divider.
     final sliderTheme = tester.widget<SliderTheme>(
       find.descendant(
         of: find.byType(AudioPlayerWidget),
         matching: find.byType(SliderTheme),
       ),
     );
-    expect(sliderTheme.data.activeTrackColor, AppColors.primary);
-    expect(sliderTheme.data.thumbColor, AppColors.primary);
-    expect(sliderTheme.data.inactiveTrackColor, AppColors.divider);
+    expect(sliderTheme.data.activeTrackColor, HorizonteTokens.copper);
+    expect(sliderTheme.data.thumbColor, HorizonteTokens.ivory);
+    expect(sliderTheme.data.inactiveTrackColor, HorizonteTokens.divider);
 
-    // Timestamps use AppColors.textSecondary.
-    final timestampTexts = tester
+    final timestampColors = tester
         .widgetList<Text>(
           find.descendant(
             of: find.byType(AudioPlayerWidget),
             matching: find.text('00:00'),
           ),
         )
+        .map((text) => text.style?.color)
         .toList();
-    expect(timestampTexts, hasLength(2));
-    for (final text in timestampTexts) {
-      expect(text.style?.color, AppColors.textSecondary);
-    }
+    expect(timestampColors, [HorizonteTokens.ivory, HorizonteTokens.muted]);
   });
 }

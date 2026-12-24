@@ -11,9 +11,11 @@ class RadialMenu extends StatefulWidget {
   final Offset center;
   final Function(ShortcutItem?) onItemSelected;
   final VoidCallback onCancel;
+  final VoidCallback? onViewAsList;
   final bool visible;
   final String? transcriptText;
   final bool isCalibrating;
+  final bool isVoiceActive;
 
   const RadialMenu({
     super.key,
@@ -21,9 +23,11 @@ class RadialMenu extends StatefulWidget {
     required this.center,
     required this.onItemSelected,
     required this.onCancel,
+    this.onViewAsList,
     required this.visible,
     this.transcriptText,
     this.isCalibrating = false,
+    this.isVoiceActive = true,
   });
 
   @override
@@ -73,7 +77,8 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
 
     if (widget.visible) {
       _controller.forward();
-      _waveformController.repeat(reverse: true);
+      // Waveform animation starts in didChangeDependencies() after checking
+      // MediaQuery.disableAnimationsOf(context).
     }
   }
 
@@ -87,18 +92,43 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
         _calculateLayout();
       }
     }
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    if (disableAnimations) {
+      _controller.stop();
+      _controller.value = widget.visible ? 1.0 : 0.0;
+      _waveformController.stop();
+      _waveformController.value =
+          (widget.visible && widget.isVoiceActive) ? 0.5 : 0.0;
+    } else if (widget.visible && widget.isVoiceActive) {
+      if (!_waveformController.isAnimating) {
+        _waveformController.repeat(reverse: true);
+      }
+    } else {
+      _waveformController.stop();
+    }
   }
 
   @override
   void didUpdateWidget(RadialMenu oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     if (widget.visible != oldWidget.visible) {
       if (widget.visible) {
-        _controller.forward();
-        _waveformController.repeat(reverse: true);
+        if (disableAnimations) {
+          _controller.value = 1.0;
+          _waveformController.stop();
+          _waveformController.value = 0.5;
+        } else {
+          _controller.forward();
+          _waveformController.repeat(reverse: true);
+        }
         _calculateLayout();
       } else {
-        _controller.reverse();
+        if (disableAnimations) {
+          _controller.value = 0.0;
+        } else {
+          _controller.reverse();
+        }
         _waveformController.reset();
         _hoveredItem = null;
         _isCancelHovered = false;
@@ -114,7 +144,7 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
 
     _layoutItems.clear();
 
-    // Let's just place Cancel at a fixed offset
+    // Cancel button at the top
     const cancelAngle = -math.pi / 2;
     _layoutItems.add(_LayoutItem(
       index: widget.items.length, // Cancel index
@@ -124,6 +154,28 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
           Offset(_cancelRadius * math.cos(cancelAngle),
               _cancelRadius * math.sin(cancelAngle)),
     ));
+
+    // Shortcut items distributed along the outer arc
+    if (widget.items.isNotEmpty) {
+      const itemsRadius = 190.0;
+      const startAngle = -math.pi * 0.82;
+      const endAngle = -math.pi * 0.18;
+      final count = widget.items.length;
+      for (var i = 0; i < count; i++) {
+        final t = count == 1 ? 0.5 : i / (count - 1);
+        final angle = startAngle + (endAngle - startAngle) * t;
+        _layoutItems.add(_LayoutItem(
+          index: i,
+          angle: angle,
+          radius: itemsRadius,
+          center: widget.center +
+              Offset(
+                itemsRadius * math.cos(angle),
+                itemsRadius * math.sin(angle),
+              ),
+        ));
+      }
+    }
   }
 
   @override
@@ -156,7 +208,7 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
 
   void _updateHover(int index) {
     final total = widget.items.length;
-    if (index == total) {
+    if (index >= total) {
       if (!_isCancelHovered) {
         HapticFeedback.lightImpact();
         setState(() {
@@ -164,7 +216,7 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
           _hoveredItem = null;
         });
       }
-    } else {
+    } else if (index >= 0) {
       final item = widget.items[index];
       if (_hoveredItem != item) {
         HapticFeedback.selectionClick();
@@ -200,6 +252,8 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
       _calculateLayout();
     }
 
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
     return IgnorePointer(
       ignoring: !widget.visible,
       child: AnimatedBuilder(
@@ -215,7 +269,9 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
                   color: Colors.black.withValues(alpha: 0.01),
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0.0, end: widget.visible ? 1.0 : 0.0),
-                    duration: const Duration(milliseconds: 300),
+                    duration: disableAnimations
+                        ? Duration.zero
+                        : const Duration(milliseconds: 300),
                     builder: (context, value, child) {
                       return Container(
                         color: Colors.black.withValues(alpha: 0.85 * value),
@@ -224,24 +280,64 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
                   ),
                 ),
 
-              // Items (Only Cancel button now)
+              // Arc items (Cancel + ShortcutItems)
               ..._layoutItems.map((layoutItem) {
                 final index = layoutItem.index;
                 final isCancel = index == widget.items.length;
-                if (!isCancel) return const SizedBox.shrink(); // Safety check
+                if (isCancel) {
+                  final isHovered = _isCancelHovered;
+                  return Positioned(
+                    left: layoutItem.center.dx - 40,
+                    top: layoutItem.center.dy - 30,
+                    child: Semantics(
+                      container: true,
+                      excludeSemantics: true,
+                      button: true,
+                      selected: isHovered,
+                      label: UserStorage.l10n.cancel,
+                      onTap: widget.onCancel,
+                      child: GestureDetector(
+                        onTap: widget.onCancel,
+                        child: Opacity(
+                          opacity: _fadeAnimation.value,
+                          child: Transform.rotate(
+                            angle: layoutItem.angle + math.pi / 2,
+                            child: Transform.scale(
+                              scale: _scaleAnimation.value *
+                                  (isHovered ? 1.1 : 1.0),
+                              child: _buildCancelButton(
+                                isHovered,
+                                layoutItem.radius,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }
 
-                final isHovered = _isCancelHovered;
-
+                final item = widget.items[index];
+                final isHovered = _hoveredItem == item;
                 return Positioned(
-                  left: layoutItem.center.dx - 40,
-                  top: layoutItem.center.dy - 30,
-                  child: Opacity(
-                    opacity: _fadeAnimation.value,
-                    child: Transform.rotate(
-                      angle: layoutItem.angle + math.pi / 2,
-                      child: Transform.scale(
-                        scale: _scaleAnimation.value * (isHovered ? 1.1 : 1.0),
-                        child: _buildCancelButton(isHovered, layoutItem.radius),
+                  left: layoutItem.center.dx - 64,
+                  top: layoutItem.center.dy - 24,
+                  child: Semantics(
+                    container: true,
+                    excludeSemantics: true,
+                    button: true,
+                    selected: isHovered,
+                    label: item.content,
+                    onTap: () => widget.onItemSelected(item),
+                    child: GestureDetector(
+                      onTap: () => widget.onItemSelected(item),
+                      child: Opacity(
+                        opacity: _fadeAnimation.value,
+                        child: Transform.scale(
+                          scale:
+                              _scaleAnimation.value * (isHovered ? 1.08 : 1.0),
+                          child: _buildShortcutArcChip(item, isHovered),
+                        ),
                       ),
                     ),
                   ),
@@ -262,8 +358,12 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
-                    child: const Icon(Icons.mic_none,
-                        color: AppColors.onPrimary, size: 28),
+                    child: Icon(
+                        widget.isVoiceActive
+                            ? Icons.mic_none
+                            : Icons.bolt_rounded,
+                        color: AppColors.onPrimary,
+                        size: 28),
                   ),
                 ),
               ),
@@ -298,6 +398,37 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
                                 fontSize: 16,
                               ),
                             ),
+                          ] else if (!widget.isVoiceActive) ...[
+                            Text(
+                              UserStorage.l10n.horizonteShortcutsListTitle,
+                              textAlign: TextAlign.center,
+                              style: TimelineTheme.typography.body.copyWith(
+                                color: TimelineTheme.colors.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (widget.onViewAsList != null) ...[
+                              const SizedBox(height: 8),
+                              TextButton.icon(
+                                key: const Key('radial_menu_view_as_list'),
+                                onPressed: widget.onViewAsList,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.primary,
+                                  minimumSize: const Size(48, 48),
+                                ),
+                                icon: const Icon(
+                                  Icons.format_list_bulleted_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  UserStorage.l10n.horizonteShortcutsViewAsList,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ] else ...[
                             Container(
                               height: 24,
@@ -358,14 +489,21 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
                             ),
                             if (widget.isCalibrating) ...[
                               const SizedBox(height: 8),
-                              SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                              if (disableAnimations)
+                                Icon(
+                                  Icons.graphic_eq_rounded,
+                                  size: 20,
                                   color: TimelineTheme.colors.primary,
+                                )
+                              else
+                                SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: TimelineTheme.colors.primary,
+                                  ),
                                 ),
-                              ),
                             ],
                             // Real-time transcript
                             if (widget.transcriptText != null &&
@@ -390,6 +528,28 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
                                 ),
                               ),
                             ],
+                            if (widget.onViewAsList != null) ...[
+                              const SizedBox(height: 8),
+                              TextButton.icon(
+                                key: const Key('radial_menu_view_as_list'),
+                                onPressed: widget.onViewAsList,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.primary,
+                                  minimumSize: const Size(48, 48),
+                                ),
+                                icon: const Icon(
+                                  Icons.format_list_bulleted_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  UserStorage.l10n.horizonteShortcutsViewAsList,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ],
                       ),
@@ -399,6 +559,33 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildShortcutArcChip(ShortcutItem item, bool isHovered) {
+    return Container(
+      key: ValueKey('radial_menu_item_${item.content}'),
+      width: 128,
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: isHovered ? AppColors.primary : AppColors.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: isHovered ? AppColors.primary : AppColors.divider,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        item.content,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: TimelineTheme.typography.small.copyWith(
+          color: isHovered ? AppColors.onPrimary : AppColors.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

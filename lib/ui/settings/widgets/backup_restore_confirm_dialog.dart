@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:memex/data/services/backup_service.dart';
-import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_palco_patterns.dart';
+import 'package:memex/utils/user_storage.dart';
 
 class BackupRestoreConfirmDialog extends StatelessWidget {
   const BackupRestoreConfirmDialog({
@@ -15,11 +17,24 @@ class BackupRestoreConfirmDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = UserStorage.l10n;
+    final isPt = l10n.localeName.startsWith('pt');
     final manifest = backupInfo.manifest;
     final createdAt = manifest?.createdAt.toLocal();
+    final backupSummary = manifest == null
+        ? (isPt ? 'Cópia antiga' : 'Legacy copy')
+        : (isPt
+            ? 'Cópia v${manifest.appVersion}'
+            : 'Backup v${manifest.appVersion}');
+    final currentSummary = isFreshInstall
+        ? (isPt ? 'Instalação vazia' : 'Fresh install')
+        : (isPt ? 'Dados atuais neste aparelho' : 'Current data on device');
 
     return AlertDialog(
-      title: Text(UserStorage.l10n.confirmRestore),
+      title: Text(
+        l10n.confirmRestore,
+        style: HorizonteTokens.displayStyle(fontSize: 20),
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -27,32 +42,45 @@ class BackupRestoreConfirmDialog extends StatelessWidget {
           children: [
             Text(
               isFreshInstall
-                  ? UserStorage.l10n.confirmRestoreFreshInstallMessage
-                  : UserStorage.l10n.confirmRestoreMessage,
+                  ? l10n.confirmRestoreFreshInstallMessage
+                  : l10n.confirmRestoreMessage,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: 280,
+              height: 128,
+              child: BeforeAfterSplit(
+                key: const ValueKey('backup_restore_before_after'),
+                before: currentSummary,
+                after: backupSummary,
+                beforeLabel: isPt ? 'Atual' : 'Current',
+                afterLabel: isPt ? 'Cópia' : 'Backup',
+              ),
             ),
             const SizedBox(height: 16),
             if (manifest == null)
               _BackupInfoRow(
-                label: UserStorage.l10n.backupImportSourceVersion,
-                value: UserStorage.l10n.backupLegacyFormat,
+                label: l10n.backupImportSourceVersion,
+                value: l10n.backupLegacyFormat,
               )
             else ...[
               if (createdAt != null)
                 _BackupInfoRow(
-                  label: UserStorage.l10n.backupImportCreatedAt,
+                  label: l10n.backupImportCreatedAt,
                   value: _formatBackupDate(context, createdAt),
                 ),
               _BackupInfoRow(
-                label: UserStorage.l10n.backupImportSourceVersion,
+                label: l10n.backupImportSourceVersion,
                 value: '${manifest.appVersion}+${manifest.buildNumber}',
               ),
               _BackupInfoRow(
-                label: UserStorage.l10n.backupImportFlavor,
+                label: l10n.backupImportFlavor,
                 value: manifest.flavor,
               ),
             ],
             _BackupInfoRow(
-              label: UserStorage.l10n.estimatedSize,
+              label: l10n.estimatedSize,
               value: _formatBytes(backupInfo.sizeBytes),
             ),
           ],
@@ -60,16 +88,18 @@ class BackupRestoreConfirmDialog extends StatelessWidget {
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: () => Navigator.pop(context, false),
-          child: Text(UserStorage.l10n.cancel),
+          child: Text(l10n.cancel),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
           style: TextButton.styleFrom(
+            minimumSize: const Size(48, 48),
             foregroundColor:
-                isFreshInstall ? AppColors.primary : AppColors.danger,
+                isFreshInstall ? HorizonteTokens.copper : AppColors.danger,
           ),
-          child: Text(UserStorage.l10n.confirm),
+          child: Text(l10n.confirm),
         ),
       ],
     );
@@ -119,9 +149,10 @@ class _BackupInfoRow extends StatelessWidget {
             child: Text(
               value,
               style: const TextStyle(
-                color: AppColors.textPrimary,
+                color: HorizonteTokens.ivory,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
+                fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
           ),

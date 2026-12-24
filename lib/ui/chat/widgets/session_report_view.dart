@@ -568,7 +568,18 @@ class _EditReportItemDialogState extends State<_EditReportItemDialog> {
       title: Text(l10n.reportEdit),
       content: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              l10n.localeName.toLowerCase().startsWith('pt')
+                  ? 'A transcrição original será preservada.'
+                  : 'The original transcript will be preserved.',
+              key: ValueKey('report_edit_preserve_note_$id'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
           TextField(
             key: ValueKey('report_edit_text_$id'),
             controller: _text,

@@ -36,6 +36,7 @@ import 'package:memex/ui/settings/widgets/ai_service_setup_page.dart';
 import 'package:memex/ui/settings/widgets/system_authorization_page.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/memex_brand_title.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_header.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/ui/character/widgets/persona_avatar_button.dart';
 import 'package:memex/ui/character/view_models/persona_avatar_viewmodel.dart';
@@ -49,6 +50,8 @@ class TimelineScreen extends StatefulWidget {
   final VoidCallback? onRefreshAction;
   final VoidCallback? onMenuTap;
   final Key? menuButtonKey;
+  final VoidCallback? onOrbitTap;
+  final bool isOrbitActive;
 
   const TimelineScreen({
     super.key,
@@ -58,6 +61,8 @@ class TimelineScreen extends StatefulWidget {
     this.onRefreshAction,
     this.onMenuTap,
     this.menuButtonKey,
+    this.onOrbitTap,
+    this.isOrbitActive = false,
   });
 
   @override
@@ -65,7 +70,15 @@ class TimelineScreen extends StatefulWidget {
 }
 
 class TimelineScreenState extends State<TimelineScreen> {
-  final ScrollController _scrollController = ScrollController();
+  /// One controller per page: two lists are alive at once during a swipe.
+  final Map<int, ScrollController> _scrollControllers = {};
+
+  ScrollController _scrollControllerFor(int page) =>
+      _scrollControllers.putIfAbsent(page, () {
+        final controller = ScrollController();
+        controller.addListener(() => _onScroll(page, controller));
+        return controller;
+      });
   bool _showPermissionBadge = false;
   String? _userAvatar;
   bool _showFitnessBanner = false;
@@ -75,11 +88,12 @@ class TimelineScreenState extends State<TimelineScreen> {
 
   /// Scroll to top and refresh timeline (called from main screen).
   void scrollToTopAndRefresh() {
-    if (_scrollController.hasClients) {
+    final controller = _scrollControllerFor(_currentPageIndex);
+    if (controller.hasClients) {
       if (MediaQuery.disableAnimationsOf(context)) {
-        _scrollController.jumpTo(0);
+        controller.jumpTo(0);
       } else {
-        _scrollController.animateTo(
+        controller.animateTo(
           0,
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeOutCubic,
@@ -95,7 +109,6 @@ class TimelineScreenState extends State<TimelineScreen> {
   void initState() {
     super.initState();
     _pageController = PageController();
-    _scrollController.addListener(_onScroll);
     EventBusService.instance.addHandler(
       EventBusMessageType.profileUpdated,
       _handleProfileUpdated,
@@ -180,14 +193,17 @@ class TimelineScreenState extends State<TimelineScreen> {
     );
     _pageController.dispose();
     _tagScrollController.dispose();
-    _scrollController.dispose();
+    for (final controller in _scrollControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
-  void _onScroll() {
+  void _onScroll(int page, ScrollController controller) {
+    if (page != _currentPageIndex) return;
     final vm = widget.viewModel;
-    if (_scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent * 0.8) {
+    if (controller.position.pixels >=
+        controller.position.maxScrollExtent * 0.8) {
       if (!vm.isLoading && vm.hasMore) {
         vm.loadMore();
       }
@@ -266,7 +282,7 @@ class TimelineScreenState extends State<TimelineScreen> {
 
   Widget _buildChromeHeader() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 12, 20, 0),
+      padding: const EdgeInsets.fromLTRB(4, 12, 8, 0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -288,6 +304,29 @@ class TimelineScreenState extends State<TimelineScreen> {
               ),
             ),
           ),
+          if (widget.onOrbitTap != null)
+            Semantics(
+              label: widget.isOrbitActive
+                  ? UserStorage.l10n.horizonteOrbitSyncInProgress
+                  : 'Horizonte',
+              button: true,
+              child: InkWell(
+                key: const Key('timeline_horizonte_orbit_button'),
+                onTap: widget.onOrbitTap,
+                borderRadius: BorderRadius.circular(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  child: Center(
+                    child: HorizonteOrbitMark(
+                      isActive: widget.isOrbitActive,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           // Header actions: notification, companion, user avatar
           SizedBox(
             height: 48,
@@ -299,30 +338,27 @@ class TimelineScreenState extends State<TimelineScreen> {
                   onPressed: () => context.push(AppRoutes.search),
                   icon: const Icon(Icons.search, color: AppColors.textPrimary),
                 ),
-                // Notification button
+                // Notification button (only shown when there are pending actions
+                // to keep the Diário header uncluttered).
                 if (AppDatabase.isInitialized)
                   ListenableBuilder(
                     listenable: widget.viewModel,
                     builder: (context, _) {
                       final pendingCount =
                           widget.viewModel.pendingAttachmentCount;
+                      if (pendingCount <= 0) return const SizedBox.shrink();
                       return Semantics(
                         button: true,
                         label: UserStorage.l10n.actionCenterTitle,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
-                            if (pendingCount > 0) {
-                              showModalBottomSheet(
-                                context: context,
-                                isScrollControlled: true,
-                                backgroundColor: Colors.transparent,
-                                builder: (context) => const ActionCenterSheet(),
-                              );
-                            } else {
-                              ToastHelper.showSuccess(context,
-                                  UserStorage.l10n.noPendingActionsToast);
-                            }
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (context) => const ActionCenterSheet(),
+                            );
                           },
                           child: SizedBox(
                             width: 48,
@@ -336,19 +372,18 @@ class TimelineScreenState extends State<TimelineScreen> {
                                     height: 20,
                                   ),
                                 ),
-                                if (pendingCount > 0)
-                                  PositionedDirectional(
-                                    top: 12,
-                                    end: 12,
-                                    child: Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.primary,
-                                        shape: BoxShape.circle,
-                                      ),
+                                PositionedDirectional(
+                                  top: 12,
+                                  end: 12,
+                                  child: Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.primary,
+                                      shape: BoxShape.circle,
                                     ),
                                   ),
+                                ),
                               ],
                             ),
                           ),
@@ -356,7 +391,6 @@ class TimelineScreenState extends State<TimelineScreen> {
                       );
                     },
                   ),
-                const SizedBox(width: 6),
                 // Companion character button (next to user avatar)
                 PersonaAvatarButton(
                   viewModel: widget.personaAvatarViewModel,
@@ -364,7 +398,6 @@ class TimelineScreenState extends State<TimelineScreen> {
                     '${AppRoutes.personaChat}/${character.id}',
                   ),
                 ),
-                const SizedBox(width: 6),
                 // Avatar button
                 Semantics(
                   button: true,
@@ -527,7 +560,7 @@ class TimelineScreenState extends State<TimelineScreen> {
                             );
                           }
                           // Timeline page (All or filtered by tag)
-                          return _buildTimelineBody(vm);
+                          return _buildTimelineBody(vm, index);
                         },
                       ),
                     ),
@@ -553,15 +586,15 @@ class TimelineScreenState extends State<TimelineScreen> {
     );
   }
 
-  Widget _buildTimelineBody(TimelineViewModel vm) {
+  Widget _buildTimelineBody(TimelineViewModel vm, int page) {
     if ((vm.isLoading || vm.load.running) && vm.cards.isEmpty) {
       return const Center(child: AgentLogoLoading(size: 72));
     }
 
-    return _buildTimelineContent(vm);
+    return _buildTimelineContent(vm, page);
   }
 
-  Widget _buildTimelineContent(TimelineViewModel vm) {
+  Widget _buildTimelineContent(TimelineViewModel vm, int page) {
     if (vm.errorMessage != null) {
       return RefreshIndicator(
         onRefresh: () async {
@@ -600,18 +633,16 @@ class TimelineScreenState extends State<TimelineScreen> {
     }
 
     if (!AppDatabase.isInitialized) {
-      return _buildTimelineList(vm);
+      return _buildTimelineList(vm, page);
     }
 
     if (vm.cards.isEmpty && (vm.isLoading || vm.load.running)) {
       return const Center(child: AgentLogoLoading(size: 72));
     }
-    return _buildTimelineList(vm);
+    return _buildTimelineList(vm, page);
   }
 
-  Widget _buildTimelineList(
-    TimelineViewModel vm,
-  ) {
+  Widget _buildTimelineList(TimelineViewModel vm, int page) {
     final entries = _buildTimelineFeedEntries(vm);
 
     if (entries.isEmpty) {
@@ -673,7 +704,7 @@ class TimelineScreenState extends State<TimelineScreen> {
         widget.onRefreshAction?.call();
       },
       child: ListView.builder(
-        controller: _scrollController,
+        controller: _scrollControllerFor(page),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 220),
         scrollCacheExtent: const ScrollCacheExtent.pixels(400),

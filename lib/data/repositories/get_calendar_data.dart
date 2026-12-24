@@ -112,8 +112,9 @@ Future<List<CalendarDay>> _loadCalendarData(
     currentDate = DateTime(
       currentDate.year,
       currentDate.month,
-      currentDate.day,
-    ).add(const Duration(days: 1));
+      // Calendar arithmetic: 24 hours is not a day when the clock changes.
+      currentDate.day + 1,
+    );
   }
 
   // Process card files

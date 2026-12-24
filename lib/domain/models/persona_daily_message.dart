@@ -82,6 +82,7 @@ class PersonaDailyDeliveryRecord {
     this.messageId,
     this.factId,
     this.deliveryContext = PersonaDeliveryContext.foregroundDirect,
+    this.initiativeNotifiedAt = const [],
   });
 
   final String profileDateKey;
@@ -98,6 +99,26 @@ class PersonaDailyDeliveryRecord {
   final int timezoneOffsetMinutes;
   final DateTime updatedAt;
   final PersonaDeliveryContext deliveryContext;
+
+  /// When character initiatives notified on this day.
+  final List<DateTime> initiativeNotifiedAt;
+
+  /// [initiativeNotifiedAt], with the update time standing in for records
+  /// written before the list existed.
+  List<DateTime> get notifiedInitiatives =>
+      source == PersonaDailyMessageSource.initiative &&
+              notificationPosted &&
+              initiativeNotifiedAt.isEmpty
+          ? [updatedAt]
+          : initiativeNotifiedAt;
+
+  /// Every persona notification of this day, the daily message included.
+  List<DateTime> get notifiedAt => [
+        if (notificationPosted &&
+            source != PersonaDailyMessageSource.initiative)
+          updatedAt,
+        ...notifiedInitiatives,
+      ];
 
   /// Explicit classification separating contextual nudges from fallback daily
   /// greetings.
@@ -117,6 +138,7 @@ class PersonaDailyDeliveryRecord {
     int? timezoneOffsetMinutes,
     DateTime? updatedAt,
     PersonaDeliveryContext? deliveryContext,
+    List<DateTime>? initiativeNotifiedAt,
   }) {
     return PersonaDailyDeliveryRecord(
       profileDateKey: profileDateKey,
@@ -134,6 +156,7 @@ class PersonaDailyDeliveryRecord {
           timezoneOffsetMinutes ?? this.timezoneOffsetMinutes,
       updatedAt: updatedAt ?? this.updatedAt,
       deliveryContext: deliveryContext ?? this.deliveryContext,
+      initiativeNotifiedAt: initiativeNotifiedAt ?? this.initiativeNotifiedAt,
     );
   }
 
@@ -153,6 +176,10 @@ class PersonaDailyDeliveryRecord {
         if (factId != null) 'factId': factId,
         'timezoneOffsetMinutes': timezoneOffsetMinutes,
         'updatedAt': updatedAt.toIso8601String(),
+        if (initiativeNotifiedAt.isNotEmpty)
+          'initiativeNotifiedAt': [
+            for (final time in initiativeNotifiedAt) time.toIso8601String(),
+          ],
       };
 
   factory PersonaDailyDeliveryRecord.fromJson(Map<String, dynamic> json) {
@@ -176,6 +203,11 @@ class PersonaDailyDeliveryRecord {
       deliveryContext: PersonaDeliveryContext.fromWire(
         json['deliveryContext'] as String?,
       ),
+      initiativeNotifiedAt: [
+        if (json['initiativeNotifiedAt'] case final List<dynamic> times)
+          for (final time in times)
+            if (DateTime.tryParse('$time') case final DateTime parsed) parsed,
+      ],
     );
   }
 }

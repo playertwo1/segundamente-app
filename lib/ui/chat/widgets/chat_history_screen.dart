@@ -71,8 +71,7 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
     });
   }
 
-  Future<void> _deleteSession(
-      ChatViewModel vm, String sessionId, int index) async {
+  Future<void> _deleteSession(ChatViewModel vm, String sessionId) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -95,7 +94,7 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
 
     if (confirmed == true) {
       try {
-        await vm.deleteSession(sessionId, index);
+        await vm.deleteSession(sessionId);
         if (mounted) {
           ToastHelper.showSuccess(context, UserStorage.l10n.deleteSuccess);
         }
@@ -329,8 +328,8 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
                                           Icons.delete_outline,
                                           color: Colors.red[300],
                                         ),
-                                        onPressed: () => _deleteSession(
-                                            vm, sessionId, index),
+                                        onPressed: () =>
+                                            _deleteSession(vm, sessionId),
                                       ),
                                     ],
                                   ),

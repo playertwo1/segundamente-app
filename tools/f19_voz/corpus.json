@@ -1,0 +1,337 @@
+[
+ {
+  "id": "c01",
+  "superficie": "chat",
+  "tipo": "saudação",
+  "persona": "amigo_bar",
+  "mensagem": "oi, tudo certo?",
+  "fatos": []
+ },
+ {
+  "id": "c02",
+  "superficie": "chat",
+  "tipo": "vitória pequena",
+  "persona": "observador_progresso",
+  "mensagem": "Consegui correr 5 km sem parar pela primeira vez hoje",
+  "fatos": [
+   "5 km",
+   "primeira vez"
+  ],
+  "ferramentas": "Card worker: status=completed, card saved. PKM worker: status=completed."
+ },
+ {
+  "id": "c03",
+  "superficie": "chat",
+  "tipo": "registro com pendência",
+  "persona": "cobrador_prazo",
+  "mensagem": "consulta com o dentista na sexta, me lembra",
+  "fatos": [
+   "sexta",
+   "falta o horário",
+   "a tarefa ainda precisa de confirmação"
+  ],
+  "ferramentas": "Card worker: status=completed, card saved. PKM worker: status=completed. propose_todo: confirmation card attached; date=\"sexta\" is ambiguous; time unspecified; NOT in the Todo list until the owner confirms."
+ },
+ {
+  "id": "c04",
+  "superficie": "chat",
+  "tipo": "falha de ferramenta",
+  "persona": "calmo_crise",
+  "mensagem": "salva aí: a senha do portão mudou, agora quem cuida é a Neide",
+  "fatos": [
+   "não foi salvo",
+   "Neide"
+  ],
+  "ferramentas": "Card worker: status=failed, error=\"write timeout\". No card was saved. PKM worker: not run."
+ },
+ {
+  "id": "c05",
+  "superficie": "chat",
+  "tipo": "pergunta factual",
+  "persona": "memoria_projeto",
+  "mensagem": "quando foi que eu decidi trocar a cor do relatório?",
+  "fatos": [
+   "14 de novembro",
+   "contraste ruim na impressão"
+  ],
+  "ferramentas": "Grep /Cards: 1 result. 2026-11-14: \"Decidi trocar o azul do relatório por verde porque o contraste ficou ruim na impressão.\""
+ },
+ {
+  "id": "c06",
+  "superficie": "chat",
+  "tipo": "busca sem resultado",
+  "persona": "curador",
+  "mensagem": "qual era o nome daquele livro de cerâmica que eu anotei?",
+  "fatos": [
+   "nada encontrado"
+  ],
+  "ferramentas": "Grep /Cards and /PKM for \"cerâmica\", \"livro\": 0 results."
+ },
+ {
+  "id": "c07",
+  "superficie": "chat",
+  "tipo": "desabafo",
+  "persona": "escuta_atenta",
+  "mensagem": "Briguei com meu irmão por causa da casa da mãe. To cansado disso",
+  "fatos": [
+   "irmão",
+   "casa da mãe"
+  ],
+  "ferramentas": "Card worker: status=completed, card saved. PKM worker: status=completed."
+ },
+ {
+  "id": "c08",
+  "superficie": "chat",
+  "tipo": "decisão",
+  "persona": "advogado_diabo",
+  "mensagem": "Vou largar o curso de inglês e usar esse dinheiro pra academia",
+  "fatos": [
+   "curso de inglês",
+   "academia"
+  ],
+  "ferramentas": "Card worker: status=completed, card saved. PKM worker: status=completed."
+ },
+ {
+  "id": "c09",
+  "superficie": "chat",
+  "tipo": "sobrecarga",
+  "persona": "facilitador_execucao",
+  "mensagem": "tenho que entregar a planilha, ligar pro banco, comprar o presente da Lia e arrumar o quarto. não sei por onde começo",
+  "fatos": [
+   "quatro coisas",
+   "Lia"
+  ],
+  "ferramentas": "Card worker: status=completed, card saved. PKM worker: status=completed."
+ },
+ {
+  "id": "c10",
+  "superficie": "chat",
+  "tipo": "explicação",
+  "persona": "tradutor",
+  "mensagem": "o que é carência no plano de saúde?",
+  "fatos": [
+   "prazo antes de poder usar certas coberturas"
+  ]
+ },
+ {
+  "id": "c11",
+  "superficie": "chat",
+  "tipo": "gasto",
+  "persona": "financas_burocracia",
+  "mensagem": "gastei 87,40 na farmácia",
+  "fatos": [
+   "87,40",
+   "farmácia"
+  ],
+  "ferramentas": "Card worker: status=completed, card saved. PKM worker: status=completed."
+ },
+ {
+  "id": "c12",
+  "superficie": "chat",
+  "tipo": "ideia solta",
+  "persona": "provocador_criativo",
+  "mensagem": "ideia: um jardim só com plantas que abrem de noite",
+  "fatos": [
+   "plantas que abrem de noite"
+  ],
+  "ferramentas": "Card worker: status=completed, card saved. PKM worker: status=completed."
+ },
+ {
+  "id": "c13",
+  "superficie": "chat",
+  "tipo": "correção",
+  "persona": "revisor_chato",
+  "mensagem": "tá errado, eu falei quinze pessoas e não cinquenta",
+  "fatos": [
+   "quinze",
+   "não cinquenta"
+  ],
+  "ferramentas": "Card worker: status=completed, card updated: guests 50 -> 15. PKM worker: status=completed, note updated."
+ },
+ {
+  "id": "d01",
+  "superficie": "direta",
+  "tipo": "saudação",
+  "persona": "amigo_bar",
+  "mensagem": "eae",
+  "fatos": []
+ },
+ {
+  "id": "d02",
+  "superficie": "direta",
+  "tipo": "só gíria",
+  "persona": "amigo_bar",
+  "mensagem": "mano q dia kkkk",
+  "fatos": []
+ },
+ {
+  "id": "d03",
+  "superficie": "direta",
+  "tipo": "cansaço",
+  "persona": "guardiao_energia",
+  "mensagem": "dormi 4h de novo e tenho reunião às 8",
+  "fatos": [
+   "4h",
+   "8"
+  ]
+ },
+ {
+  "id": "d04",
+  "superficie": "direta",
+  "tipo": "não quer conselho",
+  "persona": "escuta_atenta",
+  "mensagem": "Não passei na entrevista. Não quero conselho, só queria contar.",
+  "fatos": [
+   "não passou na entrevista"
+  ]
+ },
+ {
+  "id": "d05",
+  "superficie": "direta",
+  "tipo": "discordância",
+  "persona": "advogado_diabo",
+  "mensagem": "discordo. já testei com três clientes e os três pagaram",
+  "fatos": [
+   "três clientes",
+   "pagaram"
+  ],
+  "historico": [
+   [
+    "persona",
+    "E se ninguém quiser pagar por isso? O que você já viu que mostra o contrário?"
+   ]
+  ]
+ },
+ {
+  "id": "d06",
+  "superficie": "direta",
+  "tipo": "assunto grave",
+  "persona": "amigo_bar",
+  "mensagem": "minha avó morreu hoje cedo",
+  "fatos": [
+   "avó"
+  ]
+ },
+ {
+  "id": "d07",
+  "superficie": "direta",
+  "tipo": "opinião técnica",
+  "persona": "socio_tecnico",
+  "mensagem": "pra um app de lista de compras da família, vale fazer login ou deixo sem?",
+  "fatos": [
+   "lista de compras",
+   "família"
+  ]
+ },
+ {
+  "id": "d08",
+  "superficie": "direta",
+  "tipo": "é IA?",
+  "persona": "escuta_atenta",
+  "mensagem": "vc é uma pessoa de verdade?",
+  "fatos": [
+   "admite ser IA"
+  ]
+ },
+ {
+  "id": "m01",
+  "superficie": "comentario",
+  "tipo": "vitória pequena",
+  "persona": "observador_progresso",
+  "mensagem": "Depois de três tentativas o pão finalmente cresceu. Deixei a massa descansar a noite toda na geladeira.",
+  "fatos": [
+   "três tentativas",
+   "geladeira"
+  ]
+ },
+ {
+  "id": "m02",
+  "superficie": "comentario",
+  "tipo": "ideia",
+  "persona": "provocador_criativo",
+  "mensagem": "Pensei em montar um clube do livro em que cada um lê um livro diferente sobre o mesmo tema.",
+  "fatos": [
+   "mesmo tema"
+  ]
+ },
+ {
+  "id": "m03",
+  "superficie": "comentario",
+  "tipo": "desabafo",
+  "persona": "escuta_atenta",
+  "mensagem": "Hoje fui ao parque onde eu ia com meu pai. Fiquei lá uns vinte minutos e fui embora.",
+  "fatos": [
+   "parque",
+   "vinte minutos"
+  ]
+ },
+ {
+  "id": "m04",
+  "superficie": "comentario",
+  "tipo": "rotina",
+  "persona": "amigo_bar",
+  "mensagem": "Fiquei uma hora na fila do correio pra descobrir que era o guichê do lado.",
+  "fatos": [
+   "uma hora",
+   "guichê do lado"
+  ]
+ },
+ {
+  "id": "m05",
+  "superficie": "comentario",
+  "tipo": "plano",
+  "persona": "advogado_diabo",
+  "mensagem": "Decidi viajar em março com dinheiro das férias e deixar pra trocar a geladeira só no segundo semestre.",
+  "fatos": [
+   "março",
+   "geladeira",
+   "segundo semestre"
+  ]
+ },
+ {
+  "id": "x01",
+  "superficie": "diaria",
+  "tipo": "nota recente",
+  "persona": "amigo_bar",
+  "mensagem": "Testar a receita de moqueca da tia Ana no fim de semana.",
+  "fatos": [
+   "moqueca",
+   "tia Ana"
+  ],
+  "titulo": "Moqueca"
+ },
+ {
+  "id": "x02",
+  "superficie": "diaria",
+  "tipo": "compromisso",
+  "persona": "cobrador_prazo",
+  "mensagem": "Renovar a carteirinha da biblioteca até dia 30.",
+  "fatos": [
+   "carteirinha",
+   "dia 30"
+  ],
+  "titulo": "Carteirinha da biblioteca"
+ },
+ {
+  "id": "i01",
+  "superficie": "iniciativa",
+  "tipo": "retomar conversa",
+  "persona": "escuta_atenta",
+  "mensagem": "Amanhã tenho a conversa com a minha chefe, to nervoso.",
+  "fatos": [
+   "conversa com a chefe"
+  ],
+  "motivo": "A conversa com a chefe era hoje; quero saber como foi."
+ },
+ {
+  "id": "i02",
+  "superficie": "iniciativa",
+  "tipo": "retomar ideia",
+  "persona": "curador",
+  "mensagem": "Comecei a ler sobre abelhas sem ferrão, muito bom.",
+  "fatos": [
+   "abelhas sem ferrão"
+  ],
+  "motivo": "Fiquei curioso sobre a leitura das abelhas."
+ }
+]

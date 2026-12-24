@@ -185,10 +185,10 @@ void main() {
     final scheduler = _FakeWakeScheduler();
     addTearDown(db.close);
 
-    // LocalTaskExecutor compares scheduledAt with the real clock, so a fixed
-    // date makes the next wake overdue and the handler loops until the deadline.
-    final now = DateTime.now().toUtc();
-    final nextWakeAt = now.add(const Duration(hours: 2));
+    final now = DateTime.utc(2026, 12, 20, 15, 0);
+    // The task queue uses the real clock: a near date would become due again
+    // and make the queue run the same wake in a loop.
+    final nextWakeAt = DateTime.utc(2099, 12, 20, 11);
     final workspaceService = CharacterWorkspaceService(
       fileSystem: FileSystemService.detached(dataRoot: tempRoot.path),
     );

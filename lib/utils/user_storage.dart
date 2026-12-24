@@ -942,14 +942,85 @@ class UserStorage {
   static const String _keyActiveAssistantPersonaSuggestions =
       'active_assistant_persona_suggestions';
 
+  static String? _normalizeUserId(String? userId) {
+    final normalized = userId?.trim();
+    if (normalized == null || normalized.isEmpty) return null;
+    return normalized;
+  }
+
+  static String _scopedActiveAssistantKey(String baseKey, String? userId) {
+    final normalized = _normalizeUserId(userId);
+    if (normalized == null) return baseKey;
+    return '${baseKey}_$normalized';
+  }
+
+  static ActiveAssistantSettings _applyRestrictiveLegacySettings(
+    ActiveAssistantSettings legacy,
+  ) {
+    final defaults = ActiveAssistantSettings.defaults;
+    final hasActiveDismissalPause =
+        legacy.consecutiveDismissals >= 2 && legacy.lastDismissedAtIso != null;
+    return defaults.copyWith(
+      morningBriefingEnabled:
+          defaults.morningBriefingEnabled && legacy.morningBriefingEnabled,
+      afternoonBriefingEnabled:
+          defaults.afternoonBriefingEnabled && legacy.afternoonBriefingEnabled,
+      stalledReminderEnabled:
+          defaults.stalledReminderEnabled && legacy.stalledReminderEnabled,
+      personaSuggestionsEnabled: defaults.personaSuggestionsEnabled &&
+          legacy.personaSuggestionsEnabled,
+      maxPersonaSuggestionsPerDay:
+          legacy.maxPersonaSuggestionsPerDay <
+                  defaults.maxPersonaSuggestionsPerDay
+              ? legacy.maxPersonaSuggestionsPerDay
+              : defaults.maxPersonaSuggestionsPerDay,
+      quietHoursEnabled: defaults.quietHoursEnabled || legacy.quietHoursEnabled,
+      silencedUntilIso: legacy.silencedUntilIso,
+      consecutiveDismissals:
+          hasActiveDismissalPause ? legacy.consecutiveDismissals : 0,
+      lastDismissedAtIso:
+          hasActiveDismissalPause ? legacy.lastDismissedAtIso : null,
+      clearLastDismissedAt: !hasActiveDismissalPause,
+    );
+  }
+
+  static ActiveAssistantSettings? _parseActiveAssistantSettingsRaw(
+    String? raw,
+  ) {
+    if (raw == null) return null;
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return null;
+    return ActiveAssistantSettings.fromJson(decoded.cast<String, dynamic>());
+  }
+
   static Future<ActiveAssistantSettings> getActiveAssistantSettings() async {
+    return getActiveAssistantSettingsForUser(await getUserId());
+  }
+
+  static Future<ActiveAssistantSettings> getActiveAssistantSettingsForUser(
+    String? userId,
+  ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_keyActiveAssistantSettings);
-      if (raw == null) return ActiveAssistantSettings.defaults;
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map) return ActiveAssistantSettings.defaults;
-      return ActiveAssistantSettings.fromJson(decoded.cast<String, dynamic>());
+      final normalized = _normalizeUserId(userId);
+      final key = _scopedActiveAssistantKey(
+        _keyActiveAssistantSettings,
+        normalized,
+      );
+      final scoped = _parseActiveAssistantSettingsRaw(prefs.getString(key));
+      if (scoped != null) return scoped;
+      if (normalized != null) {
+        // Upgraded install with no scoped settings yet: preserve restrictive
+        // guards (silence, disabled features, quiet hours, active pause) from
+        // the legacy global key read-only, without migrating or deleting it.
+        final legacy = _parseActiveAssistantSettingsRaw(
+          prefs.getString(_keyActiveAssistantSettings),
+        );
+        if (legacy != null) {
+          return _applyRestrictiveLegacySettings(legacy);
+        }
+      }
+      return ActiveAssistantSettings.defaults;
     } catch (_) {
       return ActiveAssistantSettings.defaults;
     }
@@ -958,17 +1029,47 @@ class UserStorage {
   static Future<void> setActiveAssistantSettings(
     ActiveAssistantSettings settings,
   ) async {
+    await setActiveAssistantSettingsForUser(await getUserId(), settings);
+  }
+
+  /// Writes [settings] only if [userId] still matches the active stored user.
+  /// Returns false and performs no write if the account changed concurrently.
+  static Future<bool> setActiveAssistantSettingsForUser(
+    String? userId,
+    ActiveAssistantSettings settings,
+  ) async {
+    final normalized = _normalizeUserId(userId);
+    final current = _normalizeUserId(await getUserId());
+    if (current != normalized) return false;
+
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
+    final key = _scopedActiveAssistantKey(
       _keyActiveAssistantSettings,
+      normalized,
+    );
+    await prefs.setString(
+      key,
       jsonEncode(settings.toJson()),
     );
+    return true;
   }
 
   static Future<String?> getActiveAssistantDismissedBriefingKey() async {
+    return getActiveAssistantDismissedBriefingKeyForUser(await getUserId());
+  }
+
+  static Future<String?> getActiveAssistantDismissedBriefingKeyForUser(
+    String? userId,
+  ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getString(_keyActiveAssistantDismissedBriefing);
+      final key = _scopedActiveAssistantKey(
+        _keyActiveAssistantDismissedBriefing,
+        userId,
+      );
+      // Never attribute or leak legacy dismissed briefings to a named account
+      // without proven ownership. Unscoped (null/empty userId) reads legacy.
+      return prefs.getString(key);
     } catch (_) {
       return null;
     }
@@ -976,19 +1077,50 @@ class UserStorage {
 
   static Future<void> setActiveAssistantDismissedBriefingKey(
       String? key) async {
+    await setActiveAssistantDismissedBriefingKeyForUser(
+      await getUserId(),
+      key,
+    );
+  }
+
+  static Future<bool> setActiveAssistantDismissedBriefingKeyForUser(
+    String? userId,
+    String? key,
+  ) async {
+    final normalized = _normalizeUserId(userId);
+    final current = _normalizeUserId(await getUserId());
+    if (current != normalized) return false;
+
     final prefs = await SharedPreferences.getInstance();
+    final storageKey = _scopedActiveAssistantKey(
+      _keyActiveAssistantDismissedBriefing,
+      normalized,
+    );
     if (key == null) {
-      await prefs.remove(_keyActiveAssistantDismissedBriefing);
+      await prefs.remove(storageKey);
     } else {
-      await prefs.setString(_keyActiveAssistantDismissedBriefing, key);
+      await prefs.setString(storageKey, key);
     }
+    return true;
   }
 
   static Future<Map<String, String>>
       getActiveAssistantStalledSnoozeMap() async {
+    return getActiveAssistantStalledSnoozeMapForUser(await getUserId());
+  }
+
+  static Future<Map<String, String>> getActiveAssistantStalledSnoozeMapForUser(
+    String? userId,
+  ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_keyActiveAssistantStalledSnooze);
+      final key = _scopedActiveAssistantKey(
+        _keyActiveAssistantStalledSnooze,
+        userId,
+      );
+      // Never read, copy, resurrect, or emit metrics for legacy snoozed
+      // taskIds/dates on a named account without proven ownership.
+      final raw = prefs.getString(key);
       if (raw == null) return const {};
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return const {};
@@ -1001,21 +1133,48 @@ class UserStorage {
   static Future<void> setActiveAssistantStalledSnoozeMap(
     Map<String, String> map,
   ) async {
+    await setActiveAssistantStalledSnoozeMapForUser(await getUserId(), map);
+  }
+
+  static Future<bool> setActiveAssistantStalledSnoozeMapForUser(
+    String? userId,
+    Map<String, String> map,
+  ) async {
+    final normalized = _normalizeUserId(userId);
+    final current = _normalizeUserId(await getUserId());
+    if (current != normalized) return false;
+
     final prefs = await SharedPreferences.getInstance();
+    final key = _scopedActiveAssistantKey(
+      _keyActiveAssistantStalledSnooze,
+      normalized,
+    );
     if (map.isEmpty) {
-      await prefs.remove(_keyActiveAssistantStalledSnooze);
+      await prefs.remove(key);
     } else {
       await prefs.setString(
-        _keyActiveAssistantStalledSnooze,
+        key,
         jsonEncode(map),
       );
     }
+    return true;
   }
 
   static Future<String?> getActiveAssistantPersonaSuggestionsRaw() async {
+    return getActiveAssistantPersonaSuggestionsRawForUser(await getUserId());
+  }
+
+  static Future<String?> getActiveAssistantPersonaSuggestionsRawForUser(
+    String? userId,
+  ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getString(_keyActiveAssistantPersonaSuggestions);
+      final key = _scopedActiveAssistantKey(
+        _keyActiveAssistantPersonaSuggestions,
+        userId,
+      );
+      // Never expose legacy personal suggestion text across accounts.
+      return prefs.getString(key);
     } catch (_) {
       return null;
     }
@@ -1061,8 +1220,27 @@ class UserStorage {
   static Future<void> setActiveAssistantPersonaSuggestionsRaw(
     String json,
   ) async {
+    await setActiveAssistantPersonaSuggestionsRawForUser(
+      await getUserId(),
+      json,
+    );
+  }
+
+  static Future<bool> setActiveAssistantPersonaSuggestionsRawForUser(
+    String? userId,
+    String json,
+  ) async {
+    final normalized = _normalizeUserId(userId);
+    final current = _normalizeUserId(await getUserId());
+    if (current != normalized) return false;
+
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyActiveAssistantPersonaSuggestions, json);
+    final key = _scopedActiveAssistantKey(
+      _keyActiveAssistantPersonaSuggestions,
+      normalized,
+    );
+    await prefs.setString(key, json);
+    return true;
   }
 
   static Future<TodoShortcutSettings> getTodoShortcutSettings() async {

@@ -156,7 +156,9 @@ class DuplexVoiceViewModel extends ChangeNotifier {
     await _service.openMic(
       onSpeechStart: () {},
       onUtterance: _onUtterance,
-      onError: (e) => unawaited(_fail(e, _epoch)),
+      // The epoch that opened this microphone, not the current one: a late
+      // error from a closed one must not end the new conversation.
+      onError: (e) => unawaited(_fail(e, epoch)),
     );
     // Cancelled or paused while the microphone was opening: close it again.
     if (epoch != _epoch) return _service.closeMic();

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
+import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/search/view_models/global_search_viewmodel.dart';
 import 'package:memex/utils/text_folding.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -16,11 +18,13 @@ class GlobalSearchScreen extends StatefulWidget {
     required this.viewModel,
     required this.onOpenCard,
     required this.onOpenFile,
+    this.onOpenTodo,
   });
 
   final GlobalSearchViewModel viewModel;
   final void Function(TimelineCardModel card) onOpenCard;
   final void Function(String filePath) onOpenFile;
+  final void Function(TodoItem todo)? onOpenTodo;
 
   @override
   State<GlobalSearchScreen> createState() => _GlobalSearchScreenState();
@@ -170,6 +174,10 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       builder: (context, _) {
         return EditorialScaffold(
           title: l10n.globalSearchTitle,
+          titleStyle: HorizonteTokens.displayStyle(
+            fontSize: 26,
+            height: 1.2,
+          ),
           body: Column(
             children: [
               Padding(
@@ -265,22 +273,35 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                       : SearchSourceScope.knowledge,
                 ),
               ),
-              _filterDivider(),
-              _SearchFilterChip(
-                key: const ValueKey('search-filter-media-photo'),
-                label: l10n.globalSearchFilterHasPhoto,
-                unselectedIcon: Icons.photo_outlined,
-                selected: _vm.hasPhoto,
-                onTap: _vm.toggleHasPhoto,
-              ),
               const SizedBox(width: 8),
               _SearchFilterChip(
-                key: const ValueKey('search-filter-media-audio'),
-                label: l10n.globalSearchFilterHasAudio,
-                unselectedIcon: Icons.mic_none_outlined,
-                selected: _vm.hasAudio,
-                onTap: _vm.toggleHasAudio,
+                key: const ValueKey('search-filter-scope-todos'),
+                label: l10n.navTasks,
+                selected: _vm.sourceScope == SearchSourceScope.todos,
+                onTap: () => _vm.setSourceScope(
+                  _vm.sourceScope == SearchSourceScope.todos
+                      ? SearchSourceScope.all
+                      : SearchSourceScope.todos,
+                ),
               ),
+              if (_vm.sourceScope != SearchSourceScope.todos) ...[
+                _filterDivider(),
+                _SearchFilterChip(
+                  key: const ValueKey('search-filter-media-photo'),
+                  label: l10n.globalSearchFilterHasPhoto,
+                  unselectedIcon: Icons.photo_outlined,
+                  selected: _vm.hasPhoto,
+                  onTap: _vm.toggleHasPhoto,
+                ),
+                const SizedBox(width: 8),
+                _SearchFilterChip(
+                  key: const ValueKey('search-filter-media-audio'),
+                  label: l10n.globalSearchFilterHasAudio,
+                  unselectedIcon: Icons.mic_none_outlined,
+                  selected: _vm.hasAudio,
+                  onTap: _vm.toggleHasAudio,
+                ),
+              ],
               _filterDivider(),
               _SearchFilterChip(
                 key: const ValueKey('search-filter-date-last7Days'),
@@ -302,15 +323,17 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 selected: _vm.datePreset == SearchDatePreset.thisYear,
                 onTap: () => _vm.toggleDatePreset(SearchDatePreset.thisYear),
               ),
-              _filterDivider(),
-              _SearchFilterChip(
-                key: const ValueKey('search-filter-tags'),
-                label: tagLabel,
-                unselectedIcon: Icons.label_outline,
-                trailingIcon: Icons.keyboard_arrow_down,
-                selected: selectedTags.isNotEmpty,
-                onTap: _openTagPicker,
-              ),
+              if (_vm.sourceScope != SearchSourceScope.todos) ...[
+                _filterDivider(),
+                _SearchFilterChip(
+                  key: const ValueKey('search-filter-tags'),
+                  label: tagLabel,
+                  unselectedIcon: Icons.label_outline,
+                  trailingIcon: Icons.keyboard_arrow_down,
+                  selected: selectedTags.isNotEmpty,
+                  onTap: _openTagPicker,
+                ),
+              ],
               if (_vm.hasActiveFilters) ...[
                 const SizedBox(width: 8),
                 _SearchFilterChip(
@@ -394,6 +417,19 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                     ),
                   ),
                 ),
+              if (_vm.hasCardMediaOrTagFilters &&
+                  _vm.sourceScope != SearchSourceScope.timeline)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    l10n.globalSearchCardOnlyFiltersHint,
+                    key: const ValueKey('global-search-card-only-filters-hint'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -401,6 +437,10 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
         if (_vm.cards.isNotEmpty) ...[
           _group(Icons.layers_outlined, l10n.globalSearchGroupCards),
           for (final card in _vm.cards) _cardRow(card, q),
+        ],
+        if (_vm.todos.isNotEmpty) ...[
+          _group(Icons.check_box_outlined, l10n.navTasks),
+          for (final todo in _vm.todos) _todoRow(todo, q),
         ],
         if (_vm.files.isNotEmpty) ...[
           _group(Icons.menu_book_outlined, l10n.globalSearchGroupKnowledge),
@@ -445,6 +485,29 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       onTap: () {
         _vm.remember(q);
         widget.onOpenCard(card);
+      },
+    );
+  }
+
+  Widget _todoRow(TodoItem todo, String q) {
+    final subtitleParts = <String>[
+      if (todo.dueDate != null && todo.dueDate!.trim().isNotEmpty)
+        todo.dueDate!.trim(),
+      if (todo.dueTime != null && todo.dueTime!.trim().isNotEmpty)
+        todo.dueTime!.trim(),
+    ];
+    final subtitle = subtitleParts.isNotEmpty
+        ? subtitleParts.join(' · ')
+        : (todo.due.trim().isNotEmpty ? todo.due.trim() : null);
+    return _ResultRow(
+      key: ValueKey('search-todo-${todo.id}'),
+      icon: todo.done ? Icons.check_box_rounded : Icons.check_box_outlined,
+      title: todo.text,
+      query: q,
+      subtitle: subtitle,
+      onTap: () {
+        _vm.remember(q);
+        widget.onOpenTodo?.call(todo);
       },
     );
   }

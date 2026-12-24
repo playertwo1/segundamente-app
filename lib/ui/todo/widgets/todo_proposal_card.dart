@@ -12,10 +12,12 @@ class TodoProposalCard extends StatefulWidget {
     super.key,
     required this.proposal,
     required this.viewModel,
+    this.onConfirmed,
   });
 
   final TodoProposal proposal;
   final TodoProposalViewModel viewModel;
+  final Future<void> Function(String proposalId)? onConfirmed;
 
   @override
   State<TodoProposalCard> createState() => _TodoProposalCardState();
@@ -53,33 +55,42 @@ class _TodoProposalCardState extends State<TodoProposalCard> {
       _saving = true;
       _error = null;
     });
-    (await widget.viewModel.confirm(
-      proposal: widget.proposal,
-      text: saved.text,
-      due: saved.due,
-      priority: saved.priority,
-      subtasks: saved.subtasks,
-      alertMinutes: saved.alertMinutes,
-      recurrence: saved.recurrence,
-    ))
-        .when(
-      onOk: (item) {
-        if (!mounted) return;
-        setState(() {
-          _saving = false;
-          _error =
-              item.isTombstoned ? UserStorage.l10n.todoProposalDeleted : null;
-        });
-      },
-      onError: (error, _) {
-        if (!mounted) return;
-        setState(() {
-          _saving = false;
-          _error = UserStorage.l10n.todoProposalSaveFailed;
-        });
-      },
-    );
-    await widget.viewModel.load();
+    try {
+      final result = await widget.viewModel.confirm(
+        proposal: widget.proposal,
+        text: saved.text,
+        due: saved.due,
+        priority: saved.priority,
+        subtasks: saved.subtasks,
+        alertMinutes: saved.alertMinutes,
+        recurrence: saved.recurrence,
+      );
+      switch (result) {
+        case Ok(:final value):
+          if (!value.isTombstoned && widget.onConfirmed != null) {
+            try {
+              await widget.onConfirmed!(widget.proposal.id);
+            } catch (_) {
+              // Task was already saved; avoid leaving the card stuck saving.
+            }
+          }
+          if (!mounted) return;
+          setState(() {
+            _error =
+                value.isTombstoned ? UserStorage.l10n.todoProposalDeleted : null;
+          });
+        case Error():
+          if (!mounted) return;
+          setState(() {
+            _error = UserStorage.l10n.todoProposalSaveFailed;
+          });
+      }
+      await widget.viewModel.load();
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
   }
 
   @override

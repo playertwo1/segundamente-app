@@ -4,6 +4,7 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/tags/view_models/tag_tree_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -35,7 +36,10 @@ class _TagTreeScreenState extends State<TagTreeScreen> {
         return Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
-            title: Text(UserStorage.l10n.tagTreeTitle),
+            title: Text(
+              UserStorage.l10n.tagTreeTitle,
+              style: HorizonteTokens.displayStyle(fontSize: 22),
+            ),
             backgroundColor: AppColors.background,
             surfaceTintColor: AppColors.background,
             leading: const AppBackButton(),
@@ -104,6 +108,8 @@ class _TagTreeScreenState extends State<TagTreeScreen> {
             child: hasChildren
                 ? IconButton(
                     key: ValueKey('tag_toggle_${node.path}'),
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
                     tooltip: open
                         ? material.expandedIconTapHint
                         : material.collapsedIconTapHint,
@@ -146,6 +152,7 @@ class _TagTreeScreenState extends State<TagTreeScreen> {
                           style: const TextStyle(
                             fontSize: 15,
                             color: AppColors.textSecondary,
+                            fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
                       ),

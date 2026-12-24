@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -19,8 +20,8 @@ class EventCard extends StatelessWidget {
     final endTime = parseLocalDateTime(data['end_time']);
 
     final String title =
-        data['title'] ?? UserStorage.l10n.eventCardDefaultTitle;
-    final String? location = data['location'];
+        cardText(data['title']) ?? UserStorage.l10n.eventCardDefaultTitle;
+    final String? location = cardText(data['location']);
 
     final localeName = UserStorage.l10n.localeName;
     final DateFormat timeFormat = DateFormat('HH:mm', localeName);

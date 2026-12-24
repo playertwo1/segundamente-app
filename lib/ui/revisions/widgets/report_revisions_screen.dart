@@ -4,6 +4,8 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_palco_patterns.dart';
 import 'package:memex/ui/revisions/view_models/report_revisions_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -33,7 +35,10 @@ class _ReportRevisionsScreenState extends State<ReportRevisionsScreen> {
         return Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
-            title: Text(l10n.reportRevisionsTitle),
+            title: Text(
+              l10n.reportRevisionsTitle,
+              style: HorizonteTokens.displayStyle(fontSize: 22),
+            ),
             backgroundColor: AppColors.background,
             surfaceTintColor: AppColors.background,
             elevation: 0,
@@ -138,6 +143,7 @@ class _RevisionTile extends StatelessWidget {
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 12,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
             ],
@@ -156,30 +162,15 @@ class _RevisionTile extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                revision.before,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 14,
-                  decoration: TextDecoration.lineThrough,
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Text('→', style: TextStyle(color: AppColors.primary)),
-              ),
-              Text(
-                revision.after,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+          SizedBox(
+            height: 104,
+            child: BeforeAfterSplit(
+              key: ValueKey('revision_split_${revision.itemId}_$index'),
+              before: revision.before,
+              after: revision.after,
+              beforeLabel: l10n.localeName.startsWith('pt') ? 'Antes' : 'Before',
+              afterLabel: l10n.localeName.startsWith('pt') ? 'Depois' : 'After',
+            ),
           ),
           if (revision.reason.isNotEmpty &&
               revision.reason != 'não informado') ...[

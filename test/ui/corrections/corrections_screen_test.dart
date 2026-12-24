@@ -56,6 +56,10 @@ void main() {
       _FakeRouter(stored: [stored], proposed: [stored, proposed]),
     );
     expect(find.text('Memix → Memex'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('corrections_before_after')),
+      findsOneWidget,
+    );
     expect(marked(tester, 0), isTrue);
     expect(marked(tester, 1), isFalse);
 

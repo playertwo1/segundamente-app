@@ -139,3 +139,8 @@ Registrar em STATE.md o resultado de cada item. Sem o S25, a subfase segue `REVI
 
 - Testes, análise e build: ver o bloco "F15-05 — widget grande" em [STATE.md](../../STATE.md).
 - `NOT_RUN`: tudo no aparelho (checklist de doze itens acima); o próprio widget grande; os broadcasts; o alarme da meia-noite; a abertura a frio do trampolim; TalkBack; texto a 200%.
+
+## S25 em 2026-12-23
+
+- `PASS`: a tarefa aparece com "Hoje"; o círculo conclui sem abrir o app; o widget passa a "Sem tarefas pendentes" e a tarefa consta como Concluída no Todo.
+- `NOT_RUN`: virada do dia, tela de bloqueio e TalkBack.

@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:memex/data/services/character_initiative_wake_scheduler.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
+import 'package:memex/utils/logger.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 enum CharacterInitiativeAttemptOutcome {
   speak,
@@ -77,6 +79,7 @@ class CharacterInitiativeService {
   final CharacterInitiativeWakeScheduler _wakeScheduler;
   final DateTime Function() _clock;
   final List<CharacterInitiativeAttemptTrace> _attemptTraces = [];
+  final _logger = getLogger('CharacterInitiativeService');
 
   List<CharacterInitiativeAttemptTrace> get recentAttemptTraces =>
       List.unmodifiable(_attemptTraces);
@@ -91,6 +94,36 @@ class CharacterInitiativeService {
   @visibleForTesting
   void clearAttemptTracesForTesting() {
     _attemptTraces.clear();
+  }
+
+  static const _lastThoughtPrefix = 'persona_last_thought_v1_';
+
+  /// When a character last thought about contacting [userId]. Null when it
+  /// never did or the preference cannot be read. The background worker writes
+  /// it too, from its own isolate.
+  Future<DateTime?> lastThoughtAt(String userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      return DateTime.tryParse(
+        prefs.getString('$_lastThoughtPrefix$userId') ?? '',
+      );
+    } catch (error, stackTrace) {
+      _logger.warning('Failed to read the last thought', error, stackTrace);
+      return null;
+    }
+  }
+
+  Future<void> recordThought(String userId, DateTime at) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        '$_lastThoughtPrefix$userId',
+        at.toUtc().toIso8601String(),
+      );
+    } catch (error, stackTrace) {
+      _logger.warning('Failed to save the last thought', error, stackTrace);
+    }
   }
 
   /// Restores the primary companion's wake loop after an upgrade or restart.

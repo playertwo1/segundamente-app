@@ -5,6 +5,7 @@ import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/token_usage_utils.dart';
 
 typedef ModelStatsUsagesLoader = Future<List<Map<String, dynamic>>> Function({
@@ -86,7 +87,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
               );
       final records = await loader(
         startDate: _dateRange?.start,
-        endDate: _dateRange?.end,
+        endDate: _endOfLastDay(_dateRange?.end),
       );
 
       // 2. Perform aggregation locally
@@ -109,6 +110,12 @@ class _ModelStatsPageState extends State<ModelStatsPage>
       }
     }
   }
+
+  /// The picker answers with midnight, which would leave the last day out.
+  DateTime? _endOfLastDay(DateTime? end) => end == null
+      ? null
+      : DateTime(end.year, end.month, end.day + 1)
+          .subtract(const Duration(microseconds: 1));
 
   Future<void> _selectDateRange() async {
     final picked = widget.pickDateRange != null
@@ -354,12 +361,16 @@ class _ModelStatsPageState extends State<ModelStatsPage>
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(UserStorage.l10n.modelUsageStats),
+        title: Text(
+          UserStorage.l10n.modelUsageStats,
+          style: HorizonteTokens.displayStyle(fontSize: 22),
+        ),
         backgroundColor: AppColors.background,
         surfaceTintColor: AppColors.background,
         elevation: 0,
         actions: [
           IconButton(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             icon: const Icon(Icons.calendar_today),
             onPressed: _selectDateRange,
             tooltip: UserStorage.l10n.selectDateRange,
@@ -367,6 +378,9 @@ class _ModelStatsPageState extends State<ModelStatsPage>
         ],
         bottom: TabBar(
           controller: _tabController,
+          labelColor: HorizonteTokens.copper,
+          unselectedLabelColor: AppColors.textSecondary,
+          indicatorColor: HorizonteTokens.copper,
           tabs: [
             Tab(text: UserStorage.l10n.overview),
             Tab(text: UserStorage.l10n.daily),

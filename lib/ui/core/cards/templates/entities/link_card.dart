@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/data/services/link_preview_service.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -13,9 +14,10 @@ class LinkCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String url = data['url'] ?? '';
-    final String domain = data['domain'] ?? Uri.tryParse(url)?.host ?? '';
-    final String? title = data['title'];
+    final String url = cardText(data['url']) ?? '';
+    final String domain =
+        cardText(data['domain']) ?? Uri.tryParse(url)?.host ?? '';
+    final String? title = cardText(data['title']);
     // Without a title the card is only a link, so show the whole address.
     final hasTitle = title != null && title.isNotEmpty;
     final label = !hasTitle && url.isNotEmpty

@@ -101,3 +101,9 @@ Registrar em STATE.md o resultado de cada item. Sem o S25, a subfase segue `REVI
 
 - Testes, análise e build: ver o bloco "F15-04 — widget médio" em [STATE.md](../../STATE.md).
 - `NOT_RUN`: tudo no aparelho (itens 1 a 9 do checklist); medição da grade real; abertura a frio; câmera e galeria dentro da folha; TalkBack; texto a 200%.
+
+## S25 em 2026-12-23
+
+- `PASS`: Anotar abre a folha com o teclado; Guardar fica desligado com o campo vazio; após guardar, volta à tela inicial e o registro chega à linha do tempo.
+- Na grade de 7 colunas, a prévia 3x1 do seletor de widgets corta rótulos. O widget colocado na tela não corta.
+- `NOT_RUN`: Guardar de Foto e de Colar.

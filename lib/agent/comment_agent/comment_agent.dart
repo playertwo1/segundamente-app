@@ -66,7 +66,10 @@ class CommentAgent {
           character,
         );
         agentsMd = livingDocs.agentsMd;
-        livingMemory = livingDocs.livingMemory;
+        livingMemory = await CharacterWorkspaceService.instance.loadMemoryBrief(
+          userId,
+          character,
+        );
       }
     }
     final workingDirectory = character == null

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -40,12 +41,29 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
     super.initState();
     // Colar reads the clipboard once the sheet is on screen (it has focus).
     if (_vm.mode == FloatingChatMode.paste) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _paste());
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await _paste();
+        if (_text.text.trim().isEmpty) {
+          await _restoreDraft();
+        }
+      });
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _restoreDraft());
+    }
+  }
+
+  Future<void> _restoreDraft() async {
+    final draft = await _vm.loadDraft();
+    if (!mounted || draft == null || draft.isEmpty) return;
+    if (_text.text.trim().isEmpty) {
+      _text.text = draft;
+      _text.selection = TextSelection.collapsed(offset: draft.length);
     }
   }
 
   @override
   void dispose() {
+    unawaited(_vm.flushDraft());
     _text.dispose();
     super.dispose();
   }
@@ -60,8 +78,14 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
     if (saved && mounted) await closeFloatingSheet(context, _service);
   }
 
-  Future<void> _close() {
-    if (_vm.saving) return Future<void>.value();
+  Future<void> _close() async {
+    if (_vm.saving) return;
+    if (_text.text.trim().isNotEmpty) {
+      await _vm.saveDraft(_text.text);
+    } else {
+      await _vm.flushDraft();
+    }
+    if (!mounted) return;
     return closeFloatingSheet(context, _service);
   }
 
@@ -150,11 +174,55 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
                       autofocus: _vm.mode == FloatingChatMode.note,
                       minLines: 1,
                       maxLines: 4,
+                      onChanged: (value) => _vm.scheduleDraftSave(value),
                       decoration: InputDecoration(
                         hintText: _vm.mode == FloatingChatMode.photo
                             ? l10n.floatingCapturePhotoTextHint
                             : l10n.floatingCaptureTextHint,
                       ),
+                    ),
+                  ],
+                  if (_vm.restoredDraft != null &&
+                      _text.text.trim().isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      key: const Key('floating_capture_draft_banner'),
+                      children: [
+                        const Icon(
+                          Icons.restore_rounded,
+                          size: 16,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            l10n.horizonteCaptureDraftPreserved,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          key: const Key('floating_capture_discard_draft'),
+                          onPressed: _vm.saving
+                              ? null
+                              : () async {
+                                  _text.clear();
+                                  await _vm.clearDraft();
+                                },
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.textSecondary,
+                            minimumSize: const Size(48, 48),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          child: Text(
+                            l10n.delete,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                   if (_vm.clipboardEmpty && _text.text.trim().isEmpty) ...[

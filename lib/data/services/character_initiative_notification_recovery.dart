@@ -40,16 +40,28 @@ class ResolvedInitiativeMessage {
   const ResolvedInitiativeMessage._({
     required this.alreadyRead,
     required this.body,
+    this.messageId,
+    this.factId,
   });
 
   const ResolvedInitiativeMessage.alreadyRead()
       : this._(alreadyRead: true, body: '');
 
-  const ResolvedInitiativeMessage.message(String body)
-      : this._(alreadyRead: false, body: body);
+  const ResolvedInitiativeMessage.message(
+    String body, {
+    int? messageId,
+    String? factId,
+  }) : this._(
+          alreadyRead: false,
+          body: body,
+          messageId: messageId,
+          factId: factId,
+        );
 
   final bool alreadyRead;
   final String body;
+  final int? messageId;
+  final String? factId;
 }
 
 /// Minimal persisted marker for a blocked persona initiative notification.
@@ -272,6 +284,9 @@ class CharacterInitiativeNotificationRecovery {
   final InitiativeNotificationMarkerStore _store;
   final InitiativeCharacterNameLoader _characterNameLoader;
   final InitiativeMessageLoader _messageLoader;
+
+  /// The ledger of persona notifications of the day, shared with the daily
+  /// message and the initiative handler.
   final PersonaDailyMessageService _dailyMessageService;
   final ActiveAssistantService _activeAssistantService;
   final String _quietHoursTimeZone;
@@ -419,7 +434,7 @@ class CharacterInitiativeNotificationRecovery {
           characterId: characterId,
           characterName: characterName,
           body: resolvedMessage.body,
-          messageId: marker.messageId,
+          messageId: marker.messageId ?? resolvedMessage.messageId,
         );
 
         switch (outcome) {
@@ -428,9 +443,10 @@ class CharacterInitiativeNotificationRecovery {
               await _dailyMessageService.recordInitiativeNotification(
                 userId: userId,
                 characterId: characterId,
-                messageId: marker.messageId,
+                messageId: marker.messageId ?? resolvedMessage.messageId,
                 episodeId: marker.episodeId,
                 timestamp: nowLocal,
+                factId: resolvedMessage.factId,
                 deliveryContext: deliveryContext,
               );
             } catch (e, st) {
@@ -584,12 +600,20 @@ class CharacterInitiativeNotificationRecovery {
       }
       for (final message in matching) {
         if (!message.isRead && message.content.trim().isNotEmpty) {
-          return ResolvedInitiativeMessage.message(message.content.trim());
+          return ResolvedInitiativeMessage.message(
+            message.content.trim(),
+            messageId: message.id,
+            factId: message.factId,
+          );
         }
       }
       for (final message in matching) {
         if (message.content.trim().isNotEmpty) {
-          return ResolvedInitiativeMessage.message(message.content.trim());
+          return ResolvedInitiativeMessage.message(
+            message.content.trim(),
+            messageId: message.id,
+            factId: message.factId,
+          );
         }
       }
     }

@@ -3,7 +3,12 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:memex/data/repositories/get_knowledge_insight_detail.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/engine_run_recorder.dart';
+import 'package:memex/domain/models/engine_run.dart';
 import 'package:memex/domain/models/insight_detail_model.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/widgets/constellation_links.dart';
+import 'package:memex/ui/horizonte/widgets/event_trail_indicator.dart';
 import 'package:memex/ui/core/cards/native_card_factory.dart';
 import 'package:memex/ui/core/cards/native_widget_factory.dart';
 import 'package:memex/ui/chat/widgets/open_super_agent_dialog.dart';
@@ -20,17 +25,23 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 class InsightDetailPage extends StatefulWidget {
   final String id;
   final Future<InsightDetailModel> Function(String id)? detailLoader;
+  final EngineRunRecorder? runRecorder;
 
   const InsightDetailPage({
     super.key,
     required this.id,
     this.detailLoader,
+    this.runRecorder,
   });
 
   /// Factory constructor for insight
-  factory InsightDetailPage.insight({required String insightId}) {
+  factory InsightDetailPage.insight({
+    required String insightId,
+    EngineRunRecorder? runRecorder,
+  }) {
     return InsightDetailPage(
       id: insightId,
+      runRecorder: runRecorder,
     );
   }
 
@@ -436,9 +447,54 @@ class _InsightDetailPageState extends State<InsightDetailPage> {
       );
     }
 
+    final metadata = _metadata!;
+    final recorder = widget.runRecorder;
+    final matchingRun =
+        recorder?.latestForSource(widget.id) ?? recorder?.latestForSource('insights');
+    if (matchingRun != null) {
+      final isPt = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt')
+          .toLowerCase()
+          .startsWith('pt');
+      final stages = isPt
+          ? const ['Iniciado', 'Salvo', 'Aceito', 'Lido']
+          : const ['Started', 'Saved', 'Accepted', 'Read'];
+      final activeIndex = switch (matchingRun.stage) {
+        EngineRunStage.scheduled => -1,
+        EngineRunStage.started => 0,
+        EngineRunStage.saved => 1,
+        EngineRunStage.attempted ||
+        EngineRunStage.blocked ||
+        EngineRunStage.accepted ||
+        EngineRunStage.opened =>
+          2,
+        EngineRunStage.read => 3,
+      };
+      children.addAll([
+        const SizedBox(height: 20),
+        EventTrailIndicator(
+          key: const ValueKey('insight_detail_event_trail'),
+          stages: stages,
+          activeIndex: activeIndex,
+          activeColor: HorizonteTokens.copper,
+          inactiveColor: HorizonteTokens.divider,
+        ),
+      ]);
+    }
+
     if (_relatedCards.isNotEmpty) {
+      final evidenceLabels = _relatedCards
+          .map((card) =>
+              (card.title?.trim().isNotEmpty ?? false) ? card.title!.trim() : card.id)
+          .toList(growable: false);
       children.addAll([
         const SizedBox(height: 24),
+        ConstellationLinks(
+          key: const ValueKey('insight_detail_constellation'),
+          centerLabel: metadata.title,
+          labels: evidenceLabels,
+          height: 180,
+        ),
+        const SizedBox(height: 16),
         EditorialSectionLabel(
           l10n.relatedRecordsCount(_relatedCards.length),
           horizontalPadding: 0,
@@ -469,7 +525,6 @@ class _InsightDetailPageState extends State<InsightDetailPage> {
       ]);
     }
 
-    final metadata = _metadata!;
     return EditorialScaffold(
       title: metadata.title,
       subtitle: l10n.aiInsightDetail,

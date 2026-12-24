@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:async'; // Added for TimeoutException
 import 'package:health/health.dart';
@@ -74,7 +73,7 @@ class HealthKitFetcher implements HealthDataFetcher {
         startTime: startTime,
         endTime: endTime,
       );
-      _logger.info('Fetched $type: ${jsonEncode(healthData)} data points');
+      _logger.info('Fetched $type: ${healthData.length} data points');
       // Route to correct aggregation logic
       switch (type) {
         case HealthDataType.STEPS:

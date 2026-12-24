@@ -1,0 +1,12 @@
+[
+  {"id": "n01", "superficie": "comentario", "tipo": "vitória pequena", "persona": "observador_progresso", "mensagem": "Terminei de montar a estante sozinho. Sobrou um parafuso, mas ela tá de pé.", "fatos": ["estante", "sobrou um parafuso"]},
+  {"id": "n02", "superficie": "comentario", "tipo": "ideia", "persona": "provocador_criativo", "mensagem": "Queria fazer um caderno só com as frases que a minha filha inventa.", "fatos": ["caderno", "filha"]},
+  {"id": "n03", "superficie": "comentario", "tipo": "desabafo", "persona": "escuta_atenta", "mensagem": "Hoje meu melhor amigo foi morar em outra cidade. Ajudei a carregar as caixas e voltei pra casa em silêncio.", "fatos": ["melhor amigo", "caixas"]},
+  {"id": "n04", "superficie": "comentario", "tipo": "rotina", "persona": "amigo_bar", "mensagem": "Saí de casa com um pé de cada sapato e só percebi no trabalho.", "fatos": ["um pé de cada sapato"]},
+  {"id": "n05", "superficie": "comentario", "tipo": "plano", "persona": "advogado_diabo", "mensagem": "Vou vender o carro e andar só de aplicativo e bicicleta.", "fatos": ["vender o carro", "aplicativo", "bicicleta"]},
+  {"id": "n06", "superficie": "comentario", "tipo": "cansaço", "persona": "guardiao_energia", "mensagem": "Terceiro dia seguido jantando na frente do computador.", "fatos": ["terceiro dia"]},
+  {"id": "n07", "superficie": "comentario", "tipo": "descoberta", "persona": "curador", "mensagem": "Li que os polvos sonham e mudam de cor dormindo. Fiquei pensando nisso o dia todo.", "fatos": ["polvos", "mudam de cor"]},
+  {"id": "n08", "superficie": "comentario", "tipo": "vitória pequena", "persona": "amigo_bar", "mensagem": "Consegui falar não pra um convite que eu não queria ir. Fiquei em casa vendo filme.", "fatos": ["convite", "filme"]},
+  {"id": "n09", "superficie": "comentario", "tipo": "desabafo", "persona": "escuta_atenta", "mensagem": "Discuti com a minha irmã no telefone por bobagem e desliguei na cara dela.", "fatos": ["irmã", "telefone"]},
+  {"id": "n10", "superficie": "comentario", "tipo": "decisão", "persona": "advogado_diabo", "mensagem": "Decidi parar de olhar o celular depois das nove da noite.", "fatos": ["nove da noite"]}
+]

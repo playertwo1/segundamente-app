@@ -10,6 +10,7 @@ import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 class CustomAgentConfigPage extends StatefulWidget {
   final CustomAgentConfigService? configService;
@@ -136,10 +137,11 @@ class _CustomAgentConfigPageState extends State<CustomAgentConfigPage> {
     );
     if (result != null && _userId != null) {
       try {
-        if (existing != null && existing.agentName != result.agentName) {
-          await _configService.delete(_userId!, existing.agentName);
-        }
+        // The new file first: if saving fails, the old agent is still there.
         await _configService.saveAndReload(_userId!, result);
+        if (existing != null && existing.agentName != result.agentName) {
+          await _configService.deleteAndReload(_userId!, existing.agentName);
+        }
         await _load();
         if (mounted) ToastHelper.showSuccess(context, UserStorage.l10n.saved);
       } catch (e) {
@@ -154,12 +156,17 @@ class _CustomAgentConfigPageState extends State<CustomAgentConfigPage> {
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(l10n.customAgents),
+        title: Text(
+          l10n.customAgents,
+          style: HorizonteTokens.displayStyle(fontSize: 22),
+        ),
         backgroundColor: AppColors.background,
         surfaceTintColor: AppColors.background,
         actions: [
           IconButton(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             tooltip: l10n.addTooltip,
             icon: const Icon(Icons.add),
             onPressed:

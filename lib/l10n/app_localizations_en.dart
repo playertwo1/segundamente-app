@@ -49,11 +49,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tokenCleared => 'User cleared';
 
   @override
-  String clearTokenFailed(Object error) {
-    return 'Failed to clear user: $error';
-  }
-
-  @override
   String get selectDateRangeOptional => 'Select date range (optional):';
 
   @override
@@ -249,9 +244,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get schedule => 'Schedule';
-
-  @override
-  String get appLockConfig => 'App lock config';
 
   @override
   String loadStatsFailed(Object error) {
@@ -474,14 +466,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clipboardPreviewImageFailed => 'Couldn\'t read clipboard image';
 
   @override
-  String get tellAiWhatHappened => 'Tell AI what happened...';
-
-  @override
-  String recordingWithDuration(Object duration) {
-    return 'Recording: $duration';
-  }
-
-  @override
   String get playing => 'Playing...';
 
   @override
@@ -496,6 +480,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String attachedFilesMessage(Object count) {
     return 'Sent $count file(s)';
   }
+
+  @override
+  String knowledgeItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get knowledgeSourceLink => 'source';
 
   @override
   String get noTaskData => 'No task data';
@@ -550,12 +548,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get locked => 'Locked';
-
-  @override
-  String get wrongPassword => 'Wrong password';
-
-  @override
-  String get enterPassword => 'Enter password';
 
   @override
   String get memexLocked => 'Segunda Mente is locked';
@@ -681,12 +673,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get keepAppOpen => 'Don\'t close the app';
 
   @override
-  String get activityDetail => 'Activity Detail';
-
-  @override
-  String get noAgentActivityYet => 'No agent activity yet';
-
-  @override
   String get processingEllipsis => 'Processing...';
 
   @override
@@ -810,9 +796,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageSettingsDesc => 'Change the app display language';
 
   @override
-  String get noPendingActionsToast => 'No pending actions';
-
-  @override
   String get knowledgeNewDiscovery => 'Knowledge new discovery';
 
   @override
@@ -887,13 +870,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get userIdTip => 'This will be used to personalize your experience.';
-
-  @override
-  String get setupModelConfigTitle => 'Set up an AI model';
-
-  @override
-  String get setupModelConfigSubtitle =>
-      'Segunda Mente needs a frontier AI model to organize records, analyze images, and generate insights. Choose one connection method.';
 
   @override
   String get setupModelConfigComplete => 'Complete & Go';
@@ -975,56 +951,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add your own provider and API key.';
 
   @override
-  String get aiSetupCustomPageTitle => 'Custom AI service';
-
-  @override
-  String get aiSetupCustomPageSubtitle =>
-      'Configure provider credentials first, then choose the model Segunda Mente should use.';
-
-  @override
-  String get aiSetupProviderCredentialsTitle => 'Provider and API keys';
-
-  @override
-  String get aiSetupProviderCredentialsDescription =>
-      'Add or edit OpenAI, Anthropic, Gemini, OpenRouter, Ollama, or another compatible provider.';
-
-  @override
   String get modelRolesTitle => 'Choose primary model';
 
   @override
-  String get modelRolesDescription =>
-      'Super Agent uses one model for text and image inputs. Advanced agent overrides stay available below.';
-
-  @override
   String get textModelRoleTitle => 'Primary model';
-
-  @override
-  String get textModelRoleDescription =>
-      'Used by Super Agent for text, images, cards, knowledge, insights, chat, comments, and memory.';
-
-  @override
-  String get modelConnectionsTitle => 'Model providers and API keys';
-
-  @override
-  String get modelConnectionsDescription =>
-      'Add your provider credentials for Segunda Mente to use.';
-
-  @override
-  String get relatedAiCapabilitiesTitle => 'Advanced and related capabilities';
-
-  @override
-  String get relatedAiCapabilitiesDescription =>
-      'Fine-tune agent assignments, location provider, and speech transcription behavior.';
-
-  @override
-  String get aiSetupServiceCapabilitiesTitle => 'Service capabilities';
-
-  @override
-  String get aiSetupServiceCapabilitiesDescription =>
-      'Choose the providers Segunda Mente uses for adjacent AI-powered capabilities such as speech and reverse geocoding.';
-
-  @override
-  String get aiSetupAdvancedCustomizationTitle => 'Advanced model routing';
 
   @override
   String get aiSetupAdvancedCustomizationDescription =>
@@ -1043,25 +973,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openAdvancedAgentModelAssignments => 'Override individual agents';
 
   @override
-  String get noConfiguredModelOptions =>
-      'Add a provider or API key before choosing model roles.';
-
-  @override
-  String get modelSlotUpdated => 'Model role updated';
-
-  @override
   String get aiServiceMemexRouteTitle => 'Connect through Segunda Mente';
 
   @override
-  String get aiServiceLongDescription =>
-      'Segunda Mente uses a multi-agent system to organize life records, knowledge notes, and social context, discover deeper insights, and provide AI companionship with persistent memory. Your data is stored as plain-text Markdown, preserving data freedom and portability.';
-
-  @override
   String get aiServiceCustomApiRouteTitle => 'I have an API key';
-
-  @override
-  String get aiServiceCustomModelDescription =>
-      'Choose this first if you already have an API key from OpenAI, Anthropic, Gemini, or another provider.';
 
   @override
   String get enableAiService => 'Connect with Segunda Mente';
@@ -1072,9 +987,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiServiceSettingsDescription =>
       'If you do not have an API key, use a Segunda Mente account to connect to mainstream model services.';
-
-  @override
-  String get advancedModelConfiguration => 'Configure API key';
 
   @override
   String get skipForNow => 'Skip for now';
@@ -1261,15 +1173,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get refreshingInsightData =>
-      'Refreshing insight data, this may take a moment...';
-
-  @override
-  String refreshFailed(Object error) {
-    return 'Refresh failed: $error';
-  }
-
-  @override
   String get sortUpdated => 'Sort order updated';
 
   @override
@@ -1292,14 +1195,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get completeSort => 'Complete sort';
 
   @override
-  String get noKnowledgeInsight => 'No knowledge insight';
-
-  @override
-  String insightProcessingBacklogMessage(Object count) {
-    return '$count background tasks are still processing.';
-  }
-
-  @override
   String get insightUnavailableMessage =>
       'This insight is still being generated or was updated. Refresh insights and try again later.';
 
@@ -1317,49 +1212,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get disabled => 'Disabled';
-
-  @override
-  String get appLockOn => 'App lock enabled';
-
-  @override
-  String get appLockOff => 'App lock disabled';
-
-  @override
-  String get enableAppLockFirst => 'Please enable app lock first';
-
-  @override
-  String get enterFourDigitPassword => 'Enter 4-digit password';
-
-  @override
-  String get passwordSetAndLockOn => 'Password set and app lock enabled';
-
-  @override
-  String get appLockSettings => 'App lock settings';
-
-  @override
-  String get enableAppLock => 'Enable app lock';
-
-  @override
-  String get enableAppLockSubtitle =>
-      'Password required when launching the app';
-
-  @override
-  String get enableBiometrics => 'Enable biometrics';
-
-  @override
-  String get biometricsSubtitle => 'Use Face ID or Touch ID to unlock';
-
-  @override
-  String get changePassword => 'Change password';
-
-  @override
-  String get setFourDigitPassword => 'Set 4-digit password';
-
-  @override
-  String get reenterPasswordToConfirm => 'Re-enter password to confirm';
-
-  @override
-  String get passwordMismatch => 'Passwords do not match. Please try again.';
 
   @override
   String confirmDeleteCharacter(Object name) {
@@ -1583,9 +1435,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelineTemplateGalleryTitle => 'Timeline card templates';
 
   @override
-  String get categoryTextual => 'Textual';
-
-  @override
   String get timelineFilterAll => 'ALL';
 
   @override
@@ -1618,11 +1467,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recentBuffer => 'Recent Buffer';
-
-  @override
-  String errorLoadingMemory(Object error) {
-    return 'Error loading memory: $error';
-  }
 
   @override
   String get agentConfiguration => 'Agent Configuration';
@@ -2018,10 +1862,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'AI model not configured yet. Set it up to unlock all features.';
 
   @override
-  String get modelNotConfiguredSubmitHint =>
-      'Please configure an AI model before publishing';
-
-  @override
   String get processingStatus => 'Processing';
 
   @override
@@ -2090,10 +1930,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Pack all your data (cards, knowledge base, insights, settings) into a .memex file. Save it to iCloud Drive, Google Drive, or any location via the share sheet.';
 
   @override
-  String get restoreDescription =>
-      'Select a .memex backup file to restore all data. This will overwrite current data.';
-
-  @override
   String get selectBackupFile => 'Select Backup File';
 
   @override
@@ -2143,14 +1979,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get automaticBackup => 'Automatic Backup';
-
-  @override
-  String get autoBackupDescription =>
-      'When enabled, Segunda Mente creates at most one local snapshot per day after startup or when returning to the foreground.';
-
-  @override
-  String get backupSensitiveSettingsHint =>
-      'Backups include settings and model provider keys. Keep backup files somewhere you trust.';
 
   @override
   String get backupLocation => 'Location';
@@ -2209,11 +2037,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoBackupMaxSize => 'Storage cap';
-
-  @override
-  String autoBackupRetentionLimitHint(Object size) {
-    return 'Automatic cleanup keeps automatic snapshots under $size. Safety snapshots and manual exports are kept separately.';
-  }
 
   @override
   String get createSnapshotNow => 'Back up now';
@@ -2488,12 +2311,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get apiKeyNotSet => 'API Key not set — tap to configure';
 
   @override
-  String get bottomNavTimeline => 'Timeline';
-
-  @override
-  String get bottomNavLibrary => 'Library';
-
-  @override
   String get aiGeneratedLabel => 'AI Generated';
 
   @override
@@ -2511,17 +2328,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deleteAccountBusySubtitle =>
       'Waiting for background tasks to finish...';
-
-  @override
-  String get deleteAccountFailed => 'Could not delete the account right now.';
-
-  @override
-  String get activeTasksTimeoutError =>
-      'Background tasks are still running; try again after they finish.';
-
-  @override
-  String get clearTokenUnexpectedError =>
-      'Could not clear the local user right now.';
 
   @override
   String get deleteAccountConfirmTitle => 'Delete Account?';
@@ -2698,9 +2504,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadSkill => 'Download Skill';
 
   @override
-  String get downloadFile => 'Download file';
-
-  @override
   String get downloading => 'Downloading...';
 
   @override
@@ -2856,11 +2659,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String speechModelDownloadFailed(Object error) {
-    return 'Failed to download the speech model: $error';
-  }
-
-  @override
   String get deleteSpeechModel => 'Delete speech model';
 
   @override
@@ -2939,10 +2737,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get demoTapInsight => 'Tap to see AI-generated insights';
-
-  @override
-  String get demoTapInsightUpdate =>
-      'Tap to generate insights from your records';
 
   @override
   String get demoTapKnowledge => 'Check your auto-organized knowledge files';
@@ -3552,27 +3346,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Segunda Mente will organize this import in the background.';
 
   @override
-  String get dataImportResultTitle => 'Import complete';
-
-  @override
-  String dataImportResultSummary(Object count) {
-    return '$count files have been saved. You can organize them now or leave them as original source material.';
-  }
-
-  @override
-  String dataImportRenamedConflicts(Object count) {
-    return '$count item(s) had the same name and were renamed to avoid overwriting anything.';
-  }
-
-  @override
-  String dataImportSkippedUnsafeEntries(Object count) {
-    return '$count unusual archive item(s) were skipped; the rest was imported normally.';
-  }
-
-  @override
-  String get dataImportChooseProcessing => 'Organize these files';
-
-  @override
   String get dataImportProcessTitle => 'Organize this import?';
 
   @override
@@ -3875,9 +3648,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoNoResults => 'No item matches this search.';
 
   @override
-  String get todoFilter => 'Filter';
-
-  @override
   String get todoPriorityFilterTitle => 'Filter by priority';
 
   @override
@@ -4015,17 +3785,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoTextHint => 'What needs to be done';
 
   @override
-  String get todoDueHint => 'Due date (optional)';
-
-  @override
   String get todoSave => 'Save';
-
-  @override
-  String get todoAlertMinutesLabel => 'Alert before (minutes)';
-
-  @override
-  String get todoAlertMinutesInvalid =>
-      'Enter a whole number of zero or more minutes.';
 
   @override
   String get todoProposalHeading => 'Task suggestion';
@@ -4291,6 +4051,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navKnowledge => 'Knowledge';
+
+  @override
+  String get navToday => 'Today';
+
+  @override
+  String get navTasks => 'Tasks';
+
+  @override
+  String get navJournal => 'Journal';
+
+  @override
+  String get navInbox => 'Inbox';
+
+  @override
+  String get horizonteTodayGreeting => 'Good to see you';
+
+  @override
+  String get horizonteTodaySubtitle => 'Your calm overview for the day.';
+
+  @override
+  String get horizonteTodayShortcutsLabel => 'QUICK ACCESS';
+
+  @override
+  String get horizonteTodayOpenJournal => 'Open journal';
+
+  @override
+  String get horizonteTodayOpenTasks => 'View tasks';
+
+  @override
+  String get horizonteTodayOpenCalendar => 'Open calendar';
+
+  @override
+  String get horizonteInboxFilterUnread => 'Unread';
+
+  @override
+  String get horizonteInboxFilterPersonas => 'Personas';
+
+  @override
+  String get horizonteInboxFilterPc => 'PC';
+
+  @override
+  String get horizonteInboxEmptyUnread =>
+      'You\'re all caught up. No unread items right now.';
+
+  @override
+  String get horizonteInboxEmptyPersonas => 'No persona updates yet.';
+
+  @override
+  String get horizonteInboxEmptyPc => 'Nothing from your PC right now.';
+
+  @override
+  String get horizonteOrbitSyncInProgress => 'Sync in progress';
 
   @override
   String get tagTreeTitle => 'Tags';
@@ -5170,19 +4982,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoNoTime => 'No time: day task, no alarm.';
 
   @override
-  String get todoTimeLabel => 'Time (optional)';
-
-  @override
-  String get todoTimeHint => 'HH:mm';
-
-  @override
   String get todoTimeRequiresDate => 'Choose a date before setting a time.';
 
   @override
   String get todoTimeInvalid => 'Enter the time as HH:mm.';
-
-  @override
-  String get todoRepeatTitle => 'Repeat';
 
   @override
   String get todoRepeatNone => 'Does not repeat';
@@ -5409,12 +5212,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoFilterEmpty => 'No tasks match this priority.';
 
   @override
-  String get todoPickDate => 'Choose date';
-
-  @override
-  String get todoPickTime => 'Choose time';
-
-  @override
   String get todoNewTask => 'New task';
 
   @override
@@ -5627,162 +5424,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get esp32BoardTitle => 'ESP32-S3 board';
-
-  @override
-  String get esp32SectionStatus => 'Status';
-
-  @override
-  String get esp32LinkNotPaired => 'Not paired';
-
-  @override
-  String get esp32LinkDisconnected => 'Disconnected';
-
-  @override
-  String get esp32LinkConnecting => 'Connecting…';
-
-  @override
-  String get esp32LinkConnected => 'Connected';
-
-  @override
-  String get esp32BoardOnline => 'Board online';
-
-  @override
-  String get esp32BoardOffline => 'Board offline';
-
-  @override
-  String get esp32KeyRejectedWarning =>
-      'The board changed its key. Scan the new QR code.';
-
-  @override
-  String get esp32BadCredentialsWarning =>
-      'The MQTT server rejected the username or password.';
-
-  @override
-  String get esp32SyncNow => 'Sync now';
-
-  @override
-  String get esp32ConnectNow => 'Connect';
-
-  @override
-  String get esp32SectionPairing => 'Pairing';
-
-  @override
-  String get esp32PairingUnpairedHint =>
-      'Scan the QR code shown on the board, or paste its text, to pair this phone.';
-
-  @override
-  String get esp32PairingPairedHint =>
-      'This phone is paired with the board. Forgetting the board deletes the saved key.';
-
-  @override
-  String get esp32ScanQr => 'Scan board QR code';
-
-  @override
-  String get esp32ScannerTitle => 'Point the camera at the board QR code';
-
-  @override
-  String get esp32PasteCodeLabel => 'Paste code';
-
-  @override
-  String get esp32PairButton => 'Pair';
-
-  @override
-  String get esp32ForgetBoard => 'Forget board';
-
-  @override
-  String get esp32ForgetConfirmTitle => 'Forget the board?';
-
-  @override
-  String get esp32ForgetConfirmBody =>
-      'This phone stops syncing with the board until you scan a new QR code. The saved key is deleted.';
-
-  @override
-  String get esp32ForgetConfirmAction => 'Forget';
-
-  @override
-  String get esp32PairErrorNotJson => 'This text is not a board code.';
-
-  @override
-  String get esp32PairErrorWrongType =>
-      'This QR code is not from the ESP32-S3 board.';
-
-  @override
-  String get esp32PairErrorUnsupportedVersion =>
-      'This board code version is not supported. Update the app or the board.';
-
-  @override
-  String get esp32PairErrorBadUri =>
-      'The broker address in the code is invalid.';
-
-  @override
-  String get esp32PairErrorMissingCredentials =>
-      'The code has no MQTT username or password.';
-
-  @override
-  String get esp32PairErrorBadRoom => 'The room id in the code is invalid.';
-
-  @override
-  String get esp32PairErrorBadKey => 'The room key in the code is invalid.';
-
-  @override
-  String get esp32SectionNotifications => 'Forwarded notifications';
-
-  @override
-  String get esp32NotifAccessHint =>
-      'To forward notifications, allow Segunda Mente to read them in the Android settings.';
-
-  @override
-  String get esp32EnableNotifAccess => 'Enable notification access';
-
-  @override
-  String get esp32NotifAppWhatsapp => 'WhatsApp';
-
-  @override
-  String get esp32NotifAppCall => 'Calls';
-
-  @override
-  String get esp32NotifAppMessages => 'Messages (SMS)';
-
-  @override
-  String get esp32NotifAppCalendar => 'Calendar';
-
-  @override
-  String esp32AgentNeedsYou(String provider, String project) {
-    return '$provider needs you in $project';
-  }
-
-  @override
-  String get esp32AgentUnknownProject => 'a project';
-
-  @override
-  String get esp32AgentActionApprove => 'Approve';
-
-  @override
-  String get esp32AgentActionDeny => 'Deny';
-
-  @override
-  String get esp32AgentActionTerminal => 'Leave on PC';
-
-  @override
-  String get esp32AgentChannelName => 'PC agents';
-
-  @override
-  String get esp32SectionAgents => 'Agents on the PC';
-
-  @override
-  String get esp32AgentsNoneActive => 'No active agent right now.';
-
-  @override
-  String get esp32AgentStateWorking => 'working';
-
-  @override
-  String get esp32AgentStateWaiting => 'waiting for you';
-
-  @override
-  String get esp32AgentStateError => 'error';
 
   @override
   String activeAssistantStalledMany(int count) {
@@ -6157,13 +5798,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Android notifications are disabled for this app. Enable them to receive daily persona messages.';
 
   @override
-  String get personaDailyChannelBlocked =>
-      'The \"Persona messages\" notification channel is blocked in Android settings.';
-
-  @override
-  String get personaDailyOpenSettings => 'Open notification settings';
-
-  @override
   String personaDailyLastPosted(String date) {
     return 'Last notice posted on $date.';
   }
@@ -6283,9 +5917,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clearSearchTooltip => 'Clear search';
 
   @override
-  String get esp32BoardSubtitle => 'MQTT pairing, tasks & notifications';
-
-  @override
   String get modelFallbackNoProviders => 'No provider configured';
 
   @override
@@ -6374,9 +6005,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String personaWeeklyMetricsPeriod(String start, String end, int days) {
     return 'Period: $start to $end ($days days)';
   }
-
-  @override
-  String get personaWeeklyMetricsStatusLabel => 'Baseline status';
 
   @override
   String get personaWeeklyMetricsStatusInsufficient => 'Insufficient data';
@@ -6519,6 +6147,122 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get personaRelevanceSaveErrorSnackbar =>
       'Couldn\'t save relevance feedback. Please try again.';
+
+  @override
+  String get horizonteTodayNextTask => 'Next task';
+
+  @override
+  String get horizonteTodayCaptureAction => 'Capture';
+
+  @override
+  String get horizonteTodayLastLightExplore => 'Explore daylight';
+
+  @override
+  String get horizonteActivityTitle => 'Current activity';
+
+  @override
+  String get horizonteActivityIdleTitle => 'All quiet right now';
+
+  @override
+  String get horizonteActivityIdleSubtitle =>
+      'No activity running on this device.';
+
+  @override
+  String get horizonteActivityPausedTitle => 'Processing paused';
+
+  @override
+  String get horizonteActivityPausedSubtitle =>
+      'Your content is saved on this device.';
+
+  @override
+  String get horizonteActivityResume => 'Resume';
+
+  @override
+  String get horizonteActivityStop => 'Stop activity';
+
+  @override
+  String get horizonteCaptureTitle => 'What do you want to save?';
+
+  @override
+  String get horizonteCaptureWriteNote => 'Write a note';
+
+  @override
+  String get horizonteCaptureRecordAudio => 'Record audio';
+
+  @override
+  String get horizonteCaptureCreateTask => 'Create task';
+
+  @override
+  String get horizonteCaptureDraftPreserved => 'Draft preserved';
+
+  @override
+  String get horizonteCaptureDraftSubtitle => 'Come back to continue';
+
+  @override
+  String get horizonteDrawerGroupLibrary => 'Library';
+
+  @override
+  String get horizonteDrawerGroupIntelligence => 'Intelligence';
+
+  @override
+  String get horizonteDrawerGroupAccount => 'Account';
+
+  @override
+  String get horizonteShortcutsListTitle => 'Quick access';
+
+  @override
+  String get horizonteShortcutsViewAsList => 'View as list';
+
+  @override
+  String get horizonteSetupHeadline => 'Start with your journal';
+
+  @override
+  String get horizonteSetupLocalHint =>
+      'Use on this phone only · connect PC later';
+
+  @override
+  String get horizonteLanguageApply => 'Apply language';
+
+  @override
+  String get horizonteLanguagePreviewLabel => 'Preview';
+
+  @override
+  String get speechModelWifiWaiting =>
+      'Waiting for Wi-Fi to avoid using mobile data. Turn off \"Download on Wi-Fi only\" to download now.';
+
+  @override
+  String get horizonteVoiceCaptureTitle => 'Record note';
+
+  @override
+  String get horizonteVoiceReviewHint =>
+      'Review and edit the transcript before sending.';
+
+  @override
+  String get horizonteVoiceContinue => 'Continue to review';
+
+  @override
+  String get horizonteVoiceTryAgain => 'Record again';
+
+  @override
+  String get horizonteVoiceInterruptedInBackground =>
+      'Recording stopped because the app went to the background. Record again when ready.';
+
+  @override
+  String get globalSearchCardOnlyFiltersHint =>
+      'Media and tag filters show journal cards only.';
+
+  @override
+  String get horizonteActivityPause => 'Pause recording';
+
+  @override
+  String horizonteActivityActiveCount(int count) {
+    return '$count active';
+  }
+
+  @override
+  String horizonteActivityBatchProgress(int done, int total) {
+    return '$done of $total completed';
+  }
 
   @override
   String get journalingStatsTitle => 'Journaling Stats';

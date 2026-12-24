@@ -119,6 +119,8 @@ class _FakeNotificationBackend implements PersonaDailyNotificationBackend {
     required String payload,
     required String channelName,
     required DateTime timestamp,
+    String? userId,
+    int? messageId,
   }) async {
     if (!canPost) return false;
     shownCount++;

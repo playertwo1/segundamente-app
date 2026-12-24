@@ -9,6 +9,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
 import android.provider.CalendarContract
+import androidx.annotation.RequiresApi
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.util.TimeZone
@@ -57,24 +58,39 @@ class SystemActionsChannelHandler(private val activity: Activity) {
             result.error("UNSUPPORTED", "Needs Android 10 or newer", null)
             return
         }
-        try {
-            val source = File(path)
-            val folder = "${Environment.DIRECTORY_DOWNLOADS}/SegundaMente"
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, name ?: source.name)
-                put(MediaStore.Downloads.MIME_TYPE, mimeType)
-                put(MediaStore.Downloads.RELATIVE_PATH, folder)
+        // Off the main thread: a backup can take a while to copy.
+        Thread {
+            try {
+                val saved = copyToDownloads(path, mimeType, name)
+                activity.runOnUiThread { result.success(saved) }
+            } catch (e: Exception) {
+                activity.runOnUiThread { result.error("SAVE_ERROR", e.message, null) }
             }
-            val resolver = activity.contentResolver
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("Could not create the file in Downloads")
+        }.start()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun copyToDownloads(path: String, mimeType: String, name: String?): String {
+        val source = File(path)
+        val folder = "${Environment.DIRECTORY_DOWNLOADS}/SegundaMente"
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name ?: source.name)
+            put(MediaStore.Downloads.MIME_TYPE, mimeType)
+            put(MediaStore.Downloads.RELATIVE_PATH, folder)
+        }
+        val resolver = activity.contentResolver
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: throw IllegalStateException("Could not create the file in Downloads")
+        try {
             resolver.openOutputStream(uri)!!.use { out ->
                 source.inputStream().use { it.copyTo(out) }
             }
-            result.success("$folder/${name ?: source.name}")
         } catch (e: Exception) {
-            result.error("SAVE_ERROR", e.message, null)
+            // No empty or half-written file left in Downloads.
+            resolver.delete(uri, null, null)
+            throw e
         }
+        return "$folder/${name ?: source.name}"
     }
 
     private fun addCalendarEvent(arguments: Any?, result: MethodChannel.Result) {
@@ -221,7 +237,10 @@ class SystemActionsChannelHandler(private val activity: Activity) {
         val cursor = activity.contentResolver.query(
             CalendarContract.Calendars.CONTENT_URI,
             projection,
-            "${CalendarContract.Calendars.VISIBLE} = 1",
+            // Holiday and shared read-only calendars refuse new events.
+            "${CalendarContract.Calendars.VISIBLE} = 1 AND " +
+                "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= " +
+                "${CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR}",
             null,
             "${CalendarContract.Calendars.IS_PRIMARY} DESC"
         ) ?: return null

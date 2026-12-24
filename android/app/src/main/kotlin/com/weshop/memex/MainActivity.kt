@@ -13,6 +13,16 @@ import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import java.lang.ref.WeakReference
 
+// Outside the class so a JVM test can call it without loading the Activity.
+internal fun isReplayedFileIntent(recreated: Boolean, action: String?, flags: Int): Boolean {
+    val fromHistory = flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+    return (recreated || fromHistory) && action in setOf(
+        Intent.ACTION_VIEW,
+        Intent.ACTION_SEND,
+        Intent.ACTION_SEND_MULTIPLE,
+    )
+}
+
 class MainActivity : FlutterFragmentActivity() {
 
     companion object {
@@ -25,6 +35,11 @@ class MainActivity : FlutterFragmentActivity() {
         // re-deliver an already-consumed action on the next attach cycle.
         if (savedInstanceState != null) {
             intent?.removeExtra("some unique action key")
+        }
+        // Recreated or reopened from Recents, the Activity gets the old Intent
+        // again; the shared or opened file in it was already handled.
+        if (isReplayedFileIntent(savedInstanceState != null, intent?.action, intent?.flags ?: 0)) {
+            intent = Intent(Intent.ACTION_MAIN).setClass(this, javaClass)
         }
         // One engine, one host: the floating sheet gives way to the full app.
         val floatingHost = FloatingChatActivity.current?.get()

@@ -1002,4 +1002,245 @@ void main() {
     expect(router.synchronizeAlarmCalls, 2);
     expect(viewModel.alarmStatus, TodoAlarmStatus.notificationsDenied);
   });
+
+  group('Horizonte week day filter (02-11)', () {
+    final fixedNow = DateTime(2026, 11, 13, 9, 0); // Friday
+
+    TodoItem task({
+      required String id,
+      required String text,
+      String due = 'unknown',
+      String? dueDate,
+      String? dueTime,
+      String? plannedDay,
+      TodoPriority priority = TodoPriority.normal,
+      bool done = false,
+      int alertMinutes = 20,
+      String? deletedAt,
+    }) =>
+        TodoItem(
+          id: id,
+          text: text,
+          due: due,
+          dueDate: dueDate,
+          dueTime: dueTime,
+          plannedDay: plannedDay,
+          priority: priority,
+          done: done,
+          alertMinutes: alertMinutes,
+          deletedAt: deletedAt,
+          createdAt: '2026-11-01T10:00:00.000Z',
+        );
+
+    List<TodoItem> sampleItems() => [
+          task(
+            id: 'overdue',
+            text: 'Atrasada',
+            due: '2026-11-11',
+            dueDate: '2026-11-11',
+            alertMinutes: 30,
+          ),
+          task(
+            id: 'today_timed',
+            text: 'Reunião hoje',
+            due: '2026-11-13 10:00',
+            dueDate: '2026-11-13',
+            dueTime: '10:00',
+          ),
+          task(
+            id: 'planned_sat_due_next_week',
+            text: 'Planejada sábado com prazo futuro',
+            due: '2026-11-18',
+            dueDate: '2026-11-18',
+            plannedDay: '2026-11-14',
+            priority: TodoPriority.high,
+            alertMinutes: 15,
+          ),
+          task(
+            id: 'planned_sat_undated',
+            text: 'Planejada sábado sem prazo',
+            plannedDay: '2026-11-14',
+          ),
+          task(
+            id: 'due_sat',
+            text: 'Vence sábado',
+            due: '2026-11-14',
+            dueDate: '2026-11-14',
+            priority: TodoPriority.urgent,
+          ),
+          task(
+            id: 'due_sun',
+            text: 'Vence domingo',
+            due: '2026-11-15',
+            dueDate: '2026-11-15',
+          ),
+          task(
+            id: 'undated_free',
+            text: 'Sem data livre',
+          ),
+          task(
+            id: 'done_sat',
+            text: 'Concluída sábado',
+            due: '2026-11-14',
+            dueDate: '2026-11-14',
+            done: true,
+          ),
+          task(
+            id: 'deleted_sat',
+            text: 'Removida sábado',
+            due: '2026-11-14',
+            dueDate: '2026-11-14',
+            deletedAt: '2026-11-12T10:00:00.000Z',
+          ),
+        ];
+
+    test(
+        'filters by plannedDay and dueDate without hiding overdue or mutating deadlines/alarms',
+        () async {
+      final router = _FakeRouter(sampleItems());
+      final vm = TodoViewModel(
+        router: router,
+        now: () => fixedNow,
+        autoSyncOnLoad: false,
+      );
+      addTearDown(vm.dispose);
+      await vm.load();
+
+      expect(vm.selectedDayFilter, isNull);
+      expect(vm.hasActiveDayFilter, isFalse);
+      expect(vm.hasOpenItemsForDay(DateTime(2026, 11, 14)), isTrue);
+      expect(vm.hasOpenItemsForDay(DateTime(2026, 11, 12)), isFalse);
+
+      // Select Saturday (2026-11-14)
+      vm.toggleDayFilter(DateTime(2026, 11, 14, 23, 59));
+      expect(vm.selectedDayFilter, DateTime(2026, 11, 14));
+      expect(vm.selectedDayKey, '2026-11-14');
+      expect(vm.hasActiveDayFilter, isTrue);
+
+      // Hoje tab: overdue stays visible, non-overdue matches plannedDay or dueDate.
+      final todayIds = [
+        for (final g in vm.todaySections)
+          for (final item in g.items) item.id,
+      ];
+      expect(
+        todayIds,
+        containsAll([
+          'overdue',
+          'planned_sat_due_next_week',
+          'planned_sat_undated',
+          'due_sat',
+        ]),
+      );
+      expect(todayIds, isNot(contains('today_timed')));
+      expect(todayIds, isNot(contains('due_sun')));
+      expect(todayIds, isNot(contains('undated_free')));
+      expect(todayIds, isNot(contains('done_sat')));
+      expect(todayIds, isNot(contains('deleted_sat')));
+
+      // Próximas tab: groups matching non-overdue tasks under selected day.
+      final upcomingGroups = vm.upcomingDateGroups;
+      expect(upcomingGroups, hasLength(1));
+      expect(upcomingGroups.first.dateKey, '2026-11-14');
+      expect(
+        upcomingGroups.first.items.map((e) => e.id).toList(),
+        containsAll([
+          'planned_sat_due_next_week',
+          'planned_sat_undated',
+          'due_sat',
+        ]),
+      );
+      expect(
+        upcomingGroups.first.items.map((e) => e.id),
+        isNot(contains('due_sun')),
+      );
+
+      // Todas tab: overdue stays visible; other sections filtered by day.
+      final allIds = [
+        for (final g in vm.allSections)
+          for (final item in g.items) item.id,
+      ];
+      expect(
+        allIds,
+        containsAll([
+          'overdue',
+          'planned_sat_due_next_week',
+          'planned_sat_undated',
+          'due_sat',
+          'done_sat',
+        ]),
+      );
+      expect(allIds, isNot(contains('today_timed')));
+      expect(allIds, isNot(contains('due_sun')));
+      expect(allIds, isNot(contains('undated_free')));
+
+      // Deadlines and alarm settings remain completely untouched.
+      final plannedItem = vm.allItems
+          .firstWhere((item) => item.id == 'planned_sat_due_next_week');
+      expect(plannedItem.dueDate, '2026-11-18');
+      expect(plannedItem.plannedDay, '2026-11-14');
+      expect(plannedItem.alertMinutes, 15);
+      final overdueItem =
+          vm.allItems.firstWhere((item) => item.id == 'overdue');
+      expect(overdueItem.dueDate, '2026-11-11');
+      expect(overdueItem.alertMinutes, 30);
+
+      // Search remains unaffected by day filter.
+      expect(
+        vm.searchResults('domingo').map((e) => e.id),
+        contains('due_sun'),
+      );
+
+      // Tapping the same day again clears the filter and restores full list.
+      vm.toggleDayFilter(DateTime(2026, 11, 14, 0, 1));
+      expect(vm.selectedDayFilter, isNull);
+      expect(vm.hasActiveDayFilter, isFalse);
+      final restoredTodayIds = [
+        for (final g in vm.todaySections)
+          for (final item in g.items) item.id,
+      ];
+      expect(
+        restoredTodayIds,
+        containsAll(['overdue', 'today_timed', 'undated_free']),
+      );
+    });
+
+    test('combines with priority filter and clears cleanly', () async {
+      final router = _FakeRouter(sampleItems());
+      final vm = TodoViewModel(
+        router: router,
+        now: () => fixedNow,
+        autoSyncOnLoad: false,
+      );
+      addTearDown(vm.dispose);
+      await vm.load();
+
+      vm.setAllStatusFilter(TodoAllStatusFilter.overdue);
+      vm.setPriorityFilter(TodoPriority.high);
+      vm.toggleDayFilter(DateTime(2026, 11, 14));
+
+      final todayIds = [
+        for (final g in vm.todaySections)
+          for (final item in g.items) item.id,
+      ];
+      expect(todayIds, ['planned_sat_due_next_week']);
+
+      // clearTodayAndUpcomingFilters preserves allStatusFilter.
+      vm.clearTodayAndUpcomingFilters();
+      expect(vm.priorityFilter, isNull);
+      expect(vm.selectedDayFilter, isNull);
+      expect(vm.allStatusFilter, TodoAllStatusFilter.overdue);
+
+      // clearAllFilters and reviewUndatedInAll clear selectedDayFilter too.
+      vm.toggleDayFilter(DateTime(2026, 11, 14));
+      vm.clearAllFilters();
+      expect(vm.selectedDayFilter, isNull);
+      expect(vm.allStatusFilter, TodoAllStatusFilter.all);
+
+      vm.toggleDayFilter(DateTime(2026, 11, 14));
+      vm.reviewUndatedInAll();
+      expect(vm.selectedDayFilter, isNull);
+      expect(vm.section, TodoListSection.all);
+      expect(vm.allStatusFilter, TodoAllStatusFilter.undated);
+    });
+  });
 }

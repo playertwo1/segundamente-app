@@ -5,6 +5,7 @@ import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/asset_picker_text.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_gestos.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:wechat_assets_picker/wechat_assets_picker.dart';
@@ -44,6 +45,7 @@ class _TavernImportScreenState extends State<TavernImportScreen> {
   bool _isLoading = false;
   bool _isImporting = false;
   bool _setPrimaryCompanion = false;
+  bool _revealExternalInstructions = false;
   String? _errorMessage;
 
   Future<void> _pickFile() async {
@@ -414,8 +416,64 @@ class _TavernImportScreenState extends State<TavernImportScreen> {
             const SizedBox(height: 12),
             const Divider(height: 1),
             const SizedBox(height: 12),
-            _buildPreviewSection(
-                UserStorage.l10n.personaSettingSection, personaPreview),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    (Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt')
+                            .toLowerCase()
+                            .startsWith('pt')
+                        ? 'Instruções externas · Sem acesso a ferramentas'
+                        : 'External instructions · No tool access',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  key: const ValueKey('tavern_import_curtain_toggle'),
+                  onPressed: () => setState(
+                    () => _revealExternalInstructions =
+                        !_revealExternalInstructions,
+                  ),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 40),
+                  ),
+                  child: Text(
+                    _revealExternalInstructions
+                        ? ((Localizations.maybeLocaleOf(context)
+                                    ?.languageCode ??
+                                'pt')
+                                .toLowerCase()
+                                .startsWith('pt')
+                            ? 'Ocultar'
+                            : 'Hide')
+                        : ((Localizations.maybeLocaleOf(context)
+                                    ?.languageCode ??
+                                'pt')
+                                .toLowerCase()
+                                .startsWith('pt')
+                            ? 'Revisar'
+                            : 'Review'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            PrivacyCurtain(
+              key: const ValueKey('tavern_import_privacy_curtain'),
+              obscured: !_revealExternalInstructions,
+              label: (Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt')
+                      .toLowerCase()
+                      .startsWith('pt')
+                  ? 'Instruções externas ocultas até revisão'
+                  : 'External instructions hidden until review',
+              child: _buildPreviewSection(
+                UserStorage.l10n.personaSettingSection,
+                personaPreview,
+              ),
+            ),
           ],
           if (firstMessage.isNotEmpty) ...[
             const SizedBox(height: 12),

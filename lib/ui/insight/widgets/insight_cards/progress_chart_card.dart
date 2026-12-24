@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,9 +17,9 @@ class ProgressItem {
 
   factory ProgressItem.fromJson(Map<String, dynamic> json) {
     return ProgressItem(
-      label: json['label'] as String? ?? '',
-      value: (json['value'] as num? ?? 0).toDouble(),
-      color: json['color'] as String? ?? '#E2E8F0',
+      label: cardText(json['label']) ?? '',
+      value: (cardNumber(json['value']) ?? 0).toDouble(),
+      color: cardText(json['color']) ?? '#E2E8F0',
     );
   }
 }
@@ -87,7 +88,7 @@ class ProgressChartCard extends StatelessWidget {
                         Center(
                           child: Text(
                             centerText ??
-                                '${((current / target) * 100).toInt()}%',
+                                '${target > 0 ? (current / target * 100).toInt() : 0}%',
                             style: GoogleFonts.inter(
                               fontSize: 24,
                               fontWeight: FontWeight.w700,

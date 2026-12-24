@@ -6,6 +6,7 @@ import 'package:memex/domain/use_cases/todo_date_suggestion.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/todo/widgets/todo_labels.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -45,16 +46,26 @@ class TodoQuickCaptureMoreOptions extends TodoQuickCaptureResult {
 Future<TodoQuickCaptureResult?> showTodoQuickCaptureSheet({
   required BuildContext context,
   required DateTime Function() now,
-}) =>
-    showModalBottomSheet<TodoQuickCaptureResult>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => _TodoQuickCaptureSheet(now: now),
-    );
+}) {
+  final disableAnimations = MediaQuery.disableAnimationsOf(context);
+  return showModalBottomSheet<TodoQuickCaptureResult>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: HorizonteTokens.sheetBackground,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    sheetAnimationStyle: disableAnimations
+        ? AnimationStyle.noAnimation
+        : const AnimationStyle(
+            duration: HorizonteTokens.actionDuration,
+            reverseDuration: HorizonteTokens.actionDuration,
+            curve: HorizonteTokens.sheetCurve,
+            reverseCurve: HorizonteTokens.sheetCurve,
+          ),
+    builder: (_) => _TodoQuickCaptureSheet(now: now),
+  );
+}
 
 class _TodoQuickCaptureSheet extends StatefulWidget {
   const _TodoQuickCaptureSheet({required this.now});

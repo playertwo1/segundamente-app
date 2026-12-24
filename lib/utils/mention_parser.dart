@@ -140,6 +140,38 @@ List<T> extractAllMentions<T>(
   return [for (final item in found) item.candidate];
 }
 
+/// Finds the candidate that [text] calls by full name without `@`, or null.
+///
+/// A name with two or more words counts anywhere. A one-word name such as
+/// "Curador" is also a common noun, so it only counts when the user addresses
+/// it: "Curador, ..." or "..., Curador?". The first name in the text wins.
+T? firstCalledByName<T>(
+  String text,
+  Iterable<T> candidates, {
+  required String Function(T) nameOf,
+}) {
+  final folded = foldPtAscii(text).trim();
+  T? best;
+  int? bestPos;
+  for (final candidate in candidates) {
+    final name = foldPtAscii(nameOf(candidate)).trim();
+    if (name.isEmpty) continue;
+    final words = name.split(RegExp(r'\s+')).map(RegExp.escape).toList();
+    final phrase =
+        '(?<![\\p{L}\\p{N}_])(${words.join(r'\s+')})(?![\\p{L}\\p{N}_])';
+    final pattern = words.length > 1
+        ? phrase
+        : '(?:^(?:(?:oi|ola|ei|e ai|hi|hey|hello)[,!]?\\s+)?$phrase'
+            '\\s*(?:[,:!?]|\$))|(?:,\\s*$phrase\\s*[.!?]*\$)';
+    final match = RegExp(pattern, unicode: true).firstMatch(folded);
+    if (match != null && (bestPos == null || match.start < bestPos)) {
+      best = candidate;
+      bestPos = match.start;
+    }
+  }
+  return best;
+}
+
 int? _firstFoldedMentionPos(String foldedText, String foldedNeedle) {
   if (foldedNeedle.isEmpty) return null;
   final pattern = '@$foldedNeedle';

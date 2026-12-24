@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/local_task_executor.dart'
     show ActiveTasksTimeoutException;
@@ -131,12 +132,28 @@ class _SpeechModelFake implements WhisperService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Confirms the download inside the sheet and lets the Wi-Fi check answer.
+Future<void> confirmSpeechDownload(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('speech_model_confirm_download')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'language': 'pt'});
     await UserStorage.initL10n();
+    // The speech model only downloads on Wi-Fi by default.
+    const updateChannel = MethodChannel('com.memexlab.memex/app_update');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      updateChannel,
+      (call) async => call.method == 'isWifiConnected' ? true : null,
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(updateChannel, null));
   });
 
   testWidgets('settings are open rows with hairline dividers, no shadows',
@@ -240,9 +257,11 @@ void main() {
     expect(find.text(l10n.speechModelDownloadButton(538)), findsOneWidget);
 
     await tester.tap(downloadButton);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(find.byType(SpeechModelDownloadSheet), findsOneWidget);
+    // Nothing is fetched until the size is confirmed in the sheet.
+    expect(speech.downloadCalls, 0);
+    await confirmSpeechDownload(tester);
     expect(speech.cancelToken, isNotNull);
     expect(speech.cancelToken!.isCancelled, isFalse);
 
@@ -299,8 +318,8 @@ void main() {
 
     // Cancel via button
     await tester.tap(find.byKey(const ValueKey('speech-model-download')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await confirmSpeechDownload(tester);
     final firstToken = speech.cancelToken!;
     expect(firstToken.isCancelled, isFalse);
 
@@ -317,8 +336,8 @@ void main() {
     // Cancel via system back gesture
     speech.download = Completer<void>();
     await tester.tap(find.byKey(const ValueKey('speech-model-download')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await confirmSpeechDownload(tester);
     final secondToken = speech.cancelToken!;
     expect(secondToken.isCancelled, isFalse);
 
@@ -344,6 +363,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('speech-model-download')));
+    await tester.pumpAndSettle();
+    await confirmSpeechDownload(tester);
     await tester.pumpAndSettle();
 
     expect(find.byType(SpeechModelDownloadSheet), findsOneWidget);
@@ -508,25 +529,6 @@ void main() {
     expect(semantic.hasDownloadedFiles, isFalse);
     expect(tester.widget<SwitchListTile>(tile).value, isFalse);
     expect(await UserStorage.isSemanticSearchEnabled(), isFalse);
-  });
-
-  testWidgets('ESP32-S3 tile uses localized title and subtitle in English',
-      (tester) async {
-    SharedPreferences.setMockInitialValues({'language': 'en'});
-    await UserStorage.initL10n();
-
-    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
-    await tester.pumpAndSettle();
-
-    final esp32Tile = find.byKey(const ValueKey('esp32-board-settings'));
-    await tester.scrollUntilVisible(esp32Tile, 250);
-    await tester.ensureVisible(esp32Tile);
-    await tester.pumpAndSettle();
-
-    expect(find.text(UserStorage.l10n.esp32BoardTitle), findsOneWidget);
-    expect(find.text(UserStorage.l10n.esp32BoardSubtitle), findsOneWidget);
-    expect(find.text('Placa ESP32-S3'), findsNothing);
-    expect(find.text('Pareamento MQTT, tarefas e notificações'), findsNothing);
   });
 
   testWidgets(

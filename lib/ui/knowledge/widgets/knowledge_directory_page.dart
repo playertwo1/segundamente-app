@@ -6,6 +6,7 @@ import 'package:memex/ui/knowledge/widgets/knowledge/knowledge_file_card.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 
@@ -118,15 +119,17 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: HorizonteTokens.bg,
       appBar: AppBar(
-        title: Text(widget.path,
-            style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 20,
-                fontWeight: FontWeight.w700)),
+        title: Text(
+          widget.path,
+          style: HorizonteTokens.displayStyle(
+            fontSize: 22,
+            color: HorizonteTokens.ivory,
+          ),
+        ),
         centerTitle: false,
-        backgroundColor: AppColors.background,
+        backgroundColor: HorizonteTokens.bg,
         elevation: 0,
         leading: const AppBackButton(),
       ),
@@ -166,15 +169,11 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(20),
+        constraints: const BoxConstraints(minHeight: 56),
         decoration: BoxDecoration(
-          color: AppColors.cardBackground,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-                color: AppColors.textSecondary.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 4)),
-          ],
+          color: HorizonteTokens.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: HorizonteTokens.divider),
         ),
         child: Row(
           children: [
@@ -182,11 +181,14 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: AppColors.iconBgLight, // Blue 50
+                color: HorizonteTokens.copper.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.folder_rounded,
-                  color: Color(0xFF3B82F6), size: 24),
+              child: const Icon(
+                Icons.folder_rounded,
+                color: HorizonteTokens.copper,
+                size: 24,
+              ),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -196,16 +198,20 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
                   Text(item['name'] ?? '',
                       style: const TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary)),
+                          fontWeight: FontWeight.w600,
+                          color: HorizonteTokens.ivory)),
                   const SizedBox(height: 4),
-                  Text('${item['item_count'] ?? 0} items',
+                  Text(
+                      UserStorage.l10n.knowledgeItemsCount(
+                          (item['item_count'] as num?)?.toInt() ?? 0),
                       style: const TextStyle(
-                          fontSize: 13, color: AppColors.textTertiary)),
+                          fontSize: 13,
+                          color: HorizonteTokens.muted,
+                          fontFeatures: [FontFeature.tabularFigures()])),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: AppColors.divider),
+            const Icon(Icons.chevron_right, color: HorizonteTokens.copper),
           ],
         ),
       ),

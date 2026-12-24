@@ -384,6 +384,8 @@ Future<bool> deleteCardEndpoint(String cardId) async {
     final success = await _fileSystemService.deleteCard(userId, cardId);
     if (!success) {
       _logger.warning('Failed to delete card: $cardId');
+    } else {
+      emitTimelineCardRemoved(cardId: cardId);
     }
     return success;
   } catch (e) {
@@ -603,6 +605,7 @@ List<Comment> withResolvedReplyNames(
           character: c.character,
           replyToId: c.replyToId,
           replyToName: resolvedName,
+          todoProposal: c.todoProposal,
         );
       }
     }

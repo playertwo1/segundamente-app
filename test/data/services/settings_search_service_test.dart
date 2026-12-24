@@ -4,7 +4,6 @@ import 'package:memex/config/app_flavor.dart';
 import 'package:memex/data/services/settings_registry.dart';
 import 'package:memex/data/services/settings_search_service.dart';
 import 'package:memex/domain/models/settings_item.dart';
-import 'package:memex/ui/esp32/widgets/esp32_board_page.dart';
 import 'package:memex/ui/settings/widgets/settings_page.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -85,7 +84,6 @@ void main() {
             'transcricao': 'settings.local_speech_to_text',
             'semantica': 'settings.semantic_search',
             'previa': 'settings.link_preview',
-            'esp32': 'settings.esp32_board',
           };
 
           for (final entry in expectedMatches.entries) {
@@ -116,8 +114,8 @@ void main() {
         'settings.location_context',
       );
       expect(
-        service.localSearch('  esp32  ').first.item.id,
-        'settings.esp32_board',
+        service.localSearch('  LOCALIZACAO  ').first.item.id,
+        'settings.location_context',
       );
     });
 
@@ -157,7 +155,7 @@ void main() {
   });
 
   group('SettingsRegistry completeness', () {
-    test('registers all 28 settings with unique IDs and zero Chinese keywords',
+    test('registers all 27 settings with unique IDs and zero Chinese keywords',
         () async {
       await setLocale('pt');
       final allRegistered = SettingsRegistry.itemsForEnvironment(
@@ -166,10 +164,10 @@ void main() {
         enableMemexModelService: true,
       );
 
-      expect(allRegistered.length, 28);
+      expect(allRegistered.length, 27);
 
       final ids = allRegistered.map((item) => item.id).toSet();
-      expect(ids.length, 28);
+      expect(ids.length, 27);
 
       for (final item in allRegistered) {
         expect(
@@ -232,12 +230,11 @@ void main() {
         ),
         'settings.data_storage': ('armazenamento', 'storage'),
         'settings.location_context': ('localizacao', 'geocoding'),
-        'settings.esp32_board': ('placa', 'mqtt'),
         'settings.backup_restore': ('restauracao', 'restore'),
         'settings.privacy_policy': ('privacidade', 'privacy'),
       };
 
-      expect(bilingualProbes.length, 28);
+      expect(bilingualProbes.length, 27);
       for (final entry in bilingualProbes.entries) {
         final item = byId[entry.key];
         expect(item, isNotNull, reason: 'Missing item ${entry.key}');
@@ -272,7 +269,6 @@ void main() {
       final linkPreview = byId['settings.link_preview']!;
       final semanticSearch = byId['settings.semantic_search']!;
       final localSpeech = byId['settings.local_speech_to_text']!;
-      final esp32Board = byId['settings.esp32_board']!;
 
       expect(linkPreview.title, UserStorage.l10n.linkPreviewTitle);
       expect(linkPreview.description, UserStorage.l10n.linkPreviewDesc);
@@ -289,13 +285,9 @@ void main() {
         UserStorage.l10n.useLocalSpeechToTextDesc,
       );
 
-      expect(esp32Board.title, UserStorage.l10n.esp32BoardTitle);
-      expect(esp32Board.description, UserStorage.l10n.esp32BoardSubtitle);
-
       late Widget linkPreviewPage;
       late Widget semanticSearchPage;
       late Widget localSpeechPage;
-      late Widget esp32Page;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -307,7 +299,6 @@ void main() {
                   semanticSearch.navigationTarget.pageBuilder(context);
               localSpeechPage =
                   localSpeech.navigationTarget.pageBuilder(context);
-              esp32Page = esp32Board.navigationTarget.pageBuilder(context);
               return const SizedBox.shrink();
             },
           ),
@@ -317,7 +308,6 @@ void main() {
       expect(linkPreviewPage, isA<SettingsPage>());
       expect(semanticSearchPage, isA<SettingsPage>());
       expect(localSpeechPage, isA<SettingsPage>());
-      expect(esp32Page, isA<Esp32BoardPage>());
     });
   });
 }

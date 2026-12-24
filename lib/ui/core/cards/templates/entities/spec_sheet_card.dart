@@ -1,3 +1,4 @@
+import 'package:memex/ui/core/cards/card_values.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
@@ -11,9 +12,10 @@ class SpecSheetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String title = data['title'] ?? data['name'] ?? 'Item Details';
-    final String? imageUrl = data['image_url'];
-    final Map<String, dynamic> specs = data['specs'] ?? {};
+    final String title =
+        cardText(data['title']) ?? cardText(data['name']) ?? 'Item Details';
+    final String? imageUrl = cardText(data['image_url']);
+    final Map<String, dynamic> specs = cardMap(data['specs']) ?? {};
 
     return GlassCard(
       onTap: onTap,

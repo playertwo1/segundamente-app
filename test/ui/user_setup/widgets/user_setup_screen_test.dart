@@ -158,6 +158,20 @@ void main() {
       expect(find.textContaining('Corrupt archive'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'keyboard done action submits with skipAiSetup: true just like Continue button',
+    (tester) async {
+      await _pumpUserSetup(tester);
+
+      await tester.enterText(find.byType(TextFormField), 'alex_test');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await _pumpFrames(tester);
+
+      expect(await UserStorage.getUserId(), 'alex_test');
+      expect(find.text('AI Service Setup'), findsNothing);
+    },
+  );
 }
 
 Future<void> _pumpFrames(WidgetTester tester) async {

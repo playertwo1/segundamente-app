@@ -278,6 +278,8 @@ class HealthService {
   Future<({DateTime start, DateTime end})> _getReportTimeRange(
       HealthStrategyConfig config) async {
     final prefs = await SharedPreferences.getInstance();
+    // The background worker moves this cursor from another isolate.
+    await prefs.reload();
     final key = 'last_reported_date_${config.prefKeySuffix}';
     final lastDateStr = prefs.getString(key);
 

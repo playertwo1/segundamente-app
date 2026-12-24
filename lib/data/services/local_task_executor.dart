@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show min;
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
@@ -257,6 +258,7 @@ class LocalTaskExecutor {
     if (_testDb != null && !AppDatabase.isInitialized) return null;
     return AgentForegroundTaskTracker.instance;
   }
+
   String? _currentUserId; // Track current user ID for worker context
   String? get currentUserId => _currentUserId;
   bool get isRunning => _isRunning;
@@ -285,6 +287,16 @@ class LocalTaskExecutor {
 
   // Polling interval
   static const Duration _pollInterval = Duration(seconds: 1);
+
+  /// With an empty queue the wait grows up to this. Enqueueing or finishing a
+  /// task polls at once, so only work left by another isolate waits for it.
+  static const Duration _maxIdlePollInterval = Duration(seconds: 5);
+  Duration _nextPollInterval = _pollInterval;
+
+  /// 30 s, 1 min, 2 min... up to 10 min between attempts.
+  @visibleForTesting
+  static int retryBackoffSeconds(int retryCount) =>
+      min(600, 30 * (1 << min(retryCount, 5)));
   static const String _queueLeaseBucket = 'agent_queue_lease';
   static const String _queueLeaseKeyPrefix = 'agent_queue_lease:';
   static const String _foregroundQueueLeasePattern = '%:foreground';
@@ -471,8 +483,7 @@ class LocalTaskExecutor {
         );
         // Retry soon only while work is due; otherwise an open app would
         // wake a background drain every few seconds just to defer again.
-        final workIsDue =
-            await _hasProcessingTasks(taskTypes: taskTypes) ||
+        final workIsDue = await _hasProcessingTasks(taskTypes: taskTypes) ||
             await _hasRunnableTasks(taskTypes: taskTypes);
         return TaskQueueDrainResult(
           snapshot: await getTaskActivitySnapshot(taskTypes: taskTypes),
@@ -1051,9 +1062,10 @@ class LocalTaskExecutor {
     if (!_isRunning || !_autoPollEnabled) return;
 
     if (immediate) {
+      _nextPollInterval = _pollInterval;
       _pollTimer = Timer(Duration.zero, _workerLoop);
     } else {
-      _pollTimer = Timer(_pollInterval, _workerLoop);
+      _pollTimer = Timer(_nextPollInterval, _workerLoop);
     }
   }
 
@@ -1104,6 +1116,9 @@ class LocalTaskExecutor {
       if (tasksToRun.isEmpty) {
         // No runnable tasks found in top candidates
         _isProcessing = false;
+        if (_nextPollInterval < _maxIdlePollInterval) {
+          _nextPollInterval += _pollInterval;
+        }
         if (scheduleNextPoll) {
           _scheduleNextPoll();
         }
@@ -1489,8 +1504,7 @@ class LocalTaskExecutor {
       final nextRetry = task.retryCount + 1;
 
       if (e is! NonRetryableTaskException && nextRetry <= task.maxRetries) {
-        // Exponential backoff
-        const backoff = 30; //* (1 << (task.retryCount));
+        final backoff = retryBackoffSeconds(task.retryCount);
         final nextRun = now + backoff;
 
         await (_db.update(_db.tasks)..where((t) => t.id.equals(task.id))).write(

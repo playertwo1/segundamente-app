@@ -138,7 +138,7 @@ class TimelineCardModel {
       if (daysDiff == 1) {
         // yesterday
         return l10n.yesterdayAt(DateFormat.Hm(locale).format(timestamp));
-      } else if (daysDiff < 7) {
+      } else if (daysDiff > 1 && daysDiff < 7) {
         // Within a week: show weekday
         var weekdayText = switch (timestamp.weekday) {
           DateTime.monday => l10n.calendarShortMon,

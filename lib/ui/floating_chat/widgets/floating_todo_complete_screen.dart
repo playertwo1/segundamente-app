@@ -3,8 +3,9 @@ import 'package:memex/data/services/floating_chat_service.dart';
 import 'package:memex/ui/floating_chat/floating_chat_host.dart';
 import 'package:memex/ui/floating_chat/view_models/floating_todo_complete_viewmodel.dart';
 
-/// No UI (F15-05): the circle on the widget completes its task, then the
-/// translucent Activity closes and the screen below shows again.
+/// No UI (F15-05 / V3-02 02-06): the circle on the widget completes its task
+/// via [FloatingTodoCompleteViewModel] (preserving recurring series rules),
+/// then the translucent Activity closes and the screen below shows again.
 class FloatingTodoCompleteScreen extends StatefulWidget {
   const FloatingTodoCompleteScreen({
     super.key,

@@ -32,4 +32,9 @@
     <string name="widget_more_options">More options</string>
     <!-- F15-06: Quick Settings tile label. -->
     <string name="tile_conversar">Chat</string>
+    <!-- Agent background notification. -->
+    <string name="agent_channel_name">Background work</string>
+    <string name="agent_channel_description">Shows what the app is processing in the background</string>
+    <string name="agent_paused_stage">Paused</string>
+    <string name="agent_paused_detail">It continues later, by itself.</string>
 </resources>

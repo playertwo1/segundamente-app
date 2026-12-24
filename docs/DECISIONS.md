@@ -576,3 +576,56 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 ## D-089 — Dados, autonomia e entrega da F18 (2026-12-15)
 
 **ACCEPTED.** Contexto do app e conteúdo compartilhado explicitamente, com prévia e destino visível. Manter D-051 e D-054, sem espelhamento integral da timeline, fotos ou áudios. Permissões para consultar, aprender, iniciar contato e sincronizar são independentes. Sem controle global de outros apps. Manter operações sensíveis no PC com confirmação. Ampliar dados sincronizados ou aprovar operações sensíveis no celular exige nova decisão. Usar consulta manual e periódica e sessão ao vivo em primeiro plano. Push adicional fica para avaliação posterior. Aplicar a [matriz de validação](roadmap/F18-assistente-android/validacao.md) e as cinco rodadas de qualidade por etapa.
+
+## D-090 — Personas sempre respondem ao dono (2026-12-22)
+
+**ACCEPTED.** O dono relatou que as personas não respondiam ("As personas ainda nao estao me respondendo resolva isso"). Substitui a D-045 no critério de participação.
+- **Chat principal:** toda mensagem com texto recebe a fala de uma persona ativa: a mencionada com `@` ou chamada pelo nome escrito (complemento de 2026-12-23), a de maior afinidade (mesmo sem folga), a principal, a Escuta Atenta ou a primeira ativa. Se o modelo devolver a resposta sem a fala, o app faz **uma chamada extra** ao modelo só para ela. Consulta rápida e outras cenas seguem fora.
+- **Comentários:** com os comentários automáticos ligados, ao menos uma persona comenta cada registro. As demais ainda podem se abster. Falha na percepção privada da persona principal deixa de cancelar os comentários.
+- **Conversa direta:** a persona não pode mais adiar nem ficar em silêncio diante de uma mensagem do dono.
+- Custo: até uma chamada a mais por mensagem no chat e menos abstenções por registro.
+
+## D-091 — Tamanho das falas das personas é sugestão (2026-12-23)
+
+**ACCEPTED.** Perguntado se 3–6 frases seriam teto ou meta, o dono respondeu: nem teto nem meta, uma sugestão. Ajusta a D-045 no tamanho das falas.
+- Em assunto substantivo, cerca de 3–6 frases é só referência. A persona usa menos ou mais conforme o que tem a dizer, e cada frase precisa acrescentar algo.
+- Saudação e comentário de passagem continuam com 1 ou 2 frases.
+- Vale para chat principal, chamada extra, conversa direta, iniciativa e comentários. Nenhum corte é feito no código.
+
+## D-092 — Remover a placa por MQTT, F17 (2026-12-23)
+
+**ACCEPTED.** O dono pediu para apagar tudo da F17. Substitui a D-082, a D-083, a D-084 e a D-085, que ficam aqui só como histórico.
+- Saem do app o cliente MQTT, a tela da placa, o encaminhamento de notificações do Android, os alertas de agentes do PC, o sync de tarefas pela placa e o monitor em `tools/mqtt_monitor`.
+- Na primeira abertura, o app apaga do aparelho as credenciais e preferências da placa. As tarefas do usuário não mudam.
+- O sync com o Lumen pelo relay (F12) não depende da F17 e continua.
+- Tópicos retidos no broker e o lado da placa e do Lumen não são alterados por este repositório.
+- O código e o documento da fase continuam no histórico do Git.
+
+## D-093 — Silêncio dos avisos começa à meia-noite (2026-12-23)
+
+**ACCEPTED.** O dono escolheu 00:00. O padrão do Assistente Ativo passa de 21:00–08:00 para 00:00–08:00.
+- Vale para quem nunca salvou essas configurações. Horário já salvo no aparelho não muda sozinho: ajusta-se em Todo → Assistente ativo.
+- Os horários da mensagem diária das personas são outra configuração e não mudam.
+
+## D-094 — Fechar a F19 com os comentários empatados (2026-12-23)
+
+**ACCEPTED.** O dono decidiu fechar a F19 mesmo sem a meta de 70% na prova às cegas.
+- Na 2ª prova, a versão nova ganhou 20 de 30 pares (66,7%). Sem os comentários em registros, foram 19 de 25 (76%).
+- Na 3ª, só de comentários refeitos, houve empate: 5 de 10. Desabafos e cansaço ficaram entre os pares perdidos.
+- Vale a redação atual dos comentários. Refazer exige novo pedido.
+- O silêncio dos avisos de 00:00 a 08:00 (D-093) fica ligado no aparelho do dono, a pedido dele. Conferido no S25 em 2026-12-23.
+
+## D-095 — Personas tomam a iniciativa com menos chamadas ao modelo (2026-12-24)
+
+**ACCEPTED.** O dono pediu para melhorar "o motor das personas como elas agem, mais pro atividade, custo de token". Os números abaixo foram escolhidos na implementação e ficam em `PersonaOutreachPolicy`; ele pode mudá-los.
+- **Iniciativa com assunto:** a persona principal vê até três tarefas em aberto do dono e puxa conversa quando há algo concreto. Só comenta: não conclui, move nem cria tarefa. Uma tarefa já citada por ela ou pela mensagem diária espera 7 dias, salvo se mudar.
+- **Avisos:** até três por dia, contando a mensagem diária, com 3 horas entre eles. Antes era um. Depois de dois contatos seguidos sem resposta, volta a um por dia.
+- **Ritmo:** no silêncio do Assistente Ativo a persona não pensa nem gasta tokens; retoma 4 horas depois do fim, para a mensagem diária vir antes. Entre dois pensamentos passam ao menos 2 horas (6 sem resposta). Registros em sequência dividem um só.
+- **Memória:** o que a persona lembra vai pronto no pedido, em até cerca de 5 mil caracteres, na conversa direta, na iniciativa, na percepção e nos comentários. Ela só usa ferramenta de arquivo para uma nota que não apareceu.
+
+## D-096 — O aviso da persona mostra a mensagem (2026-12-24)
+
+**ACCEPTED.** O dono viu no S25 o aviso com "Você recebeu uma nova mensagem" e pediu para ver a mensagem e a conversa. Substitui a regra anterior de texto sempre neutro no aviso das personas.
+- **Conteúdo:** o texto da mensagem, até seis falas das últimas 24 horas (as dele aparecem como "Você") e o retrato da persona. Marcas de Markdown e o link "Ver origem" saem do aviso, não do chat.
+- **Tela bloqueada:** o aviso continua privado para o Android. O celular mostra ou esconde o texto conforme o ajuste dele para conteúdo sensível.
+- **Limites:** o texto não vai para logs nem diagnósticos. Se a mensagem não for encontrada no histórico, aparece a frase neutra. O widget e os avisos do Assistente Ativo não mudam.

@@ -307,6 +307,8 @@ class _PrefsPostedStore implements ActiveAssistantPostedStore {
   @override
   Future<Set<String>> read() async {
     final prefs = await SharedPreferences.getInstance();
+    // The background worker posts from another isolate with its own cache.
+    await prefs.reload();
     final raw = prefs.getString(_keys);
     if (raw == null || raw.isEmpty) return {};
     final decoded = jsonDecode(raw);

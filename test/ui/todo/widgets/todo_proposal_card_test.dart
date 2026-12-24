@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/config/app_flavor.dart';
@@ -89,6 +91,7 @@ void main() {
     WidgetTester tester,
     TodoProposal proposal, {
     TodoShortcutSettings? shortcutSettings,
+    Future<void> Function(String proposalId)? onConfirmed,
   }) async {
     final router = _ProposalRouter()
       ..shortcutSettings = shortcutSettings ?? TodoShortcutSettings.defaults;
@@ -102,6 +105,7 @@ void main() {
             child: TodoProposalCard(
               proposal: proposal,
               viewModel: viewModel,
+              onConfirmed: onConfirmed,
             ),
           ),
         ),
@@ -225,5 +229,41 @@ void main() {
 
     expect(router.addCalls, 1);
     expect(router.savedDue, '2026-11-20');
+  });
+
+  testWidgets('awaits async onConfirmed and recovers if callback throws', (
+    tester,
+  ) async {
+    final completer = Completer<void>();
+    var confirmedId = '';
+    final router = await pumpProposal(
+      tester,
+      TodoProposal(
+        id: 'proposal-async',
+        title: 'Revisar notas',
+        dateState: TodoProposalDateState.explicit,
+        dueDate: '2026-11-20',
+        timeState: TodoProposalTimeState.unspecified,
+      ),
+      onConfirmed: (proposalId) async {
+        confirmedId = proposalId;
+        await completer.future;
+      },
+    );
+
+    await tester.tap(find.byKey(const ValueKey('todo_proposal_review')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('todo_dialog_save')));
+    await tester.pump();
+
+    expect(router.addCalls, 1);
+    expect(confirmedId, 'proposal-async');
+    // Card has not finished reloading until async onConfirmed completes.
+    expect(find.byKey(const ValueKey('todo_proposal_added')), findsNothing);
+
+    completer.completeError(StateError('callback failure'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('todo_proposal_added')), findsOneWidget);
   });
 }

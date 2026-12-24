@@ -402,6 +402,46 @@ void main() {
   });
 
   test(
+      'waits when today already had a persona notification, then records its own',
+      () async {
+    var now = DateTime(2026, 12, 20, 21);
+    var sent = 0;
+    final ledger = _FakeLedger()..notified = true;
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      dailyMessageService: ledger,
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Hi', messageId: 7),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async {
+        sent++;
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      episodeId: 'ep-1',
+    );
+
+    await recovery.recoverForUser('user-1');
+    expect(sent, 0);
+    expect(await recovery.pendingCountForUser('user-1'), 1);
+
+    now = DateTime(2026, 12, 21, 9);
+    ledger.notified = false;
+    await recovery.recoverForUser('user-1');
+    expect(sent, 1);
+    expect(ledger.recorded, [7]);
+    expect(await recovery.pendingCountForUser('user-1'), 0);
+  });
+
+  test(
       'recoverForUser skips posting if hasNotifiedToday is true and never '
       'exceeds the daily notification budget', () async {
     final now = DateTime(2026, 12, 20, 10, 0);
@@ -917,4 +957,30 @@ void main() {
       1,
     );
   });
+}
+
+class _FakeLedger implements PersonaDailyMessageService {
+  bool notified = false;
+  final List<int?> recorded = [];
+
+  @override
+  Future<bool> hasNotifiedToday(
+          {required String userId, DateTime? now}) async =>
+      notified;
+
+  @override
+  Future<void> recordInitiativeNotification({
+    required String userId,
+    required String characterId,
+    int? messageId,
+    required String episodeId,
+    required DateTime timestamp,
+    String? factId,
+    PersonaDeliveryContext deliveryContext =
+        PersonaDeliveryContext.androidBackground,
+  }) async =>
+      recorded.add(messageId);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

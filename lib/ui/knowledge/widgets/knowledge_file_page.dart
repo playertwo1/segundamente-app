@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:memex/data/repositories/memex_router.dart';
@@ -5,6 +7,7 @@ import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/ui/timeline/widgets/timeline_card_detail_screen.dart';
 import 'package:memex/ui/core/cards/templates/classic_card.dart';
 import 'package:path/path.dart' as path;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/share_service.dart';
 import 'package:memex/utils/toast_helper.dart';
@@ -13,6 +16,7 @@ import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 final _logger = getLogger('KnowledgeFilePage');
 
@@ -73,7 +77,8 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
         _fetchSourceCards(ids);
       }
     } catch (e, st) {
-      _logger.warning('Failed to load knowledge file ${widget.filePath}', e, st);
+      _logger.warning(
+          'Failed to load knowledge file ${widget.filePath}', e, st);
       if (mounted) {
         setState(() {
           _content = '';
@@ -151,7 +156,7 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
     return content.replaceAllMapped(RegExp(r'<!--\s*fact_id:\s*(.*?)\s*-->'),
         (match) {
       final id = match.group(1);
-      return '[source 🔗](fact:$id)';
+      return '[${UserStorage.l10n.knowledgeSourceLink} 🔗](fact:$id)';
     });
   }
 
@@ -229,6 +234,10 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
       title: hideLoadedChrome
           ? path.basenameWithoutExtension(widget.filePath)
           : _title,
+      titleStyle: HorizonteTokens.displayStyle(
+        fontSize: 28,
+        color: HorizonteTokens.ivory,
+      ),
       subtitle:
           hideLoadedChrome ? null : l10n.knowledgeReaderMeta(_readingMinutes),
       bottom: hideLoadedChrome
@@ -276,71 +285,75 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Divider(height: 1, color: AppColors.divider),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 16,
-                    ),
-                    child: MarkdownBody(
-                      data: _preprocessMarkdown(_body),
-                      selectable: true,
-                      styleSheet: _markdownStyle,
-                      onTapLink: (text, href, title) {
-                        if (href != null && href.startsWith('fact:')) {
-                          _scrollToCardOrOpen(href.substring(5));
-                        }
-                      },
-                    ),
-                  ),
-                  if (_factIds.isNotEmpty) ...[
-                    const Divider(height: 1, color: AppColors.divider),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.link,
-                            size: 16,
-                            color: AppColors.textSecondary,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Divider(height: 1, color: AppColors.divider),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 16,
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            l10n.sourceTraceWithCount(_uniqueFactIdCount),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              letterSpacing: 1,
-                              color: AppColors.textSecondary,
+                          child: MarkdownBody(
+                            data: _preprocessMarkdown(_body),
+                            selectable: true,
+                            styleSheet: _markdownStyle,
+                            onTapLink: (text, href, title) {
+                              if (href != null && href.startsWith('fact:')) {
+                                _scrollToCardOrOpen(href.substring(5));
+                              } else if (href != null) {
+                                unawaited(_openWebLink(href));
+                              }
+                            },
+                          ),
+                        ),
+                        if (_factIds.isNotEmpty) ...[
+                          const Divider(height: 1, color: AppColors.divider),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.link,
+                                  size: 16,
+                                  color: AppColors.textSecondary,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  l10n.sourceTraceWithCount(_uniqueFactIdCount),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    letterSpacing: 1,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
+                          if (_isLoadingCards)
+                            const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(20),
+                                child: CircularProgressIndicator(),
+                              ),
+                            )
+                          else
+                            ListView.separated(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: _sourceCards.length,
+                              separatorBuilder: (c, i) =>
+                                  const SizedBox(height: 12),
+                              itemBuilder: (context, index) =>
+                                  _buildSourceCard(_sourceCards[index]),
+                            ),
+                          const SizedBox(height: 24),
                         ],
-                      ),
+                      ],
                     ),
-                    if (_isLoadingCards)
-                      const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(20),
-                          child: CircularProgressIndicator(),
-                        ),
-                      )
-                    else
-                      ListView.separated(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _sourceCards.length,
-                        separatorBuilder: (c, i) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) =>
-                            _buildSourceCard(_sourceCards[index]),
-                      ),
-                    const SizedBox(height: 24),
-                  ],
-                ],
-              ),
-            ),
-          ),
+                  ),
+                ),
     );
   }
 
@@ -404,6 +417,12 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
         ),
       ],
     );
+  }
+
+  Future<void> _openWebLink(String href) async {
+    final uri = Uri.tryParse(href);
+    if (uri == null || !const {'http', 'https'}.contains(uri.scheme)) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   void _scrollToCardOrOpen(String id) {
