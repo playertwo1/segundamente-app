@@ -35,7 +35,6 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - Criar o projeto Google Cloud em produção sem verificação (F13-01, D-055).
 - Escolher o visual do Lumen no protótipo (Fase L1 do fork).
 - Ler o texto final de `docs/lumen/CONTRATO-SYNC.md` (F12-01); a v1.1 chega pronta no fim da F12-06a.
-- Responder às três decisões do [plano da F12-06](docs/fases/F12-06-personas-comentarios-preferencias.md#decisões-do-dono): notas antigas, personas só do Lumen e resposta pelo celular.
 - Apagar a `PONTE 6` e a `PONTE 7` no Lumen, e o link `coucou://pair…` do histórico da área de transferência do teclado do S25.
 
 ## Ambiente (fora do repositório)

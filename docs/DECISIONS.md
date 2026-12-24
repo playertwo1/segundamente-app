@@ -629,3 +629,11 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 - **Conteúdo:** o texto da mensagem, até seis falas das últimas 24 horas (as dele aparecem como "Você") e o retrato da persona. Marcas de Markdown e o link "Ver origem" saem do aviso, não do chat.
 - **Tela bloqueada:** o aviso continua privado para o Android. O celular mostra ou esconde o texto conforme o ajuste dele para conteúdo sensível.
 - **Limites:** o texto não vai para logs nem diagnósticos. Se a mensagem não for encontrada no histórico, aparece a frase neutra. O widget e os avisos do Assistente Ativo não mudam.
+
+## D-097 — F12-06 em sete fatias, com notas no celular (2026-12-24)
+
+**ACCEPTED.** O dono aprovou o [plano da F12-06](fases/F12-06-personas-comentarios-preferencias.md).
+- **Escopo:** preferências, personas, notas só para leitura e comentários das notas. Conversas e memória passam para a F12-08.
+- **Notas antigas:** o Lumen envia as dos últimos 30 dias; as anteriores só por um botão.
+- **Persona criada só no Lumen:** fica local, com o rótulo "só neste PC".
+- **Resposta pelo celular:** não faz a persona responder sozinha. Receber dados do sync nunca chama a IA.

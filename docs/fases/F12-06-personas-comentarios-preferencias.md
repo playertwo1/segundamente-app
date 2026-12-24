@@ -1,6 +1,6 @@
 # F12-06 — Plano: personas, comentários e preferências entre o celular e o Lumen
 
-**Data:** 2026-12-24 · **Estado:** plano escrito; nenhum código feito (`NOT_RUN`).
+**Data:** 2026-12-24 · **Estado:** plano aprovado pelo dono (D-097); fatia a em andamento.
 **Base:** [contrato, §9](../lumen/CONTRATO-SYNC.md), decisões D7 a D12 e D18 do [questionário de 2026-11-14](../questionario/2026-11-14-sync-contrato-e-roadmaps.md). Estado de cada fatia: [F12](../roadmap/F12-sync-com-o-lumen.md). Ordem entre os dois repositórios: [PONTE](../lumen/PONTE.md).
 
 ## Resultado esperado
@@ -106,8 +106,10 @@ Cada fatia tem branch própria, testes no mesmo commit e pode ser publicada sozi
 
 ## Decisões do dono
 
-1. **Notas antigas.** Recomendado: enviar só as dos últimos 30 dias, com um botão no Lumen para mandar as anteriores. Trava a fatia e.
-2. **Persona criada só no Lumen.** Recomendado: fica local, como na fatia d. A alternativa é importar uma vez para o celular. Trava a fatia d.
-3. **Resposta do dono pelo celular.** Recomendado: a persona não responde sozinha, como diz o contrato ("receber nunca chama a IA"). Trava a fatia f.
+Aprovadas em 2026-12-24, junto com o plano (D-097):
+
+1. **Notas antigas:** vão só as dos últimos 30 dias, com um botão no Lumen para mandar as anteriores.
+2. **Persona criada só no Lumen:** fica local, com o rótulo "só neste PC".
+3. **Resposta do dono pelo celular:** a persona não responde sozinha.
 
 O aceite do contrato v1.1 vem no fim da fatia a, com o texto pronto.

@@ -25,7 +25,7 @@ Uma por vez, nesta ordem. Detalhes, arquivos e testes no [plano](../fases/F12-06
 
 | Fatia | Entrega | Lado | Depende de | Estado |
 |---|---|---|---|---|
-| F12-06a | Contrato v1.1 fechado, com exemplos testados em Dart e Rust | SM + Lumen | — | READY |
+| F12-06a | Contrato v1.1 fechado, com exemplos testados em Dart e Rust | SM + Lumen | — | IN_PROGRESS |
 | F12-06b | Motor comum: um consumidor, anúncio de suporte, quarentena reaproveitada | SM + Lumen | a | BACKLOG |
 | F12-06c | Preferências | SM + Lumen | b | BACKLOG |
 | F12-06d | Personas, com exclusão e primeiro encontro | SM + Lumen | c; decisão 2 | BACKLOG |
