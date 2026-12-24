@@ -1,6 +1,6 @@
 # Contrato de Sync — Segunda Mente ↔ Lumen (`F12-01`)
 
-**Estado:** v1 aprovada pelo dono em 2026-11-14 (D-066): envelope, cifra da caixa de correio e entidade `task`. A seção 9 (v1.1) é rascunho com as decisões já tomadas e só é implementada depois do checkpoint da ponte.
+**Estado:** v1 aprovada pelo dono em 2026-11-14 (D-066): envelope, cifra da caixa de correio e entidade `task`. A seção 9 (v1.1, F12-06) tem o texto final proposto em 2026-12-24 e espera o aceite do dono; a 9.9 continua rascunho.
 **Origem:** D-054, D-066 e o questionário `docs/questionario/2026-11-14-sync-contrato-e-roadmaps.md`. Ordem de trabalho: [PONTE.md](PONTE.md).
 **Lido pelos dois repositórios:** este arquivo é o canônico. O Lumen (`playertwo1/coucou`, L6) aponta para cá e não mantém cópia.
 **Regra de ouro:** só exemplos sintéticos. Segredos, dados pessoais ou de clientes nunca entram em código, logs, vetores ou payloads.
@@ -101,7 +101,7 @@ ver (1 byte = 0x01) ‖ nonce (12 bytes aleatórios, CSPRNG) ‖ ciphertext ‖ 
 | `mutation_id` | Único por mutação. `[A-Za-z0-9_-]{8,48}` (cabe no `X-Lumen-Msg-Id` com o sufixo de parte da v1.1). Gerado como UUID v4. Nunca regenerado no reenvio. |
 | `device_id` | UUID v4 da instalação de origem. |
 | `origin_role` | `"pc"` ou `"phone"`. |
-| `entity_type` | v1: `"task"`. |
+| `entity_type` | v1: `"task"`. v1.1: `"peer_info"`, `"preference"`, `"persona"`, `"note"`, `"note_comment"` (seção 9). |
 | `entity_id` | Igual a `payload.id`. Nunca regenerado no destino. |
 | `base_version` | Versão local da entidade **antes** da mudança (`0` para criação). |
 | `new_version` | Versão depois da mudança (= `payload.version`). |
@@ -306,17 +306,143 @@ Todos os identificadores e textos são fictícios. Os três exemplos formam uma 
 
 ---
 
-## 9. v1.1 — rascunho (depois do checkpoint da ponte)
+## 9. v1.1 — preferências, personas, notas e comentários (F12-06)
 
-Decidido no questionário de 2026-11-14 (D7–D12). Campos finais são fixados quando cada lado implementar; tudo em `snake_case`, datas `*_at` em ISO UTC.
+**Estado:** texto final proposto em 2026-12-24 (F12-06a), à espera do aceite do dono. Base: D7 a D12 e D18 do questionário de 2026-11-14 e D-097. Exemplos canônicos: [contrato-sync-v1.1.json](contrato-sync-v1.1.json), lidos por teste nos dois repositórios. O Lumen guarda uma cópia idêntica do arquivo de exemplos para o teste.
 
-- **Partes (nota > 64 KiB):** o envelope ganha `chunk: {index, count}`; cada parte leva o mesmo `mutation_id`, e o `X-Lumen-Msg-Id` vira `<mutation_id>_c<index>`. O receptor junta as partes antes de aplicar.
-- **`note`:** formato do Anotador do Lumen (`id`, `title`, `title_edited`, `start`/`end` em epoch ms, `app`, `status`, `speakers [{id, name, color, is_me}]`, `lines [{id, speaker, start, end, text}]`, `summary`, `key_points`, `todos`, `start_local`, `version`, `deleted_at`). Só sai com `status: "ready"`; `error` e `comment_hash` são locais. O celular guarda 1:1 numa pasta própria do workspace, só para receber e comentar; nada do celular vira nota por enquanto. Texto livre: `title`, `summary`, `lines`.
-- **`note_comment`:** `id`, `note_id`, `character_id`, `character_name`, `author_kind` (`"persona"|"user"`), `content`, `reply_to_id`, `created_at`. Dedup por `id`. Só o aparelho que criou a nota gera o comentário automático (D18); receber nunca chama a IA.
+Valem as seções 2 a 6. `contract_version` continua `1`: cada tipo novo só trafega depois do anúncio (9.1), e um app antigo guarda na quarentena o que não conhece. Tudo em `snake_case`; datas `*_at` em ISO-8601 UTC com `Z`.
+
+### 9.1 Anúncio de suporte (`peer_info`)
+
+| Campo | Regra |
+|---|---|
+| `id` | O `device_id` de quem envia. |
+| `app` | `"segundamente"` ou `"lumen"`. |
+| `app_version` | Texto, só para diagnóstico. |
+| `entity_types` | Tipos que este app sabe **receber**, incluindo `"task"`. Valor desconhecido é ignorado. |
+| `chunks` | `true` se junta partes (9.2). |
+| `version`, `deleted_at` | `deleted_at` sempre `null`. |
+
+- Vai após cada pareamento e quando o conteúdo muda. Pode ser enviado a qualquer versão do outro app. Vale o de maior `version`; um novo pareamento apaga o anterior.
+- Sem `peer_info` do par, só `task` é enviado. Tipo fora da lista não sai: a mudança espera localmente. Quando o tipo entra na lista, sai o estado atual, não o histórico de mudanças.
+- Nota que precise de partes não sai se `chunks` for `false`.
+- Ao atualizar, o app reaplica da própria quarentena, na ordem de chegada, os tipos que passou a conhecer. Para isso ignora o registro de `mutation_id` feito só pela quarentena; depois de aplicado, vale a 6.1.
+
+### 9.2 Partes
+
+Quando o JSON do envelope passaria de 65.536 bytes, ele vai em partes. Vale para qualquer tipo da v1.1, nunca para `task`.
+
+1. O remetente serializa o `payload` em JSON UTF-8 uma única vez e guarda esses bytes até o fim do envio.
+2. Divide os bytes em fatias de até 45.000 bytes, sem se importar com o limite de caracteres.
+3. Cada parte é um envelope com os mesmos campos, `payload` igual a `{"part": "<base64 padrão, com preenchimento>"}` e `chunk`:
+
+| Campo | Regra |
+|---|---|
+| `chunk.index` | De `0` a `count - 1`. |
+| `chunk.count` | De `2` a `64`. Acima disso a entidade não sai, e o status mostra o erro. |
+| `chunk.sha256` | SHA-256 dos bytes completos, em hexadecimal minúsculo. |
+
+- `mutation_id` é o mesmo em todas; o `X-Lumen-Msg-Id` é `<mutation_id>_c<index>`.
+- O receptor grava cada parte antes do `ack`. Só com todas elas junta os bytes, confere o SHA-256, lê o `payload` e aplica. O `mutation_id` só entra em `applied_mutations` nesse momento; parte repetida é ignorada pelo par (`mutation_id`, `index`).
+- Partes com `count` ou `sha256` diferentes para o mesmo `mutation_id`, ou SHA-256 que não confere: descarta o conjunto e registra o erro, sem conteúdo.
+- Conjunto incompleto não aparece na interface. É descartado após 30 dias ou quando uma mutação de `new_version` maior da mesma entidade é aplicada.
+
+### 9.3 Regras comuns
+
+- **Tombstone curto:** exclusão leva só `id`, `version`, `deleted_at` e, no comentário, `note_id`. O receptor apaga o conteúdo e guarda a marca por no mínimo 90 dias. Uma marca de exclusão é definitiva: nenhuma mutação posterior traz a entidade de volta.
+- **Uma fonte só** (`note`, e `persona` fora do `enabled`): o receptor aplica se `new_version` for maior que a versão conhecida; senão, ignora. Um novo pareamento zera as versões conhecidas, mas não apaga os dados nem as marcas de exclusão.
+- **Receber nunca chama a IA**, nem cria tarefa ou aviso.
+- **Envio inicial:** no máximo 200 mensagens pendentes por vez para o par, com `task` na frente.
+
+### 9.4 `preference`
+
+`id` é a chave. São só duas. Cada payload leva os campos da chave, `version` e `deleted_at` (sempre `null`; voltar ao padrão é uma alteração comum).
+
+| `id` | Campo | Regra |
+|---|---|---|
+| `todo.shortcuts` | `enabled_date_shortcuts` | Lista de `"today"`, `"tomorrow"`, `"inThreeDays"`, `"nextMonday"`. Pode ser vazia. |
+| | `time_shortcuts_minutes` | Exatamente 3 valores distintos, em ordem crescente, de 0 a 1439. |
+| | `default_alert_minutes` | Inteiro, 0 ou mais. |
+| `comment.settings` | `enable_character_comment` | Booleano. |
+| | `max_comment_characters` | De 1 a 15. É a quantidade de **personas** que comentam, não de letras. |
+
+- Concorrência: vence a preferência inteira com o maior `updated_at`, com o desempate da 6.3. Não há mesclagem por campo.
+- Primeiro encontro (os dois com `base_version: 0`): vence `origin_role: "phone"`, seja qual for o horário.
+- Valor fora da regra é recusado por inteiro e registrado; o valor local fica. O Lumen aceita de 0 a 8 horários e o celular aceita repetidos: quem tiver uma lista fora da regra a mantém só localmente e avisa na tela de ajustes.
+- `show_insight_text` é local do celular.
+
+### 9.5 `persona`
+
+O celular é a fonte (D9). O Lumen só muda `enabled`.
+
+| Campo | Regra |
+|---|---|
+| `id` | O mesmo nos dois apps. As 15 personas padrão já têm IDs iguais. |
+| `name`, `persona` | Texto. |
+| `tags` | Lista de textos. |
+| `enabled` | Sempre explícito. |
+| `avatar` | Só `asset://…` ou `null`. Retrato por foto vai como `null`. |
+| `is_primary_companion` | Booleano; no máximo uma persona com `true`. Vale o celular. |
+| `interest_filter`, `first_message`, `system_prompt_override`, `post_history_instructions`, `mes_example` | Texto ou `null`. |
+| `role`, `identity`, `user_profile`, `rules`, `color` | Opcionais, próprios do Lumen. O celular guarda e devolve sem usar; o Lumen não aplica o que volta. |
+| `version`, `deleted_at` | Como na tarefa. |
+
+- `memory` e `chat_background` não trafegam nesta entidade. A memória é da F12-08.
+- **Concorrência:** `enabled` segue a 6.3 (se os dois mudaram, vence o maior `updated_at`). Todos os outros campos ficam com o valor do celular. O celular ignora mudança neles vinda do Lumen, e só ele cria ou apaga persona.
+- **Prompt no Lumen:** quando `persona` muda, o Lumen recalcula `identity` e `rules` a partir dela, para não continuar com a personalidade antiga. `role`, `user_profile` e `color` ficam. Com `identity`, `user_profile` e `rules` vazios, ele usa `persona`.
+- **Primeiro encontro:** mesmo ID padrão, vale o celular, inclusive `enabled`. Persona que só existe no Lumen fica local e nunca é enviada; se o ID bater com o de uma persona criada no celular, a do Lumen recebe `pc-<uuid>`.
+- A semente de personas padrão, nos dois apps, não recria um ID com marca de exclusão.
+
+### 9.6 `note`
+
+O Lumen é a fonte. O celular só lê e comenta.
+
+| Campo | Regra |
+|---|---|
+| `id`, `title` | Texto. |
+| `title_edited` | Booleano. |
+| `start`, `end` | Milissegundos desde 1970; `end` pode ser `null`. |
+| `start_local` | Hora local por extenso, `"AAAA-MM-DD HH:MM"`. |
+| `app` | Texto ou `null`. |
+| `status` | Sempre `"ready"`. |
+| `speakers` | `[{id, name, color, is_me}]`; `color` é um índice inteiro. |
+| `lines` | `[{id, speaker, start, end, text}]`; `start` e `end` em segundos, com fração. |
+| `summary` | Texto ou `null`. |
+| `key_points` | Lista de textos. |
+| `todos` | `[{id, text, owner, due, done}]`; `owner` e `due` podem ser `null`. |
+| `version`, `deleted_at` | Como na tarefa. |
+
+- Só sai nota pronta. `error`, `comment_hash`, `review`, `origin`, `task_id` (da nota e dos itens), `summary_edited`, `template_id`, `audio_notice` e `linked_note_ids` são locais. Os comentários vão em `note_comment`.
+- **Janela inicial:** notas com `start` nos últimos 30 dias. As anteriores só saem pelo botão do Lumen (D-097). Nota fora da janela que for editada continua fora.
+- O celular guarda a nota numa pasta própria do workspace. Ela não entra na timeline, e os `todos` dela não viram tarefa sozinhos.
+- Apagar a nota apaga também os comentários dela, nos dois lados, sem uma mutação por comentário.
+
+### 9.7 `note_comment`
+
+| Campo | Regra |
+|---|---|
+| `id` | Único. Repetido é ignorado. |
+| `note_id` | Nota comentada. |
+| `character_id`, `character_name` | Da persona; `"user"` e o nome mostrado quando é o dono. |
+| `author_kind` | `"persona"` ou `"user"`. O valor antigo `"character"` do Lumen sai como `"persona"`. |
+| `content` | Texto. |
+| `reply_to_id` | Comentário respondido ou `null`. |
+| `created_at` | ISO UTC. O Lumen converte dos seus milissegundos. |
+| `version`, `deleted_at` | `1` na criação e `2` na exclusão. |
+
+- Não há edição, só criar e apagar. Qualquer lado apaga qualquer comentário.
+- Só o Lumen, que criou a nota, gera comentário de persona. O celular só envia `author_kind: "user"`. A resposta do dono pelo celular não faz a persona responder (D-097).
+- O Lumen envia comentários só de nota já enviada, depois dela. Se um comentário chegar antes da nota, espera guardado e entra quando ela chegar; após 30 dias é descartado. Comentário de nota com marca de exclusão é ignorado.
+- Resposta a um comentário que não existe mais aparece no primeiro nível.
+
+### 9.8 Exemplos sintéticos (v1.1)
+
+O arquivo [contrato-sync-v1.1.json](contrato-sync-v1.1.json) é uma lista de envelopes na ordem de entrega, cobrindo anúncio, as duas preferências, criação, `enabled` vindo do Lumen e exclusão de persona, nota inteira, nota em duas partes, comentário de persona, resposta do dono e as exclusões curtas de comentário e nota. As partes do exemplo são menores que o limite, o que o receptor aceita. Dados inventados.
+
+### 9.9 Adiado para a F12-08 (rascunho)
+
 - **`conversation_turn`:** `id` UUID, `thread_id` = `chat:<character_id>`, `character_id`, `sender` (`"user"|"persona"`), `message_type` (`"chat"|"emoji"|"action"`), `content`, `created_at`. Só acréscimo, sem edição. O celular inclui as mensagens recebidas na memória pelo processo normal, sem chamar a IA ao receber.
-- **`persona`:** o celular é a fonte; o Lumen só muda `enabled`. Campos do `CharacterModel` (`id`, `name`, `persona`, `tags`, `enabled` sempre explícito, `avatar`, `memory [{label, value, description}]`, `is_primary_companion`, `interest_filter`, `first_message`, `system_prompt_override`, `post_history_instructions`, `mes_example`) mais os do Lumen guardados sem perda (`role`, `identity`, `user_profile`, `rules`, `color`). Com as três partes vazias, o Lumen monta o prompt a partir de `persona`. `chat_background` é local.
 - **`memory_entry`:** espelha o celular, que é a fonte; o Lumen só lê. Entradas por persona (`character_id`, `label`, `content`, `salience`, `created_at`, `updated_at`, `deleted_at`; id = `<character_id>:<label>`) e o resumo do usuário. As 4 ações (criar, corroborar, refinar, corrigir) ficam para fase própria.
-- **`preference`:** só `todo.shortcuts` (`enabled_date_shortcuts`, `time_shortcuts_minutes`, `default_alert_minutes`; o Lumen converte o seu `camelCase`) e `comment.settings` (`enable_character_comment`, `max_comment_characters`). `id` = a chave; vence a última alteração (desempate 6.3).
 
 ---
 
