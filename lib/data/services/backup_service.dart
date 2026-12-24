@@ -14,6 +14,7 @@ import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/image_preview_cache_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
+import 'package:memex/data/services/memex_cloud_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/restore_journal.dart';
 import 'package:memex/db/app_database.dart';
@@ -26,7 +27,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:synchronized/synchronized.dart';
 
 /// Keys to exclude from backup (Flutter internals, not user data).
-const _excludePrefKeys = <String>{'flutter.'};
+const _excludePrefKeys = <String>{
+  'flutter.',
+  // Belongs in the keystore; older versions kept it here.
+  MemexCloudService.authTokenKey,
+};
 
 const _backupExtension = '.memex';
 const _autoBackupPrefix = 'memex_auto';
@@ -244,6 +249,8 @@ class UnsupportedBackupVersionException implements Exception {
 class BackupService {
   static final Logger _logger = getLogger('BackupService');
   static final Lock _autoBackupLock = Lock();
+  // Not reentrant on purpose: work started from inside a restore would inherit
+  // the lock and run halfway through it. Inside, use the `_create...` versions.
   static final Lock _restoreLock = Lock();
   static const backupMimeType = 'application/x-memex-backup';
   static const currentBackupSchemaVersion = _currentBackupSchemaVersion;
@@ -272,6 +279,20 @@ class BackupService {
     BackupProgressCallback? onProgress,
     String? outputDirectory,
     String filePrefix = 'memex_backup',
+  }) =>
+      // Never pack a half-restored workspace.
+      _restoreLock.synchronized(
+        () => _createBackup(
+          onProgress: onProgress,
+          outputDirectory: outputDirectory,
+          filePrefix: filePrefix,
+        ),
+      );
+
+  static Future<String> _createBackup({
+    required BackupProgressCallback? onProgress,
+    required String? outputDirectory,
+    required String filePrefix,
   }) async {
     final userId = await UserStorage.getUserId();
     if (userId == null) throw Exception('No user logged in');
@@ -408,6 +429,14 @@ class BackupService {
     await journal.discard();
   }
 
+  @visibleForTesting
+  static bool isSafeBackupUserId(Object? userId) =>
+      userId is String &&
+      userId.trim().isNotEmpty &&
+      userId != '.' &&
+      userId != '..' &&
+      !userId.contains(RegExp(r'[/\\\x00-\x1f]'));
+
   /// Restore from a .memex backup file.
   /// Overwrites workspace, DB, and settings.
   /// Creates a `before_restore` safety snapshot by default before modifying
@@ -468,9 +497,16 @@ class BackupService {
         '${stagedRestore.dbFileCount} DB files)',
       );
 
+      // The user id becomes a folder and a database name, so a tampered backup
+      // must not be able to point them somewhere else.
+      final backupUserId = stagedRestore.settings['user_id'];
+      if (backupUserId != null && !isSafeBackupUserId(backupUserId)) {
+        throw const FormatException('Backup has an invalid user ID');
+      }
+
       if (createSafetySnapshot && currentUserId != null) {
         onProgress?.call(BackupProgressStage.creatingSafetySnapshot);
-        await BackupService.createSafetySnapshot(reason: 'before_restore');
+        await _createSafetySnapshot(reason: 'before_restore');
       }
 
       // Establish a real writer barrier before changing settings or the
@@ -714,7 +750,7 @@ class BackupService {
         return null;
       }
 
-      final snapshot = await createStoredBackup(
+      final snapshot = await _createStoredBackup(
         filePrefix: _autoBackupPrefix,
         onProgress: onProgress,
       );
@@ -732,10 +768,18 @@ class BackupService {
   static Future<BackupSnapshot> createSafetySnapshot({
     required String reason,
     BackupProgressCallback? onProgress,
+  }) =>
+      _restoreLock.synchronized(
+        () => _createSafetySnapshot(reason: reason, onProgress: onProgress),
+      );
+
+  static Future<BackupSnapshot> _createSafetySnapshot({
+    required String reason,
+    BackupProgressCallback? onProgress,
   }) {
     final sanitizedReason =
         reason.replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_').toLowerCase();
-    return createStoredBackup(
+    return _createStoredBackup(
       filePrefix: '${_safetyBackupPrefix}_$sanitizedReason',
       onProgress: onProgress,
       pruneAutoBackups: false,
@@ -744,6 +788,19 @@ class BackupService {
 
   /// Create a backup in the configured automatic backup location.
   static Future<BackupSnapshot> createStoredBackup({
+    String filePrefix = _autoBackupPrefix,
+    BackupProgressCallback? onProgress,
+    bool pruneAutoBackups = true,
+  }) =>
+      _restoreLock.synchronized(
+        () => _createStoredBackup(
+          filePrefix: filePrefix,
+          onProgress: onProgress,
+          pruneAutoBackups: pruneAutoBackups,
+        ),
+      );
+
+  static Future<BackupSnapshot> _createStoredBackup({
     String filePrefix = _autoBackupPrefix,
     BackupProgressCallback? onProgress,
     bool pruneAutoBackups = true,
@@ -756,8 +813,9 @@ class BackupService {
     if (Platform.isAndroid) {
       final treeUri = await UserStorage.getAndroidBackupTreeUri(userId);
       if (treeUri != null && treeUri.isNotEmpty) {
-        final tempPath = await createBackup(
+        final tempPath = await _createBackup(
           onProgress: onProgress,
+          outputDirectory: null,
           filePrefix: filePrefix,
         );
         try {
@@ -783,7 +841,7 @@ class BackupService {
     }
 
     final backupDir = await resolveDefaultBackupDirectory();
-    final backupPath = await createBackup(
+    final backupPath = await _createBackup(
       onProgress: onProgress,
       outputDirectory: backupDir.path,
       filePrefix: filePrefix,

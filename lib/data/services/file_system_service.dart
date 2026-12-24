@@ -583,7 +583,7 @@ class FileSystemService {
           File(path.join(tempDir.path, '${path.basename(cardPath)}.tmp'));
 
       final yamlContent = _mapToYaml(data.toJson());
-      await tempFile.writeAsString(yamlContent, encoding: utf8);
+      await tempFile.writeAsString(yamlContent, encoding: utf8, flush: true);
       await tempFile.rename(cardPath);
 
       final afterMap = data.toJson();
@@ -2204,6 +2204,8 @@ class FileSystemService {
     for (final cardPath in cardPaths) {
       try {
         final content = await _baseService.readFile(cardPath);
+        // Parsing is the slow part, and most cards use other templates.
+        if (!content.contains(templateId)) continue;
         final raw = _parseYaml(content);
         if (raw.isEmpty) continue;
         final card = CardData.fromJson(Map<String, dynamic>.from(raw));

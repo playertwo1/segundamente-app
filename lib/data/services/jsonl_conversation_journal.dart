@@ -146,11 +146,16 @@ class JsonlConversationJournal {
     await file.parent.create(recursive: true);
     final temporary = File('${file.path}.tmp');
     await temporary.writeAsString(content, encoding: utf8, flush: true);
-    try {
-      await temporary.rename(file.path);
-    } on FileSystemException {
-      if (await file.exists()) await file.delete();
-      await temporary.rename(file.path);
+    // The original is never deleted first: a crash in between would leave
+    // neither. Windows can refuse for a moment while someone reads the file.
+    for (var attempt = 1;; attempt++) {
+      try {
+        await temporary.rename(file.path);
+        return;
+      } on FileSystemException {
+        if (attempt == 5) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 20 * attempt));
+      }
     }
   }
 }

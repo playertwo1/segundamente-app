@@ -7,6 +7,7 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/data/services/memex_cloud_service.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/image_preview_cache_service.dart';
@@ -1414,6 +1415,33 @@ void main() {
         expect(await BackupService.hasPendingRestore(), isFalse);
       },
     );
+  });
+
+  test('a backup cannot point the user folder somewhere else', () {
+    for (final id in ['../x', r'a\b', 'a/b', '..', '.', '', '  ', 'a\x00', 7]) {
+      expect(BackupService.isSafeBackupUserId(id), isFalse, reason: '$id');
+    }
+    for (final id in ['rafa', 'maria.silva', 'a..b', 'João 2']) {
+      expect(BackupService.isSafeBackupUserId(id), isTrue, reason: id);
+    }
+  });
+
+  test('a backup carries no login token', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(MemexCloudService.authTokenKey, 'token-sintetico');
+
+    final backup = await BackupService.createBackup(
+      outputDirectory: tempDir.path,
+    );
+
+    final archive = ZipDecoder().decodeBytes(await File(backup).readAsBytes());
+    for (final file in archive.files.where((file) => file.isFile)) {
+      expect(
+        utf8.decode(file.content as List<int>, allowMalformed: true),
+        isNot(contains('token-sintetico')),
+        reason: file.name,
+      );
+    }
   });
 }
 
