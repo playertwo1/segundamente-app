@@ -12,8 +12,8 @@ import 'package:memex/domain/models/session_report.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/utils/logger.dart';
+import 'package:memex/utils/file_lock.dart';
 import 'package:path/path.dart' as p;
-import 'package:synchronized/synchronized.dart';
 import 'package:uuid/uuid.dart';
 
 /// Local Todo storage and the compatibility bridge used by session reports.
@@ -22,7 +22,10 @@ class TodoService {
       : _fileService = fileService,
         _syncService = syncService;
 
-  static final Lock _storageLock = Lock();
+  /// Every read and write of the Todo file. The background worker writes it too,
+  /// from its own isolate.
+  Future<T> _exclusive<T>(String userId, Future<T> Function() action) =>
+      withFileLock(_files.getTodoV2FilePath(userId), action);
 
   /// Test seam: production always uses [TodoAlarmService.instance].
   static Future<TodoAlarmStatus> Function(List<TodoItem> items)
@@ -34,7 +37,7 @@ class TodoService {
       widgetSnapshotSynchronizer =
       (items) => TodoWidgetSnapshotService.instance.push(items);
 
-  // Alarm sync runs outside [_storageLock]. At most one run is active; a
+  // Alarm sync runs outside [_exclusive]. At most one run is active; a
   // request made meanwhile only sets [_alarmDirty], so exactly one more run
   // re-reads the newest list.
   static Future<TodoAlarmStatus>? _alarmRun;
@@ -52,7 +55,7 @@ class TodoService {
 
   /// Startup: the home-screen widget gets the stored list before any write.
   Future<void> refreshWidgetSnapshot(String userId) async {
-    final items = await _storageLock.synchronized(() => _readAll(userId));
+    final items = await _exclusive(userId, () => _readAll(userId));
     await _syncWidgetSnapshot(items);
   }
 
@@ -90,12 +93,12 @@ class TodoService {
   final _uuid = const Uuid();
 
   /// Applies remote sync mutations or conflict resolutions atomically under
-  /// [_storageLock], refreshing local alarms without echoing back to outbox.
+  /// [_exclusive], refreshing local alarms without echoing back to outbox.
   Future<bool> applyRemoteMutationBatch(
     String userId,
     FutureOr<List<TodoItem>?> Function(List<TodoItem> current) transform,
   ) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final current = await _readAll(userId);
         final updated = await transform(current);
         if (updated == null) return false;
@@ -107,7 +110,7 @@ class TodoService {
     String userId, {
     bool includeDeleted = false,
   }) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         return [
           for (final item in items)
@@ -132,7 +135,7 @@ class TodoService {
     DateTime? now,
     List<String> attachments = const [],
   }) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         if (id != null) {
           final existing = items.where((item) => item.id == id);
@@ -165,7 +168,7 @@ class TodoService {
     required ReportItem item,
     DateTime? now,
   }) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         if (item.kind != ReportItemKind.task ||
             item.status != ReportItemStatus.approved) {
           throw StateError('only an approved task can go to the Todo list');
@@ -271,7 +274,7 @@ class TodoService {
     if (day != null && _validDate(day) == null) {
       throw ArgumentError.value(day, 'day', 'invalid calendar date');
     }
-    await _storageLock.synchronized(() async {
+    await _exclusive(userId, () async {
       final items = await _readAll(userId);
       final index =
           items.indexWhere((item) => item.id == id && !item.isTombstoned);
@@ -289,7 +292,7 @@ class TodoService {
     required String id,
     DateTime? now,
   }) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         final index =
             items.indexWhere((item) => item.id == id && !item.isTombstoned);
@@ -374,7 +377,7 @@ class TodoService {
     DateTime? now,
   }) async {
     final moment = now ?? DateTime.now();
-    await _storageLock.synchronized(() async {
+    await _exclusive(userId, () async {
       final items = await _readAll(userId);
       final index = items.indexWhere(
         (item) => item.id == id && !item.isTombstoned,
@@ -439,7 +442,7 @@ class TodoService {
   }
 
   Future<void> restore({required String userId, required String id}) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         final index = items.indexWhere((item) => item.id == id);
         if (index < 0) throw StateError('todo item not found: $id');
@@ -464,7 +467,7 @@ class TodoService {
     required String userId,
     required String sessionId,
   }) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         final now = DateTime.now().toIso8601String();
         final kept = <TodoItem>[];
@@ -491,7 +494,7 @@ class TodoService {
     required String sessionId,
     required String itemId,
   }) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         final updated = <TodoItem>[];
         final mutations = <({TodoItem item, int baseVersion})>[];
@@ -519,7 +522,7 @@ class TodoService {
     String id,
     TodoItem Function(TodoItem) change,
   ) =>
-      _storageLock.synchronized(() async {
+      _exclusive(userId, () async {
         final items = await _readAll(userId);
         final index =
             items.indexWhere((item) => item.id == id && !item.isTombstoned);
@@ -785,7 +788,7 @@ class TodoService {
     while (_alarmDirty) {
       _alarmDirty = false;
       try {
-        final items = await _storageLock.synchronized(() => _readAll(userId));
+        final items = await _exclusive(userId, () => _readAll(userId));
         status = await alarmSynchronizer(items);
       } catch (error, stackTrace) {
         _logger.warning('Could not synchronize Todo alarms', error, stackTrace);

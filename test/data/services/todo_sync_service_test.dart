@@ -520,6 +520,25 @@ void main() {
     expect(networkCalls, 0);
   });
 
+  test('a damaged sync file is kept, and sync goes on', () async {
+    final folder = Directory(files.getTodoPath(userId));
+    await folder.create(recursive: true);
+    await File(p.join(folder.path, todoSyncFileName)).writeAsString('{"out');
+    await savePairing(_makeTestPairing());
+    final sync = createSync();
+
+    await TodoService(fileService: files, syncService: sync)
+        .add(userId: userId, text: 'Comprar café');
+
+    expect((await sync.loadStatus(userId: userId)).pendingOutbox, 1);
+    final kept = await folder
+        .list()
+        .where((e) => p.basename(e.path).contains('.corrupt-'))
+        .toList();
+    expect(kept, hasLength(1));
+    expect(await File(kept.single.path).readAsString(), '{"out');
+  });
+
   test(
       '2. paired offline mutations queue outbox and coalesce preserving base_version',
       () async {

@@ -16,6 +16,7 @@ import 'package:memex/data/services/todo_service.dart';
 import 'package:memex/domain/models/lumen_pairing.dart';
 import 'package:memex/domain/models/session_report.dart';
 import 'package:memex/domain/models/todo_item.dart';
+import 'package:memex/utils/file_lock.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:path/path.dart' as p;
@@ -300,7 +301,6 @@ class TodoSyncService {
   static final TodoSyncService instance = TodoSyncService();
 
   static final Logger _logger = getLogger('TodoSyncService');
-  static final Map<String, Lock> _fileLocks = {};
   static const Uuid _defaultUuid = Uuid();
 
   final LumenPairingService? _pairingService;
@@ -965,11 +965,8 @@ class TodoSyncService {
   Future<T> _withStateLock<T>(
     String filePath,
     FutureOr<T> Function() action,
-  ) {
-    final normalized = p.normalize(filePath);
-    final lock = _fileLocks.putIfAbsent(normalized, Lock.new);
-    return lock.synchronized(action);
-  }
+  ) =>
+      withFileLock(p.normalize(filePath), action);
 
   Future<_SyncFileState> _ensureRoomState({
     required String userId,
@@ -1803,8 +1800,18 @@ class TodoSyncService {
             return state;
           }
         }
+        // An unreadable disk is not a damaged file: let it fail and try again,
+        // instead of forgetting the edits still waiting to be sent.
+      } on FileSystemException {
+        rethrow;
       } catch (e) {
-        _logger.warning('Corrupted todo-sync-v1.json reset (${e.runtimeType})');
+        final kept =
+            '$filePath.corrupt-${DateTime.now().microsecondsSinceEpoch}';
+        await file.rename(kept);
+        _logger.warning(
+          'Damaged todo-sync-v1.json kept as ${p.basename(kept)} '
+          '(${e.runtimeType})',
+        );
       }
     }
 
