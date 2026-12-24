@@ -1,3 +1,4 @@
+import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -296,7 +297,8 @@ void main() {
     expect(postedPayloads, ['persona:yaoyao']);
   });
 
-  test('serializes concurrent recovery and resumed-to-paused race without dupes',
+  test(
+      'serializes concurrent recovery and resumed-to-paused race without dupes',
       () async {
     var lifecycle = AppLifecycleState.resumed;
     final gate = Completer<void>();
@@ -380,4 +382,67 @@ void main() {
 
     expect(emitted, ['${AppActionService.openPersonaChatPrefix}yaoyao']);
   });
+
+  test(
+      'waits when today already had a persona notification, then records its own',
+      () async {
+    var now = DateTime(2026, 12, 20, 21);
+    var sent = 0;
+    final ledger = _FakeLedger()..notified = true;
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      dailyBudget: ledger,
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Hi', messageId: 7),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+      }) async {
+        sent++;
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      episodeId: 'ep-1',
+    );
+
+    await recovery.recoverForUser('user-1');
+    expect(sent, 0);
+    expect(await recovery.pendingCountForUser('user-1'), 1);
+
+    now = DateTime(2026, 12, 21, 9);
+    ledger.notified = false;
+    await recovery.recoverForUser('user-1');
+    expect(sent, 1);
+    expect(ledger.recorded, [7]);
+    expect(await recovery.pendingCountForUser('user-1'), 0);
+  });
+}
+
+class _FakeLedger implements PersonaDailyMessageService {
+  bool notified = false;
+  final List<int> recorded = [];
+
+  @override
+  Future<bool> hasNotifiedToday(
+          {required String userId, DateTime? now}) async =>
+      notified;
+
+  @override
+  Future<void> recordInitiativeNotification({
+    required String userId,
+    required String characterId,
+    required int messageId,
+    required String episodeId,
+    required DateTime timestamp,
+    String? factId,
+  }) async =>
+      recorded.add(messageId);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

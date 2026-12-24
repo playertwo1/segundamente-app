@@ -4,12 +4,14 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
+import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-typedef PersonaNotificationSender = Future<PersonaNotificationOutcome> Function({
+typedef PersonaNotificationSender = Future<PersonaNotificationOutcome>
+    Function({
   required String characterId,
   required String characterName,
   required String body,
@@ -30,16 +32,28 @@ class ResolvedInitiativeMessage {
   const ResolvedInitiativeMessage._({
     required this.alreadyRead,
     required this.body,
+    this.messageId,
+    this.factId,
   });
 
   const ResolvedInitiativeMessage.alreadyRead()
       : this._(alreadyRead: true, body: '');
 
-  const ResolvedInitiativeMessage.message(String body)
-      : this._(alreadyRead: false, body: body);
+  const ResolvedInitiativeMessage.message(
+    String body, {
+    int? messageId,
+    String? factId,
+  }) : this._(
+          alreadyRead: false,
+          body: body,
+          messageId: messageId,
+          factId: factId,
+        );
 
   final bool alreadyRead;
   final String body;
+  final int? messageId;
+  final String? factId;
 }
 
 /// Minimal persisted marker for a blocked persona initiative notification.
@@ -154,7 +168,8 @@ class SharedPrefsInitiativeNotificationMarkerStore
     Future<SharedPreferences> Function()? getInstance,
   }) : _getInstance = getInstance ?? SharedPreferences.getInstance;
 
-  static const String keyPrefix = 'character_initiative_notification_recovery_v1:';
+  static const String keyPrefix =
+      'character_initiative_notification_recovery_v1:';
 
   final Future<SharedPreferences> Function() _getInstance;
 
@@ -192,15 +207,20 @@ class CharacterInitiativeNotificationRecovery {
     InitiativeMessageLoader? messageLoader,
     DateTime Function()? clock,
     Duration maxAge = const Duration(hours: 24),
-  })  : _notify = notify ?? PersonaMessageNotifier.instance.notify,
+    PersonaDailyMessageService? dailyBudget,
+  })  : _dailyBudget = dailyBudget,
+        _notify = notify ?? PersonaMessageNotifier.instance.notify,
         _store = store ?? SharedPrefsInitiativeNotificationMarkerStore(),
-        _characterNameLoader = characterNameLoader ?? _defaultCharacterNameLoader,
+        _characterNameLoader =
+            characterNameLoader ?? _defaultCharacterNameLoader,
         _messageLoader = messageLoader ?? _defaultMessageLoader,
         _clock = clock ?? DateTime.now,
         _maxAge = maxAge;
 
   static final CharacterInitiativeNotificationRecovery instance =
-      CharacterInitiativeNotificationRecovery._();
+      CharacterInitiativeNotificationRecovery._(
+    dailyBudget: PersonaDailyMessageService.instance,
+  );
 
   @visibleForTesting
   factory CharacterInitiativeNotificationRecovery.forTesting({
@@ -210,6 +230,7 @@ class CharacterInitiativeNotificationRecovery {
     InitiativeMessageLoader? messageLoader,
     DateTime Function()? clock,
     Duration maxAge = const Duration(hours: 24),
+    PersonaDailyMessageService? dailyBudget,
   }) {
     return CharacterInitiativeNotificationRecovery._(
       notify: notify,
@@ -218,6 +239,7 @@ class CharacterInitiativeNotificationRecovery {
       messageLoader: messageLoader,
       clock: clock,
       maxAge: maxAge,
+      dailyBudget: dailyBudget,
     );
   }
 
@@ -226,6 +248,9 @@ class CharacterInitiativeNotificationRecovery {
   static const String _fallbackGenericBody = 'You have a new message';
   static final _logger = getLogger('CharacterInitiativeNotificationRecovery');
 
+  /// The ledger that allows one persona notification per day, shared with the
+  /// daily message and the initiative handler.
+  final PersonaDailyMessageService? _dailyBudget;
   final PersonaNotificationSender _notify;
   final InitiativeNotificationMarkerStore _store;
   final InitiativeCharacterNameLoader _characterNameLoader;
@@ -292,6 +317,15 @@ class CharacterInitiativeNotificationRecovery {
           continue;
         }
 
+        // Someone already got today's slot: wait for tomorrow or expiry.
+        if (await _dailyBudget?.hasNotifiedToday(
+              userId: userId,
+              now: _clock().toLocal(),
+            ) ??
+            false) {
+          break;
+        }
+
         final characterName = await _resolveCharacterNameSafely(
           userId,
           characterId,
@@ -309,6 +343,9 @@ class CharacterInitiativeNotificationRecovery {
             state.pending.remove(characterId);
             _markHandled(state.handledEpisodeIds, marker.episodeId);
             dirty = true;
+            if (outcome == PersonaNotificationOutcome.posted) {
+              await _recordInLedger(userId, marker, resolvedMessage);
+            }
           case PersonaNotificationOutcome.suppressedForeground:
             // Preserve the marker while in foreground so going to background
             // can re-evaluate and post once without discarding.
@@ -323,6 +360,27 @@ class CharacterInitiativeNotificationRecovery {
         await _store.save(userId, state);
       }
     });
+  }
+
+  Future<void> _recordInLedger(
+    String userId,
+    PendingBlockedInitiativeMarker marker,
+    ResolvedInitiativeMessage message,
+  ) async {
+    final messageId = message.messageId;
+    if (_dailyBudget == null || messageId == null) return;
+    try {
+      await _dailyBudget.recordInitiativeNotification(
+        userId: userId,
+        characterId: marker.characterId,
+        messageId: messageId,
+        episodeId: marker.episodeId,
+        timestamp: _clock().toLocal(),
+        factId: message.factId,
+      );
+    } catch (e, st) {
+      _logger.warning('Failed to record recovered notification', e, st);
+    }
   }
 
   @visibleForTesting
@@ -415,12 +473,20 @@ class CharacterInitiativeNotificationRecovery {
       }
       for (final message in matching) {
         if (!message.isRead && message.content.trim().isNotEmpty) {
-          return ResolvedInitiativeMessage.message(message.content.trim());
+          return ResolvedInitiativeMessage.message(
+            message.content.trim(),
+            messageId: message.id,
+            factId: message.factId,
+          );
         }
       }
       for (final message in matching) {
         if (message.content.trim().isNotEmpty) {
-          return ResolvedInitiativeMessage.message(message.content.trim());
+          return ResolvedInitiativeMessage.message(
+            message.content.trim(),
+            messageId: message.id,
+            factId: message.factId,
+          );
         }
       }
     }
