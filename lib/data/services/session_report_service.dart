@@ -13,6 +13,7 @@ import 'package:memex/domain/models/report_memory.dart';
 import 'package:memex/domain/models/semantic_similarity.dart';
 import 'package:memex/domain/models/session_report.dart';
 import 'package:memex/domain/models/transcript_import.dart';
+import 'package:memex/utils/atomic_write.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -286,9 +287,18 @@ class SessionReportService {
     final reports = await loadAll(userId);
     final changes = <String, ReportRevision>{};
     for (final report in reports) {
-      final history = await _readRevisions(
-        _revisionsFile(userId, report.sessionId),
-      );
+      final List<ReportRevision> history;
+      try {
+        history = await _readRevisions(
+          _revisionsFile(userId, report.sessionId),
+        );
+      } on FormatException catch (error) {
+        _logger.warning(
+          'Skipped unreadable revisions ${report.sessionId} '
+          '(${error.runtimeType})',
+        );
+        continue;
+      }
       for (final item in report.items) {
         final change = latestTextChange(history, item.id);
         if (change == null) continue;
@@ -379,12 +389,11 @@ class SessionReportService {
     if (added.isEmpty) return;
     final file = _revisionsFile(userId, sessionId);
     final history = await _readRevisions(file);
-    await file.parent.create(recursive: true);
-    await file.writeAsString(
+    await writeStringAtomically(
+      file,
       const JsonEncoder.withIndent('  ').convert(
         revisionsToJson([...history, ...added]),
       ),
-      flush: true,
     );
   }
 
@@ -411,7 +420,10 @@ class SessionReportService {
     bool verifyImages = true,
   }) async {
     final rootPath = _files.getSessionReportsPath(userId);
-    final loaded = await _loadReportsInBackground(rootPath);
+    final (:loaded, :unreadable) = await _loadReportsInBackground(rootPath);
+    for (final failure in unreadable) {
+      _logger.warning('Skipped unreadable report $failure');
+    }
     if (loaded.isEmpty) return const [];
     final reports = <SessionReport>[];
     for (final entry in loaded) {
@@ -445,10 +457,9 @@ class SessionReportService {
   }
 
   Future<void> _write(File file, SessionReport report) async {
-    await file.parent.create(recursive: true);
-    await file.writeAsString(
+    await writeStringAtomically(
+      file,
       const JsonEncoder.withIndent('  ').convert(sessionReportToJson(report)),
-      flush: true,
     );
   }
 
@@ -578,38 +589,49 @@ typedef _RawLoadedReport = ({
   bool needsMigration,
 });
 
-Future<List<_RawLoadedReport>> _loadReportsInBackground(
+/// [unreadable] names the sessions whose report could not be read; the files
+/// stay where they are.
+typedef _LoadedReports = ({
+  List<_RawLoadedReport> loaded,
+  List<String> unreadable,
+});
+
+Future<_LoadedReports> _loadReportsInBackground(
   String reportsRootPath,
 ) =>
     Isolate.run(() => _readReportsInIsolate(reportsRootPath));
 
-List<_RawLoadedReport> _readReportsInIsolate(String reportsRootPath) {
+_LoadedReports _readReportsInIsolate(String reportsRootPath) {
   final root = Directory(reportsRootPath);
-  if (!root.existsSync()) return const [];
+  if (!root.existsSync()) return (loaded: const [], unreadable: const []);
   final dirs = <Directory>[];
   for (final entity in root.listSync()) {
     if (entity is Directory) dirs.add(entity);
   }
-  if (dirs.isEmpty) return const [];
   dirs.sort(
     (a, b) => p.basename(a.path).compareTo(p.basename(b.path)),
   );
   final loaded = <_RawLoadedReport>[];
+  final unreadable = <String>[];
   for (final dir in dirs) {
     final sessionId = p.basename(dir.path);
-    checkSessionId(sessionId);
     final file = File(p.join(dir.path, 'report.json'));
     if (!file.existsSync()) continue;
-    final raw = jsonDecode(file.readAsStringSync());
-    if (raw is! Map) throw const FormatException('report is not an object');
-    final report = sessionReportFromStorage(raw.cast<String, dynamic>());
-    loaded.add((
-      sessionId: sessionId,
-      report: report,
-      needsMigration: report.schemaVersion != raw['schema_version'],
-    ));
+    try {
+      final raw = jsonDecode(file.readAsStringSync());
+      if (raw is! Map) throw const FormatException('report is not an object');
+      final report = sessionReportFromStorage(raw.cast<String, dynamic>());
+      loaded.add((
+        sessionId: sessionId,
+        report: report,
+        needsMigration: report.schemaVersion != raw['schema_version'],
+      ));
+    } catch (error) {
+      // One damaged file must not hide every other report.
+      unreadable.add('$sessionId (${error.runtimeType})');
+    }
   }
-  return loaded;
+  return (loaded: loaded, unreadable: unreadable);
 }
 
 bool _isArchivedReport(String name) =>
