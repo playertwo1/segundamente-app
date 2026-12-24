@@ -129,6 +129,33 @@ void main() {
       expect(loaded, equals(settings));
     });
 
+    test('fires at the chosen time and weekday in the app time zone', () async {
+      final backend = _FakeJournalReminderBackend();
+      final service = JournalReminderService.forTesting(
+        backend: backend,
+        // Monday 22:30 in Sao Paulo, already Tuesday in UTC.
+        now: () => DateTime.utc(2026, 5, 19, 1, 30),
+      );
+
+      await service.saveAndSync(
+        const JournalReminderSettings(
+          enabled: true,
+          hour: 23,
+          minute: 0,
+          weekdays: {1, 2},
+        ),
+      );
+
+      expect(
+        backend.scheduledCalls.map((c) => c.scheduledDate.toUtc()).toList(),
+        [DateTime.utc(2026, 5, 19, 2), DateTime.utc(2026, 5, 20, 2)],
+      );
+      expect(
+        backend.scheduledCalls.map((c) => c.scheduledDate.location.name),
+        everyElement('America/Sao_Paulo'),
+      );
+    });
+
     test(
         'uses localized default body when custom prompt is blank and cancels all when disabled',
         () async {
