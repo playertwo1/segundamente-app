@@ -8,6 +8,69 @@
         "value": "inter",
         "createdAt": "2026-11-14T06:10:08.928Z",
         "reason": "DESIGN.md (D-017) pins Inter as the only typeface for this app. The mockup uses that face on purpose."
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/v3/palco.html"
+        ],
+        "createdAt": "2026-12-24T19:33:27.852Z",
+        "reason": "agent triage: detector does not resolve var(--foreground,#f8efe4) and reads black; real text is light on dark"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/v3/movimento.html"
+        ],
+        "createdAt": "2026-12-24T19:33:28.017Z",
+        "reason": "agent triage: detector does not resolve var(--foreground,#f8efe4) and reads black; real text is light on dark"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/v3/gestos.html"
+        ],
+        "createdAt": "2026-12-24T19:33:28.174Z",
+        "reason": "agent triage: detector does not resolve var(--foreground,#f8efe4) and reads black; real text is light on dark"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/v3/atlas.html"
+        ],
+        "createdAt": "2026-12-24T19:33:28.331Z",
+        "reason": "agent triage: detector assumes white canvas/default black; body is #151411 with light text"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "docs/v3/palco.html"
+        ],
+        "createdAt": "2026-12-24T19:33:28.501Z",
+        "reason": "agent triage: src of #base and #alt is set by the page script"
+      },
+      {
+        "rule": "buried-raster",
+        "value": "*",
+        "files": [
+          "docs/v3/palco.html"
+        ],
+        "createdAt": "2026-12-24T19:33:28.663Z",
+        "reason": "agent triage: stacked frames start at opacity 0 and are revealed by the page script"
+      },
+      {
+        "rule": "buried-raster",
+        "value": "*",
+        "files": [
+          "docs/v3/movimento.html"
+        ],
+        "createdAt": "2026-12-24T19:33:28.814Z",
+        "reason": "agent triage: stacked frames start at opacity 0 and are revealed by the page script"
       }
     ]
   }
