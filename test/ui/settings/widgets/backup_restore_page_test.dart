@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/backup_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/journal_markdown_export_service.dart';
+import 'package:memex/data/services/journal_pdf_export_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/main.dart' show runExternalBackupRestoreFlow;
@@ -1132,6 +1133,119 @@ void main() {
       expect(find.byKey(const ValueKey('backup-status-banner')), findsNothing);
     },
   );
+
+  testWidgets(
+    'exports journal as PDF with date-range dialog, progress, busy-state disabling, and share handoff',
+    (tester) async {
+      final exportCompleter = Completer<JournalPdfExportResult>();
+      JournalPdfExportOptions? capturedOptions;
+      JournalPdfExportProgressCallback? capturedProgress;
+      String? sharedPath;
+      String? sharedMimeType;
+
+      await _pumpBackupPage(
+        tester,
+        now: () => DateTime(2026, 5, 16, 10, 0),
+        exportPdfBook: ({
+          options = const JournalPdfExportOptions(),
+          onProgress,
+        }) {
+          capturedOptions = options;
+          capturedProgress = onProgress;
+          return exportCompleter.future;
+        },
+        shareExportedFile: (filePath, {required mimeType}) async {
+          sharedPath = filePath;
+          sharedMimeType = mimeType;
+        },
+      );
+
+      final pdfRowFinder = find.byKey(const ValueKey('export-pdf-row'));
+      await _scrollUntilVisible(tester, pdfRowFinder);
+
+      expect(find.text(UserStorage.l10n.exportAsPdf), findsOneWidget);
+      expect(tester.getSize(pdfRowFinder).height, greaterThanOrEqualTo(48));
+
+      await tester.tap(pdfRowFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text(UserStorage.l10n.exportPdfDialogTitle), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('export-pdf-range-30d')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('export-pdf-confirm')));
+      await tester.pump();
+
+      expect(capturedOptions?.startDate, DateTime(2026, 4, 17));
+      expect(capturedOptions?.endDate, DateTime(2026, 5, 16));
+      expect(
+        find.text(UserStorage.l10n.exportPdfProgressScanningEntries),
+        findsOneWidget,
+      );
+
+      // Busy state disables Markdown export row while PDF export is running.
+      final markdownRow = tester.widget<EditorialRow>(
+        find.byKey(const ValueKey('export-markdown-row')),
+      );
+      expect(markdownRow.onTap, isNull);
+
+      capturedProgress?.call(JournalPdfExportProgressStage.compilingPdf);
+      await tester.pump();
+      expect(
+        find.text(UserStorage.l10n.exportPdfProgressCompilingPdf),
+        findsOneWidget,
+      );
+
+      exportCompleter.complete(
+        const JournalPdfExportResult(
+          pdfPath: '/tmp/segunda_mente_journal_2026-05-16T10-00-00.pdf',
+          entryCount: 4,
+          sizeBytes: 4096,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(UserStorage.l10n.exportPdfComplete),
+        findsOneWidget,
+      );
+      expect(
+        sharedPath,
+        '/tmp/segunda_mente_journal_2026-05-16T10-00-00.pdf',
+      );
+      expect(sharedMimeType, JournalPdfExportService.pdfMimeType);
+    },
+  );
+
+  testWidgets(
+    'shows informational toast without sharing when PDF export range has no entries',
+    (tester) async {
+      var shareCalled = false;
+
+      await _pumpBackupPage(
+        tester,
+        exportPdfBook: ({
+          options = const JournalPdfExportOptions(),
+          onProgress,
+        }) async {
+          throw const EmptyJournalExportException();
+        },
+        shareExportedFile: (filePath, {required mimeType}) async {
+          shareCalled = true;
+        },
+      );
+
+      final pdfRowFinder = find.byKey(const ValueKey('export-pdf-row'));
+      await _scrollUntilVisible(tester, pdfRowFinder);
+      await tester.tap(pdfRowFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('export-pdf-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(shareCalled, isFalse);
+      expect(find.text(UserStorage.l10n.exportPdfEmpty), findsOneWidget);
+      expect(find.byKey(const ValueKey('backup-status-banner')), findsNothing);
+    },
+  );
 }
 
 Future<void> _pumpBackupPage(
@@ -1143,7 +1257,9 @@ Future<void> _pumpBackupPage(
   AutoBackupCreator? createAutoBackup,
   StoredBackupDeleter? deleteStoredBackup,
   MarkdownArchiveExporter? exportMarkdownArchive,
+  PdfBookExporter? exportPdfBook,
   ExportedFileSharer? shareExportedFile,
+  DateTime Function()? now,
   Future<void> Function()? pruneAutoBackups,
 }) async {
   await tester.pumpWidget(
@@ -1159,7 +1275,9 @@ Future<void> _pumpBackupPage(
         createAutoBackup: createAutoBackup,
         deleteStoredBackup: deleteStoredBackup,
         exportMarkdownArchive: exportMarkdownArchive,
+        exportPdfBook: exportPdfBook,
         shareExportedFile: shareExportedFile,
+        now: now,
         pruneAutoBackups: pruneAutoBackups,
       ),
     ),

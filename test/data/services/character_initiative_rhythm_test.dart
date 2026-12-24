@@ -82,8 +82,17 @@ void main() {
       ),
       clock: () => now,
       traceRecorder: (_) {},
-      commitmentsLoader: ({required userId, required now}) =>
-          daily.openCommitmentsFor(userId: userId, todos: todos, now: now),
+      commitmentsLoader: ({
+        required userId,
+        required now,
+        required excludedIds,
+      }) =>
+          daily.openCommitmentsFor(
+        userId: userId,
+        todos: todos,
+        now: now,
+        excludedIds: excludedIds,
+      ),
       contextLoader: ({
         required userId,
         required character,

@@ -9,6 +9,7 @@ import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_chat.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/utils/result.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class PersonaChatViewModel extends ChangeNotifier {
   PersonaChatViewModel({
@@ -18,12 +19,15 @@ class PersonaChatViewModel extends ChangeNotifier {
     EventBusService? eventBus,
     Duration typingIndicatorDelay = defaultTypingIndicatorDelay,
     Duration Function(PersonaChatMessageModel message)? bubbleRevealDelayFor,
+    Future<SharedPreferences> Function()? sharedPreferencesProvider,
   })  : _router = router,
         _currentCharacterId = initialCharacterId,
         _eventBus = eventBus ?? EventBusService.instance,
         _typingIndicatorDelay = typingIndicatorDelay,
         _bubbleRevealDelayFor =
-            bubbleRevealDelayFor ?? personaBubbleRevealDelay {
+            bubbleRevealDelayFor ?? personaBubbleRevealDelay,
+        _sharedPreferencesProvider =
+            sharedPreferencesProvider ?? SharedPreferences.getInstance {
     _eventBus.addHandler(
       EventBusMessageType.personaChatMessageAdded,
       _onPersonaChatMessageAdded,
@@ -32,6 +36,9 @@ class PersonaChatViewModel extends ChangeNotifier {
 
   static const pageSize = 30;
   static const defaultTypingIndicatorDelay = Duration(milliseconds: 1200);
+  static const maxPersistedDismissedRelevanceHashes = 200;
+  static const _dismissedRelevancePrefsPrefix =
+      'persona_dismissed_relevance_v1_';
 
   final MemexRouter _router;
   final int? initialMessageId;
@@ -39,6 +46,7 @@ class PersonaChatViewModel extends ChangeNotifier {
   final Duration _typingIndicatorDelay;
   final Duration Function(PersonaChatMessageModel message)
       _bubbleRevealDelayFor;
+  final Future<SharedPreferences> Function() _sharedPreferencesProvider;
 
   String _currentCharacterId;
   Timer? _typingIndicatorTimer;
@@ -64,7 +72,9 @@ class PersonaChatViewModel extends ChangeNotifier {
   bool isReplying = false;
   String? errorMessage;
   bool _disposed = false;
-  final Set<int> _ratedRelevanceMessageIds = <int>{};
+  String? _hydratedRelevanceUserId;
+  final Set<String> _ratedRelevanceMessageRefHashes = <String>{};
+  final Set<String> _dismissedRelevanceMessageRefHashes = <String>{};
   final Set<int> _dismissedRelevanceMessageIds = <int>{};
   final Set<int> _submittingRelevanceMessageIds = <int>{};
 
@@ -103,9 +113,13 @@ class PersonaChatViewModel extends ChangeNotifier {
   }
 
   bool shouldShowRelevanceFeedback(PersonaChatMessageModel message) {
-    return message.isFromCharacter &&
-        message.origin == PersonaChatMessageOrigin.initiative &&
-        !_ratedRelevanceMessageIds.contains(message.id) &&
+    if (!message.isFromCharacter ||
+        message.origin != PersonaChatMessageOrigin.initiative) {
+      return false;
+    }
+    final refHash = _messageRefHash(message);
+    return !_ratedRelevanceMessageRefHashes.contains(refHash) &&
+        !_dismissedRelevanceMessageRefHashes.contains(refHash) &&
         !_dismissedRelevanceMessageIds.contains(message.id);
   }
 
@@ -117,8 +131,9 @@ class PersonaChatViewModel extends ChangeNotifier {
     required bool rightTarget,
     required bool clearWhyNow,
   }) async {
+    final refHash = _messageRefHash(message);
     if (_submittingRelevanceMessageIds.contains(message.id) ||
-        _ratedRelevanceMessageIds.contains(message.id)) {
+        _ratedRelevanceMessageRefHashes.contains(refHash)) {
       return false;
     }
     _submittingRelevanceMessageIds.add(message.id);
@@ -137,7 +152,9 @@ class PersonaChatViewModel extends ChangeNotifier {
     _submittingRelevanceMessageIds.remove(message.id);
     result.when(
       onOk: (_) {
-        _ratedRelevanceMessageIds.add(message.id);
+        if (refHash.isNotEmpty) {
+          _ratedRelevanceMessageRefHashes.add(refHash);
+        }
         recorded = true;
       },
       onError: (error, _) {
@@ -148,9 +165,22 @@ class PersonaChatViewModel extends ChangeNotifier {
     return recorded;
   }
 
-  void dismissRelevanceFeedback(int messageId) {
-    if (_dismissedRelevanceMessageIds.add(messageId)) {
+  void dismissRelevanceFeedback(
+    int messageId, {
+    PersonaChatMessageModel? message,
+  }) {
+    final targetMessage = message ?? _findMessageById(messageId);
+    final refHash = targetMessage != null
+        ? _messageRefHash(targetMessage)
+        : opaqueMetricHash('persona_msg:$messageId');
+
+    final changedId = _dismissedRelevanceMessageIds.add(messageId);
+    final changedHash = refHash.isNotEmpty && _recordDismissedHash(refHash);
+    if (changedId || changedHash) {
       _notify();
+      if (changedHash) {
+        unawaited(_persistDismissedRelevanceHashes());
+      }
     }
   }
 
@@ -166,6 +196,7 @@ class PersonaChatViewModel extends ChangeNotifier {
       onOk: _applyThread,
       onError: (error, _) => errorMessage = error.toString(),
     );
+    await _hydrateRelevanceFeedbackState();
     if (initialMessageId != null) {
       var pagesLoaded = 0;
       while (!messages.any((m) => m.id == initialMessageId) &&
@@ -339,6 +370,9 @@ class PersonaChatViewModel extends ChangeNotifier {
       },
       onError: (error, _) => errorMessage = error.toString(),
     );
+    if (userId != _hydratedRelevanceUserId) {
+      await _hydrateRelevanceFeedbackState();
+    }
     isLoading = false;
     _notify();
   }
@@ -414,6 +448,92 @@ class PersonaChatViewModel extends ChangeNotifier {
     _olderCursor = thread.olderCursor;
     _newestCursor = thread.newestCursor;
     hasMoreHistory = thread.olderCursor != null;
+  }
+
+  String _messageRefHash(PersonaChatMessageModel message) =>
+      opaqueMetricHash(resolvePersonaMessageRefId(message));
+
+  PersonaChatMessageModel? _findMessageById(int messageId) {
+    for (final item in messages) {
+      if (item.id == messageId) return item;
+    }
+    return null;
+  }
+
+  String _dismissedPrefsKey(String resolvedUserId) =>
+      '$_dismissedRelevancePrefsPrefix$resolvedUserId';
+
+  bool _recordDismissedHash(String refHash) {
+    final existed = _dismissedRelevanceMessageRefHashes.remove(refHash);
+    _dismissedRelevanceMessageRefHashes.add(refHash);
+    _trimDismissedHashes();
+    return !existed;
+  }
+
+  void _trimDismissedHashes() {
+    while (_dismissedRelevanceMessageRefHashes.length >
+        maxPersistedDismissedRelevanceHashes) {
+      _dismissedRelevanceMessageRefHashes.remove(
+        _dismissedRelevanceMessageRefHashes.first,
+      );
+    }
+  }
+
+  Future<void> _hydrateRelevanceFeedbackState() async {
+    final resolvedUserId = userId;
+    _hydratedRelevanceUserId = resolvedUserId;
+
+    try {
+      final ratedResult = await _router.loadRatedPersonaMessageRefHashes(
+        userId: resolvedUserId,
+      );
+      ratedResult.when(
+        onOk: (hashes) {
+          for (final hash in hashes) {
+            if (hash.isNotEmpty) {
+              _ratedRelevanceMessageRefHashes.add(hash);
+            }
+          }
+        },
+        onError: (_, __) {},
+      );
+    } catch (_) {
+      // Fall back gracefully to in-memory state if storage reads fail.
+    }
+
+    if (resolvedUserId == null || resolvedUserId.isEmpty) return;
+
+    try {
+      final prefs = await _sharedPreferencesProvider();
+      final stored = prefs.getStringList(_dismissedPrefsKey(resolvedUserId));
+      if (stored != null && stored.isNotEmpty) {
+        final merged = <String>{
+          for (final hash in stored)
+            if (hash.isNotEmpty) hash,
+          ..._dismissedRelevanceMessageRefHashes,
+        };
+        _dismissedRelevanceMessageRefHashes
+          ..clear()
+          ..addAll(merged);
+        _trimDismissedHashes();
+      }
+    } catch (_) {
+      // Fall back gracefully to in-memory state if SharedPreferences fails.
+    }
+  }
+
+  Future<void> _persistDismissedRelevanceHashes() async {
+    final resolvedUserId = userId;
+    if (resolvedUserId == null || resolvedUserId.isEmpty) return;
+    try {
+      final prefs = await _sharedPreferencesProvider();
+      await prefs.setStringList(
+        _dismissedPrefsKey(resolvedUserId),
+        _dismissedRelevanceMessageRefHashes.toList(growable: false),
+      );
+    } catch (_) {
+      // Keep in-memory dismissal state even if persistence fails.
+    }
   }
 
   List<PersonaChatMessageModel> _mergeMessages(

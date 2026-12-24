@@ -285,40 +285,74 @@ class ActiveAssistantSettings {
     }
   }
 
+  bool isTemporarilySilencedAt(DateTime now) {
+    if (silencedUntilIso == null) return false;
+    final silenced = DateTime.tryParse(silencedUntilIso!);
+    return silenced != null && silenced.isAfter(now);
+  }
+
   bool isSilencedAt(DateTime now, {String timeZone = todoTimeZone}) {
-    if (silencedUntilIso != null) {
-      final silenced = DateTime.tryParse(silencedUntilIso!);
-      if (silenced != null && silenced.isAfter(now)) {
-        return true;
-      }
+    if (isTemporarilySilencedAt(now)) {
+      return true;
     }
     return quietHoursEnabled && isInQuietHours(now, timeZone: timeZone);
   }
 
+  /// Returns the earliest UTC [DateTime] strictly after [now] when both
+  /// temporary silence (`silencedUntilIso`) and quiet hours are inactive, or
+  /// `null` if not currently silenced at [now].
+  DateTime? nextUnsilencedAt(DateTime now, {String timeZone = todoTimeZone}) {
+    if (!isSilencedAt(now, timeZone: timeZone)) return null;
+
+    var candidate = now.toUtc();
+    if (silencedUntilIso != null) {
+      final silenced = DateTime.tryParse(silencedUntilIso!);
+      if (silenced != null && silenced.isAfter(candidate)) {
+        candidate = silenced.toUtc();
+      }
+    }
+
+    if (quietHoursEnabled && isInQuietHours(candidate, timeZone: timeZone)) {
+      candidate = _quietHoursEndAfter(candidate, timeZone: timeZone);
+    }
+
+    if (!candidate.isAfter(now)) {
+      candidate = now.toUtc().add(const Duration(minutes: 1));
+    }
+    return candidate;
+  }
+
+  DateTime _quietHoursEndAfter(DateTime instant, {required String timeZone}) {
+    final location = _location(timeZone);
+    final local = tz.TZDateTime.from(instant, location);
+    final endHour = quietHoursEndMinutes ~/ 60;
+    final endMinute = quietHoursEndMinutes % 60;
+    var end = tz.TZDateTime(
+      location,
+      local.year,
+      local.month,
+      local.day,
+      endHour,
+      endMinute,
+    );
+    if (!end.isAfter(local)) {
+      end = tz.TZDateTime(
+        location,
+        local.year,
+        local.month,
+        local.day + 1,
+        endHour,
+        endMinute,
+      );
+    }
+    return end.toUtc();
+  }
+
   /// End of the silence that covers [now], or [now] itself when there is none.
   DateTime silenceEndAfter(DateTime now, {String timeZone = todoTimeZone}) {
-    var end = now;
-    final silenced = DateTime.tryParse(silencedUntilIso ?? '');
-    if (silenced != null && silenced.isAfter(end)) end = silenced;
-    if (!quietHoursEnabled || !isInQuietHours(end, timeZone: timeZone)) {
-      return end;
-    }
-    final location = _location(timeZone);
-    final local = tz.TZDateTime.from(end, location);
-    tz.TZDateTime endOn(int day) => tz.TZDateTime(
-          location,
-          local.year,
-          local.month,
-          day,
-          quietHoursEndMinutes ~/ 60,
-          quietHoursEndMinutes % 60,
-        );
-    final today = endOn(local.day);
-    final quietEnd = today.isAfter(local) ? today : endOn(local.day + 1);
-    return DateTime.fromMicrosecondsSinceEpoch(
-      quietEnd.microsecondsSinceEpoch,
-      isUtc: now.isUtc,
-    );
+    final end = nextUnsilencedAt(now, timeZone: timeZone);
+    if (end == null) return now;
+    return now.isUtc ? end : end.toLocal();
   }
 
   @override

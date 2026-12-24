@@ -291,5 +291,28 @@ class PreflightSummaryCommentTest(unittest.TestCase):
         self.assertIn("::error::Could not update combined preflight comment for PR #120.", stdout.getvalue())
 
 
+    def test_policy_target_queries_pull_request_runs(self):
+        policy_target = TARGETS[0]
+        self.assertEqual(policy_target.workflow_file, "pr-policy-preflight.yml")
+        self.assertEqual(policy_target.workflow_name, "PR Policy Preflight")
+        self.assertEqual(policy_target.artifact_name, "pr-policy-preflight")
+        self.assertEqual(policy_target.event, "pull_request")
+
+        client = GitHubClient(repo="playertwo1/segundamente-app", token="token")
+        with mock.patch.object(
+            client,
+            "request_json",
+            return_value={"workflow_runs": [{"id": 99, "status": "completed"}]},
+        ) as request_json:
+            runs = client.workflow_runs(policy_target)
+
+        self.assertEqual(len(runs), 1)
+        request_json.assert_called_once_with(
+            "GET",
+            "/actions/workflows/pr-policy-preflight.yml/runs",
+            query={"event": "pull_request", "per_page": 30, "page": 1},
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,6 @@
 import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 
 enum CharacterInitiativeAction {
@@ -155,6 +156,8 @@ class CharacterInitiativeContext {
     this.conversationGeneration = 1,
     this.openCommitments = const [],
     this.unansweredContacts = 0,
+    this.snoozedTaskIds = const [],
+    this.recentDismissedSuggestions = const [],
   });
 
   final String sourceEventId;
@@ -180,4 +183,10 @@ class CharacterInitiativeContext {
 
   /// Contacts in a row from the character that got no answer.
   final int unansweredContacts;
+
+  /// Active snoozed task IDs that the persona should avoid nudging about.
+  final List<String> snoozedTaskIds;
+
+  /// Privacy-safe metadata for recently dismissed persona suggestions.
+  final List<DismissedSuggestionSignal> recentDismissedSuggestions;
 }

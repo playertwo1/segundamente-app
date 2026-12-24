@@ -33,6 +33,16 @@ class UserStatsService {
   })  : _fileSystemService = fileSystemService ?? FileSystemService.instance,
         _useBackgroundIsolate = useBackgroundIsolate;
 
+  static const int _streakLookbackChunkDays = 14;
+  static const int _cardReadBatchSize = 16;
+
+  static final RegExp _markdownImagePattern = RegExp(r'!\[[^\]]*\]\([^)]+\)');
+  static final RegExp _markdownLinkPattern = RegExp(r'\[[^\]]*\]\([^)]+\)');
+  static final RegExp _cjkCharPattern = RegExp(r'[\u3400-\u9fff]');
+  static final RegExp _latinWordPattern =
+      RegExp(r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)?");
+  static final RegExp _cardFilenamePattern = RegExp(r'^(\d{2})_(ts_\d+)$');
+
   final FileSystemService _fileSystemService;
   final bool _useBackgroundIsolate;
 
@@ -106,6 +116,17 @@ class UserStatsService {
       audioInputs: daily.values.fold(0, (sum, item) => sum + item.audioInputs),
     );
 
+    final inRangeStreak = _currentStreak(dailyPoints);
+    final currentStreakDays =
+        inRangeStreak > 0 && inRangeStreak == dailyPoints.length
+            ? inRangeStreak +
+                await _countStreakBefore(
+                  userId: userId,
+                  rangeStart: normalizedRange.start,
+                  hasMainRangeEvents: events.isNotEmpty,
+                )
+            : inRangeStreak;
+
     final summary = UserStatsSummary(
       totalInputs: dailyPoints.fold(0, (sum, item) => sum + item.inputs),
       totalWords: dailyPoints.fold(0, (sum, item) => sum + item.words),
@@ -120,7 +141,7 @@ class UserStatsService {
         (sum, item) => sum + item.completedTodos,
       ),
       activeDays: dailyPoints.where((item) => item.isActive).length,
-      currentStreakDays: _currentStreak(dailyPoints),
+      currentStreakDays: currentStreakDays,
     );
 
     final topTags = _buildTopTags(daily.values);
@@ -152,10 +173,16 @@ class UserStatsService {
       return await _fileSystemService.eventLogService.searchEvents(
         userId: userId,
         fromTime: range.start.toIso8601String(),
-        toTime: range.end
-            .add(const Duration(days: 1))
-            .subtract(const Duration(microseconds: 1))
-            .toIso8601String(),
+        toTime: DateTime(
+          range.end.year,
+          range.end.month,
+          range.end.day,
+          23,
+          59,
+          59,
+          999,
+          999,
+        ).toIso8601String(),
         offset: 0,
         limit: 100000,
       );
@@ -198,44 +225,75 @@ class UserStatsService {
     );
     final hasTodoCompletionEvents = completionEvents > 0;
 
-    final cardPaths = await _fileSystemService.listAllCardFiles(userId);
-    for (final cardPath in cardPaths) {
+    final rangeCardPaths = await _fileSystemService.getCardFilesInDateRange(
+      userId,
+      range.start,
+      range.end,
+    );
+    final candidatePaths = <String>[];
+    final matchedFactIds = <String>{};
+
+    for (final cardPath in rangeCardPaths) {
       final factId = _factIdFromCardPath(userId, cardPath);
       if (factId == null) continue;
-      if (inputFactIds.isNotEmpty && !inputFactIds.contains(factId)) {
-        continue;
+      if (inputFactIds.isNotEmpty) {
+        if (!inputFactIds.contains(factId)) continue;
+        matchedFactIds.add(factId);
       }
+      candidatePaths.add(cardPath);
+    }
 
-      final card = await _fileSystemService.readCardFile(userId, factId);
-      if (card == null || card.deleted == true) continue;
-
-      final date = _cardDate(card);
-      if (!_dateInRange(date, range)) continue;
-      final key = _dateKey(date);
-      final bucket = daily[key];
-      if (bucket == null) continue;
-
-      final fact = card.fact?.trim() ?? '';
-      if (fact.isNotEmpty) {
-        bucket.inputs += 1;
-        bucket.words += _countWords(fact);
-      }
-
-      if (_isGeneratedCard(card)) {
-        bucket.cards += 1;
-        details[key]?.cardTitles.add(_cardTitle(card));
-      }
-
-      for (final tag in card.tags) {
-        final trimmed = tag.trim();
-        if (trimmed.isNotEmpty) {
-          bucket.tagCounts[trimmed] = (bucket.tagCounts[trimmed] ?? 0) + 1;
+    if (inputFactIds.isNotEmpty) {
+      for (final factId in inputFactIds) {
+        if (matchedFactIds.contains(factId)) continue;
+        try {
+          candidatePaths.add(_fileSystemService.getCardPath(userId, factId));
+        } on ArgumentError {
+          continue;
         }
       }
+    }
 
-      if (!hasTodoCompletionEvents && _isCompletedTask(card)) {
-        bucket.completedTodos += 1;
-        details[key]?.completedTodoTitles.add(_cardTitle(card));
+    for (var i = 0; i < candidatePaths.length; i += _cardReadBatchSize) {
+      final end = (i + _cardReadBatchSize < candidatePaths.length)
+          ? i + _cardReadBatchSize
+          : candidatePaths.length;
+      final batch = candidatePaths.sublist(i, end);
+      final cards = await Future.wait(
+        batch.map(_fileSystemService.readCardFileAtPath),
+      );
+
+      for (final card in cards) {
+        if (card == null || card.deleted == true) continue;
+
+        final date = _cardDate(card);
+        if (!_dateInRange(date, range)) continue;
+        final key = _dateKey(date);
+        final bucket = daily[key];
+        if (bucket == null) continue;
+
+        final fact = card.fact?.trim() ?? '';
+        if (fact.isNotEmpty) {
+          bucket.inputs += 1;
+          bucket.words += _countWords(fact);
+        }
+
+        if (_isGeneratedCard(card)) {
+          bucket.cards += 1;
+          details[key]?.cardTitles.add(_cardTitle(card));
+        }
+
+        for (final tag in card.tags) {
+          final trimmed = tag.trim();
+          if (trimmed.isNotEmpty) {
+            bucket.tagCounts[trimmed] = (bucket.tagCounts[trimmed] ?? 0) + 1;
+          }
+        }
+
+        if (!hasTodoCompletionEvents && _isCompletedTask(card)) {
+          bucket.completedTodos += 1;
+          details[key]?.completedTodoTitles.add(_cardTitle(card));
+        }
       }
     }
   }
@@ -405,6 +463,225 @@ class UserStatsService {
     return streak;
   }
 
+  Future<int> _countStreakBefore({
+    required String userId,
+    required DateTime rangeStart,
+    required bool hasMainRangeEvents,
+  }) async {
+    var extraStreak = 0;
+    var chunkEnd =
+        DateTime(rangeStart.year, rangeStart.month, rangeStart.day - 1);
+    Set<String>? fallbackPkmAndInsightDates;
+
+    while (chunkEnd.year >= 1970) {
+      final rawChunkStart = DateTime(
+        chunkEnd.year,
+        chunkEnd.month,
+        chunkEnd.day - (_streakLookbackChunkDays - 1),
+      );
+      final chunkStart =
+          rawChunkStart.year < 1970 ? DateTime(1970, 1, 1) : rawChunkStart;
+      final chunkRange = UserStatsDateRange(start: chunkStart, end: chunkEnd);
+      final chunkEvents = await _loadEvents(userId, chunkRange);
+
+      final eventsByDay = <String, List<Map<String, dynamic>>>{};
+      for (final event in chunkEvents) {
+        final date = _eventDate(event);
+        if (date == null || !_dateInRange(date, chunkRange)) continue;
+        eventsByDay.putIfAbsent(_dateKey(date), () => []).add(event);
+      }
+
+      Map<String, List<String>>? cardPathsByDay;
+
+      var cursor = chunkEnd;
+      while (!cursor.isBefore(chunkStart)) {
+        final key = _dateKey(cursor);
+        final dayEvents = eventsByDay[key] ?? const <Map<String, dynamic>>[];
+
+        var isActive = _hasDirectActivityEvent(dayEvents);
+
+        if (!isActive) {
+          final dayInputFactIds = _collectInputFactIdsForEvents(dayEvents);
+          if (dayInputFactIds.isNotEmpty) {
+            isActive = await _hasActiveCardForFactIds(
+              userId: userId,
+              date: cursor,
+              factIds: dayInputFactIds,
+            );
+          } else {
+            cardPathsByDay ??= await _loadCardPathsByDay(
+              userId,
+              chunkStart,
+              chunkEnd,
+            );
+            final dayCardPaths = cardPathsByDay[key];
+            if (dayCardPaths != null && dayCardPaths.isNotEmpty) {
+              final factIds = <String>[];
+              for (final cardPath in dayCardPaths) {
+                final factId = _factIdFromCardPath(userId, cardPath);
+                if (factId != null) factIds.add(factId);
+              }
+              isActive = await _hasActiveCardForFactIds(
+                userId: userId,
+                date: cursor,
+                factIds: factIds,
+              );
+            }
+          }
+        }
+
+        if (!isActive && !hasMainRangeEvents && chunkEvents.isEmpty) {
+          fallbackPkmAndInsightDates ??= await _loadFallbackPkmAndInsightDates(
+            userId,
+            rangeStart,
+          );
+          isActive = fallbackPkmAndInsightDates.contains(key);
+        }
+
+        if (!isActive) {
+          return extraStreak;
+        }
+
+        extraStreak += 1;
+        cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
+      }
+
+      chunkEnd =
+          DateTime(chunkStart.year, chunkStart.month, chunkStart.day - 1);
+    }
+
+    return extraStreak;
+  }
+
+  bool _hasDirectActivityEvent(List<Map<String, dynamic>> dayEvents) {
+    for (final event in dayEvents) {
+      final type = event['event_type'];
+      if (type == 'todo_completed') {
+        return true;
+      }
+      if (type == 'file_created' || type == 'file_modified') {
+        final filePath = event['file_path']?.toString();
+        if (filePath != null && filePath.startsWith('PKM/')) {
+          return true;
+        }
+      }
+      if (type == 'file_created') {
+        final filePath = event['file_path']?.toString();
+        if (filePath != null && filePath.startsWith('KnowledgeInsights/')) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  Set<String> _collectInputFactIdsForEvents(
+    List<Map<String, dynamic>> dayEvents,
+  ) {
+    final factIds = <String>{};
+    for (final event in dayEvents) {
+      if (event['event_type'] != 'user_input') continue;
+      final factId = _metadata(event)['fact_id']?.toString();
+      if (factId != null && factId.trim().isNotEmpty) {
+        factIds.add(factId.trim());
+      }
+    }
+    return factIds;
+  }
+
+  Future<bool> _hasActiveCardForFactIds({
+    required String userId,
+    required DateTime date,
+    required Iterable<String> factIds,
+  }) async {
+    for (final factId in factIds) {
+      final card = await _fileSystemService.readCardFile(userId, factId);
+      if (card == null || card.deleted == true) continue;
+      if (_cardDate(card) != date) continue;
+      if (_isActiveCard(card)) return true;
+    }
+    return false;
+  }
+
+  bool _isActiveCard(CardData card) {
+    final fact = card.fact?.trim() ?? '';
+    if (fact.isNotEmpty) return true;
+    if (_isGeneratedCard(card)) return true;
+    if (_isCompletedTask(card)) return true;
+    return false;
+  }
+
+  Future<Map<String, List<String>>> _loadCardPathsByDay(
+    String userId,
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
+    final cardPaths = await _fileSystemService.getCardFilesInDateRange(
+      userId,
+      startDate,
+      endDate,
+    );
+    final byDay = <String, List<String>>{};
+    for (final cardPath in cardPaths) {
+      final key = _dateKeyFromCardPath(userId, cardPath);
+      if (key == null) continue;
+      byDay.putIfAbsent(key, () => []).add(cardPath);
+    }
+    return byDay;
+  }
+
+  String? _dateKeyFromCardPath(String userId, String cardPath) {
+    try {
+      final relative = path.relative(
+        cardPath,
+        from: _fileSystemService.getCardsPath(userId),
+      );
+      final parts = path.split(relative);
+      if (parts.length != 3) return null;
+      final filename = path.basenameWithoutExtension(parts[2]);
+      final match = _cardFilenamePattern.firstMatch(filename);
+      if (match == null) return null;
+      return '${parts[0]}-${parts[1]}-${match.group(1)}';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Set<String>> _loadFallbackPkmAndInsightDates(
+    String userId,
+    DateTime rangeStart,
+  ) async {
+    final dates = <String>{};
+
+    final pkmRoot = Directory(_fileSystemService.getPkmPath(userId));
+    if (await pkmRoot.exists()) {
+      await for (final entity in pkmRoot.list(
+        recursive: true,
+        followLinks: false,
+      )) {
+        if (entity is! File || !entity.path.endsWith('.md')) continue;
+        final stat = await entity.stat();
+        final date = _dateOnly(stat.modified);
+        if (date.isBefore(rangeStart)) {
+          dates.add(_dateKey(date));
+        }
+      }
+    }
+
+    final insightCards =
+        await _fileSystemService.listKnowledgeInsightCards(userId);
+    for (final card in insightCards) {
+      final updatedAt = DateTime.tryParse(card['updated_at']?.toString() ?? '');
+      if (updatedAt == null) continue;
+      final date = _dateOnly(updatedAt);
+      if (date.isBefore(rangeStart)) {
+        dates.add(_dateKey(date));
+      }
+    }
+
+    return dates;
+  }
+
   Set<String> _collectInputFactIds(
     List<Map<String, dynamic>> events,
     Map<String, _DailyStatsAccumulator> daily,
@@ -424,16 +701,11 @@ class UserStatsService {
 
   int _countWords(String value) {
     final withoutMedia = value
-        .replaceAll(RegExp(r'!\[[^\]]*\]\([^)]+\)'), ' ')
-        .replaceAll(RegExp(r'\[[^\]]*\]\([^)]+\)'), ' ');
-    final cjkCount = RegExp(r'[\u3400-\u9fff]').allMatches(withoutMedia).length;
-    final latinSource = withoutMedia.replaceAll(
-      RegExp(r'[\u3400-\u9fff]'),
-      ' ',
-    );
-    final latinCount = RegExp(
-      r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)?",
-    ).allMatches(latinSource).length;
+        .replaceAll(_markdownImagePattern, ' ')
+        .replaceAll(_markdownLinkPattern, ' ');
+    final cjkCount = _cjkCharPattern.allMatches(withoutMedia).length;
+    final latinSource = withoutMedia.replaceAll(_cjkCharPattern, ' ');
+    final latinCount = _latinWordPattern.allMatches(latinSource).length;
     return cjkCount + latinCount;
   }
 
@@ -446,7 +718,7 @@ class UserStatsService {
       final parts = path.split(relative);
       if (parts.length != 3) return null;
       final filename = path.basenameWithoutExtension(parts[2]);
-      final match = RegExp(r'^(\d{2})_(ts_\d+)$').firstMatch(filename);
+      final match = _cardFilenamePattern.firstMatch(filename);
       if (match == null) return null;
       return '${parts[0]}/${parts[1]}/${match.group(1)}.md#${match.group(2)}';
     } catch (_) {

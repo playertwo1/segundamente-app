@@ -184,12 +184,14 @@ void main() {
 
     test('snoozeStalledTask adds snooze and prunes expired snoozes', () async {
       stalledSnooze = {
-        'expired_task': '2026-11-15T10:00:00.000Z', // Expired relative to fixedMorning (2026-11-16 12:30 UTC)
+        'expired_task':
+            '2026-11-15T10:00:00.000Z', // Expired relative to fixedMorning (2026-11-16 12:30 UTC)
         'valid_task': '2026-11-18T10:00:00.000Z', // Still valid
       };
 
       final service = createService();
-      await service.snoozeStalledTask('new_task', duration: const Duration(days: 3));
+      await service.snoozeStalledTask('new_task',
+          duration: const Duration(days: 3));
 
       expect(stalledSnooze.containsKey('expired_task'), isFalse);
       expect(stalledSnooze['valid_task'], '2026-11-18T10:00:00.000Z');
@@ -293,6 +295,7 @@ void main() {
       await service.dismissPersonaSuggestion('sug-1');
       final loaded = await service.loadPersonaSuggestions();
       expect(loaded.first.dismissed, isTrue);
+      expect(loaded.first.dismissedAt, fixedMorning.toUtc().toIso8601String());
       expect(currentSettings.consecutiveDismissals, 1);
       expect(
         currentSettings.lastDismissedAtIso,
@@ -468,8 +471,10 @@ void main() {
     test(
         'dismiss -> accept -> dismiss resets streak and does not pause suggestions',
         () async {
-      final existingSilence =
-          fixedMorning.subtract(const Duration(hours: 2)).toUtc().toIso8601String();
+      final existingSilence = fixedMorning
+          .subtract(const Duration(hours: 2))
+          .toUtc()
+          .toIso8601String();
       currentSettings = ActiveAssistantSettings(
         maxPersonaSuggestionsPerDay: 5,
         quietHoursEnabled: false,
@@ -582,8 +587,10 @@ void main() {
         'active_assistant_settings': legacyPayload,
         'active_assistant_dismissed_briefing': '2026-11-16:morning',
         'active_assistant_stalled_snooze': jsonEncode({
-          'legacy-task':
-              fixedMorning.add(const Duration(days: 2)).toUtc().toIso8601String(),
+          'legacy-task': fixedMorning
+              .add(const Duration(days: 2))
+              .toUtc()
+              .toIso8601String(),
         }),
         'active_assistant_persona_suggestions': legacySuggestions,
       });
@@ -630,8 +637,10 @@ void main() {
 
       // Once Alice explicitly saves scoped settings, Bob never sees Alice's
       // scoped values or Alice's persona suggestions.
-      final aliceSilence =
-          fixedMorning.subtract(const Duration(hours: 1)).toUtc().toIso8601String();
+      final aliceSilence = fixedMorning
+          .subtract(const Duration(hours: 1))
+          .toUtc()
+          .toIso8601String();
       await aliceService.saveSettings(
         ActiveAssistantSettings(
           maxPersonaSuggestionsPerDay: 4,
@@ -716,10 +725,8 @@ void main() {
         'named accounts never leak legacy snooze/briefing on ID collision, write, clear, expiry or metrics',
         () async {
       final legacySnoozeJson = jsonEncode({
-        'shared-task': fixedMorning
-            .add(const Duration(days: 5))
-            .toUtc()
-            .toIso8601String(),
+        'shared-task':
+            fixedMorning.add(const Duration(days: 5)).toUtc().toIso8601String(),
       });
       SharedPreferences.setMockInitialValues({
         'active_assistant_stalled_snooze': legacySnoozeJson,
@@ -770,18 +777,22 @@ void main() {
       expect(metrics.evaluatedScopes, isEmpty);
 
       // Bob snoozes and then clears 'shared-task': does NOT resurrect legacy.
-      await bob.snoozeStalledTask('shared-task', duration: const Duration(days: 1));
-      expect((await bob.loadStalledSnoozeMap()).containsKey('shared-task'), isTrue);
+      await bob.snoozeStalledTask('shared-task',
+          duration: const Duration(days: 1));
+      expect((await bob.loadStalledSnoozeMap()).containsKey('shared-task'),
+          isTrue);
       await bob.clearStalledSnooze('shared-task');
       expect(await bob.loadStalledSnoozeMap(), isEmpty);
 
       // After clearing, buildState surfaces 'shared-task' again for Bob.
       final bobAfterClear = await bob.buildState([collidingTask]);
-      expect(bobAfterClear.stalledNudges.map((n) => n.item.id), ['shared-task']);
+      expect(
+          bobAfterClear.stalledNudges.map((n) => n.item.id), ['shared-task']);
 
       // Legacy global keys remain intact for unscoped (null userId) callers.
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('active_assistant_stalled_snooze'), legacySnoozeJson);
+      expect(
+          prefs.getString('active_assistant_stalled_snooze'), legacySnoozeJson);
       expect(
         prefs.getString('active_assistant_dismissed_briefing'),
         '2026-11-16:morning',
@@ -895,6 +906,64 @@ void main() {
     });
 
     test(
+        'loadOutreachFeedbackSnapshot returns active snoozes and recent dismissals without raw text',
+        () async {
+      stalledSnooze = {
+        'task-active':
+            fixedMorning.add(const Duration(days: 2)).toUtc().toIso8601String(),
+        'task-expired': fixedMorning
+            .subtract(const Duration(hours: 1))
+            .toUtc()
+            .toIso8601String(),
+      };
+      final recentDismissed = createSuggestion(
+        id: 'sug-recent',
+        message: 'Secret raw message content that must not leak',
+        createdAt: fixedMorning
+            .subtract(const Duration(days: 2))
+            .toUtc()
+            .toIso8601String(),
+        dismissed: true,
+      ).copyWith(
+        dismissedAt: fixedMorning
+            .subtract(const Duration(hours: 4))
+            .toUtc()
+            .toIso8601String(),
+      );
+      final staleDismissed = createSuggestion(
+        id: 'sug-stale',
+        createdAt: fixedMorning
+            .subtract(const Duration(days: 10))
+            .toUtc()
+            .toIso8601String(),
+        dismissed: true,
+      );
+      final activeSuggestion = createSuggestion(id: 'sug-active');
+      personaSuggestionsRaw = jsonEncode([
+        recentDismissed.toJson(),
+        staleDismissed.toJson(),
+        activeSuggestion.toJson(),
+      ]);
+
+      final service = createService();
+      final snapshot = await service.loadOutreachFeedbackSnapshot();
+
+      expect(snapshot.activeSnoozedTaskIds, {'task-active'});
+      expect(snapshot.recentDismissedSuggestions.length, 1);
+      final signal = snapshot.recentDismissedSuggestions.first;
+      expect(signal.suggestionId, 'sug-recent');
+      expect(signal.taskId, 'prop-sug-recent');
+      expect(signal.category, 'task_suggestion');
+      expect(
+        signal.timestamp,
+        fixedMorning.subtract(const Duration(hours: 4)).toUtc(),
+      );
+      final encoded = jsonEncode(signal.toJson());
+      expect(encoded, isNot(contains('Secret raw message')));
+      expect(encoded, isNot(contains('Rest a bit')));
+    });
+
+    test(
         'buildState includes active persona suggestions and filters dismissed/silenced',
         () async {
       final service = createService();
@@ -925,8 +994,10 @@ void main() {
       // When silenced
       currentSettings = currentSettings.copyWith(
         personaSuggestionsEnabled: true,
-        silencedUntilIso:
-            fixedMorning.add(const Duration(hours: 1)).toUtc().toIso8601String(),
+        silencedUntilIso: fixedMorning
+            .add(const Duration(hours: 1))
+            .toUtc()
+            .toIso8601String(),
       );
       final state3 = await service.buildState(const []);
       expect(state3.personaSuggestions, isEmpty);

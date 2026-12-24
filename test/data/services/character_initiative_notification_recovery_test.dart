@@ -1,19 +1,30 @@
-import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/app_action_service.dart';
 import 'package:memex/data/services/character_initiative_notification_recovery.dart';
+import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
+import 'package:memex/domain/models/active_assistant_settings.dart';
+import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
+import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 import 'package:memex/main.dart' show handleNotificationResponseForTesting;
+import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    await UserStorage.setActiveAssistantSettings(
+      ActiveAssistantSettings(quietHoursEnabled: false),
+    );
     AppActionService.instance.consumeIfPending();
     AppActionService.instance.resetConsumed();
   });
@@ -31,6 +42,7 @@ void main() {
         required characterId,
         required characterName,
         required body,
+        int? messageId,
       }) async =>
           PersonaNotificationOutcome.posted,
     );
@@ -81,6 +93,7 @@ void main() {
         required characterId,
         required characterName,
         required body,
+        int? messageId,
       }) async {
         sent.add((id: characterId, name: characterName, body: body));
         return PersonaNotificationOutcome.posted;
@@ -99,6 +112,7 @@ void main() {
         required characterId,
         required characterName,
         required body,
+        int? messageId,
       }) async {
         sent.add((id: characterId, name: characterName, body: body));
         return PersonaNotificationOutcome.posted;
@@ -121,6 +135,7 @@ void main() {
         required characterId,
         required characterName,
         required body,
+        int? messageId,
       }) async =>
           PersonaNotificationOutcome.posted,
     );
@@ -137,6 +152,7 @@ void main() {
         required characterId,
         required characterName,
         required body,
+        int? messageId,
       }) async {
         sent.add((id: characterId, name: characterName, body: body));
         return PersonaNotificationOutcome.posted;
@@ -159,6 +175,7 @@ void main() {
         required characterId,
         required characterName,
         required body,
+        int? messageId,
       }) async {
         notifyCalls++;
         return PersonaNotificationOutcome.posted;
@@ -188,6 +205,7 @@ void main() {
         required characterId,
         required characterName,
         required body,
+        int? messageId,
       }) async {
         sent.add('$characterId:$body');
         return PersonaNotificationOutcome.posted;
@@ -391,7 +409,7 @@ void main() {
     final ledger = _FakeLedger()..notified = true;
     final recovery = CharacterInitiativeNotificationRecovery.forTesting(
       clock: () => now,
-      dailyBudget: ledger,
+      dailyMessageService: ledger,
       characterNameLoader: (_, __) async => 'Yaoyao',
       messageLoader: (_, __, ___) async =>
           const ResolvedInitiativeMessage.message('Hi', messageId: 7),
@@ -399,6 +417,7 @@ void main() {
         required characterId,
         required characterName,
         required body,
+        int? messageId,
       }) async {
         sent++;
         return PersonaNotificationOutcome.posted;
@@ -421,11 +440,528 @@ void main() {
     expect(ledger.recorded, [7]);
     expect(await recovery.pendingCountForUser('user-1'), 0);
   });
+
+  test(
+      'recoverForUser skips posting if hasNotifiedToday is true and never '
+      'exceeds the daily notification budget', () async {
+    final now = DateTime(2026, 12, 20, 10, 0);
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => now,
+      userIdResolver: () async => 'user-1',
+    );
+    final dailyService = PersonaDailyMessageService(
+      prefsStore: PersonaDailyMessageService.createSharedPrefsStore(),
+      metricsService: metrics,
+      clock: () => now,
+    );
+
+    // Daily budget already consumed today.
+    await dailyService.recordInitiativeNotification(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      messageId: 10,
+      episodeId: 'ep-already-today',
+      timestamp: now.subtract(const Duration(hours: 1)),
+    );
+
+    var notifyCalls = 0;
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      dailyMessageService: dailyService,
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Blocked follow-up'),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async {
+        notifyCalls++;
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      episodeId: 'ep-blocked-same-day',
+      messageId: 42,
+    );
+
+    await recovery.recoverForUser('user-1');
+
+    expect(notifyCalls, 0);
+    // Metrics snapshot still contains only the original delivery.
+    final snapshot = await metrics.loadSnapshot('user-1');
+    expect(snapshot.deliveries.length, 1);
+    expect(
+      snapshot.deliveries.single.messageRefId,
+      opaqueMetricHash('ep-already-today'),
+    );
+  });
+
+  test(
+      'persists optional messageId without message text, passes messageId when '
+      'posting, and records daily ledger entry and delivery metric', () async {
+    final now = DateTime(2026, 12, 20, 11, 0);
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => now,
+      userIdResolver: () async => 'user-1',
+    );
+    final dailyService = PersonaDailyMessageService(
+      prefsStore: PersonaDailyMessageService.createSharedPrefsStore(),
+      metricsService: metrics,
+      clock: () => now,
+    );
+
+    final capturedMessageIds = <int?>[];
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      dailyMessageService: dailyService,
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Secret recovered body'),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async {
+        capturedMessageIds.add(messageId);
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      episodeId: 'ep-with-id',
+      messageId: 321,
+    );
+
+    // Marker persists messageId without raw message text or persona name.
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(
+      '${SharedPrefsInitiativeNotificationMarkerStore.keyPrefix}user-1',
+    );
+    expect(raw, isNotNull);
+    final decoded = jsonDecode(raw!) as Map<String, dynamic>;
+    final markerJson = (decoded['pending'] as Map<String, dynamic>)['yaoyao']
+        as Map<String, dynamic>;
+    expect(markerJson.keys.toSet(), {'episodeId', 'createdAt', 'messageId'});
+    expect(markerJson['messageId'], 321);
+    expect(raw.contains('Yaoyao'), isFalse);
+    expect(raw.contains('Secret recovered body'), isFalse);
+
+    await recovery.recoverForUser('user-1');
+
+    expect(capturedMessageIds, [321]);
+    expect(await recovery.pendingCountForUser('user-1'), 0);
+
+    // Daily ledger updated with initiative notification.
+    expect(
+      await dailyService.hasNotifiedToday(userId: 'user-1', now: now),
+      isTrue,
+    );
+    final ledger = await dailyService.loadTodayRecord('user-1');
+    expect(ledger, isNotNull);
+    expect(ledger!.notificationPosted, isTrue);
+    expect(ledger.messageId, 321);
+    expect(ledger.episodeId, 'ep-with-id');
+    expect(ledger.source, PersonaDailyMessageSource.initiative);
+    expect(ledger.kind, PersonaMessageKind.contextualNudge);
+
+    // Delivery metric recorded with opaque hashed IDs and contextualNudge kind.
+    final snapshot = await metrics.loadSnapshot('user-1');
+    expect(snapshot.deliveries.length, 1);
+    final metric = snapshot.deliveries.single;
+    expect(metric.messageRefId, opaqueMetricHash('ep-with-id'));
+    expect(metric.characterIdHash, opaqueMetricHash('yaoyao'));
+    expect(metric.kind, PersonaMessageKind.contextualNudge);
+    expect(metric.deliveredOnAndroid, isTrue);
+    expect(metric.notificationBlocked, isFalse);
+    expect(metric.localDateKey, PersonaDailyScheduler.formatLocalDateKey(now));
+  });
+
+  test(
+      'remains backwards-compatible with stored PendingBlockedInitiativeMarker '
+      'JSON payloads where messageId is absent', () async {
+    final now = DateTime(2026, 12, 20, 12, 0);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      '${SharedPrefsInitiativeNotificationMarkerStore.keyPrefix}user-1',
+      jsonEncode({
+        'pending': {
+          'yaoyao': {
+            'episodeId': 'ep-legacy',
+            'createdAt': now
+                .subtract(const Duration(minutes: 5))
+                .toUtc()
+                .toIso8601String(),
+          },
+        },
+        'handledEpisodeIds': <String>[],
+      }),
+    );
+
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => now,
+      userIdResolver: () async => 'user-1',
+    );
+    final dailyService = PersonaDailyMessageService(
+      prefsStore: PersonaDailyMessageService.createSharedPrefsStore(),
+      metricsService: metrics,
+      clock: () => now,
+    );
+
+    final capturedMessageIds = <int?>[];
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      dailyMessageService: dailyService,
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Legacy message'),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async {
+        capturedMessageIds.add(messageId);
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+
+    await recovery.recoverForUser('user-1');
+
+    expect(capturedMessageIds, [null]);
+    expect(await recovery.pendingCountForUser('user-1'), 0);
+    final ledger = await dailyService.loadTodayRecord('user-1');
+    expect(ledger?.notificationPosted, isTrue);
+    expect(ledger?.messageId, isNull);
+    final snapshot = await metrics.loadSnapshot('user-1');
+    expect(snapshot.deliveries.length, 1);
+    expect(snapshot.deliveries.single.deliveredOnAndroid, isTrue);
+    expect(snapshot.deliveries.single.kind, PersonaMessageKind.contextualNudge);
+  });
+
+  test(
+      'defers recovery during active quiet hours, preserves marker, records '
+      'compliance event, and posts once clock advances past nextUnsilencedAt',
+      () async {
+    // 23:00 in America/Sao_Paulo = 02:00 UTC next day.
+    var now = DateTime.utc(2026, 12, 21, 2, 0);
+    final settings = ActiveAssistantSettings(
+      quietHoursEnabled: true,
+      quietHoursStartMinutes: 22 * 60, // 22:00
+      quietHoursEndMinutes: 8 * 60, // 08:00
+    );
+    final expectedResumeAt = settings.nextUnsilencedAt(
+      now,
+      timeZone: 'America/Sao_Paulo',
+    );
+    expect(expectedResumeAt, isNotNull);
+
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => settings,
+    );
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final sent = <({String id, String name, String body})>[];
+
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      activeAssistantService: assistantService,
+      quietHoursTimeZone: 'America/Sao_Paulo',
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Quiet hours message'),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async {
+        sent.add((id: characterId, name: characterName, body: body));
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      episodeId: 'ep-quiet-hours',
+    );
+
+    // During quiet hours: must not post, must keep pending marker, must log compliance.
+    await recovery.recoverForUser('user-1');
+    expect(sent, isEmpty);
+    expect(await recovery.pendingCountForUser('user-1'), 1);
+    expect(complianceEvents.length, 1);
+    expect(
+      complianceEvents.single.channel,
+      PersonaOutreachChannel.characterInitiative,
+    );
+    expect(complianceEvents.single.gate, PersonaFeedbackGate.quietHours);
+    expect(
+      complianceEvents.single.status,
+      PersonaFeedbackComplianceStatus.respected,
+    );
+    expect(complianceEvents.single.characterId, 'yaoyao');
+    expect(complianceEvents.single.deferredUntil, expectedResumeAt);
+
+    // Advance clock to nextUnsilencedAt (08:00 America/Sao_Paulo = 11:00 UTC).
+    now = expectedResumeAt!;
+    await recovery.recoverForUser('user-1');
+    expect(sent, [(id: 'yaoyao', name: 'Yaoyao', body: 'Quiet hours message')]);
+    expect(await recovery.pendingCountForUser('user-1'), 0);
+  });
+
+  test(
+      'defers recovery during active temporary silence, preserves marker, '
+      'records compliance event, and posts once silence expires', () async {
+    var now =
+        DateTime.utc(2026, 12, 20, 15, 0); // 12:00 BRT (outside quiet hours)
+    final silencedUntil = now.add(const Duration(hours: 2));
+    final settings = ActiveAssistantSettings(
+      quietHoursEnabled: false,
+      silencedUntilIso: silencedUntil.toIso8601String(),
+    );
+    final expectedResumeAt = settings.nextUnsilencedAt(
+      now,
+      timeZone: 'America/Sao_Paulo',
+    );
+    expect(expectedResumeAt, silencedUntil);
+
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => settings,
+    );
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final sent = <({String id, String name, String body})>[];
+
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      activeAssistantService: assistantService,
+      quietHoursTimeZone: 'America/Sao_Paulo',
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Temporarily silenced msg'),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async {
+        sent.add((id: characterId, name: characterName, body: body));
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      episodeId: 'ep-temp-silence',
+    );
+
+    // During temporary silence: must not post, must keep pending marker.
+    await recovery.recoverForUser('user-1');
+    expect(sent, isEmpty);
+    expect(await recovery.pendingCountForUser('user-1'), 1);
+    expect(complianceEvents.length, 1);
+    expect(
+      complianceEvents.single.channel,
+      PersonaOutreachChannel.characterInitiative,
+    );
+    expect(
+      complianceEvents.single.gate,
+      PersonaFeedbackGate.temporarySilence,
+    );
+    expect(
+      complianceEvents.single.status,
+      PersonaFeedbackComplianceStatus.respected,
+    );
+    expect(complianceEvents.single.characterId, 'yaoyao');
+    expect(complianceEvents.single.deferredUntil, expectedResumeAt);
+
+    // Advance clock past silencedUntil.
+    now = expectedResumeAt!.add(const Duration(seconds: 1));
+    await recovery.recoverForUser('user-1');
+    expect(
+      sent,
+      [(id: 'yaoyao', name: 'Yaoyao', body: 'Temporarily silenced msg')],
+    );
+    expect(await recovery.pendingCountForUser('user-1'), 0);
+  });
+
+  test(
+      'expires stale markers and discards already-read messages even while '
+      'quiet hours are active', () async {
+    // 23:00 BRT = 02:00 UTC next day (inside quiet hours 22:00-08:00 BRT).
+    var now = DateTime.utc(2026, 12, 21, 2, 0);
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: true,
+        quietHoursStartMinutes: 22 * 60,
+        quietHoursEndMinutes: 8 * 60,
+      ),
+    );
+    var notifyCalls = 0;
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      activeAssistantService: assistantService,
+      quietHoursTimeZone: 'America/Sao_Paulo',
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+      messageLoader: (_, characterId, __) async {
+        if (characterId == 'char-read') {
+          return const ResolvedInitiativeMessage.alreadyRead();
+        }
+        return const ResolvedInitiativeMessage.message('Still unread');
+      },
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async {
+        notifyCalls++;
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'char-stale',
+      episodeId: 'ep-stale',
+    );
+
+    // Advance 25 hours so char-stale expires, still at 03:00 UTC (00:00 BRT, quiet hours).
+    now = now.add(const Duration(hours: 25));
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'char-read',
+      episodeId: 'ep-read-in-quiet',
+    );
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'char-unread',
+      episodeId: 'ep-unread-in-quiet',
+    );
+
+    await recovery.recoverForUser('user-1');
+
+    expect(notifyCalls, 0);
+    // char-stale expired and char-read was discarded; only char-unread remains.
+    expect(await recovery.pendingCountForUser('user-1'), 1);
+    expect(complianceEvents.length, 1);
+    expect(complianceEvents.single.characterId, 'char-unread');
+  });
+
+  test(
+      'falls back cleanly without crashing when loading ActiveAssistantSettings '
+      'throws', () async {
+    final now = DateTime.utc(2026, 12, 20, 15, 0);
+    final failingAssistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => throw StateError('storage error'),
+    );
+    final sent = <String>[];
+
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      activeAssistantService: failingAssistantService,
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Fallback delivery'),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async {
+        sent.add('$characterId:$body');
+        return PersonaNotificationOutcome.posted;
+      },
+    );
+
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      episodeId: 'ep-settings-error',
+    );
+
+    await recovery.recoverForUser('user-1');
+
+    expect(sent, ['yaoyao:Fallback delivery']);
+    expect(await recovery.pendingCountForUser('user-1'), 0);
+  });
+
+  test(
+      'records quiet-hours deferral into PersonaMetricsService and deduplicates '
+      'retries within the same silence window', () async {
+    var now = DateTime.utc(2026, 12, 21, 2, 0); // 23:00 BRT (quiet hours)
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => now,
+      userIdResolver: () async => 'user-1',
+    );
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: true,
+        quietHoursStartMinutes: 22 * 60,
+        quietHoursEndMinutes: 8 * 60,
+      ),
+    );
+    final recovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      activeAssistantService: assistantService,
+      quietHoursTimeZone: 'America/Sao_Paulo',
+      metricsService: metrics,
+      characterNameLoader: (_, __) async => 'Yaoyao',
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Quiet hours secret body'),
+      notify: ({
+        required characterId,
+        required characterName,
+        required body,
+        int? messageId,
+      }) async =>
+          PersonaNotificationOutcome.posted,
+    );
+
+    await recovery.recordBlocked(
+      userId: 'user-1',
+      characterId: 'yaoyao',
+      episodeId: 'ep-qh-metrics',
+    );
+
+    await recovery.recoverForUser('user-1');
+    now = now.add(const Duration(minutes: 30));
+    await recovery.recoverForUser('user-1');
+
+    final report = await metrics.buildWeeklyReport(
+      userId: 'user-1',
+      now: now,
+    );
+    expect(report.feedbackAdaptation.totalEvaluated, 1);
+    expect(report.feedbackAdaptation.totalHonored, 1);
+    expect(
+      report.feedbackAdaptation.byType[FeedbackDirectiveType.preferenceChange]
+          ?.honoredCount,
+      1,
+    );
+  });
 }
 
 class _FakeLedger implements PersonaDailyMessageService {
   bool notified = false;
-  final List<int> recorded = [];
+  final List<int?> recorded = [];
 
   @override
   Future<bool> hasNotifiedToday(
@@ -436,10 +972,12 @@ class _FakeLedger implements PersonaDailyMessageService {
   Future<void> recordInitiativeNotification({
     required String userId,
     required String characterId,
-    required int messageId,
+    int? messageId,
     required String episodeId,
     required DateTime timestamp,
     String? factId,
+    PersonaDeliveryContext deliveryContext =
+        PersonaDeliveryContext.androidBackground,
   }) async =>
       recorded.add(messageId);
 

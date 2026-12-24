@@ -11,6 +11,7 @@ import 'package:synchronized/synchronized.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:memex/data/services/asset_reference_service.dart';
 import 'package:memex/data/services/asset_safety_service.dart';
+import 'package:memex/utils/async_pool.dart';
 import 'package:memex/utils/logger.dart';
 import 'base_file_service.dart';
 import 'api_exception.dart';
@@ -2443,30 +2444,66 @@ class FileSystemService {
       return [];
     }
 
-    final cards = <Map<String, dynamic>>[];
     try {
       final items = await _baseService.listDirectory(dirPath);
+      final candidates = <({String filePath, String fallbackId})>[];
       for (final item in items) {
         if (item.endsWith('.yaml')) {
           final cardId = path.basename(item);
-          final data = await readKnowledgeInsightCard(userId, cardId);
-          if (data != null) {
-            // Ensure card has ID
-            if (!data.containsKey('id')) {
-              data['id'] = path.basenameWithoutExtension(cardId);
-            }
-            // Ensure field exists, default false
-            if (!data.containsKey('pinned')) {
-              data['pinned'] = false;
-            }
-            cards.add(data);
-          }
+          candidates.add((
+            filePath: getKnowledgeInsightCardPath(userId, cardId),
+            fallbackId: path.basenameWithoutExtension(cardId),
+          ));
         }
       }
+      if (candidates.isEmpty) {
+        return [];
+      }
+
+      final ({List<Map<String, dynamic>> cards, List<String> warnings}) result;
+      if (_baseService.runtimeType == BaseFileService) {
+        result = candidates.length >= _insightCardsIsolateThreshold
+            ? await _runKnowledgeInsightCardsBatchInIsolate(candidates)
+            : await _readKnowledgeInsightCardsBatch(
+                candidates,
+                concurrency: _insightCardsReadConcurrency,
+              );
+      } else {
+        final warnings = <String>[];
+        final parsed = await mapWithLimit(
+          candidates,
+          (candidate) async {
+            try {
+              final content = await _baseService.readFile(candidate.filePath);
+              return _parseAndHydrateKnowledgeInsightCard(
+                content,
+                candidate.fallbackId,
+              );
+            } on PathNotFoundException {
+              return null;
+            } catch (e) {
+              warnings.add(
+                'Failed to read knowledge insight card ${candidate.filePath}: $e',
+              );
+              return null;
+            }
+          },
+          limit: _insightCardsReadConcurrency,
+        );
+        result = (
+          cards: parsed.whereType<Map<String, dynamic>>().toList(),
+          warnings: warnings,
+        );
+      }
+
+      for (final warning in result.warnings) {
+        _logger.warning(warning);
+      }
+      return result.cards;
     } catch (e) {
       _logger.warning('Failed to list knowledge insight cards: $e');
+      return [];
     }
-    return cards;
   }
 
   /// Read all insight tags
@@ -2909,6 +2946,8 @@ class _CardFileSortKey {
 
 const int _cardCacheReadConcurrency = 16;
 const int _cardCacheIsolateThreshold = 32;
+const int _insightCardsReadConcurrency = 16;
+const int _insightCardsIsolateThreshold = 16;
 
 final RegExp _digitsOnlyRegex = RegExp(r'^\d+$');
 final RegExp _cardTsRegex = RegExp(r'ts_(\d+)$');
@@ -3060,6 +3099,68 @@ Future<
   return (
     entries: entries,
     mediaAssets: mediaByFileName.values.toList(),
+    warnings: warnings,
+  );
+}
+
+Map<String, dynamic>? _parseAndHydrateKnowledgeInsightCard(
+  String content,
+  String fallbackId,
+) {
+  final data = _parseYamlMap(content);
+  if (data.isEmpty) {
+    return null;
+  }
+  if (!data.containsKey('id')) {
+    data['id'] = fallbackId;
+  }
+  if (!data.containsKey('pinned')) {
+    data['pinned'] = false;
+  }
+  return data;
+}
+
+Future<({List<Map<String, dynamic>> cards, List<String> warnings})>
+    _runKnowledgeInsightCardsBatchInIsolate(
+  List<({String filePath, String fallbackId})> candidates,
+) {
+  return Isolate.run(
+    () => _readKnowledgeInsightCardsBatch(
+      candidates,
+      concurrency: _insightCardsReadConcurrency,
+    ),
+  );
+}
+
+Future<({List<Map<String, dynamic>> cards, List<String> warnings})>
+    _readKnowledgeInsightCardsBatch(
+  List<({String filePath, String fallbackId})> candidates, {
+  required int concurrency,
+}) async {
+  final warnings = <String>[];
+  final parsed = await mapWithLimit(
+    candidates,
+    (candidate) async {
+      try {
+        final content = await File(candidate.filePath).readAsString();
+        return _parseAndHydrateKnowledgeInsightCard(
+          content,
+          candidate.fallbackId,
+        );
+      } on PathNotFoundException {
+        return null;
+      } catch (e) {
+        warnings.add(
+          'Failed to read knowledge insight card ${candidate.filePath}: $e',
+        );
+        return null;
+      }
+    },
+    limit: concurrency,
+  );
+
+  return (
+    cards: parsed.whereType<Map<String, dynamic>>().toList(),
     warnings: warnings,
   );
 }

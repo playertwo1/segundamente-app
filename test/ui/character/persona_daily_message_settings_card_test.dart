@@ -142,8 +142,9 @@ class _NoopGenerator implements PersonaDailyContentGenerator {
 
   @override
   Future<PersonaDailyContextCandidate?> loadEligibleContext(
-    String userId,
-  ) async =>
+    String userId, {
+    Set<String> excludedIds = const {},
+  }) async =>
       null;
 }
 

@@ -122,9 +122,11 @@ class PersonaDailyDeliveryRecord {
 
   /// Explicit classification separating contextual nudges from fallback daily
   /// greetings.
-  PersonaMessageKind get kind => source == PersonaDailyMessageSource.contextAi
-      ? PersonaMessageKind.contextualNudge
-      : PersonaMessageKind.dailyGreeting;
+  PersonaMessageKind get kind =>
+      source == PersonaDailyMessageSource.contextAi ||
+              source == PersonaDailyMessageSource.initiative
+          ? PersonaMessageKind.contextualNudge
+          : PersonaMessageKind.dailyGreeting;
 
   PersonaDailyDeliveryRecord copyWith({
     int? messageId,
@@ -277,6 +279,7 @@ class PersonaDailyContextCandidate {
     required this.summary,
     required this.timestamp,
     this.title,
+    this.taskId,
     this.updatedAt,
     this.kind = PersonaDailyContextKind.note,
     this.whyNowSignal,
@@ -288,6 +291,7 @@ class PersonaDailyContextCandidate {
   final String? title;
   final String summary;
   final DateTime timestamp;
+  final String? taskId;
   final DateTime? updatedAt;
   final PersonaDailyContextKind kind;
   final String? whyNowSignal;
@@ -302,6 +306,7 @@ enum PersonaDailyRunOutcome {
   disabled,
   noCharacter,
   beforeScheduledTime,
+  deferredSilenced,
   alreadyDeliveredToday,
   reconciledNotification,
   deliveredWithContext,

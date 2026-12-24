@@ -142,8 +142,9 @@ class _FakeContentGenerator implements PersonaDailyContentGenerator {
 
   @override
   Future<PersonaDailyContextCandidate?> loadEligibleContext(
-    String userId,
-  ) async =>
+    String userId, {
+    Set<String> excludedIds = const {},
+  }) async =>
       candidate;
 
   @override
@@ -319,6 +320,13 @@ void main() {
             enabled: true,
           ),
         ]),
+        activeAssistantService: ActiveAssistantService.forTesting(
+          clock: () => fakeNow,
+          loadSettings: () async =>
+              ActiveAssistantSettings(quietHoursEnabled: false),
+          loadStalledSnoozeMap: () async => const {},
+          loadPersonaSuggestionsRaw: () async => null,
+        ),
         metricsService: metrics,
         clock: () => fakeNow,
         languageCodeProvider: () => 'en',

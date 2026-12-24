@@ -256,5 +256,84 @@ void main() {
         expect(settings.isSilencedAt(now), isFalse);
       });
     });
+
+    group('nextUnsilencedAt', () {
+      test('returns null when not silenced', () {
+        final now = DateTime.utc(2026, 11, 16, 15, 0); // 12:00 Sao Paulo
+        final settings = ActiveAssistantSettings.defaults;
+        expect(settings.nextUnsilencedAt(now), isNull);
+      });
+
+      test('returns quiet hours end across midnight (before midnight)', () {
+        // 2026-11-16 23:00 Sao Paulo = 2026-11-17 02:00 UTC
+        final now = DateTime.utc(2026, 11, 17, 2, 0);
+        final settings = ActiveAssistantSettings(
+          quietHoursEnabled: true,
+          quietHoursStartMinutes: 1320, // 22:00
+          quietHoursEndMinutes: 480, // 08:00
+        );
+        // Expected: 2026-11-17 08:00 Sao Paulo = 2026-11-17 11:00 UTC
+        final resumeAt = settings.nextUnsilencedAt(now);
+        expect(resumeAt, DateTime.utc(2026, 11, 17, 11, 0));
+        expect(settings.isSilencedAt(resumeAt!), isFalse);
+      });
+
+      test('returns quiet hours end across midnight (after midnight)', () {
+        // 2026-11-17 03:30 Sao Paulo = 2026-11-17 06:30 UTC
+        final now = DateTime.utc(2026, 11, 17, 6, 30);
+        final settings = ActiveAssistantSettings(
+          quietHoursEnabled: true,
+          quietHoursStartMinutes: 1320, // 22:00
+          quietHoursEndMinutes: 480, // 08:00
+        );
+        final resumeAt = settings.nextUnsilencedAt(now);
+        expect(resumeAt, DateTime.utc(2026, 11, 17, 11, 0));
+        expect(settings.isSilencedAt(resumeAt!), isFalse);
+      });
+
+      test('returns silencedUntilIso when outside quiet hours', () {
+        final now = DateTime.utc(2026, 11, 16, 15, 0); // 12:00 Sao Paulo
+        final until = DateTime.utc(2026, 11, 16, 17, 30); // 14:30 Sao Paulo
+        final settings = ActiveAssistantSettings(
+          quietHoursEnabled: true,
+          quietHoursStartMinutes: 1320,
+          quietHoursEndMinutes: 480,
+          silencedUntilIso: until.toIso8601String(),
+        );
+        expect(settings.nextUnsilencedAt(now), until);
+      });
+
+      test('advances past quiet hours when silencedUntilIso ends inside them',
+          () {
+        // 2026-11-16 21:30 Sao Paulo = 2026-11-17 00:30 UTC
+        final now = DateTime.utc(2026, 11, 17, 0, 30);
+        // silencedUntil = 2026-11-16 23:00 Sao Paulo = 2026-11-17 02:00 UTC (inside quiet hours)
+        final until = DateTime.utc(2026, 11, 17, 2, 0);
+        final settings = ActiveAssistantSettings(
+          quietHoursEnabled: true,
+          quietHoursStartMinutes: 1320, // 22:00
+          quietHoursEndMinutes: 480, // 08:00
+          silencedUntilIso: until.toIso8601String(),
+        );
+        // Must defer to 08:00 Sao Paulo (11:00 UTC) rather than waking at 23:00.
+        final resumeAt = settings.nextUnsilencedAt(now);
+        expect(resumeAt, DateTime.utc(2026, 11, 17, 11, 0));
+        expect(settings.isSilencedAt(resumeAt!), isFalse);
+      });
+
+      test('keeps silencedUntilIso when it extends beyond quiet hours end', () {
+        // 2026-11-17 03:00 Sao Paulo = 2026-11-17 06:00 UTC
+        final now = DateTime.utc(2026, 11, 17, 6, 0);
+        // silencedUntil = 2026-11-17 10:00 Sao Paulo = 2026-11-17 13:00 UTC
+        final until = DateTime.utc(2026, 11, 17, 13, 0);
+        final settings = ActiveAssistantSettings(
+          quietHoursEnabled: true,
+          quietHoursStartMinutes: 1320, // 22:00
+          quietHoursEndMinutes: 480, // 08:00
+          silencedUntilIso: until.toIso8601String(),
+        );
+        expect(settings.nextUnsilencedAt(now), until);
+      });
+    });
   });
 }

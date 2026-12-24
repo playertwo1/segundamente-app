@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 import 'package:memex/domain/use_cases/persona_weekly_metrics_aggregator.dart';
@@ -334,6 +335,7 @@ class PersonaMetricsService {
     await _mutate(userId, (resolvedUserId, current, now) {
       final ts = timestamp ?? now;
       final opaqueRef = opaqueMetricHash(messageRefId);
+      if (opaqueRef.isEmpty) return current;
       final sampleId =
           opaqueMetricHash('$opaqueRef:${ts.toUtc().toIso8601String()}');
       final record = ContextRelevanceSampleRecord(
@@ -346,10 +348,36 @@ class PersonaMetricsService {
         clearWhyNow: clearWhyNow,
         timestamp: ts,
       );
-      return current.copyWith(
-        relevanceSamples: [...current.relevanceSamples, record],
-      );
+      final next = [
+        for (final item in current.relevanceSamples)
+          if (item.messageRefId != opaqueRef) item,
+        record,
+      ];
+      return current.copyWith(relevanceSamples: next);
     });
+  }
+
+  /// Returns the set of opaque `messageRefId` hashes that already have a
+  /// recorded context relevance sample for the resolved user.
+  Future<Set<String>> loadRatedMessageRefHashes({
+    String? userId,
+  }) async {
+    final resolvedUserId = await _resolveUserId(userId);
+    if (resolvedUserId == null) return const <String>{};
+    final pending = _pendingMutations[resolvedUserId];
+    if (pending != null) {
+      await pending.catchError((_) {});
+    }
+    try {
+      final snapshot = await _store.load(resolvedUserId);
+      return {
+        for (final sample in snapshot.relevanceSamples)
+          if (sample.messageRefId.isNotEmpty) sample.messageRefId,
+      };
+    } catch (error, stackTrace) {
+      _logger.fine('Persona metrics read skipped', error, stackTrace);
+      return const <String>{};
+    }
   }
 
   /// Records a reminder delivery outcome, classifying a repeated delivery for
@@ -543,6 +571,153 @@ class PersonaMetricsService {
         ],
       );
     });
+  }
+
+  /// Records a privacy-safe persona outreach feedback compliance decision
+  /// (quiet hours, temporary silence, snoozed task, or dismissed suggestion)
+  /// directly into the weekly feedback adaptation store.
+  ///
+  /// Deduplicates retries within the same silence window (or same item/day
+  /// per channel) and reconciles any matching pending directives so compliance
+  /// is never double-counted. All stored identifiers are opaque SHA-256 prefix
+  /// hashes; raw IDs, note titles, chat text, and suggestion bodies are never
+  /// persisted.
+  Future<void> recordOutreachFeedbackCompliance({
+    String? userId,
+    required PersonaFeedbackComplianceEvent event,
+  }) async {
+    await _mutate(userId, (resolvedUserId, current, now) {
+      final ts = event.timestamp;
+      final directiveType = _directiveTypeForGate(event.gate);
+      final normalizedTarget = (event.targetId ?? '').trim();
+      final directiveId = _outreachComplianceDirectiveId(
+        event: event,
+        normalizedTarget: normalizedTarget,
+      );
+      final scopeKeyHash = _outreachComplianceScopeHash(
+        event: event,
+        normalizedTarget: normalizedTarget,
+      );
+
+      final pendingMatch = _pendingDirectiveMatch(
+        gate: event.gate,
+        normalizedTarget: normalizedTarget,
+      );
+      var directivesChanged = false;
+      final nextDirectives = <FeedbackDirectiveRecord>[];
+      for (final directive in current.feedbackDirectives) {
+        final shouldMarkEvaluated = !directive.evaluated &&
+            pendingMatch != null &&
+            directive.type == pendingMatch.type &&
+            directive.scopeKeyHash == pendingMatch.scopeKeyHash &&
+            !ts.isBefore(directive.recordedAt);
+        if (shouldMarkEvaluated) {
+          directivesChanged = true;
+          nextDirectives.add(directive.copyWith(evaluated: true));
+        } else {
+          nextDirectives.add(directive);
+        }
+      }
+
+      final alreadyRecorded = current.feedbackAdaptations.any(
+        (item) => item.directiveId == directiveId,
+      );
+      if (alreadyRecorded) {
+        return directivesChanged
+            ? current.copyWith(feedbackDirectives: nextDirectives)
+            : current;
+      }
+
+      final adaptation = FeedbackAdaptationRecord(
+        directiveId: directiveId,
+        userId: resolvedUserId,
+        type: directiveType,
+        scopeKeyHash: scopeKeyHash,
+        honored: event.status == PersonaFeedbackComplianceStatus.respected,
+        evaluatedAt: ts,
+        channel: event.channel.wireValue,
+        gate: event.gate.wireValue,
+      );
+
+      return current.copyWith(
+        feedbackDirectives:
+            directivesChanged ? nextDirectives : current.feedbackDirectives,
+        feedbackAdaptations: [...current.feedbackAdaptations, adaptation],
+      );
+    });
+  }
+
+  static FeedbackDirectiveType _directiveTypeForGate(PersonaFeedbackGate gate) {
+    return switch (gate) {
+      PersonaFeedbackGate.quietHours => FeedbackDirectiveType.preferenceChange,
+      PersonaFeedbackGate.temporarySilence ||
+      PersonaFeedbackGate.snoozedTask =>
+        FeedbackDirectiveType.snooze,
+      PersonaFeedbackGate.dismissedSuggestion =>
+        FeedbackDirectiveType.dismissal,
+    };
+  }
+
+  static String _outreachComplianceDirectiveId({
+    required PersonaFeedbackComplianceEvent event,
+    required String normalizedTarget,
+  }) {
+    final channel = event.channel.wireValue;
+    final gate = event.gate.wireValue;
+    if (event.gate == PersonaFeedbackGate.quietHours ||
+        event.gate == PersonaFeedbackGate.temporarySilence) {
+      final deferredUntil = event.deferredUntil;
+      final windowKey = deferredUntil != null
+          ? 'until:${deferredUntil.toUtc().millisecondsSinceEpoch ~/ 60000}'
+          : 'day:${PersonaDailyScheduler.formatLocalDateKey(event.timestamp)}';
+      return opaqueMetricHash('outreach:$channel:$gate:$windowKey');
+    }
+    final dayKey = PersonaDailyScheduler.formatLocalDateKey(event.timestamp);
+    return opaqueMetricHash(
+      'outreach:$channel:$gate:$normalizedTarget:$dayKey',
+    );
+  }
+
+  static String _outreachComplianceScopeHash({
+    required PersonaFeedbackComplianceEvent event,
+    required String normalizedTarget,
+  }) {
+    final channel = event.channel.wireValue;
+    final gate = event.gate.wireValue;
+    if (normalizedTarget.isNotEmpty) {
+      return opaqueMetricHash('outreach:$channel:$gate:$normalizedTarget');
+    }
+    return opaqueMetricHash('outreach:$channel:$gate');
+  }
+
+  static ({FeedbackDirectiveType type, String scopeKeyHash})?
+      _pendingDirectiveMatch({
+    required PersonaFeedbackGate gate,
+    required String normalizedTarget,
+  }) {
+    return switch (gate) {
+      PersonaFeedbackGate.quietHours => (
+          type: FeedbackDirectiveType.preferenceChange,
+          scopeKeyHash: opaqueMetricHash('assistant_settings'),
+        ),
+      PersonaFeedbackGate.temporarySilence => (
+          type: FeedbackDirectiveType.snooze,
+          scopeKeyHash: opaqueMetricHash('assistant_silence'),
+        ),
+      PersonaFeedbackGate.snoozedTask => normalizedTarget.isNotEmpty
+          ? (
+              type: FeedbackDirectiveType.snooze,
+              scopeKeyHash: opaqueMetricHash('stalled_task:$normalizedTarget'),
+            )
+          : null,
+      PersonaFeedbackGate.dismissedSuggestion => normalizedTarget.isNotEmpty
+          ? (
+              type: FeedbackDirectiveType.dismissal,
+              scopeKeyHash:
+                  opaqueMetricHash('persona_suggestion:$normalizedTarget'),
+            )
+          : null,
+    };
   }
 
   /// Builds the privacy-safe weekly persona effectiveness & reliability report.

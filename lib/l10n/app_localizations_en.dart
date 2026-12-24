@@ -2195,6 +2195,58 @@ class AppLocalizationsEn extends AppLocalizations {
       'Packing Markdown archive...';
 
   @override
+  String get exportAsPdf => 'Export as PDF';
+
+  @override
+  String get exportAsPdfDescription =>
+      'Generate a readable PDF book of your journal entries for archiving, printing, or sharing.';
+
+  @override
+  String get exportPdfDialogTitle => 'Export journal as PDF';
+
+  @override
+  String get exportPdfRangeAll => 'All entries';
+
+  @override
+  String get exportPdfRangeLast30Days => 'Last 30 days';
+
+  @override
+  String get exportPdfRangeThisYear => 'This year';
+
+  @override
+  String get exportPdfRangeCustom => 'Custom date range';
+
+  @override
+  String get exportPdfStartDate => 'Start date';
+
+  @override
+  String get exportPdfEndDate => 'End date';
+
+  @override
+  String get exportPdfAction => 'Export PDF';
+
+  @override
+  String get exportPdfComplete => 'PDF export ready';
+
+  @override
+  String get exportPdfEmpty =>
+      'No journal entries found for the selected period.';
+
+  @override
+  String exportPdfFailed(Object error) {
+    return 'PDF export failed: $error';
+  }
+
+  @override
+  String get exportPdfProgressScanningEntries => 'Reading journal entries...';
+
+  @override
+  String get exportPdfProgressCompilingPdf => 'Generating PDF book...';
+
+  @override
+  String get exportPdfProgressWritingFile => 'Saving PDF file...';
+
+  @override
   String get dataStorage => 'Data Storage';
 
   @override
@@ -6210,5 +6262,214 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String horizonteActivityBatchProgress(int done, int total) {
     return '$done of $total completed';
+  }
+
+  @override
+  String get journalingStatsTitle => 'Journaling Stats';
+
+  @override
+  String get journalingStatsRange7d => '7 days';
+
+  @override
+  String get journalingStatsRange30d => '30 days';
+
+  @override
+  String get journalingStatsRange90d => '90 days';
+
+  @override
+  String get journalingStatsCurrentStreak => 'Current streak';
+
+  @override
+  String get journalingStatsActiveDays => 'Active days';
+
+  @override
+  String get journalingStatsTotalEntries => 'Total entries';
+
+  @override
+  String get journalingStatsTotalWords => 'Total words';
+
+  @override
+  String journalingStatsDaysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get journalingStatsFirstDayNote =>
+      'A calm start — your first day in this window is recorded.';
+
+  @override
+  String get journalingStatsEmptyMessage =>
+      'No journal entries in this period yet. When you write, your pace and habits will appear here quietly.';
+
+  @override
+  String get journalingStatsLoadError =>
+      'Could not load your journaling stats right now.';
+
+  @override
+  String get journalingStatsRefreshError =>
+      'Could not refresh your journaling stats. Showing previously loaded data.';
+
+  @override
+  String get journalingStatsActivitySection => 'Activity';
+
+  @override
+  String get journalingStatsActivityDailySubtitle => 'Entries per day';
+
+  @override
+  String get journalingStatsActivityWeeklySubtitle => 'Entries per week';
+
+  @override
+  String journalingStatsActivityChartDailySemantics(String startDate,
+      String endDate, int activeCount, int totalCount, int peakCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      peakCount,
+      locale: localeName,
+      other: 'entries',
+      one: 'entry',
+    );
+    return 'Activity chart from $startDate to $endDate. $activeCount of $totalCount active days, peak of $peakCount $_temp0 in a day.';
+  }
+
+  @override
+  String journalingStatsActivityChartWeeklySemantics(String startDate,
+      String endDate, int activeCount, int totalCount, int peakCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      peakCount,
+      locale: localeName,
+      other: 'entries',
+      one: 'entry',
+    );
+    return 'Activity chart from $startDate to $endDate. $activeCount of $totalCount active weeks, peak of $peakCount $_temp0 in a week.';
+  }
+
+  @override
+  String get journalingStatsSourcesSection => 'Entry formats';
+
+  @override
+  String get journalingStatsSourceText => 'Text';
+
+  @override
+  String get journalingStatsSourceImages => 'Photos';
+
+  @override
+  String get journalingStatsSourceAudio => 'Audio';
+
+  @override
+  String get journalingStatsTopTagsSection => 'Top tags';
+
+  @override
+  String get journalingStatsNoTags =>
+      'Tags you add to entries will appear here.';
+
+  @override
+  String calendarStatsStreakLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count-day streak',
+      one: '1-day streak',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String calendarStatsActiveMonthLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active days this month',
+      one: '1 active day this month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get calendarStatsEmptySummary =>
+      'Start a quiet streak — view journaling stats';
+
+  @override
+  String get calendarStatsOpenTooltip => 'Open Journaling Stats';
+
+  @override
+  String get calendarStatsLoading => 'Loading journaling stats...';
+
+  @override
+  String get calendarStatsLoadError => 'Couldn\'t load journaling stats';
+
+  @override
+  String get calendarMonthLoadError => 'Couldn\'t load entries for this month.';
+
+  @override
+  String get journalMapTitle => 'Map';
+
+  @override
+  String get journalMapEmptyTitle => 'No geotagged memories yet';
+
+  @override
+  String get journalMapEmptyDescription =>
+      'Open any entry and add a location to see your memories pinned on the map.';
+
+  @override
+  String get journalMapLoadError => 'Could not load map locations right now.';
+
+  @override
+  String journalMapEntriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String journalMapPlacesSummary(int entryCount, int placeCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      entryCount,
+      locale: localeName,
+      other: '$entryCount memories',
+      one: '1 memory',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      placeCount,
+      locale: localeName,
+      other: '$placeCount places',
+      one: '1 place',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String get journalMapFitAllTooltip => 'Show all pins';
+
+  @override
+  String get journalMapRefreshTooltip => 'Refresh map';
+
+  @override
+  String get journalMapOfflineTilesNotice =>
+      'Map tiles unavailable offline. Your pins still work.';
+
+  @override
+  String get journalMapUnknownPlace => 'Pinned location';
+
+  @override
+  String get journalMapUntitledEntry => 'Untitled entry';
+
+  @override
+  String journalMapPinSemanticLabel(String place, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$place, $_temp0';
   }
 }

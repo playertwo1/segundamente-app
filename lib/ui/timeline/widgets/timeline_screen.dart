@@ -21,6 +21,7 @@ import 'package:memex/ui/core/cards/card_action_notification.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/ui/timeline/view_models/timeline_viewmodel.dart';
 import 'package:memex/ui/timeline/widgets/timeline_card_detail_screen.dart';
+import 'package:memex/ui/timeline/widgets/timeline_fitness_banner.dart';
 import 'package:memex/ui/timeline/widgets/timeline_model_config_banner.dart';
 import 'package:memex/ui/settings/widgets/personal_center_screen.dart';
 import 'package:memex/ui/insight/view_models/insight_viewmodel.dart';
@@ -34,7 +35,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:memex/ui/settings/widgets/ai_service_setup_page.dart';
 import 'package:memex/ui/settings/widgets/system_authorization_page.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
-import 'package:memex/ui/core/widgets/icon_action_button.dart';
 import 'package:memex/ui/core/widgets/memex_brand_title.dart';
 import 'package:memex/ui/horizonte/widgets/horizonte_header.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
@@ -477,133 +477,20 @@ class TimelineScreenState extends State<TimelineScreen> {
                     },
                   ),
                   if (_showFitnessBanner)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 14),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              AppColors.surface,
-                              AppColors.surface,
-                            ],
+                    TimelineFitnessBanner(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                const SystemAuthorizationPage(),
                           ),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: AppColors.divider,
-                            width: 0.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.06),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                            BoxShadow(
-                              color: AppColors.success.withValues(alpha: 0.08),
-                              blurRadius: 24,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            GestureDetector(
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        const SystemAuthorizationPage(),
-                                  ),
-                                ).then((_) {
-                                  _checkPermissionBadge();
-                                  _checkFitnessBanner();
-                                });
-                              },
-                              child: Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(0xFF34D399),
-                                      AppColors.success,
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Icon(Icons.favorite_rounded,
-                                    size: 18, color: Colors.white),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          const SystemAuthorizationPage(),
-                                    ),
-                                  ).then((_) {
-                                    _checkPermissionBadge();
-                                    _checkFitnessBanner();
-                                  });
-                                },
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      UserStorage.l10n.enableFitness,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textPrimary,
-                                        letterSpacing: -0.2,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      UserStorage.l10n.fitnessBannerMessage,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.textSecondary
-                                            .withValues(alpha: 0.9),
-                                        height: 1.3,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            AppIconActionButton(
-                              semanticLabel:
-                                  UserStorage.l10n.dismissBannerTooltip,
-                              tooltip: UserStorage.l10n.dismissBannerTooltip,
-                              onTap: _dismissFitnessBanner,
-                              child: Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  color: AppColors.textTertiary
-                                      .withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Icon(Icons.close_rounded,
-                                    size: 14, color: AppColors.textTertiary),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                        ).then((_) {
+                          _checkPermissionBadge();
+                          _checkFitnessBanner();
+                        });
+                      },
+                      onDismiss: _dismissFitnessBanner,
                     ),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),

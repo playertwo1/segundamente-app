@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -11,20 +12,26 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_message_notifier.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/task_handlers/character_initiative_handler.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/models/persona_outreach_feedback.dart';
+import 'package:memex/domain/models/persona_task_suggestion.dart';
+import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
+import 'package:memex/domain/use_cases/persona_outreach_policy.dart';
 
 class _InMemoryDailyPrefsStore implements PersonaDailyPrefsStore {
   final Map<String, PersonaDailyMessageSettings> settingsByUser = {};
   final Map<String, PersonaDailyDeliveryRecord> recordsByKey = {};
   final Map<String, PersonaDailyDeliveryRecord> latestByUser = {};
   final Map<String, int> tzOffsets = {};
+  final Map<String, List<PersonaDailyNudgedEntry>> recentNudgesByUser = {};
   bool askedPermission = false;
   final Map<String, List<PersonaDailyNudgedEntry>> nudgesByUser = {};
 
@@ -139,8 +146,9 @@ class _NoopWorkScheduler implements PersonaDailyWorkScheduler {
 class _NoopContentGenerator implements PersonaDailyContentGenerator {
   @override
   Future<PersonaDailyContextCandidate?> loadEligibleContext(
-    String userId,
-  ) async =>
+    String userId, {
+    Set<String> excludedIds = const {},
+  }) async =>
       null;
 
   @override
@@ -919,6 +927,358 @@ void main() {
     expect(suggestions.first.proposal.title, 'Comprar chá verde');
   });
 
+  test('defers wake and notification during quiet hours with zero LLM calls',
+      () async {
+    // 2026-07-13 23:30 Sao Paulo = 2026-07-14 02:30 UTC (inside 22:00-08:00)
+    final quietNow = DateTime.utc(2026, 7, 14, 2, 30);
+    var contextLoaded = false;
+    var deciderCalled = false;
+    var messageSent = false;
+    var notified = false;
+    DateTime? rescheduledWakeAt;
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => quietNow,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: true,
+        quietHoursStartMinutes: 1320, // 22:00
+        quietHoursEndMinutes: 480, // 08:00
+      ),
+      saveSettings: (_) async {},
+      loadStalledSnoozeMap: () async => const {},
+      loadPersonaSuggestionsRaw: () async => null,
+    );
+
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      activeAssistantService: assistantService,
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+      clock: () => quietNow,
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async {
+        contextLoaded = true;
+        return CharacterInitiativeContext(
+          sourceEventId: sourceEventId,
+          now: now,
+        );
+      },
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async {
+        deciderCalled = true;
+        return CharacterInitiativeDecision.speak(
+          ['Should not run'],
+          wakeAt: quietNow.add(const Duration(hours: 2)),
+          reason: 'Should not run',
+        );
+      },
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async {
+        messageSent = true;
+        return 1;
+      },
+      notifier: ({
+        required characterId,
+        required characterName,
+        required messageId,
+        avatarPath,
+        timestamp,
+      }) async {
+        notified = true;
+        return PersonaNotificationOutcome.posted;
+      },
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async =>
+          fail('a postponed initiative keeps its payload in the retry'),
+      initiativeRetryScheduler: ({
+        required userId,
+        required characterId,
+        required payload,
+        required retryAt,
+        required reason,
+      }) async {
+        rescheduledWakeAt = retryAt;
+      },
+    );
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-quiet'},
+      TaskContext(
+        taskId: 'task-quiet',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    expect(contextLoaded, isFalse);
+    expect(deciderCalled, isFalse);
+    expect(messageSent, isFalse);
+    expect(notified, isFalse);
+    // 08:00 Sao Paulo = 11:00 UTC, plus the pause that lets the daily message
+    // of the morning come first (D-095).
+    final resumeAt =
+        DateTime.utc(2026, 7, 14, 11).add(PersonaOutreachPolicy.afterSilence);
+    expect(rescheduledWakeAt, resumeAt);
+    expect(complianceEvents.length, 1);
+    expect(
+      complianceEvents.first.channel,
+      PersonaOutreachChannel.characterInitiative,
+    );
+    expect(complianceEvents.first.gate, PersonaFeedbackGate.quietHours);
+    expect(
+      complianceEvents.first.status,
+      PersonaFeedbackComplianceStatus.respected,
+    );
+    expect(
+      complianceEvents.first.deferredUntil,
+      resumeAt,
+    );
+  });
+
+  test('defers wake during temporary silencedUntilIso outside quiet hours',
+      () async {
+    // 2026-07-13 10:00 Sao Paulo = 2026-07-13 13:00 UTC
+    final silencedUntil = now.add(const Duration(hours: 3)).toUtc();
+    var deciderCalled = false;
+    DateTime? rescheduledWakeAt;
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: true,
+        silencedUntilIso: silencedUntil.toIso8601String(),
+      ),
+      saveSettings: (_) async {},
+      loadStalledSnoozeMap: () async => const {},
+      loadPersonaSuggestionsRaw: () async => null,
+    );
+
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      activeAssistantService: assistantService,
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+      clock: () => now,
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async {
+        deciderCalled = true;
+        return CharacterInitiativeDecision.sleepUntil(
+          wakeAt: now.add(const Duration(hours: 2)),
+          reason: 'Should not run',
+        );
+      },
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async =>
+          1,
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async =>
+          fail('a postponed initiative keeps its payload in the retry'),
+      initiativeRetryScheduler: ({
+        required userId,
+        required characterId,
+        required payload,
+        required retryAt,
+        required reason,
+      }) async {
+        rescheduledWakeAt = retryAt;
+      },
+    );
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-silenced'},
+      TaskContext(
+        taskId: 'task-silenced',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    expect(deciderCalled, isFalse);
+    final resumeAt = silencedUntil.add(PersonaOutreachPolicy.afterSilence);
+    expect(rescheduledWakeAt, resumeAt);
+    expect(complianceEvents.single.gate, PersonaFeedbackGate.temporarySilence);
+    expect(complianceEvents.single.deferredUntil, resumeAt);
+  });
+
+  test(
+      'passes active snoozed task IDs and recent dismissed suggestions into CharacterInitiativeContext and blocks re-suggesting them',
+      () async {
+    final dismissedSuggestion = PersonaTaskSuggestion(
+      id: 'sug-old-1',
+      characterId: character.id,
+      characterName: character.name,
+      message: 'Private chat text that must never enter feedback logs',
+      proposal: TodoProposal(
+        id: 'prop-dismissed-1',
+        title: 'Clean desk',
+        dateState: TodoProposalDateState.unspecified,
+        timeState: TodoProposalTimeState.unspecified,
+      ),
+      createdAt:
+          now.subtract(const Duration(days: 1)).toUtc().toIso8601String(),
+      dismissed: true,
+      dismissedAt:
+          now.subtract(const Duration(hours: 5)).toUtc().toIso8601String(),
+    );
+    var storedRaw = jsonEncode([dismissedSuggestion.toJson()]);
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => now,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: false,
+      ),
+      saveSettings: (_) async {},
+      loadStalledSnoozeMap: () async => {
+        'task-snoozed-1':
+            now.add(const Duration(days: 2)).toUtc().toIso8601String(),
+        'task-expired-9':
+            now.subtract(const Duration(hours: 2)).toUtc().toIso8601String(),
+      },
+      loadPersonaSuggestionsRaw: () async => storedRaw,
+      savePersonaSuggestionsRaw: (raw) async => storedRaw = raw,
+    );
+
+    CharacterInitiativeContext? capturedContext;
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      activeAssistantService: assistantService,
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+      clock: () => now,
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async {
+        capturedContext = context;
+        return CharacterInitiativeDecision.speak(
+          ['Oi, tudo bem por aí?'],
+          wakeAt: now.add(const Duration(hours: 4)),
+          reason: 'Later check-in',
+          suggestedTask: TodoProposal(
+            id: 'task-snoozed-1',
+            title: 'Should be suppressed because snoozed',
+            dateState: TodoProposalDateState.unspecified,
+            timeState: TodoProposalTimeState.unspecified,
+          ),
+        );
+      },
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async =>
+          1,
+      notifier: ({
+        required characterId,
+        required characterName,
+        required messageId,
+        avatarPath,
+        timestamp,
+      }) async =>
+          PersonaNotificationOutcome.posted,
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {},
+    );
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-feedback'},
+      TaskContext(
+        taskId: 'task-feedback',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    expect(capturedContext, isNotNull);
+    expect(capturedContext!.snoozedTaskIds, ['task-snoozed-1']);
+    expect(capturedContext!.recentDismissedSuggestions.length, 1);
+    expect(
+      capturedContext!.recentDismissedSuggestions.first.taskId,
+      'prop-dismissed-1',
+    );
+    expect(
+      capturedContext!.recentDismissedSuggestions.first.category,
+      'task_suggestion',
+    );
+    // Excluded suggestedTask was NOT appended to stored suggestions.
+    final storedSuggestions = await assistantService.loadPersonaSuggestions();
+    expect(storedSuggestions.length, 1);
+    expect(storedSuggestions.single.id, 'sug-old-1');
+
+    // Privacy-safe compliance event was recorded without raw chat/note text.
+    expect(complianceEvents.length, 1);
+    expect(complianceEvents.first.gate, PersonaFeedbackGate.snoozedTask);
+    expect(
+      complianceEvents.first.status,
+      PersonaFeedbackComplianceStatus.respected,
+    );
+    expect(complianceEvents.first.targetId, 'task-snoozed-1');
+    final encoded = jsonEncode(complianceEvents.first.toJson());
+    expect(encoded, isNot(contains('Private chat text')));
+    expect(encoded, isNot(contains('Should be suppressed')));
+  });
+
   test(
       'coordinates with PersonaDailyMessageService to avoid duplicate same-day pings when daily already notified',
       () async {
@@ -1430,6 +1790,7 @@ void main() {
       messageLoader: (_, __, ___) async =>
           const ResolvedInitiativeMessage.message('Oi!'),
       notify: notifier.notify,
+      dailyMessageService: dailyService,
     );
 
     // Resumed foreground suppresses without discarding.
@@ -1437,10 +1798,480 @@ void main() {
     expect(postedPayloads, isEmpty);
     expect(await mainRecovery.pendingCountForUser('user-1'), 1);
 
-    // Going to background posts once.
+    // Going to background posts once with original messageId payload.
     lifecycle = AppLifecycleState.paused;
     await mainRecovery.recoverForUser('user-1');
-    expect(postedPayloads, ['persona:yaoyao']);
+    expect(postedPayloads, ['persona:yaoyao:1']);
     expect(await mainRecovery.pendingCountForUser('user-1'), 0);
+  });
+
+  test(
+      'records PersonaDeliveryMetricRecord when initiative notification posts '
+      'so notification opens and meaningful returns attribute cleanly',
+      () async {
+    const secretMessage = 'PRIVATE_INITIATIVE_TEXT_DO_NOT_LEAK_424242';
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => now,
+      userIdResolver: () async => 'user-1',
+    );
+    final dailyPrefs = _InMemoryDailyPrefsStore();
+    final dailyService = PersonaDailyMessageService(
+      prefsStore: dailyPrefs,
+      notificationBackend: _FakeDailyNotificationBackend(),
+      workScheduler: _NoopWorkScheduler(),
+      contentGenerator: _NoopContentGenerator(),
+      historyWriter: _FakeHistoryWriter(),
+      characterResolver: _SingleCharacterResolver(character),
+      metricsService: metrics,
+      clock: () => now,
+      languageCodeProvider: () => 'en',
+    );
+
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      dailyMessageService: dailyService,
+      clock: () => now,
+      notifier: ({
+        required characterId,
+        required characterName,
+        required messageId,
+        avatarPath,
+        timestamp,
+      }) async =>
+          PersonaNotificationOutcome.posted,
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async =>
+          CharacterInitiativeDecision.speak(
+        const [secretMessage],
+        wakeAt: now.add(const Duration(hours: 6)),
+        reason: 'Check in later.',
+      ),
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async =>
+          88,
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {},
+    );
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-metrics-posted'},
+      TaskContext(
+        taskId: 'task-metrics-posted',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    final snapshot = await metrics.loadSnapshot('user-1');
+    expect(snapshot.deliveries.length, 1);
+    final delivery = snapshot.deliveries.single;
+    expect(
+      delivery.messageRefId,
+      opaqueMetricHash('character_initiative:event-metrics-posted'),
+    );
+    expect(delivery.characterIdHash, opaqueMetricHash(character.id));
+    expect(delivery.kind, PersonaMessageKind.contextualNudge);
+    expect(delivery.deliveredOnAndroid, isTrue);
+    expect(delivery.notificationBlocked, isFalse);
+    expect(
+        delivery.localDateKey, PersonaDailyScheduler.formatLocalDateKey(now));
+
+    // Downstream notification tap and chat reply attribute to the initiative.
+    await metrics.recordNotificationOpened(
+      userId: 'user-1',
+      characterId: character.id,
+      timestamp: now.add(const Duration(minutes: 10)),
+    );
+    await metrics.recordMeaningfulReturn(
+      userId: 'user-1',
+      characterId: character.id,
+      action: PersonaReturnAction.reply,
+      timestamp: now.add(const Duration(minutes: 12)),
+    );
+
+    final report = await metrics.buildWeeklyReport(userId: 'user-1', now: now);
+    expect(report.dailyReach.daysWithAndroidDelivery, 1);
+    expect(report.dailyReach.daysWithContextualNudge, 1);
+    expect(report.dailyReach.daysWithDailyGreeting, 0);
+    expect(report.contextualNudges.deliveredCount, 1);
+    expect(report.contextualNudges.deliveredOnAndroidCount, 1);
+    expect(report.contextualNudges.notificationOpenedCount, 1);
+    expect(report.contextualNudges.meaningfulReturnCount, 1);
+    expect(report.dailyGreetings.deliveredCount, 0);
+
+    final snapshotJson =
+        jsonEncode((await metrics.loadSnapshot('user-1')).toJson());
+    expect(snapshotJson, isNot(contains(secretMessage)));
+    expect(snapshotJson, isNot(contains('event-metrics-posted')));
+    expect(snapshotJson, isNot(contains(character.id)));
+  });
+
+  test(
+      'records blocked initiative metric and updates it to deliveredOnAndroid '
+      'on recovery without duplicating delivery records', () async {
+    var lifecycle = AppLifecycleState.paused;
+    var notificationsEnabled = false;
+    final postedPayloads = <String>[];
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => now,
+      userIdResolver: () async => 'user-1',
+    );
+    final dailyPrefs = _InMemoryDailyPrefsStore();
+    final dailyService = PersonaDailyMessageService(
+      prefsStore: dailyPrefs,
+      notificationBackend: _FakeDailyNotificationBackend(),
+      workScheduler: _NoopWorkScheduler(),
+      contentGenerator: _NoopContentGenerator(),
+      historyWriter: _FakeHistoryWriter(),
+      characterResolver: _SingleCharacterResolver(character),
+      metricsService: metrics,
+      clock: () => now,
+      languageCodeProvider: () => 'en',
+    );
+
+    final notifier = PersonaMessageNotifier.forTesting(
+      isAndroid: () => true,
+      lifecycleState: () => lifecycle,
+      areNotificationsEnabled: () async => notificationsEnabled,
+      showNotification: ({
+        required id,
+        required title,
+        required body,
+        required notificationDetails,
+        required payload,
+      }) async {
+        postedPayloads.add(payload);
+      },
+    );
+
+    final workerRecovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now,
+      notify: notifier.notify,
+      dailyMessageService: dailyService,
+    );
+
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      dailyMessageService: dailyService,
+      clock: () => now,
+      notifier: notifier.notify,
+      notificationRecovery: workerRecovery,
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async =>
+          CharacterInitiativeDecision.speak(
+        const ['Blocked secret body'],
+        wakeAt: now.add(const Duration(hours: 2)),
+        reason: 'Check in later',
+      ),
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async =>
+          77,
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {},
+    );
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'character_wake:blocked-metric'},
+      TaskContext(
+        taskId: 'task-blocked-metric',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    // Blocked attempt is visible in metrics diagnostics without consuming daily budget.
+    expect(await dailyService.hasNotifiedToday(userId: 'user-1', now: now),
+        isFalse);
+    final blockedSnapshot = await metrics.loadSnapshot('user-1');
+    expect(blockedSnapshot.deliveries.length, 1);
+    expect(blockedSnapshot.deliveries.single.deliveredOnAndroid, isFalse);
+    expect(blockedSnapshot.deliveries.single.notificationBlocked, isTrue);
+    expect(blockedSnapshot.deliveries.single.kind,
+        PersonaMessageKind.contextualNudge);
+
+    final blockedReport =
+        await metrics.buildWeeklyReport(userId: 'user-1', now: now);
+    expect(blockedReport.dailyReach.daysWithAndroidDelivery, 0);
+
+    // Unblock and recover in background.
+    notificationsEnabled = true;
+    final mainRecovery = CharacterInitiativeNotificationRecovery.forTesting(
+      clock: () => now.add(const Duration(minutes: 15)),
+      characterNameLoader: (_, __) async => character.name,
+      messageLoader: (_, __, ___) async =>
+          const ResolvedInitiativeMessage.message('Blocked secret body'),
+      notify: notifier.notify,
+      dailyMessageService: dailyService,
+    );
+
+    await mainRecovery.recoverForUser('user-1');
+
+    expect(postedPayloads, ['persona:yaoyao:77']);
+    expect(await dailyService.hasNotifiedToday(userId: 'user-1', now: now),
+        isTrue);
+    final ledgerRecord = await dailyService.loadTodayRecord('user-1');
+    expect(ledgerRecord, isNotNull);
+    expect(ledgerRecord!.notificationPosted, isTrue);
+    expect(ledgerRecord.messageId, 77);
+    expect(ledgerRecord.source, PersonaDailyMessageSource.initiative);
+    expect(ledgerRecord.kind, PersonaMessageKind.contextualNudge);
+
+    // Metric record was updated in place without creating a duplicate.
+    final recoveredSnapshot = await metrics.loadSnapshot('user-1');
+    expect(recoveredSnapshot.deliveries.length, 1);
+    expect(
+      recoveredSnapshot.deliveries.single.messageRefId,
+      opaqueMetricHash('character_initiative:character_wake:blocked-metric'),
+    );
+    expect(recoveredSnapshot.deliveries.single.deliveredOnAndroid, isTrue);
+    expect(recoveredSnapshot.deliveries.single.notificationBlocked, isFalse);
+    expect(recoveredSnapshot.deliveries.single.kind,
+        PersonaMessageKind.contextualNudge);
+
+    final recoveredReport = await metrics.buildWeeklyReport(
+      userId: 'user-1',
+      now: now.add(const Duration(minutes: 15)),
+    );
+    expect(recoveredReport.dailyReach.daysWithAndroidDelivery, 1);
+    expect(recoveredReport.dailyReach.daysWithContextualNudge, 1);
+    expect(recoveredReport.dailyReach.daysWithDailyGreeting, 0);
+  });
+
+  test(
+      'records quiet-hours (deduped across retries), temporary-silence, snoozed-task, '
+      'and dismissed-suggestion compliance in PersonaMetricsService.buildWeeklyReport '
+      'without leaking raw task or suggestion text', () async {
+    const secretSnoozedTitle = 'SECRET_INITIATIVE_SNOOZED_TASK_444';
+    const secretDismissedTitle = 'SECRET_INITIATIVE_DISMISSED_TASK_555';
+    const secretSuggestionBody = 'SECRET_INITIATIVE_SUGGESTION_BODY_666';
+
+    // 2026-07-13 23:30 Sao Paulo = 2026-07-14 02:30 UTC (inside quiet hours 22:00-08:00)
+    var currentNow = DateTime.utc(2026, 7, 14, 2, 30);
+    final metrics = PersonaMetricsService.forTesting(
+      clock: () => currentNow,
+      userIdResolver: () async => 'user-1',
+    );
+    var assistantSettings = ActiveAssistantSettings(
+      quietHoursEnabled: true,
+      quietHoursStartMinutes: 22 * 60,
+      quietHoursEndMinutes: 8 * 60,
+    );
+    var snoozeMap = <String, String>{};
+    String? suggestionsRaw;
+
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: () => currentNow,
+      loadSettings: () async => assistantSettings,
+      saveSettings: (s) async => assistantSettings = s,
+      loadStalledSnoozeMap: () async => snoozeMap,
+      saveStalledSnoozeMap: (m) async => snoozeMap = m,
+      loadPersonaSuggestionsRaw: () async => suggestionsRaw,
+      savePersonaSuggestionsRaw: (raw) async => suggestionsRaw = raw,
+      metricsService: metrics,
+    );
+
+    final handler = CharacterInitiativeTaskHandler(
+      workspaceService: workspaceService,
+      primaryCompanionLoader: (_) async => character,
+      activeAssistantService: assistantService,
+      metricsService: metrics,
+      clock: () => currentNow,
+      contextLoader: ({
+        required userId,
+        required character,
+        required sourceEventId,
+        required now,
+        factId,
+      }) async =>
+          CharacterInitiativeContext(
+        sourceEventId: sourceEventId,
+        now: now,
+      ),
+      decider: ({
+        required userId,
+        required character,
+        required context,
+        workspaceService,
+      }) async =>
+          CharacterInitiativeDecision.sleepUntil(
+        wakeAt: currentNow.add(const Duration(hours: 4)),
+        reason: 'Respecting snoozed and dismissed items.',
+      ),
+      messageSender: ({
+        required characterId,
+        required messages,
+        required timestamp,
+        required contactEpisodeId,
+        required expectedGeneration,
+        factId,
+      }) async =>
+          1,
+      wakeScheduler: ({
+        required userId,
+        required wakeAt,
+        required reason,
+      }) async {},
+      initiativeRetryScheduler: ({
+        required userId,
+        required characterId,
+        required payload,
+        required retryAt,
+        required reason,
+      }) async {},
+    );
+
+    // 1. Quiet hours deferral + retry 25 min later in same silence window (deduped to 1).
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-qh-1'},
+      TaskContext(
+        taskId: 'task-qh-1',
+        taskType: 'character_initiative_task',
+      ),
+    );
+    currentNow = DateTime.utc(2026, 7, 14, 2, 55);
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-qh-retry'},
+      TaskContext(
+        taskId: 'task-qh-retry',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    // 2. Temporary silence deferral outside quiet hours (10:00 Sao Paulo = 13:00 UTC).
+    currentNow = DateTime.utc(2026, 7, 14, 13, 0);
+    final silencedUntil = DateTime.utc(2026, 7, 14, 15, 0);
+    assistantSettings = ActiveAssistantSettings(
+      quietHoursEnabled: true,
+      silencedUntilIso: silencedUntil.toIso8601String(),
+    );
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-temp-silence'},
+      TaskContext(
+        taskId: 'task-temp-silence',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    // 3. After silence ends: initiative runs with active snoozed task & dismissed suggestion.
+    currentNow = silencedUntil;
+    final dismissedSuggestion = PersonaTaskSuggestion(
+      id: 'sug-init-dismissed-1',
+      characterId: character.id,
+      characterName: character.name,
+      message: secretSuggestionBody,
+      proposal: TodoProposal(
+        id: 'prop-init-dismissed-1',
+        title: secretDismissedTitle,
+        dateState: TodoProposalDateState.unspecified,
+        timeState: TodoProposalTimeState.unspecified,
+      ),
+      createdAt: currentNow
+          .subtract(const Duration(days: 1))
+          .toUtc()
+          .toIso8601String(),
+      dismissed: true,
+      dismissedAt: currentNow
+          .subtract(const Duration(hours: 3))
+          .toUtc()
+          .toIso8601String(),
+    );
+    snoozeMap = {
+      'task-init-snoozed-1':
+          currentNow.add(const Duration(days: 2)).toUtc().toIso8601String(),
+    };
+    suggestionsRaw = jsonEncode([dismissedSuggestion.toJson()]);
+
+    await handler.call(
+      'user-1',
+      {'source_event_id': 'event-exclusions'},
+      TaskContext(
+        taskId: 'task-exclusions',
+        taskType: 'character_initiative_task',
+      ),
+    );
+
+    final report = await metrics.buildWeeklyReport(
+      userId: 'user-1',
+      now: currentNow,
+    );
+    expect(report.feedbackAdaptation.totalEvaluated, 4);
+    expect(report.feedbackAdaptation.totalHonored, 4);
+    // preferenceChange: 1 quiet_hours (deduped); snooze: 1 temporary_silence + 1 snoozed_task.
+    expect(
+      report.feedbackAdaptation.byType[FeedbackDirectiveType.preferenceChange]
+          ?.honoredCount,
+      1,
+    );
+    expect(
+      report.feedbackAdaptation.byType[FeedbackDirectiveType.snooze]
+          ?.honoredCount,
+      2,
+    );
+    expect(
+      report.feedbackAdaptation.byType[FeedbackDirectiveType.dismissal]
+          ?.honoredCount,
+      1,
+    );
+
+    final snapshotJson =
+        jsonEncode((await metrics.loadSnapshot('user-1')).toJson());
+    expect(snapshotJson, isNot(contains(secretSnoozedTitle)));
+    expect(snapshotJson, isNot(contains(secretDismissedTitle)));
+    expect(snapshotJson, isNot(contains(secretSuggestionBody)));
+    expect(snapshotJson, isNot(contains('task-init-snoozed-1')));
+    expect(snapshotJson, isNot(contains('sug-init-dismissed-1')));
   });
 }

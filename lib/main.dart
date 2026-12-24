@@ -804,6 +804,7 @@ class TodoNotificationGate extends StatefulWidget {
     required this.scaffoldMessengerKey,
     required this.onOpenTodoScreen,
     this.cancelNotice,
+    this.recordNotificationTapped,
     this.ensureInitialized = true,
     required this.child,
   });
@@ -812,6 +813,8 @@ class TodoNotificationGate extends StatefulWidget {
   final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey;
   final VoidCallback onOpenTodoScreen;
   final Future<void> Function(String taskId)? cancelNotice;
+  final Future<void> Function({required String taskId})?
+      recordNotificationTapped;
   final bool ensureInitialized;
   final Widget child;
 
@@ -879,6 +882,28 @@ class _TodoNotificationGateState extends State<TodoNotificationGate>
     }
   }
 
+  Future<void> _recordAlarmTapIfApplicable(
+    TodoNotificationIntent intent,
+  ) async {
+    final taskId = intent.taskId?.trim();
+    if (intent.source != TodoNotificationSource.alarm ||
+        taskId == null ||
+        taskId.isEmpty) {
+      return;
+    }
+    try {
+      final recordTap = widget.recordNotificationTapped ??
+          TodoAlarmService.instance.recordNotificationTapped;
+      await recordTap(taskId: taskId);
+    } catch (error, stackTrace) {
+      _logger.warning(
+        'Could not record Todo alarm tap telemetry (${intent.kind.name})',
+        error,
+        stackTrace,
+      );
+    }
+  }
+
   Future<void> _handleIntent(TodoNotificationIntent intent) async {
     switch (intent.kind) {
       case TodoNotificationActionKind.openTask:
@@ -888,6 +913,7 @@ class _TodoNotificationGateState extends State<TodoNotificationGate>
         widget.onOpenTodoScreen();
         return;
       case TodoNotificationActionKind.completeTask:
+        await _recordAlarmTapIfApplicable(intent);
         if (widget.ensureInitialized) {
           await widget.router.ensureInitialized();
         }
@@ -936,6 +962,7 @@ class _TodoNotificationGateState extends State<TodoNotificationGate>
         }
         return;
       case TodoNotificationActionKind.snoozeAlarm:
+        await _recordAlarmTapIfApplicable(intent);
         if (widget.ensureInitialized) {
           await widget.router.ensureInitialized();
         }
@@ -2312,6 +2339,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             ),
             onOpenCalendar: () =>
                 context.push(AppRoutes.calendar, extra: DateTime.now()),
+            onOpenMap: () => context.push(AppRoutes.journalMap),
             onOpenTags: _openTagTree,
             onOpenTopics: () => context.push(AppRoutes.topics),
             onOpenSavedViews: _openSavedViews,

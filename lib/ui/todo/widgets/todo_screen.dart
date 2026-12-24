@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:memex/data/services/active_assistant_notifier.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
+import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/domain/use_cases/persona_weekly_metrics_aggregator.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
@@ -46,12 +47,16 @@ class TodoScreen extends StatefulWidget {
     this.initialTaskId,
     this.onOrbitTap,
     this.isOrbitActive = false,
+    this.alarmService,
+    this.metricsService,
   });
 
   final TodoViewModel viewModel;
   final String? initialTaskId;
   final VoidCallback? onOrbitTap;
   final bool isOrbitActive;
+  final TodoAlarmService? alarmService;
+  final PersonaMetricsService? metricsService;
 
   @override
   State<TodoScreen> createState() => _TodoScreenState();
@@ -59,6 +64,10 @@ class TodoScreen extends StatefulWidget {
 
 class _TodoScreenState extends State<TodoScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  TodoAlarmService get _alarmService =>
+      widget.alarmService ?? TodoAlarmService.instance;
+  PersonaMetricsService get _metricsService =>
+      widget.metricsService ?? PersonaMetricsService.instance;
   AppLifecycleState? _lastLifecycleState;
   late final TabController _tabController;
   var _tasksReady = false;
@@ -207,13 +216,21 @@ class _TodoScreenState extends State<TodoScreen>
             resolution: resolution,
             openedTaskId: resolution.item?.id,
           );
+          final scheduledAt = intent.source == TodoNotificationSource.alarm &&
+                  requestedTaskId.isNotEmpty
+              ? await _alarmService.recordNotificationTapped(
+                  taskId: requestedTaskId,
+                )
+              : null;
           unawaited(
-            PersonaMetricsService.instance.recordReminderTargetOpen(
+            _metricsService.recordReminderTargetOpen(
               requestedTaskId: requestedTaskId,
               openedTaskId: resolution.item?.id,
               outcome: outcome,
+              scheduledAt: scheduledAt,
             ),
           );
+          if (!mounted) return;
           switch (resolution.status) {
             case TodoNotificationTaskStatus.loadFailed:
               return;

@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:memex/data/services/native_photo_picker_service.dart';
+import 'package:memex/data/services/journal_map_service.dart';
 import 'package:memex/data/services/media_library_service.dart';
+import 'package:memex/domain/models/journal_map_entry.dart';
 import 'package:memex/domain/models/media_library_item.dart';
 import 'package:memex/domain/models/native_photo_selection.dart';
 import 'package:memex/data/services/photo_attachment_service.dart';
@@ -26,7 +28,9 @@ import 'package:memex/data/services/agent_background_task_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/user_notification_service.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
+import 'package:memex/data/services/user_stats_service.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
+import 'package:memex/domain/models/user_stats_model.dart';
 import 'package:path/path.dart' as path;
 import 'package:image_picker/image_picker.dart';
 import 'package:memex/data/repositories/get_timeline_card.dart'; // Import for fetchTimelineCard
@@ -837,6 +841,25 @@ class MemexRouter {
         'LocalMode: fetchOnThisDayCards called: month=$month, day=$day, currentYear=$currentYear',
       );
       return getOnThisDayCards(month, day, currentYear);
+    });
+  }
+
+  Future<Result<UserStatsSnapshot>> fetchUserStatsSnapshot({
+    required UserStatsDateRange range,
+  }) async {
+    return runResult(() async {
+      await _ensureInitialized();
+      final userId = await UserStorage.getUserId();
+      if (userId == null) {
+        return UserStatsSnapshot.empty(range);
+      }
+      _logger.info(
+        'LocalMode: fetchUserStatsSnapshot called: start=${range.start.toIso8601String()}, end=${range.end.toIso8601String()}',
+      );
+      return UserStatsService().fetchSnapshot(
+        userId: userId,
+        range: range,
+      );
     });
   }
 
@@ -2690,6 +2713,18 @@ class MemexRouter {
       });
 
   // ---------------------------------------------------------------------------
+  // Journal map
+  // ---------------------------------------------------------------------------
+
+  late final JournalMapService _journalMapService = JournalMapService();
+
+  Future<Result<List<JournalMapEntry>>> fetchJournalMapEntries() =>
+      runResult(() async {
+        await _ensureInitialized();
+        return _journalMapService.listAll();
+      });
+
+  // ---------------------------------------------------------------------------
   // Persona weekly effectiveness & reminder reliability metrics
   // ---------------------------------------------------------------------------
 
@@ -2718,6 +2753,15 @@ class MemexRouter {
           targetKind: targetKind,
           rightTarget: rightTarget,
           clearWhyNow: clearWhyNow,
+        ),
+      );
+
+  Future<Result<Set<String>>> loadRatedPersonaMessageRefHashes({
+    String? userId,
+  }) =>
+      runResult(
+        () => PersonaMetricsService.instance.loadRatedMessageRefHashes(
+          userId: userId,
         ),
       );
 }

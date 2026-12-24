@@ -1,5 +1,6 @@
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/character_initiative.dart';
+import 'package:memex/domain/models/todo_item.dart';
 
 /// When a persona may think about contacting the user, and when that contact
 /// may notify (D-095).
@@ -38,19 +39,23 @@ abstract final class PersonaOutreachPolicy {
     required DateTime now,
     required ActiveAssistantSettings settings,
     int unansweredContacts = 0,
+    String timeZone = todoTimeZone,
   }) {
     final earliest = now.add(thoughtGap(unansweredContacts));
     final spaced = wanted.isBefore(earliest) ? earliest : wanted;
-    return outsideSilence(spaced, settings);
+    return outsideSilence(spaced, settings, timeZone: timeZone);
   }
 
   /// [moment] itself, or a time after the silence that covers it.
   static DateTime outsideSilence(
     DateTime moment,
-    ActiveAssistantSettings settings,
-  ) {
-    if (!settings.isSilencedAt(moment)) return moment;
-    return settings.silenceEndAfter(moment).add(afterSilence);
+    ActiveAssistantSettings settings, {
+    String timeZone = todoTimeZone,
+  }) {
+    if (!settings.isSilencedAt(moment, timeZone: timeZone)) return moment;
+    return settings
+        .silenceEndAfter(moment, timeZone: timeZone)
+        .add(afterSilence);
   }
 
   /// Whether one more persona notification fits today. [notifiedToday] holds

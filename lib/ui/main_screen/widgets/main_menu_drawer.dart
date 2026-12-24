@@ -16,6 +16,7 @@ class MainMenuDrawer extends StatelessWidget {
     required this.onOpenChatHistory,
     required this.onOpenTodo,
     required this.onOpenCalendar,
+    this.onOpenMap,
     required this.onOpenTags,
     required this.onOpenTopics,
     required this.onOpenSavedViews,
@@ -34,6 +35,7 @@ class MainMenuDrawer extends StatelessWidget {
   final VoidCallback onOpenChatHistory;
   final VoidCallback onOpenTodo;
   final VoidCallback onOpenCalendar;
+  final VoidCallback? onOpenMap;
   final VoidCallback onOpenTags;
   final VoidCallback onOpenTopics;
   final VoidCallback onOpenSavedViews;
@@ -86,6 +88,12 @@ class MainMenuDrawer extends StatelessWidget {
               onTap: close(onOpenCalendar),
             ),
             _GroupHeader(label: l10n.horizonteDrawerGroupLibrary),
+            if (onOpenMap != null)
+              _MenuItem(
+                icon: Icons.map_outlined,
+                label: l10n.journalMapTitle,
+                onTap: close(onOpenMap!),
+              ),
             _MenuItem(
               icon: Icons.folder_open_outlined,
               label: l10n.navKnowledge,

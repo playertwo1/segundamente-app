@@ -590,6 +590,302 @@ void main() {
       expect(FallbackLLMClient.isInCooldown('chatgpt', now: now), isTrue);
       expect(FallbackLLMClient.isInCooldown('claude', now: now), isTrue);
     });
+
+    test(
+        'stream fails over to secondary after retry control messages followed by 429 error',
+        () async {
+      final now = DateTime(2026, 12, 20, 9, 0);
+      int secondaryCalls = 0;
+
+      Stream<StreamingMessage> retryThen429() async* {
+        yield StreamingMessage(
+          controlMessage: StreamingControlMessage(
+            controlFlag: StreamingControlFlag.retry,
+            data: const {'retryReason': 'status 429'},
+          ),
+        );
+        yield StreamingMessage(
+          controlMessage: StreamingControlMessage(
+            controlFlag: StreamingControlFlag.retry,
+            data: const {'retryReason': 'status 429'},
+          ),
+        );
+        throw Exception('Codex API error: 429 Too Many Requests');
+      }
+
+      final primary = _MockTestLLMClient(
+        onStream: (_) async => retryThen429(),
+      );
+
+      final secondary = _MockTestLLMClient(
+        onStream: (cfg) async {
+          secondaryCalls++;
+          return Stream.value(
+            StreamingMessage(
+              modelMessage: ModelMessage(
+                model: cfg.model,
+                textOutput: 'claude recovered after retry control',
+              ),
+            ),
+          );
+        },
+      );
+
+      final client = FallbackLLMClient(
+        clock: () => now,
+        candidates: [
+          FallbackCandidate(
+            key: 'chatgpt',
+            name: 'ChatGPT',
+            client: primary,
+            modelConfig: ModelConfig(model: 'gpt-5.6'),
+          ),
+          FallbackCandidate(
+            key: 'claude',
+            name: 'Claude',
+            client: secondary,
+            modelConfig: ModelConfig(model: 'claude-sonnet-5-5'),
+          ),
+        ],
+      );
+
+      final stream =
+          await client.stream(messages, modelConfig: dummyModelConfig);
+      final chunks = await stream.toList();
+
+      expect(secondaryCalls, 1);
+      expect(FallbackLLMClient.isInCooldown('chatgpt', now: now), isTrue);
+      expect(FallbackLLMClient.isInCooldown('claude', now: now), isFalse);
+      final modelMessages =
+          chunks.where((m) => m.modelMessage != null).toList();
+      expect(modelMessages.length, 1);
+      expect(
+        modelMessages.single.modelMessage?.textOutput,
+        'claude recovered after retry control',
+      );
+      expect(modelMessages.single.modelMessage?.model, 'claude-sonnet-5-5');
+    });
+
+    test(
+        'stream cascades through multiple candidates that emit only retry control messages before failing',
+        () async {
+      final now = DateTime(2026, 12, 20, 9, 0);
+
+      Stream<StreamingMessage> retryThenFail(String errorMessage) async* {
+        yield StreamingMessage(
+          controlMessage: StreamingControlMessage(
+            controlFlag: StreamingControlFlag.retry,
+            data: {'retryReason': errorMessage},
+          ),
+        );
+        throw Exception(errorMessage);
+      }
+
+      final primary = _MockTestLLMClient(
+        onStream: (_) async => retryThenFail('429 rate limit exceeded'),
+      );
+      final secondary = _MockTestLLMClient(
+        onStream: (_) async => retryThenFail('429 quota_exceeded'),
+      );
+      final tertiary = _MockTestLLMClient(
+        onStream: (cfg) async => Stream.value(
+          StreamingMessage(
+            modelMessage: ModelMessage(
+              model: cfg.model,
+              textOutput: 'gemini saved after multi-hop retries',
+            ),
+          ),
+        ),
+      );
+
+      final client = FallbackLLMClient(
+        clock: () => now,
+        candidates: [
+          FallbackCandidate(
+            key: 'chatgpt',
+            name: 'ChatGPT',
+            client: primary,
+            modelConfig: ModelConfig(model: 'gpt-5.6'),
+          ),
+          FallbackCandidate(
+            key: 'claude',
+            name: 'Claude',
+            client: secondary,
+            modelConfig: ModelConfig(model: 'claude-sonnet-5-5'),
+          ),
+          FallbackCandidate(
+            key: 'gemini',
+            name: 'Gemini',
+            client: tertiary,
+            modelConfig: ModelConfig(model: 'gemini-2.5-flash'),
+          ),
+        ],
+      );
+
+      final stream =
+          await client.stream(messages, modelConfig: dummyModelConfig);
+      final chunks = await stream.toList();
+
+      expect(FallbackLLMClient.isInCooldown('chatgpt', now: now), isTrue);
+      expect(FallbackLLMClient.isInCooldown('claude', now: now), isTrue);
+      final modelMessages =
+          chunks.where((m) => m.modelMessage != null).toList();
+      expect(modelMessages.single.modelMessage?.textOutput,
+          'gemini saved after multi-hop retries');
+    });
+
+    test(
+        'stream propagates error without switching providers once modelMessage is emitted',
+        () async {
+      int secondaryCalls = 0;
+
+      Stream<StreamingMessage> partialThenFail(ModelConfig cfg) async* {
+        yield StreamingMessage(
+          controlMessage: StreamingControlMessage(
+            controlFlag: StreamingControlFlag.retry,
+            data: const {'retryReason': 'status 503'},
+          ),
+        );
+        yield StreamingMessage(
+          modelMessage: ModelMessage(
+            model: cfg.model,
+            textOutput: 'partial output',
+          ),
+        );
+        throw Exception('429 mid-stream failure');
+      }
+
+      final primary = _MockTestLLMClient(
+        onStream: (cfg) async => partialThenFail(cfg),
+      );
+      final secondary = _MockTestLLMClient(
+        onStream: (cfg) async {
+          secondaryCalls++;
+          return Stream.value(
+            StreamingMessage(
+              modelMessage: ModelMessage(
+                model: cfg.model,
+                textOutput: 'should not be called',
+              ),
+            ),
+          );
+        },
+      );
+
+      final client = FallbackLLMClient(
+        candidates: [
+          FallbackCandidate(
+            key: 'chatgpt',
+            name: 'ChatGPT',
+            client: primary,
+            modelConfig: ModelConfig(model: 'gpt-5.6'),
+          ),
+          FallbackCandidate(
+            key: 'claude',
+            name: 'Claude',
+            client: secondary,
+            modelConfig: ModelConfig(model: 'claude-sonnet-5-5'),
+          ),
+        ],
+      );
+
+      final stream =
+          await client.stream(messages, modelConfig: dummyModelConfig);
+      final received = <StreamingMessage>[];
+      Object? caughtError;
+
+      final done = Completer<void>();
+      stream.listen(
+        received.add,
+        onError: (Object e) => caughtError = e,
+        onDone: done.complete,
+      );
+      await done.future;
+
+      expect(secondaryCalls, 0);
+      expect(caughtError, isA<Exception>());
+      expect(caughtError.toString(), contains('mid-stream failure'));
+      final modelMessages =
+          received.where((m) => m.modelMessage != null).toList();
+      expect(modelMessages.length, 1);
+      expect(modelMessages.single.modelMessage?.textOutput, 'partial output');
+    });
+
+    test(
+        'stream cancellation via cancelToken stops failover without switching providers',
+        () async {
+      final now = DateTime(2026, 12, 20, 9, 0);
+      final cancelToken = CancelToken();
+      int secondaryCalls = 0;
+
+      Stream<StreamingMessage> retryThenCancel() async* {
+        yield StreamingMessage(
+          controlMessage: StreamingControlMessage(
+            controlFlag: StreamingControlFlag.retry,
+            data: const {'retryReason': 'status 429'},
+          ),
+        );
+        cancelToken.cancel('user cancelled');
+        throw DioException.requestCancelled(
+          requestOptions: RequestOptions(path: '/v1/responses'),
+          reason: 'user cancelled',
+        );
+      }
+
+      final primary = _MockTestLLMClient(
+        onStream: (_) async => retryThenCancel(),
+      );
+      final secondary = _MockTestLLMClient(
+        onStream: (cfg) async {
+          secondaryCalls++;
+          return Stream.value(
+            StreamingMessage(
+              modelMessage: ModelMessage(
+                model: cfg.model,
+                textOutput: 'should not switch on cancel',
+              ),
+            ),
+          );
+        },
+      );
+
+      final client = FallbackLLMClient(
+        clock: () => now,
+        candidates: [
+          FallbackCandidate(
+            key: 'chatgpt',
+            name: 'ChatGPT',
+            client: primary,
+            modelConfig: ModelConfig(model: 'gpt-5.6'),
+          ),
+          FallbackCandidate(
+            key: 'claude',
+            name: 'Claude',
+            client: secondary,
+            modelConfig: ModelConfig(model: 'claude-sonnet-5-5'),
+          ),
+        ],
+      );
+
+      final stream = await client.stream(
+        messages,
+        modelConfig: dummyModelConfig,
+        cancelToken: cancelToken,
+      );
+
+      await expectLater(
+        stream.toList(),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.type,
+            'type',
+            DioExceptionType.cancel,
+          ),
+        ),
+      );
+      expect(secondaryCalls, 0);
+      expect(FallbackLLMClient.isInCooldown('chatgpt', now: now), isFalse);
+    });
   });
 
   group('UserStorage.sortFallbackConfigs', () {

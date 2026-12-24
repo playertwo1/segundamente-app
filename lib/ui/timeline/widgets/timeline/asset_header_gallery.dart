@@ -91,7 +91,7 @@ class _AssetHeaderGalleryState extends State<AssetHeaderGallery> {
       return Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF475569), AppColors.textPrimary],
+            colors: [AppColors.surface, AppColors.background],
           ),
         ),
       );
@@ -137,7 +137,7 @@ class _AssetHeaderGalleryState extends State<AssetHeaderGallery> {
                       height: double.infinity,
                       alignment: Alignment.center,
                       errorBuilder: (context, error, stackTrace) {
-                        return Container(color: AppColors.textPrimary);
+                        return Container(color: AppColors.surface);
                       },
                     ),
                   );
@@ -191,15 +191,14 @@ class _AssetHeaderGalleryState extends State<AssetHeaderGallery> {
                       height: double.infinity,
                       alignment: Alignment.center,
                       errorBuilder: (context, error, stackTrace) {
-                        return Container(color: AppColors.textPrimary);
+                        return Container(color: AppColors.surface);
                       },
                     ),
                   ),
                 );
               } else if (asset.isAudio) {
                 return Container(
-                  color:
-                      AppColors.textPrimary, // Slate 800 background for audio
+                  color: AppColors.background,
                   child: Center(
                     child: AudioPlayerWidget(url: asset.url),
                   ),

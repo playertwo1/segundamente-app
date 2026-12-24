@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/character_conversation_service.dart';
 import 'package:memex/data/services/character_execution_coordinator.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
@@ -14,6 +15,7 @@ import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/task_handlers/character_conversation_handler.dart';
 import 'package:memex/data/services/task_handlers/character_initiative_handler.dart';
 import 'package:memex/db/app_database.dart';
+import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/character_conversation.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_message.dart';
@@ -189,6 +191,15 @@ void main() {
       chatService: chatService,
       executionCoordinator: coordinator,
       primaryCompanionLoader: (_) async => character,
+      activeAssistantService: ActiveAssistantService.forTesting(
+        clock: () => now,
+        loadSettings: () async => ActiveAssistantSettings(
+          quietHoursEnabled: false,
+        ),
+        saveSettings: (_) async {},
+        loadStalledSnoozeMap: () async => const {},
+        loadPersonaSuggestionsRaw: () async => null,
+      ),
       clock: () => now,
       conversationReplyScheduler: ({
         required userId,

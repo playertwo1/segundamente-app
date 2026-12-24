@@ -40,6 +40,7 @@ void main() {
 
     expect(find.textContaining('@memex.local'), findsNothing);
     expect(find.textContaining('@'), findsNothing);
+    expect(find.text('Estatísticas do diário'), findsOneWidget);
     expect(find.text('Licenças'), findsOneWidget);
   });
 }

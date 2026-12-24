@@ -4,17 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
+import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_chat.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/ui/character/view_models/persona_chat_viewmodel.dart';
 import 'package:memex/utils/result.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   const delay = Duration(milliseconds: 1200);
   final eventBus = EventBusService.instance;
 
   setUpAll(eventBus.connect);
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('typing indicator appears after a short delay', (tester) async {
     final viewModel = PersonaChatViewModel(
@@ -470,6 +473,203 @@ void main() {
     expect(viewModel.currentCharacterId, 'character-3');
     expect(viewModel.isLoading, isFalse);
   });
+
+  test(
+      'reopening PersonaChatViewModel keeps rated and dismissed feedback bars hidden across sessions',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    const userId = 'u_persist_1';
+    final metricsService = PersonaMetricsService.forTesting(
+      clock: () => DateTime(2026, 12, 18, 10, 0),
+      userIdResolver: () async => userId,
+    );
+
+    final ratedMessage = PersonaChatMessageModel(
+      id: 101,
+      characterId: 'character-1',
+      isFromCharacter: true,
+      content: 'Revisit [your note](memex://card/fact_1)?',
+      factId: 'fact_1',
+      isRead: true,
+      timestamp: DateTime(2026, 12, 18, 9, 0),
+      messageType: 'chat',
+      origin: PersonaChatMessageOrigin.initiative,
+      turnId: 'daily_persona:u_persist_1:2026-12-18',
+    );
+    final dismissedMessage = PersonaChatMessageModel(
+      id: 102,
+      characterId: 'character-1',
+      isFromCharacter: true,
+      content: 'Good morning!',
+      isRead: true,
+      timestamp: DateTime(2026, 12, 18, 8, 30),
+      messageType: 'chat',
+      origin: PersonaChatMessageOrigin.initiative,
+      turnId: 'daily_persona:u_persist_1:2026-12-17',
+    );
+    final unratedMessage = PersonaChatMessageModel(
+      id: 103,
+      characterId: 'character-1',
+      isFromCharacter: true,
+      content: 'Another proactive check-in',
+      isRead: true,
+      timestamp: DateTime(2026, 12, 18, 8, 0),
+      messageType: 'chat',
+      origin: PersonaChatMessageOrigin.initiative,
+      turnId: 'daily_persona:u_persist_1:2026-12-16',
+    );
+
+    final router = _PersistedRelevanceRouter(
+      userId: userId,
+      messages: [ratedMessage, dismissedMessage, unratedMessage],
+      metricsService: metricsService,
+    );
+
+    final firstSession = PersonaChatViewModel(
+      router: router,
+      initialCharacterId: 'character-1',
+      eventBus: eventBus,
+    );
+    addTearDown(firstSession.dispose);
+
+    await firstSession.init();
+    expect(firstSession.shouldShowRelevanceFeedback(ratedMessage), isTrue);
+    expect(firstSession.shouldShowRelevanceFeedback(dismissedMessage), isTrue);
+    expect(firstSession.shouldShowRelevanceFeedback(unratedMessage), isTrue);
+
+    expect(
+      await firstSession.submitRelevanceFeedback(
+        message: ratedMessage,
+        rightTarget: true,
+        clearWhyNow: true,
+      ),
+      isTrue,
+    );
+    firstSession.dismissRelevanceFeedback(dismissedMessage.id);
+    // Allow fire-and-forget SharedPreferences write to complete.
+    await Future<void>.delayed(Duration.zero);
+
+    expect(firstSession.shouldShowRelevanceFeedback(ratedMessage), isFalse);
+    expect(firstSession.shouldShowRelevanceFeedback(dismissedMessage), isFalse);
+    expect(firstSession.shouldShowRelevanceFeedback(unratedMessage), isTrue);
+
+    // Privacy check: raw turnId is never persisted in SharedPreferences.
+    final prefs = await SharedPreferences.getInstance();
+    final storedDismissed =
+        prefs.getStringList('persona_dismissed_relevance_v1_$userId');
+    expect(
+      storedDismissed,
+      equals([opaqueMetricHash('daily_persona:u_persist_1:2026-12-17')]),
+    );
+
+    // Reopen chat in a brand-new ViewModel instance.
+    final reopenedSession = PersonaChatViewModel(
+      router: router,
+      initialCharacterId: 'character-1',
+      eventBus: eventBus,
+    );
+    addTearDown(reopenedSession.dispose);
+
+    await reopenedSession.init();
+    expect(reopenedSession.shouldShowRelevanceFeedback(ratedMessage), isFalse);
+    expect(
+      reopenedSession.shouldShowRelevanceFeedback(dismissedMessage),
+      isFalse,
+    );
+    expect(reopenedSession.shouldShowRelevanceFeedback(unratedMessage), isTrue);
+
+    // Dismissed hashes are scoped by userId, so another user still sees it.
+    final otherUserRouter = _PersistedRelevanceRouter(
+      userId: 'u_other_user',
+      messages: [dismissedMessage],
+      metricsService: metricsService,
+    );
+    final otherUserSession = PersonaChatViewModel(
+      router: otherUserRouter,
+      initialCharacterId: 'character-1',
+      eventBus: eventBus,
+    );
+    addTearDown(otherUserSession.dispose);
+
+    await otherUserSession.init();
+    expect(
+      otherUserSession.shouldShowRelevanceFeedback(dismissedMessage),
+      isTrue,
+    );
+  });
+
+  test(
+      'persisted dismissed hashes stay bounded to 200 most recent entries and fall back on storage errors',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    const userId = 'u_bounded_1';
+    final metricsService = PersonaMetricsService.forTesting(
+      clock: () => DateTime(2026, 12, 18, 10, 0),
+      userIdResolver: () async => userId,
+    );
+    final messages = [
+      for (var i = 0; i < 205; i++)
+        PersonaChatMessageModel(
+          id: i + 1,
+          characterId: 'character-1',
+          isFromCharacter: true,
+          content: 'Initiative $i',
+          isRead: true,
+          timestamp: DateTime(2026, 12, 18, 9, 0).add(Duration(minutes: i)),
+          messageType: 'chat',
+          origin: PersonaChatMessageOrigin.initiative,
+          turnId: 'initiative_turn_$i',
+        ),
+    ];
+    final router = _PersistedRelevanceRouter(
+      userId: userId,
+      messages: messages,
+      metricsService: metricsService,
+    );
+
+    final viewModel = PersonaChatViewModel(
+      router: router,
+      initialCharacterId: 'character-1',
+      eventBus: eventBus,
+    );
+    addTearDown(viewModel.dispose);
+
+    await viewModel.init();
+    for (final message in messages) {
+      viewModel.dismissRelevanceFeedback(message.id);
+    }
+    await Future<void>.delayed(Duration.zero);
+
+    final prefs = await SharedPreferences.getInstance();
+    final stored =
+        prefs.getStringList('persona_dismissed_relevance_v1_$userId')!;
+    expect(
+      stored,
+      hasLength(PersonaChatViewModel.maxPersistedDismissedRelevanceHashes),
+    );
+    expect(stored, isNot(contains(opaqueMetricHash('initiative_turn_0'))));
+    expect(stored, contains(opaqueMetricHash('initiative_turn_5')));
+    expect(stored, contains(opaqueMetricHash('initiative_turn_204')));
+
+    // Storage failures fall back gracefully to in-memory state.
+    final failingViewModel = PersonaChatViewModel(
+      router: _FailingHydrationRouter(messages: [messages.first]),
+      initialCharacterId: 'character-1',
+      eventBus: eventBus,
+      sharedPreferencesProvider: () async =>
+          throw StateError('Simulated prefs failure'),
+    );
+    addTearDown(failingViewModel.dispose);
+
+    await failingViewModel.init();
+    expect(
+        failingViewModel.shouldShowRelevanceFeedback(messages.first), isTrue);
+    failingViewModel.dismissRelevanceFeedback(messages.first.id);
+    expect(
+      failingViewModel.shouldShowRelevanceFeedback(messages.first),
+      isFalse,
+    );
+  });
 }
 
 class _FakeMemexRouter implements MemexRouter {
@@ -714,4 +914,109 @@ class _SlowSwitchRouter extends _LiveRouter {
     await (_gates[characterId] = Completer<void>()).future;
     return _thread(characterId);
   }
+}
+
+class _PersistedRelevanceRouter implements MemexRouter {
+  _PersistedRelevanceRouter({
+    required this.userId,
+    required this.messages,
+    required this.metricsService,
+  });
+
+  final String userId;
+  final List<PersonaChatMessageModel> messages;
+  final PersonaMetricsService metricsService;
+
+  @override
+  Future<Result<PersonaChatThreadModel>> loadPersonaChatThread(
+    String characterId, {
+    int limit = 30,
+  }) async {
+    return Ok(
+      PersonaChatThreadModel(
+        character: CharacterModel(
+          id: characterId,
+          name: 'Luna',
+          tags: const [],
+          persona: 'Helpful companion',
+          enabled: true,
+        ),
+        userId: userId,
+        messages: messages,
+        olderCursor: null,
+        newestCursor: messages.isEmpty ? 0 : messages.first.id,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<void>> recordPersonaContextRelevanceSample({
+    required String messageRefId,
+    required PersonaMessageKind messageKind,
+    required PersonaContextTargetKind targetKind,
+    required bool rightTarget,
+    required bool clearWhyNow,
+  }) async {
+    await metricsService.recordContextRelevanceSample(
+      userId: userId,
+      messageRefId: messageRefId,
+      messageKind: messageKind,
+      targetKind: targetKind,
+      rightTarget: rightTarget,
+      clearWhyNow: clearWhyNow,
+    );
+    return const Ok.v();
+  }
+
+  @override
+  Future<Result<Set<String>>> loadRatedPersonaMessageRefHashes({
+    String? userId,
+  }) async {
+    return Ok(
+      await metricsService.loadRatedMessageRefHashes(
+        userId: userId ?? this.userId,
+      ),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FailingHydrationRouter implements MemexRouter {
+  _FailingHydrationRouter({required this.messages});
+
+  final List<PersonaChatMessageModel> messages;
+
+  @override
+  Future<Result<PersonaChatThreadModel>> loadPersonaChatThread(
+    String characterId, {
+    int limit = 30,
+  }) async {
+    return Ok(
+      PersonaChatThreadModel(
+        character: CharacterModel(
+          id: characterId,
+          name: 'Luna',
+          tags: const [],
+          persona: 'Helpful companion',
+          enabled: true,
+        ),
+        userId: 'u_failing_1',
+        messages: messages,
+        olderCursor: null,
+        newestCursor: messages.isEmpty ? 0 : messages.first.id,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<Set<String>>> loadRatedPersonaMessageRefHashes({
+    String? userId,
+  }) async {
+    return Error(StateError('Simulated metrics load error'));
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

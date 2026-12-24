@@ -1015,6 +1015,27 @@
   "exportMarkdownProgressScanningEntries": "Reading journal entries...",
   "exportMarkdownProgressScanningKnowledge": "Reading knowledge notes...",
   "exportMarkdownProgressPackingArchive": "Packing Markdown archive...",
+  "exportAsPdf": "Export as PDF",
+  "exportAsPdfDescription": "Generate a readable PDF book of your journal entries for archiving, printing, or sharing.",
+  "exportPdfDialogTitle": "Export journal as PDF",
+  "exportPdfRangeAll": "All entries",
+  "exportPdfRangeLast30Days": "Last 30 days",
+  "exportPdfRangeThisYear": "This year",
+  "exportPdfRangeCustom": "Custom date range",
+  "exportPdfStartDate": "Start date",
+  "exportPdfEndDate": "End date",
+  "exportPdfAction": "Export PDF",
+  "exportPdfComplete": "PDF export ready",
+  "exportPdfEmpty": "No journal entries found for the selected period.",
+  "@exportPdfFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "exportPdfFailed": "PDF export failed: {error}",
+  "exportPdfProgressScanningEntries": "Reading journal entries...",
+  "exportPdfProgressCompilingPdf": "Generating PDF book...",
+  "exportPdfProgressWritingFile": "Saving PDF file...",
   "dataStorage": "Data Storage",
   "dataStorageDescriptionAndroid": "Choose a custom folder to store your workspace. Data is kept when you reinstall the app.",
   "dataStorageDescriptionIOS": "Turn on iCloud to sync your workspace across devices and keep data when you reinstall the app.",
@@ -2543,6 +2564,135 @@
         "type": "int"
       },
       "total": {
+        "type": "int"
+      }
+    }
+  },
+  "journalingStatsTitle": "Journaling Stats",
+  "journalingStatsRange7d": "7 days",
+  "journalingStatsRange30d": "30 days",
+  "journalingStatsRange90d": "90 days",
+  "journalingStatsCurrentStreak": "Current streak",
+  "journalingStatsActiveDays": "Active days",
+  "journalingStatsTotalEntries": "Total entries",
+  "journalingStatsTotalWords": "Total words",
+  "journalingStatsDaysCount": "{count, plural, =1{1 day} other{{count} days}}",
+  "@journalingStatsDaysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalingStatsFirstDayNote": "A calm start — your first day in this window is recorded.",
+  "journalingStatsEmptyMessage": "No journal entries in this period yet. When you write, your pace and habits will appear here quietly.",
+  "journalingStatsLoadError": "Could not load your journaling stats right now.",
+  "journalingStatsRefreshError": "Could not refresh your journaling stats. Showing previously loaded data.",
+  "journalingStatsActivitySection": "Activity",
+  "journalingStatsActivityDailySubtitle": "Entries per day",
+  "journalingStatsActivityWeeklySubtitle": "Entries per week",
+  "journalingStatsActivityChartDailySemantics": "Activity chart from {startDate} to {endDate}. {activeCount} of {totalCount} active days, peak of {peakCount} {peakCount, plural, =1{entry} other{entries}} in a day.",
+  "@journalingStatsActivityChartDailySemantics": {
+    "placeholders": {
+      "startDate": {
+        "type": "String"
+      },
+      "endDate": {
+        "type": "String"
+      },
+      "activeCount": {
+        "type": "int"
+      },
+      "totalCount": {
+        "type": "int"
+      },
+      "peakCount": {
+        "type": "int"
+      }
+    }
+  },
+  "journalingStatsActivityChartWeeklySemantics": "Activity chart from {startDate} to {endDate}. {activeCount} of {totalCount} active weeks, peak of {peakCount} {peakCount, plural, =1{entry} other{entries}} in a week.",
+  "@journalingStatsActivityChartWeeklySemantics": {
+    "placeholders": {
+      "startDate": {
+        "type": "String"
+      },
+      "endDate": {
+        "type": "String"
+      },
+      "activeCount": {
+        "type": "int"
+      },
+      "totalCount": {
+        "type": "int"
+      },
+      "peakCount": {
+        "type": "int"
+      }
+    }
+  },
+  "journalingStatsSourcesSection": "Entry formats",
+  "journalingStatsSourceText": "Text",
+  "journalingStatsSourceImages": "Photos",
+  "journalingStatsSourceAudio": "Audio",
+  "journalingStatsTopTagsSection": "Top tags",
+  "journalingStatsNoTags": "Tags you add to entries will appear here.",
+  "calendarStatsStreakLabel": "{count, plural, =1{1-day streak} other{{count}-day streak}}",
+  "@calendarStatsStreakLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarStatsActiveMonthLabel": "{count, plural, =1{1 active day this month} other{{count} active days this month}}",
+  "@calendarStatsActiveMonthLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarStatsEmptySummary": "Start a quiet streak — view journaling stats",
+  "calendarStatsOpenTooltip": "Open Journaling Stats",
+  "calendarStatsLoading": "Loading journaling stats...",
+  "calendarStatsLoadError": "Couldn't load journaling stats",
+  "calendarMonthLoadError": "Couldn't load entries for this month.",
+  "journalMapTitle": "Map",
+  "journalMapEmptyTitle": "No geotagged memories yet",
+  "journalMapEmptyDescription": "Open any entry and add a location to see your memories pinned on the map.",
+  "journalMapLoadError": "Could not load map locations right now.",
+  "journalMapEntriesCount": "{count, plural, =1{1 entry} other{{count} entries}}",
+  "@journalMapEntriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalMapPlacesSummary": "{entryCount, plural, =1{1 memory} other{{entryCount} memories}} · {placeCount, plural, =1{1 place} other{{placeCount} places}}",
+  "@journalMapPlacesSummary": {
+    "placeholders": {
+      "entryCount": {
+        "type": "int"
+      },
+      "placeCount": {
+        "type": "int"
+      }
+    }
+  },
+  "journalMapFitAllTooltip": "Show all pins",
+  "journalMapRefreshTooltip": "Refresh map",
+  "journalMapOfflineTilesNotice": "Map tiles unavailable offline. Your pins still work.",
+  "journalMapUnknownPlace": "Pinned location",
+  "journalMapUntitledEntry": "Untitled entry",
+  "journalMapPinSemanticLabel": "{place}, {count, plural, =1{1 entry} other{{count} entries}}",
+  "@journalMapPinSemanticLabel": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "count": {
         "type": "int"
       }
     }

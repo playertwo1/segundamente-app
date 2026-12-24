@@ -3945,6 +3945,102 @@ abstract class AppLocalizations {
   /// **'Packing Markdown archive...'**
   String get exportMarkdownProgressPackingArchive;
 
+  /// No description provided for @exportAsPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as PDF'**
+  String get exportAsPdf;
+
+  /// No description provided for @exportAsPdfDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate a readable PDF book of your journal entries for archiving, printing, or sharing.'**
+  String get exportAsPdfDescription;
+
+  /// No description provided for @exportPdfDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export journal as PDF'**
+  String get exportPdfDialogTitle;
+
+  /// No description provided for @exportPdfRangeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All entries'**
+  String get exportPdfRangeAll;
+
+  /// No description provided for @exportPdfRangeLast30Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get exportPdfRangeLast30Days;
+
+  /// No description provided for @exportPdfRangeThisYear.
+  ///
+  /// In en, this message translates to:
+  /// **'This year'**
+  String get exportPdfRangeThisYear;
+
+  /// No description provided for @exportPdfRangeCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom date range'**
+  String get exportPdfRangeCustom;
+
+  /// No description provided for @exportPdfStartDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Start date'**
+  String get exportPdfStartDate;
+
+  /// No description provided for @exportPdfEndDate.
+  ///
+  /// In en, this message translates to:
+  /// **'End date'**
+  String get exportPdfEndDate;
+
+  /// No description provided for @exportPdfAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export PDF'**
+  String get exportPdfAction;
+
+  /// No description provided for @exportPdfComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF export ready'**
+  String get exportPdfComplete;
+
+  /// No description provided for @exportPdfEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No journal entries found for the selected period.'**
+  String get exportPdfEmpty;
+
+  /// No description provided for @exportPdfFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF export failed: {error}'**
+  String exportPdfFailed(Object error);
+
+  /// No description provided for @exportPdfProgressScanningEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading journal entries...'**
+  String get exportPdfProgressScanningEntries;
+
+  /// No description provided for @exportPdfProgressCompilingPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Generating PDF book...'**
+  String get exportPdfProgressCompilingPdf;
+
+  /// No description provided for @exportPdfProgressWritingFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving PDF file...'**
+  String get exportPdfProgressWritingFile;
+
   /// No description provided for @dataStorage.
   ///
   /// In en, this message translates to:
@@ -10865,6 +10961,266 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{done} of {total} completed'**
   String horizonteActivityBatchProgress(int done, int total);
+
+  /// No description provided for @journalingStatsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Journaling Stats'**
+  String get journalingStatsTitle;
+
+  /// No description provided for @journalingStatsRange7d.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get journalingStatsRange7d;
+
+  /// No description provided for @journalingStatsRange30d.
+  ///
+  /// In en, this message translates to:
+  /// **'30 days'**
+  String get journalingStatsRange30d;
+
+  /// No description provided for @journalingStatsRange90d.
+  ///
+  /// In en, this message translates to:
+  /// **'90 days'**
+  String get journalingStatsRange90d;
+
+  /// No description provided for @journalingStatsCurrentStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Current streak'**
+  String get journalingStatsCurrentStreak;
+
+  /// No description provided for @journalingStatsActiveDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Active days'**
+  String get journalingStatsActiveDays;
+
+  /// No description provided for @journalingStatsTotalEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Total entries'**
+  String get journalingStatsTotalEntries;
+
+  /// No description provided for @journalingStatsTotalWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Total words'**
+  String get journalingStatsTotalWords;
+
+  /// No description provided for @journalingStatsDaysCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String journalingStatsDaysCount(int count);
+
+  /// No description provided for @journalingStatsFirstDayNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A calm start — your first day in this window is recorded.'**
+  String get journalingStatsFirstDayNote;
+
+  /// No description provided for @journalingStatsEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No journal entries in this period yet. When you write, your pace and habits will appear here quietly.'**
+  String get journalingStatsEmptyMessage;
+
+  /// No description provided for @journalingStatsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your journaling stats right now.'**
+  String get journalingStatsLoadError;
+
+  /// No description provided for @journalingStatsRefreshError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh your journaling stats. Showing previously loaded data.'**
+  String get journalingStatsRefreshError;
+
+  /// No description provided for @journalingStatsActivitySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get journalingStatsActivitySection;
+
+  /// No description provided for @journalingStatsActivityDailySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries per day'**
+  String get journalingStatsActivityDailySubtitle;
+
+  /// No description provided for @journalingStatsActivityWeeklySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries per week'**
+  String get journalingStatsActivityWeeklySubtitle;
+
+  /// No description provided for @journalingStatsActivityChartDailySemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity chart from {startDate} to {endDate}. {activeCount} of {totalCount} active days, peak of {peakCount} {peakCount, plural, =1{entry} other{entries}} in a day.'**
+  String journalingStatsActivityChartDailySemantics(String startDate,
+      String endDate, int activeCount, int totalCount, int peakCount);
+
+  /// No description provided for @journalingStatsActivityChartWeeklySemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity chart from {startDate} to {endDate}. {activeCount} of {totalCount} active weeks, peak of {peakCount} {peakCount, plural, =1{entry} other{entries}} in a week.'**
+  String journalingStatsActivityChartWeeklySemantics(String startDate,
+      String endDate, int activeCount, int totalCount, int peakCount);
+
+  /// No description provided for @journalingStatsSourcesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry formats'**
+  String get journalingStatsSourcesSection;
+
+  /// No description provided for @journalingStatsSourceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get journalingStatsSourceText;
+
+  /// No description provided for @journalingStatsSourceImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get journalingStatsSourceImages;
+
+  /// No description provided for @journalingStatsSourceAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get journalingStatsSourceAudio;
+
+  /// No description provided for @journalingStatsTopTagsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Top tags'**
+  String get journalingStatsTopTagsSection;
+
+  /// No description provided for @journalingStatsNoTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags you add to entries will appear here.'**
+  String get journalingStatsNoTags;
+
+  /// No description provided for @calendarStatsStreakLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1-day streak} other{{count}-day streak}}'**
+  String calendarStatsStreakLabel(int count);
+
+  /// No description provided for @calendarStatsActiveMonthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 active day this month} other{{count} active days this month}}'**
+  String calendarStatsActiveMonthLabel(int count);
+
+  /// No description provided for @calendarStatsEmptySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a quiet streak — view journaling stats'**
+  String get calendarStatsEmptySummary;
+
+  /// No description provided for @calendarStatsOpenTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Journaling Stats'**
+  String get calendarStatsOpenTooltip;
+
+  /// No description provided for @calendarStatsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading journaling stats...'**
+  String get calendarStatsLoading;
+
+  /// No description provided for @calendarStatsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load journaling stats'**
+  String get calendarStatsLoadError;
+
+  /// No description provided for @calendarMonthLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load entries for this month.'**
+  String get calendarMonthLoadError;
+
+  /// No description provided for @journalMapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get journalMapTitle;
+
+  /// No description provided for @journalMapEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No geotagged memories yet'**
+  String get journalMapEmptyTitle;
+
+  /// No description provided for @journalMapEmptyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Open any entry and add a location to see your memories pinned on the map.'**
+  String get journalMapEmptyDescription;
+
+  /// No description provided for @journalMapLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load map locations right now.'**
+  String get journalMapLoadError;
+
+  /// No description provided for @journalMapEntriesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry} other{{count} entries}}'**
+  String journalMapEntriesCount(int count);
+
+  /// No description provided for @journalMapPlacesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{entryCount, plural, =1{1 memory} other{{entryCount} memories}} · {placeCount, plural, =1{1 place} other{{placeCount} places}}'**
+  String journalMapPlacesSummary(int entryCount, int placeCount);
+
+  /// No description provided for @journalMapFitAllTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all pins'**
+  String get journalMapFitAllTooltip;
+
+  /// No description provided for @journalMapRefreshTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh map'**
+  String get journalMapRefreshTooltip;
+
+  /// No description provided for @journalMapOfflineTilesNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Map tiles unavailable offline. Your pins still work.'**
+  String get journalMapOfflineTilesNotice;
+
+  /// No description provided for @journalMapUnknownPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned location'**
+  String get journalMapUnknownPlace;
+
+  /// No description provided for @journalMapUntitledEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled entry'**
+  String get journalMapUntitledEntry;
+
+  /// No description provided for @journalMapPinSemanticLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{place}, {count, plural, =1{1 entry} other{{count} entries}}'**
+  String journalMapPinSemanticLabel(String place, int count);
 }
 
 class _AppLocalizationsDelegate

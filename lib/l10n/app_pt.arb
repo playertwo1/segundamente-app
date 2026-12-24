@@ -1008,6 +1008,27 @@
   "exportMarkdownProgressScanningEntries": "Lendo registros do diário...",
   "exportMarkdownProgressScanningKnowledge": "Lendo notas de conhecimento...",
   "exportMarkdownProgressPackingArchive": "Empacotando arquivo Markdown...",
+  "exportAsPdf": "Exportar como PDF",
+  "exportAsPdfDescription": "Gere um livro em PDF legível com os registros do seu diário para arquivar, imprimir ou compartilhar.",
+  "exportPdfDialogTitle": "Exportar diário em PDF",
+  "exportPdfRangeAll": "Todos os registros",
+  "exportPdfRangeLast30Days": "Últimos 30 dias",
+  "exportPdfRangeThisYear": "Este ano",
+  "exportPdfRangeCustom": "Período personalizado",
+  "exportPdfStartDate": "Data inicial",
+  "exportPdfEndDate": "Data final",
+  "exportPdfAction": "Exportar PDF",
+  "exportPdfComplete": "Exportação em PDF concluída",
+  "exportPdfEmpty": "Nenhum registro do diário encontrado no período selecionado.",
+  "exportPdfFailed": "Falha ao exportar PDF: {error}",
+  "@exportPdfFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "exportPdfProgressScanningEntries": "Lendo registros do diário...",
+  "exportPdfProgressCompilingPdf": "Gerando livro em PDF...",
+  "exportPdfProgressWritingFile": "Salvando arquivo PDF...",
   "dataStorage": "Armazenamento de dados",
   "dataStorageDescriptionAndroid": "Escolha uma pasta personalizada para armazenar seu workspace. Os dados permanecem quando você reinstala o app.",
   "dataStorageDescriptionIOS": "Ative o iCloud para sincronizar seu workspace entre dispositivos e manter os dados após reinstalar o app.",
@@ -2534,6 +2555,135 @@
         "type": "int"
       },
       "total": {
+        "type": "int"
+      }
+    }
+  },
+  "journalingStatsTitle": "Estatísticas do diário",
+  "journalingStatsRange7d": "7 dias",
+  "journalingStatsRange30d": "30 dias",
+  "journalingStatsRange90d": "90 dias",
+  "journalingStatsCurrentStreak": "Sequência atual",
+  "journalingStatsActiveDays": "Dias ativos",
+  "journalingStatsTotalEntries": "Total de registros",
+  "journalingStatsTotalWords": "Total de palavras",
+  "journalingStatsDaysCount": "{count, plural, =1{1 dia} other{{count} dias}}",
+  "@journalingStatsDaysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalingStatsFirstDayNote": "Um começo tranquilo — seu primeiro dia neste período já está registrado.",
+  "journalingStatsEmptyMessage": "Ainda não há registros neste período. Quando você escrever, seu ritmo aparecerá aqui com calma.",
+  "journalingStatsLoadError": "Não foi possível carregar as estatísticas do diário agora.",
+  "journalingStatsRefreshError": "Não foi possível atualizar as estatísticas do diário. Exibindo os dados carregados anteriormente.",
+  "journalingStatsActivitySection": "Atividade",
+  "journalingStatsActivityDailySubtitle": "Registros por dia",
+  "journalingStatsActivityWeeklySubtitle": "Registros por semana",
+  "journalingStatsActivityChartDailySemantics": "Gráfico de atividade de {startDate} a {endDate}. {activeCount} de {totalCount} dias ativos, pico de {peakCount} {peakCount, plural, =1{registro} other{registros}} em um dia.",
+  "@journalingStatsActivityChartDailySemantics": {
+    "placeholders": {
+      "startDate": {
+        "type": "String"
+      },
+      "endDate": {
+        "type": "String"
+      },
+      "activeCount": {
+        "type": "int"
+      },
+      "totalCount": {
+        "type": "int"
+      },
+      "peakCount": {
+        "type": "int"
+      }
+    }
+  },
+  "journalingStatsActivityChartWeeklySemantics": "Gráfico de atividade de {startDate} a {endDate}. {activeCount} de {totalCount} semanas ativas, pico de {peakCount} {peakCount, plural, =1{registro} other{registros}} em uma semana.",
+  "@journalingStatsActivityChartWeeklySemantics": {
+    "placeholders": {
+      "startDate": {
+        "type": "String"
+      },
+      "endDate": {
+        "type": "String"
+      },
+      "activeCount": {
+        "type": "int"
+      },
+      "totalCount": {
+        "type": "int"
+      },
+      "peakCount": {
+        "type": "int"
+      }
+    }
+  },
+  "journalingStatsSourcesSection": "Formatos de registro",
+  "journalingStatsSourceText": "Texto",
+  "journalingStatsSourceImages": "Fotos",
+  "journalingStatsSourceAudio": "Áudio",
+  "journalingStatsTopTagsSection": "Tags principais",
+  "journalingStatsNoTags": "As tags usadas nos seus registros aparecerão aqui.",
+  "calendarStatsStreakLabel": "{count, plural, =1{Sequência de 1 dia} other{Sequência de {count} dias}}",
+  "@calendarStatsStreakLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarStatsActiveMonthLabel": "{count, plural, =1{1 dia ativo neste mês} other{{count} dias ativos neste mês}}",
+  "@calendarStatsActiveMonthLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarStatsEmptySummary": "Comece seu ritmo — ver estatísticas do diário",
+  "calendarStatsOpenTooltip": "Abrir estatísticas do diário",
+  "calendarStatsLoading": "Carregando estatísticas do diário...",
+  "calendarStatsLoadError": "Não foi possível carregar as estatísticas",
+  "calendarMonthLoadError": "Não foi possível carregar os registros deste mês.",
+  "journalMapTitle": "Mapa",
+  "journalMapEmptyTitle": "Nenhuma memória com localização ainda",
+  "journalMapEmptyDescription": "Abra qualquer registro e adicione uma localização para ver suas memórias no mapa.",
+  "journalMapLoadError": "Não foi possível carregar as localizações do mapa agora.",
+  "journalMapEntriesCount": "{count, plural, =1{1 registro} other{{count} registros}}",
+  "@journalMapEntriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalMapPlacesSummary": "{entryCount, plural, =1{1 memória} other{{entryCount} memórias}} · {placeCount, plural, =1{1 lugar} other{{placeCount} lugares}}",
+  "@journalMapPlacesSummary": {
+    "placeholders": {
+      "entryCount": {
+        "type": "int"
+      },
+      "placeCount": {
+        "type": "int"
+      }
+    }
+  },
+  "journalMapFitAllTooltip": "Mostrar todos os marcadores",
+  "journalMapRefreshTooltip": "Atualizar mapa",
+  "journalMapOfflineTilesNotice": "Mapa sem conexão. Seus marcadores continuam funcionando.",
+  "journalMapUnknownPlace": "Local marcado",
+  "journalMapUntitledEntry": "Registro sem título",
+  "journalMapPinSemanticLabel": "{place}, {count, plural, =1{1 registro} other{{count} registros}}",
+  "@journalMapPinSemanticLabel": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "count": {
         "type": "int"
       }
     }

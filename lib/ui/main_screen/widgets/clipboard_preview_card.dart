@@ -33,23 +33,16 @@ class ClipboardPreviewCard extends StatelessWidget {
     return Padding(
       padding: margin,
       child: Material(
-        color: AppColors.cardBackground,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         elevation: 0,
         child: Container(
           decoration: BoxDecoration(
-            color: AppColors.cardBackground,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.14),
+              color: AppColors.divider,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.08),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
           ),
           padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
           child: Column(
@@ -132,8 +125,8 @@ class ClipboardPreviewCard extends StatelessWidget {
                       ),
                       label: Text(buttonLabel),
                       style: FilledButton.styleFrom(
-                        backgroundColor: Colors.black,
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.onPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 11),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -153,7 +146,8 @@ class ClipboardPreviewCard extends StatelessWidget {
                     color: AppColors.textTertiary,
                     style: IconButton.styleFrom(
                       backgroundColor: AppColors.background,
-                      fixedSize: const Size(42, 42),
+                      minimumSize: const Size(48, 48),
+                      fixedSize: const Size(48, 48),
                     ),
                   ),
                 ],

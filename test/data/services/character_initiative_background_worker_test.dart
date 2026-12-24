@@ -264,8 +264,12 @@ void main() {
       }) async {},
       executionCoordinator: CharacterExecutionCoordinator(),
       activeAssistantService: ActiveAssistantService.forTesting(
-        loadSettings: () async => ActiveAssistantSettings.defaults,
+        loadSettings: () async => ActiveAssistantSettings.defaults.copyWith(
+          quietHoursEnabled: false,
+        ),
         saveSettings: (_) async {},
+        loadStalledSnoozeMap: () async => const {},
+        loadPersonaSuggestionsRaw: () async => null,
       ),
       notifier: ({
         required characterId,
@@ -282,6 +286,7 @@ void main() {
           required characterId,
           required characterName,
           required body,
+          int? messageId,
         }) async {
           return PersonaNotificationOutcome.posted;
         },

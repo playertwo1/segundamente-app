@@ -30,6 +30,8 @@ import 'package:memex/ui/character/view_models/persona_chat_viewmodel.dart';
 import 'package:memex/ui/character/widgets/persona_chat_screen.dart';
 import 'package:memex/ui/calendar/view_models/calendar_viewmodel.dart';
 import 'package:memex/ui/calendar/widgets/calendar_screen.dart';
+import 'package:memex/ui/journal_map/view_models/journal_map_viewmodel.dart';
+import 'package:memex/ui/journal_map/widgets/journal_map_screen.dart';
 import 'package:memex/ui/tags/view_models/tag_tree_viewmodel.dart';
 import 'package:memex/ui/tags/widgets/tag_tree_screen.dart';
 import 'package:memex/ui/glossary/view_models/glossary_viewmodel.dart';
@@ -41,6 +43,8 @@ import 'package:memex/ui/topics/widgets/topics_screen.dart';
 import 'package:memex/ui/chat/view_models/chat_viewmodel.dart';
 import 'package:memex/ui/chat/widgets/chat_history_screen.dart';
 import 'package:memex/ui/timeline/widgets/timeline_card_detail_screen.dart';
+import 'package:memex/ui/settings/view_models/journaling_stats_viewmodel.dart';
+import 'package:memex/ui/settings/widgets/journaling_stats_screen.dart';
 import 'package:memex/ui/settings/widgets/personal_center_screen.dart';
 import 'package:memex/ui/user_setup/widgets/user_setup_screen.dart';
 import 'package:memex/routing/routes.dart';
@@ -292,6 +296,15 @@ GoRouter createAppRouter(
         },
       ),
       GoRoute(
+        path: AppRoutes.journalMap,
+        builder: (context, state) {
+          final vm = JournalMapViewModel(
+            router: context.read<MemexRouter>(),
+          );
+          return JournalMapScreen(viewModel: vm);
+        },
+      ),
+      GoRoute(
         path: AppRoutes.chatHistory,
         builder: (context, state) {
           final extra = state.extra as Map<String, dynamic>? ?? {};
@@ -318,6 +331,14 @@ GoRouter createAppRouter(
       GoRoute(
         path: AppRoutes.personalCenter,
         builder: (_, __) => const PersonalCenterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.journalingStats,
+        builder: (context, state) => JournalingStatsScreen(
+          viewModel: JournalingStatsViewModel(
+            router: context.read<MemexRouter>(),
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.tavernImport,

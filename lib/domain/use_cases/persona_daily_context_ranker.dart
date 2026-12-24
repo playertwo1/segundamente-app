@@ -78,6 +78,7 @@ class PersonaDailyContextRanker {
     required List<TodoItem> todos,
     required List<PersonaDailyNudgedEntry> recentNudges,
     required DateTime now,
+    Set<String> excludedIds = const {},
   }) =>
       rankCandidates(
         cards: cards,
@@ -92,6 +93,7 @@ class PersonaDailyContextRanker {
     required List<TodoItem> todos,
     required List<PersonaDailyNudgedEntry> recentNudges,
     required DateTime now,
+    Set<String> excludedIds = const {},
   }) {
     final activeNudgesByFactId = <String, PersonaDailyNudgedEntry>{};
     for (final entry in recentNudges) {
@@ -107,6 +109,7 @@ class PersonaDailyContextRanker {
     final scored = <PersonaDailyContextCandidate>[];
 
     for (final card in cards) {
+      if (excludedIds.contains(card.id)) continue;
       final candidate = _scoreCard(
         card,
         activeNudgesByFactId: activeNudgesByFactId,
@@ -118,6 +121,10 @@ class PersonaDailyContextRanker {
     }
 
     for (final todo in todos) {
+      if (excludedIds.contains(todo.id) ||
+          excludedIds.contains('todo:${todo.id}')) {
+        continue;
+      }
       final candidate = _scoreCommitment(
         todo,
         activeNudgesByFactId: activeNudgesByFactId,
@@ -526,6 +533,7 @@ class PersonaDailyContextRanker {
     return PersonaDailyContextCandidate(
       factId: factId,
       title: text,
+      taskId: item.id,
       summary: summary,
       timestamp: createdAt,
       updatedAt: updatedAt,
