@@ -325,6 +325,118 @@ void main() {
     });
   });
 
+  group('PersonaDailyContextRanker excludedIds', () {
+    test('skips excluded card ID and selects next highest-scoring card', () {
+      final now = DateTime(2026, 12, 10, 9, 0);
+      final topCard = _card(
+        id: 'card_top',
+        title: 'Fresh question',
+        rawText: 'Should we ship the new planner layout this week?',
+        timestamp: DateTime(2026, 12, 10, 8, 0),
+      );
+      final fallbackCard = _card(
+        id: 'card_next',
+        title: 'Follow-up note',
+        rawText: 'Draft notes from the architecture sync.',
+        timestamp: DateTime(2026, 12, 8, 10, 0),
+      );
+
+      final selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: [topCard, fallbackCard],
+        todos: const [],
+        recentNudges: const [],
+        now: now,
+        excludedIds: const {'card_top'},
+      );
+
+      expect(selected, isNotNull);
+      expect(selected!.factId, 'card_next');
+    });
+
+    test('skips excluded todo by raw todo ID and selects next eligible item',
+        () {
+      final now = DateTime(2026, 12, 10, 9, 0);
+      final dueTodayTodo = _todo(
+        id: 'todo_1',
+        text: 'Submit expense report',
+        createdAt: DateTime(2026, 12, 8, 10, 0),
+        dueDate: '2026-12-10',
+      );
+      final eligibleCard = _card(
+        id: 'card_eligible',
+        title: 'Design sketch',
+        rawText: 'Outline the offline backup verification flow.',
+        timestamp: DateTime(2026, 12, 9, 18, 0),
+      );
+
+      final selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: [eligibleCard],
+        todos: [dueTodayTodo],
+        recentNudges: const [],
+        now: now,
+        excludedIds: const {'todo_1'},
+      );
+
+      expect(selected, isNotNull);
+      expect(selected!.factId, 'card_eligible');
+      expect(selected.kind, PersonaDailyContextKind.note);
+    });
+
+    test('skips excluded todo by todo:<id> key and selects next eligible item',
+        () {
+      final now = DateTime(2026, 12, 10, 9, 0);
+      final topTodo = _todo(
+        id: 'todo_top',
+        text: 'Confirm travel itinerary',
+        createdAt: DateTime(2026, 12, 8, 10, 0),
+        dueDate: '2026-12-10',
+      );
+      final nextTodo = _todo(
+        id: 'todo_next',
+        text: 'Review quarterly reading list',
+        createdAt: DateTime(2026, 12, 6, 10, 0),
+      );
+
+      final selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: const [],
+        todos: [topTodo, nextTodo],
+        recentNudges: const [],
+        now: now,
+        excludedIds: const {'todo:todo_top'},
+      );
+
+      expect(selected, isNotNull);
+      expect(selected!.factId, 'todo:todo_next');
+      expect(selected.taskId, 'todo_next');
+    });
+
+    test('returns null when all eligible candidates are excluded', () {
+      final now = DateTime(2026, 12, 10, 9, 0);
+      final card = _card(
+        id: 'card_1',
+        title: 'Fresh note',
+        rawText: 'Capture the main takeaways from today.',
+        timestamp: DateTime(2026, 12, 10, 8, 0),
+      );
+      final todo = _todo(
+        id: 'todo_1',
+        text: 'Send follow-up email',
+        createdAt: DateTime(2026, 12, 9, 10, 0),
+        dueDate: '2026-12-10',
+      );
+
+      final selected = PersonaDailyContextRanker.selectBestCandidate(
+        cards: [card],
+        todos: [todo],
+        recentNudges: const [],
+        now: now,
+        excludedIds: const {'card_1', 'todo_1'},
+      );
+
+      expect(selected, isNull);
+    });
+  });
+
   group('PersonaDailyContextRanker.buildContextPrompt', () {
     test('includes whyNowSignal and candidate age for Portuguese locale', () {
       final now = DateTime(2026, 12, 10, 9, 0);

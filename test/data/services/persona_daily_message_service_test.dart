@@ -1523,6 +1523,104 @@ void main() {
     expect(capturedPrompts.single, contains('2 days ago'));
   });
 
+  test(
+      'default generator skips excluded top-scoring todo and sends contextual nudge for lower-scoring eligible card',
+      () async {
+    final clock = _FakeClock(DateTime.utc(2026, 12, 8, 13, 0));
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final history = _FakeHistoryWriter();
+    final capturedPrompts = <String>[];
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
+
+    final generator = PersonaDailyMessageService.createDefaultContentGenerator(
+      prefsStore: prefs,
+      clock: clock.call,
+      loadCards: (_) async => [
+        TimelineCardModel(
+          id: 'eligible_card_1',
+          title: 'Study plan',
+          rawText: 'Outline the next two chapters of the systems book.',
+          timestamp: DateTime.utc(2026, 12, 6, 18, 0),
+          tags: const [],
+          status: 'completed',
+          uiConfigs: const [],
+        ),
+      ],
+      loadTodos: (_) async => [
+        TodoItem(
+          id: 'snoozed_todo_1',
+          text: 'Pay annual domain renewal',
+          due: '2026-12-08',
+          dueDate: '2026-12-08',
+          done: false,
+          createdAt: DateTime.utc(2026, 12, 5, 10, 0).toIso8601String(),
+        ),
+      ],
+      invokeLlm: ({required String userId, required String prompt}) async {
+        capturedPrompts.add(prompt);
+        return 'Como está indo o plano dos próximos capítulos do livro?';
+      },
+    );
+
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: clock.call,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: false,
+      ),
+      saveSettings: (_) async {},
+      loadStalledSnoozeMap: () async => {
+        'snoozed_todo_1': DateTime.utc(2026, 12, 10, 0, 0).toIso8601String(),
+      },
+      loadPersonaSuggestionsRaw: () async => null,
+    );
+
+    final service = createService(
+      clock: clock,
+      prefs: prefs,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+      activeAssistantService: assistantService,
+      feedbackRecorder: (event) async => complianceEvents.add(event),
+    );
+
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+
+    final outcome = await service.runScheduledCheck(userId: 'u1');
+
+    expect(outcome, PersonaDailyRunOutcome.deliveredWithContext);
+    expect(capturedPrompts, hasLength(1));
+    expect(capturedPrompts.single, contains('Study plan'));
+    expect(
+        capturedPrompts.single, isNot(contains('Pay annual domain renewal')));
+    expect(history.saved, hasLength(1));
+    expect(history.saved.single.factId, 'eligible_card_1');
+    expect(
+      history.saved.single.content,
+      contains('memex://card/eligible_card_1'),
+    );
+    expect(complianceEvents, isNotEmpty);
+    expect(
+      complianceEvents.first.gate,
+      PersonaFeedbackGate.snoozedTask,
+    );
+    expect(
+      complianceEvents.first.status,
+      PersonaFeedbackComplianceStatus.respected,
+    );
+  });
+
   test('isDailyMessageTask matches one-off and periodic task names', () {
     expect(
       PersonaDailyMessageService.isDailyMessageTask(personaDailyMessageTask),

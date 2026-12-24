@@ -85,6 +85,7 @@ class PersonaDailyContextRanker {
         todos: todos,
         recentNudges: recentNudges,
         now: now,
+        excludedIds: excludedIds,
       ).firstOrNull;
 
   /// Every candidate that reaches [minRelevanceScore], best first.
