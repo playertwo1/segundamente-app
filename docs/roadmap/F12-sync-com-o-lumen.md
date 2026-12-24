@@ -16,6 +16,6 @@
 | F12-04 | Outbox e aplicação idempotente no Android, com status de sync visível; consulta ao abrir e a cada 1 hora (D-066) | P0 | F12-02, F12-03 | DONE (2026-11-15 no S25 + notebook: T06, AC-02, T08 e WorkManager em segundo plano PASS; roteiro `docs/testes/F12-checkpoint-ponte-s25.md`) | Replay não duplica; exclusão offline não ressuscita (T06, T08, AC-02) |
 | F12-05 | Avisos nos dois aparelhos: concluir/adiar num cancela no outro | P0 | F12-04, F11-04 | DONE (2026-11-15 no S25 + notebook: AC-08 nos dois aparelhos, concluir no PC cancela alarme e notificação no S25, adiar no S25 tira o toast do PC; roteiro `docs/testes/F12-checkpoint-ponte-s25.md`) | AC-08 e T05 nos dois aparelhos |
 | F12-06 | Personas, comentários e preferências sincronizados sem duplicar comentário | P0 | F12-04 | READY (checkpoint da ponte fechado em 2026-11-15; D-066) | AC-04, T10, T20 |
-| F12-07 | Testes de caos: offline, troca de rede, edição simultânea, relógio errado | P0 | F12-04 | READY (checkpoint da ponte fechado em 2026-11-15; D-066) | T02, T07 e cenários registrados sem perda |
+| F12-07 | Testes de caos: offline, troca de rede, edição simultânea, relógio errado | P0 | F12-04 | IN_PROGRESS (2026-12-24: lado do celular coberto por `test/data/services/todo_sync_chaos_test.dart`, com o segundo aparelho simulado pelo código do app; achou e corrigiu a perda do conflito de texto. Falta repetir com o S25 e o Lumen reais: `NOT_RUN`) | T02, T07 e cenários registrados sem perda |
 
 **Portão F12:** AC-02, AC-04 e AC-08 aprovados no S25 e no notebook; nenhuma perda ou duplicação.

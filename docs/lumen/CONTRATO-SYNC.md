@@ -135,7 +135,7 @@ Cada lado guarda, por entidade, a **cópia base**: o último estado que os dois 
 **Desempate** (quando a regra do campo pede): maior `updated_at`; empate → maior `device_id` em ordem lexicográfica.
 
 ### 6.4 Conflito de texto livre
-Quando os dois lados mudaram um campo de texto livre: fica no item o texto do vencedor do desempate, e o outro texto vai para um registro de conflito local (`entity_id`, campo, as duas versões, `conflict_state: "pending_review"`) que a interface mostra até o dono escolher. O registro não trafega: os dois lados o calculam igual. A escolha do dono é uma mutação sequencial comum, e o registro some quando uma mutação sequencial da entidade é aplicada ou feita.
+Quando os dois lados mudaram um campo de texto livre: fica no item o texto do vencedor do desempate, e o outro texto vai para um registro de conflito local (`entity_id`, campo, as duas versões, `conflict_state: "pending_review"`) que a interface mostra até o dono escolher. O registro não trafega: os dois lados o calculam igual. A escolha do dono é uma mutação sequencial comum, e o registro some quando uma mutação sequencial da entidade é aplicada ou feita. A metade do outro lado da mesma mesclagem (`new_version` até a versão mesclada) não é uma mutação sequencial e não apaga o registro.
 
 ---
 
