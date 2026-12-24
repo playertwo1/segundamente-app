@@ -8,6 +8,7 @@ import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/persona_daily_message.dart';
 import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/app_time_picker.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -251,7 +252,7 @@ class _PersonaDailyMessageSettingsCardState
   Future<void> _pickTime() async {
     final userId = _userId;
     if (userId == null || _saving) return;
-    final picked = await showTimePicker(
+    final picked = await showAppTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: _settings.hour, minute: _settings.minute),
     );
@@ -422,17 +423,17 @@ class _PersonaDailyMessageSettingsCardState
                         Text(
                           _settings.enabled
                               ? ((Localizations.maybeLocaleOf(context)
-                                          ?.languageCode ??
-                                      'pt')
-                                  .toLowerCase()
-                                  .startsWith('pt')
+                                              ?.languageCode ??
+                                          'pt')
+                                      .toLowerCase()
+                                      .startsWith('pt')
                                   ? 'Ativo'
                                   : 'Active')
                               : ((Localizations.maybeLocaleOf(context)
-                                          ?.languageCode ??
-                                      'pt')
-                                  .toLowerCase()
-                                  .startsWith('pt')
+                                              ?.languageCode ??
+                                          'pt')
+                                      .toLowerCase()
+                                      .startsWith('pt')
                                   ? 'Pausado'
                                   : 'Paused'),
                           key: const ValueKey('persona_daily_switch_text'),

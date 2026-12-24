@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/app_time_picker.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/todo/view_models/todo_shortcut_settings_viewmodel.dart';
 import 'package:memex/ui/todo/widgets/todo_horizonte_copy.dart';
@@ -212,7 +213,7 @@ class _TodoShortcutSettingsPageState extends State<TodoShortcutSettingsPage> {
 
   Future<void> _editTime(int index) async {
     final current = widget.viewModel.settings.timeShortcutsMinutes[index];
-    final picked = await showTimePicker(
+    final picked = await showAppTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
     );
