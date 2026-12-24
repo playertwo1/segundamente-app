@@ -440,7 +440,7 @@ class MetricCard extends StatelessWidget {
       case 'purple':
         return {
           'bg': const Color(0xFF1F1727),
-          'primary': const Color(0xFFA855F7),
+          'primary': const Color(0xFFC084FC),
         };
       case 'blue':
         return {

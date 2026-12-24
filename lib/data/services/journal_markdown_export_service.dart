@@ -400,11 +400,21 @@ Future<List<_PreparedMarkdownFile>> _collectJournalEntries({
     if (_hasHiddenSegment(relative)) continue;
     if (p.extension(entity.path).toLowerCase() != '.yaml') continue;
 
-    final rawText = await entity.readAsString();
-    final parsed = _parseYamlMapSafe(rawText);
-    if (parsed.isEmpty) continue;
+    final CardData card;
+    try {
+      final rawText = await entity.readAsString();
+      final parsed = _parseYamlMapSafe(rawText);
+      if (parsed.isEmpty) continue;
 
-    final card = CardData.fromJson(parsed);
+      card = CardData.fromJson(parsed);
+    } catch (e, st) {
+      getLogger('JournalMarkdownExportService').warning(
+        'Skipping unreadable or malformed card during Markdown export: ${entity.path}',
+        e,
+        st,
+      );
+      continue;
+    }
     if (card.deleted == true) continue;
 
     final factId = card.factId.trim().isNotEmpty

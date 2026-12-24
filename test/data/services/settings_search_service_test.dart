@@ -4,6 +4,7 @@ import 'package:memex/config/app_flavor.dart';
 import 'package:memex/data/services/settings_registry.dart';
 import 'package:memex/data/services/settings_search_service.dart';
 import 'package:memex/domain/models/settings_item.dart';
+import 'package:memex/ui/settings/widgets/journal_reminder_settings_page.dart';
 import 'package:memex/ui/settings/widgets/settings_page.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -84,6 +85,7 @@ void main() {
             'transcricao': 'settings.local_speech_to_text',
             'semantica': 'settings.semantic_search',
             'previa': 'settings.link_preview',
+            'diario': 'settings.journal_reminder',
           };
 
           for (final entry in expectedMatches.entries) {
@@ -155,7 +157,7 @@ void main() {
   });
 
   group('SettingsRegistry completeness', () {
-    test('registers all 27 settings with unique IDs and zero Chinese keywords',
+    test('registers all 28 settings with unique IDs and zero Chinese keywords',
         () async {
       await setLocale('pt');
       final allRegistered = SettingsRegistry.itemsForEnvironment(
@@ -164,10 +166,10 @@ void main() {
         enableMemexModelService: true,
       );
 
-      expect(allRegistered.length, 27);
+      expect(allRegistered.length, 28);
 
       final ids = allRegistered.map((item) => item.id).toSet();
-      expect(ids.length, 27);
+      expect(ids.length, 28);
 
       for (final item in allRegistered) {
         expect(
@@ -213,6 +215,7 @@ void main() {
         'debug.agent_config': ('agentes', 'agent config'),
         'chat_bubble': ('bolha', 'bubble'),
         'settings.language': ('idioma', 'language'),
+        'settings.journal_reminder': ('diario', 'journal'),
         'settings.todo_shortcuts': ('tarefas', 'shortcut'),
         'settings.active_assistant': ('assistente', 'briefing'),
         'settings.persona_weekly_metrics': ('metricas', 'metrics'),
@@ -234,7 +237,7 @@ void main() {
         'settings.privacy_policy': ('privacidade', 'privacy'),
       };
 
-      expect(bilingualProbes.length, 27);
+      expect(bilingualProbes.length, 28);
       for (final entry in bilingualProbes.entries) {
         final item = byId[entry.key];
         expect(item, isNotNull, reason: 'Missing item ${entry.key}');
@@ -269,6 +272,7 @@ void main() {
       final linkPreview = byId['settings.link_preview']!;
       final semanticSearch = byId['settings.semantic_search']!;
       final localSpeech = byId['settings.local_speech_to_text']!;
+      final journalReminder = byId['settings.journal_reminder']!;
 
       expect(linkPreview.title, UserStorage.l10n.linkPreviewTitle);
       expect(linkPreview.description, UserStorage.l10n.linkPreviewDesc);
@@ -285,9 +289,16 @@ void main() {
         UserStorage.l10n.useLocalSpeechToTextDesc,
       );
 
+      expect(journalReminder.title, UserStorage.l10n.journalReminderTitle);
+      expect(
+        journalReminder.description,
+        UserStorage.l10n.journalReminderDescription,
+      );
+
       late Widget linkPreviewPage;
       late Widget semanticSearchPage;
       late Widget localSpeechPage;
+      late Widget journalReminderPage;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -299,6 +310,8 @@ void main() {
                   semanticSearch.navigationTarget.pageBuilder(context);
               localSpeechPage =
                   localSpeech.navigationTarget.pageBuilder(context);
+              journalReminderPage =
+                  journalReminder.navigationTarget.pageBuilder(context);
               return const SizedBox.shrink();
             },
           ),
@@ -308,6 +321,7 @@ void main() {
       expect(linkPreviewPage, isA<SettingsPage>());
       expect(semanticSearchPage, isA<SettingsPage>());
       expect(localSpeechPage, isA<SettingsPage>());
+      expect(journalReminderPage, isA<JournalReminderSettingsPage>());
     });
   });
 }

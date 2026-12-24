@@ -110,6 +110,7 @@ import 'package:memex/data/services/task_handlers/llm_error_utils.dart';
 import 'package:memex/utils/wakelock_manager.dart';
 import 'package:memex/utils/workspace_teardown_error.dart';
 import 'package:memex/data/services/clipboard_preview_service.dart';
+import 'package:memex/data/services/journal_reminder_service.dart';
 import 'package:memex/ui/main_screen/widgets/clipboard_preview_card.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/app_startup.dart';
@@ -121,6 +122,14 @@ final GlobalKey<RootShellState> rootShellKey = GlobalKey<RootShellState>();
 
 Future<void> _handleTodoAlarmResponse(NotificationResponse response) async {
   final payload = response.payload;
+  // Daily journaling reminder taps open the new journal entry composer.
+  if (payload == JournalReminderService.payloadNewEntry) {
+    AppActionService.instance.handleAction(
+      AppActionService.quickNoteAction,
+      source: 'journal_reminder',
+    );
+    return;
+  }
   // Persona messages share the plugin, so their taps arrive here too.
   if (payload != null && payload.startsWith('persona:')) {
     final target = payload.substring('persona:'.length);

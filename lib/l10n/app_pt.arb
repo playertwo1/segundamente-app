@@ -2687,5 +2687,34 @@
         "type": "int"
       }
     }
-  }
+  },
+  "journalReminderTitle": "Lembrete diário do diário",
+  "journalReminderDescription": "Agende uma notificação local para abrir um novo registro",
+  "journalReminderEnableLabel": "Lembrete diário",
+  "journalReminderEnableSubtitle": "Enviar um lembrete local nos dias selecionados",
+  "journalReminderTimeLabel": "Horário do lembrete",
+  "journalReminderDaysLabel": "Repetir em",
+  "journalReminderCustomPromptLabel": "Pergunta personalizada (opcional)",
+  "journalReminderCustomPromptHint": "ex.: O que marcou o seu dia?",
+  "journalReminderChannelName": "Lembretes diários do diário",
+  "journalReminderChannelDescription": "Lembretes locais agendados para escrever no diário",
+  "journalReminderDefaultNotificationTitle": "Hora de escrever no diário",
+  "journalReminderDefaultNotificationBody": "Reserve um minuto para registrar um pensamento ou memória.",
+  "journalReminderPermissionBlockedTitle": "As notificações estão desativadas",
+  "journalReminderPermissionBlockedBody": "Permita notificações para receber seu lembrete diário do diário.",
+  "journalReminderRequestPermission": "Permitir notificações",
+  "journalReminderOpenSystemSettings": "Configurações do sistema",
+  "journalReminderWeekdayMon": "Seg",
+  "journalReminderWeekdayTue": "Ter",
+  "journalReminderWeekdayWed": "Qua",
+  "journalReminderWeekdayThu": "Qui",
+  "journalReminderWeekdayFri": "Sex",
+  "journalReminderWeekdaySat": "Sáb",
+  "journalReminderWeekdaySun": "Dom",
+  "journalReminderScheduleSaved": "Lembrete diário atualizado.",
+  "journalReminderScheduleError": "Não foi possível atualizar o agendamento do lembrete.",
+  "loadingStoredBackups": "Carregando backups salvos...",
+  "storedBackupsLoadError": "Não foi possível carregar os backups salvos.",
+  "estimatedSizeLoadError": "Não foi possível calcular o tamanho do backup.",
+  "backupLocationLoadError": "Não foi possível ler o local do backup."
 }

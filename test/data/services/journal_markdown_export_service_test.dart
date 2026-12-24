@@ -278,4 +278,71 @@ ui_configs: []
       expect(files, isEmpty);
     },
   );
+
+  test(
+    'skips malformed cards with wrong field types and exports remaining valid entries',
+    () async {
+      await writeFile(
+        'Cards/2026/05/15_ts_valid.yaml',
+        '''
+fact_id: "2026/05/15.md#ts_valid"
+timestamp: 1778855400
+status: "completed"
+title: "Valid entry"
+fact: "Valid body content."
+tags:
+  - "journal"
+ui_configs: []
+''',
+      );
+
+      // Malformed timestamp (string instead of int)
+      await writeFile(
+        'Cards/2026/05/15_ts_bad_ts.yaml',
+        '''
+fact_id: "2026/05/15.md#ts_bad_ts"
+timestamp: "not-a-number"
+status: "completed"
+title: "Corrupt timestamp"
+fact: "Should be skipped."
+tags: []
+ui_configs: []
+''',
+      );
+
+      // Malformed deleted field (string instead of bool)
+      await writeFile(
+        'Cards/2026/05/15_ts_bad_deleted.yaml',
+        '''
+fact_id: "2026/05/15.md#ts_bad_deleted"
+timestamp: 1778856000
+status: "completed"
+deleted: "yes"
+title: "Corrupt deleted"
+fact: "Should be skipped."
+tags: []
+ui_configs: []
+''',
+      );
+
+      final outputDir = Directory(p.join(tempDir.path, 'resilient_exports'));
+      final result = await JournalMarkdownExportService.exportArchive(
+        userId: userId,
+        fileSystemService: fs,
+        outputDirectory: outputDir.path,
+        exportedAt: DateTime(2026, 5, 16, 10, 0, 0),
+      );
+
+      expect(result.entryCount, 1);
+      final archive = ZipDecoder().decodeBytes(
+        await File(result.archivePath).readAsBytes(),
+      );
+      final entryFiles =
+          archive.files.where((f) => f.name.startsWith('entries/')).toList();
+      expect(entryFiles.length, 1);
+      final content = utf8.decode(entryFiles.first.content as List<int>);
+      expect(content, contains('Valid entry'));
+      expect(content, contains('Valid body content.'));
+    },
+  );
 }

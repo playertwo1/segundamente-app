@@ -11221,6 +11221,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{place}, {count, plural, =1{1 entry} other{{count} entries}}'**
   String journalMapPinSemanticLabel(String place, int count);
+
+  /// No description provided for @journalReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily journaling reminder'**
+  String get journalReminderTitle;
+
+  /// No description provided for @journalReminderDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule a local notification to open a new journal entry'**
+  String get journalReminderDescription;
+
+  /// No description provided for @journalReminderEnableLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily reminder'**
+  String get journalReminderEnableLabel;
+
+  /// No description provided for @journalReminderEnableSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a local reminder on selected days'**
+  String get journalReminderEnableSubtitle;
+
+  /// No description provided for @journalReminderTimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder time'**
+  String get journalReminderTimeLabel;
+
+  /// No description provided for @journalReminderDaysLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat on'**
+  String get journalReminderDaysLabel;
+
+  /// No description provided for @journalReminderCustomPromptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom prompt (optional)'**
+  String get journalReminderCustomPromptLabel;
+
+  /// No description provided for @journalReminderCustomPromptHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. What stood out today?'**
+  String get journalReminderCustomPromptHint;
+
+  /// No description provided for @journalReminderChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily journaling reminders'**
+  String get journalReminderChannelName;
+
+  /// No description provided for @journalReminderChannelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled local reminders to write a journal entry'**
+  String get journalReminderChannelDescription;
+
+  /// No description provided for @journalReminderDefaultNotificationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Time to journal'**
+  String get journalReminderDefaultNotificationTitle;
+
+  /// No description provided for @journalReminderDefaultNotificationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a minute to capture a thought or memory.'**
+  String get journalReminderDefaultNotificationBody;
+
+  /// No description provided for @journalReminderPermissionBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are disabled'**
+  String get journalReminderPermissionBlockedTitle;
+
+  /// No description provided for @journalReminderPermissionBlockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow notifications so your daily journaling reminder can be delivered.'**
+  String get journalReminderPermissionBlockedBody;
+
+  /// No description provided for @journalReminderRequestPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow notifications'**
+  String get journalReminderRequestPermission;
+
+  /// No description provided for @journalReminderOpenSystemSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'System settings'**
+  String get journalReminderOpenSystemSettings;
+
+  /// No description provided for @journalReminderWeekdayMon.
+  ///
+  /// In en, this message translates to:
+  /// **'Mon'**
+  String get journalReminderWeekdayMon;
+
+  /// No description provided for @journalReminderWeekdayTue.
+  ///
+  /// In en, this message translates to:
+  /// **'Tue'**
+  String get journalReminderWeekdayTue;
+
+  /// No description provided for @journalReminderWeekdayWed.
+  ///
+  /// In en, this message translates to:
+  /// **'Wed'**
+  String get journalReminderWeekdayWed;
+
+  /// No description provided for @journalReminderWeekdayThu.
+  ///
+  /// In en, this message translates to:
+  /// **'Thu'**
+  String get journalReminderWeekdayThu;
+
+  /// No description provided for @journalReminderWeekdayFri.
+  ///
+  /// In en, this message translates to:
+  /// **'Fri'**
+  String get journalReminderWeekdayFri;
+
+  /// No description provided for @journalReminderWeekdaySat.
+  ///
+  /// In en, this message translates to:
+  /// **'Sat'**
+  String get journalReminderWeekdaySat;
+
+  /// No description provided for @journalReminderWeekdaySun.
+  ///
+  /// In en, this message translates to:
+  /// **'Sun'**
+  String get journalReminderWeekdaySun;
+
+  /// No description provided for @journalReminderScheduleSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily reminder updated.'**
+  String get journalReminderScheduleSaved;
+
+  /// No description provided for @journalReminderScheduleError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update the reminder schedule.'**
+  String get journalReminderScheduleError;
+
+  /// No description provided for @loadingStoredBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading stored backups...'**
+  String get loadingStoredBackups;
+
+  /// No description provided for @storedBackupsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load stored backups.'**
+  String get storedBackupsLoadError;
+
+  /// No description provided for @estimatedSizeLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not calculate backup size.'**
+  String get estimatedSizeLoadError;
+
+  /// No description provided for @backupLocationLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read backup location.'**
+  String get backupLocationLoadError;
 }
 
 class _AppLocalizationsDelegate

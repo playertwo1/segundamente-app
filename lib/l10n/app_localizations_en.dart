@@ -6472,4 +6472,98 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$place, $_temp0';
   }
+
+  @override
+  String get journalReminderTitle => 'Daily journaling reminder';
+
+  @override
+  String get journalReminderDescription =>
+      'Schedule a local notification to open a new journal entry';
+
+  @override
+  String get journalReminderEnableLabel => 'Daily reminder';
+
+  @override
+  String get journalReminderEnableSubtitle =>
+      'Send a local reminder on selected days';
+
+  @override
+  String get journalReminderTimeLabel => 'Reminder time';
+
+  @override
+  String get journalReminderDaysLabel => 'Repeat on';
+
+  @override
+  String get journalReminderCustomPromptLabel => 'Custom prompt (optional)';
+
+  @override
+  String get journalReminderCustomPromptHint => 'e.g. What stood out today?';
+
+  @override
+  String get journalReminderChannelName => 'Daily journaling reminders';
+
+  @override
+  String get journalReminderChannelDescription =>
+      'Scheduled local reminders to write a journal entry';
+
+  @override
+  String get journalReminderDefaultNotificationTitle => 'Time to journal';
+
+  @override
+  String get journalReminderDefaultNotificationBody =>
+      'Take a minute to capture a thought or memory.';
+
+  @override
+  String get journalReminderPermissionBlockedTitle =>
+      'Notifications are disabled';
+
+  @override
+  String get journalReminderPermissionBlockedBody =>
+      'Allow notifications so your daily journaling reminder can be delivered.';
+
+  @override
+  String get journalReminderRequestPermission => 'Allow notifications';
+
+  @override
+  String get journalReminderOpenSystemSettings => 'System settings';
+
+  @override
+  String get journalReminderWeekdayMon => 'Mon';
+
+  @override
+  String get journalReminderWeekdayTue => 'Tue';
+
+  @override
+  String get journalReminderWeekdayWed => 'Wed';
+
+  @override
+  String get journalReminderWeekdayThu => 'Thu';
+
+  @override
+  String get journalReminderWeekdayFri => 'Fri';
+
+  @override
+  String get journalReminderWeekdaySat => 'Sat';
+
+  @override
+  String get journalReminderWeekdaySun => 'Sun';
+
+  @override
+  String get journalReminderScheduleSaved => 'Daily reminder updated.';
+
+  @override
+  String get journalReminderScheduleError =>
+      'Could not update the reminder schedule.';
+
+  @override
+  String get loadingStoredBackups => 'Loading stored backups...';
+
+  @override
+  String get storedBackupsLoadError => 'Could not load stored backups.';
+
+  @override
+  String get estimatedSizeLoadError => 'Could not calculate backup size.';
+
+  @override
+  String get backupLocationLoadError => 'Could not read backup location.';
 }

@@ -6536,4 +6536,103 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$place, $_temp0';
   }
+
+  @override
+  String get journalReminderTitle => 'Lembrete diário do diário';
+
+  @override
+  String get journalReminderDescription =>
+      'Agende uma notificação local para abrir um novo registro';
+
+  @override
+  String get journalReminderEnableLabel => 'Lembrete diário';
+
+  @override
+  String get journalReminderEnableSubtitle =>
+      'Enviar um lembrete local nos dias selecionados';
+
+  @override
+  String get journalReminderTimeLabel => 'Horário do lembrete';
+
+  @override
+  String get journalReminderDaysLabel => 'Repetir em';
+
+  @override
+  String get journalReminderCustomPromptLabel =>
+      'Pergunta personalizada (opcional)';
+
+  @override
+  String get journalReminderCustomPromptHint => 'ex.: O que marcou o seu dia?';
+
+  @override
+  String get journalReminderChannelName => 'Lembretes diários do diário';
+
+  @override
+  String get journalReminderChannelDescription =>
+      'Lembretes locais agendados para escrever no diário';
+
+  @override
+  String get journalReminderDefaultNotificationTitle =>
+      'Hora de escrever no diário';
+
+  @override
+  String get journalReminderDefaultNotificationBody =>
+      'Reserve um minuto para registrar um pensamento ou memória.';
+
+  @override
+  String get journalReminderPermissionBlockedTitle =>
+      'As notificações estão desativadas';
+
+  @override
+  String get journalReminderPermissionBlockedBody =>
+      'Permita notificações para receber seu lembrete diário do diário.';
+
+  @override
+  String get journalReminderRequestPermission => 'Permitir notificações';
+
+  @override
+  String get journalReminderOpenSystemSettings => 'Configurações do sistema';
+
+  @override
+  String get journalReminderWeekdayMon => 'Seg';
+
+  @override
+  String get journalReminderWeekdayTue => 'Ter';
+
+  @override
+  String get journalReminderWeekdayWed => 'Qua';
+
+  @override
+  String get journalReminderWeekdayThu => 'Qui';
+
+  @override
+  String get journalReminderWeekdayFri => 'Sex';
+
+  @override
+  String get journalReminderWeekdaySat => 'Sáb';
+
+  @override
+  String get journalReminderWeekdaySun => 'Dom';
+
+  @override
+  String get journalReminderScheduleSaved => 'Lembrete diário atualizado.';
+
+  @override
+  String get journalReminderScheduleError =>
+      'Não foi possível atualizar o agendamento do lembrete.';
+
+  @override
+  String get loadingStoredBackups => 'Carregando backups salvos...';
+
+  @override
+  String get storedBackupsLoadError =>
+      'Não foi possível carregar os backups salvos.';
+
+  @override
+  String get estimatedSizeLoadError =>
+      'Não foi possível calcular o tamanho do backup.';
+
+  @override
+  String get backupLocationLoadError =>
+      'Não foi possível ler o local do backup.';
 }
