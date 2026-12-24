@@ -24,7 +24,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
-4. **F12:** começar pela F12-06a (contrato v1.1 com exemplos testados nos dois lados), conforme o [plano da F12-06](docs/fases/F12-06-personas-comentarios-preferencias.md), de 2026-12-24. Nenhum código da F12-06 foi feito. O S25 dev está revogado: parear de novo antes da F12-06 e conferir o rótulo "sem conexão" com o modo avião. Abertos no Lumen: QR maior e edição de horário que não salva.
+4. **F12:** aceite do dono na [§9 do contrato](docs/lumen/CONTRATO-SYNC.md) (F12-06a em `REVIEW`: 14 exemplos aprovados em Dart e em Rust). Depois, F12-06b, conforme o [plano da F12-06](docs/fases/F12-06-personas-comentarios-preferencias.md), de 2026-12-24. A camada de formato existe nos dois apps, ainda sem ligação com o sync. O S25 dev está revogado: parear de novo antes da F12-06 e conferir o rótulo "sem conexão" com o modo avião. Abertos no Lumen: QR maior e edição de horário que não salva.
 5. **Conferir no S25:** confirmar no `logcat` que o erro de cold start do `FlutterSecureStorage` (`Could not decrypt key`) não aparece mais após o ajuste de `AndroidOptions` e exclusão do Auto Backup.
 6. **Validar F2-11 no S25:** baixar o Whisper turbo, gravar em português e medir qualidade, latência e memória em gravação longa.
 
@@ -34,7 +34,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 - Criar o projeto Google Cloud em produção sem verificação (F13-01, D-055).
 - Escolher o visual do Lumen no protótipo (Fase L1 do fork).
-- Ler o texto final de `docs/lumen/CONTRATO-SYNC.md` (F12-01); a v1.1 chega pronta no fim da F12-06a.
+- Ler o texto final de `docs/lumen/CONTRATO-SYNC.md` (F12-01), incluindo a §9 (v1.1), pronta em 2026-12-24.
 - Apagar a `PONTE 6` e a `PONTE 7` no Lumen, e o link `coucou://pair…` do histórico da área de transferência do teclado do S25.
 
 ## Ambiente (fora do repositório)

@@ -456,7 +456,8 @@ final class SyncNote extends SyncEntity {
     final start = p.requireInt('start', min: 0);
     final end = p.optionalInt('end', min: 0);
     final startLocal = p.requireString('start_local');
-    if (!_isLocalDateTime(startLocal)) {
+    // Old notes may lack the local time.
+    if (startLocal.isNotEmpty && !_isLocalDateTime(startLocal)) {
       throw const FormatException('start_local must be AAAA-MM-DD HH:MM');
     }
     final app = p.optionalString('app');

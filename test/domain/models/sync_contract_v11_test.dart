@@ -357,6 +357,7 @@ void main() {
       final base = payloadOf('mut-syn-v11-008');
       refused('note', {...base, 'status': 'draft'});
       refused('note', {...base, 'start_local': '2027-01-10T09:00'});
+      accepted('note', {...base, 'start_local': ''});
       refused('note', {...base, 'title': null});
       refused('note', {
         ...base,

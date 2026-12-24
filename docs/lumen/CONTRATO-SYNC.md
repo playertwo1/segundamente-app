@@ -411,7 +411,7 @@ O Lumen é a fonte. O celular só lê e comenta.
 | `id`, `title` | Texto. |
 | `title_edited` | Booleano. |
 | `start`, `end` | Milissegundos desde 1970; `end` pode ser `null`. |
-| `start_local` | Hora local por extenso, `"AAAA-MM-DD HH:MM"`. |
+| `start_local` | Hora local por extenso, `"AAAA-MM-DD HH:MM"`. Vazio em nota antiga sem esse dado. |
 | `app` | Texto ou `null`. |
 | `status` | Sempre `"ready"`. |
 | `speakers` | `[{id, name, color, is_me}]`; `color` é um índice inteiro. |
@@ -438,7 +438,7 @@ O Lumen é a fonte. O celular só lê e comenta.
 | `author_kind` | `"persona"` ou `"user"`. O valor antigo `"character"` do Lumen sai como `"persona"`. |
 | `content` | Texto. |
 | `reply_to_id` | Comentário respondido ou `null`. |
-| `created_at` | ISO UTC. O Lumen converte dos seus milissegundos. |
+| `created_at` | ISO UTC com milissegundos, para manter a ordem. O Lumen converte dos seus milissegundos. |
 | `version`, `deleted_at` | `1` na criação e `2` na exclusão. |
 
 - Não há edição, só criar e apagar. Qualquer lado apaga qualquer comentário.
