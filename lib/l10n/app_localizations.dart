@@ -11372,6 +11372,18 @@ abstract class AppLocalizations {
   /// **'Could not update the reminder schedule.'**
   String get journalReminderScheduleError;
 
+  /// No description provided for @journalReminderLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load reminder settings.'**
+  String get journalReminderLoadError;
+
+  /// No description provided for @journalReminderMinOneDaySelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one day, or turn off the daily reminder above.'**
+  String get journalReminderMinOneDaySelected;
+
   /// No description provided for @loadingStoredBackups.
   ///
   /// In en, this message translates to:
