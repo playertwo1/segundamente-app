@@ -44,6 +44,9 @@ class MainActivity : FlutterFragmentActivity() {
         // One engine, one host: the floating sheet gives way to the full app.
         val floatingHost = FloatingChatActivity.current?.get()
         SharedFlutterEngine.releaseHost(floatingHost)
+        // A restored Flutter fragment looks the engine up inside super.onCreate. After the system
+        // kills the process the cache is empty, so the engine must exist before that.
+        SharedFlutterEngine.ensure(this)
         super.onCreate(savedInstanceState)
         OAuthWebAuthChannelHandler.bindTo(this)
         current = WeakReference(this)

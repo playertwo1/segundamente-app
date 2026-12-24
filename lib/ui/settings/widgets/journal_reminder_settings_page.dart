@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:memex/data/services/journal_reminder_service.dart';
 import 'package:memex/domain/models/journal_reminder_settings.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/app_time_picker.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -93,7 +94,7 @@ class _JournalReminderSettingsPageState
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(
+    final picked = await showAppTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: _settings.hour, minute: _settings.minute),
     );
@@ -223,7 +224,7 @@ class _JournalReminderSettingsPageState
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Wrap(
-                    spacing: 8,
+                    spacing: 4,
                     runSpacing: 8,
                     children: [
                       for (var weekday = 1; weekday <= 7; weekday++)
@@ -305,22 +306,27 @@ class _JournalReminderSettingsPageState
             borderRadius: BorderRadius.circular(12),
             onTap: _isSaving ? null : () => _toggleWeekday(weekday),
             child: Container(
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: selected ? AppColors.primary : AppColors.controlBorder,
                 ),
               ),
-              child: ExcludeSemantics(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color:
-                        selected ? AppColors.onPrimary : AppColors.textPrimary,
+              child: Center(
+                // Without the factors each day would fill the whole row.
+                widthFactor: 1,
+                heightFactor: 1,
+                child: ExcludeSemantics(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: selected
+                          ? AppColors.onPrimary
+                          : AppColors.textPrimary,
+                    ),
                   ),
                 ),
               ),

@@ -2,7 +2,7 @@
 
 **20/12/2026 · Horizonte** — 15 artes substituídas sem mudar caminhos. [Plano e prompt V3](docs/v3/agy.md). Flutter test --no-pub via snapshot do SDK em character_service_default_seed_test, persona_avatar_button_test, avatar_widgets_test e persona_avatar_viewmodel_test passou com 30 testes. python docs/v3/verificar.py conferiu 115 entradas e 230 PNGs. Próximo passo visual é conferir recortes no S25 (NOT_RUN). Sem alteração de estado das fases.
 
-**Atualizado:** 2026-12-24 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.34 (2026-12-24, [notas](docs/releases/v1.0.34.md)) · **Fase ativa:** F19 — Conversa natural (`REVIEW`); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
+**Atualizado:** 2026-12-24 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.35 (2026-12-24, [notas](docs/releases/v1.0.35.md)) · **Fase ativa:** F19 — Conversa natural (`REVIEW`); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
 
 **20/12/2026 · Personas (QA consolidado F14 + Release 1.0.29)** — Implementação local de `F14-05` a `F14-08` em `REVIEW`; `F14-04` (diagnóstico físico) e `F14-09` seguem `NOT_RUN` (Galaxy S25 Ultra desconectado, apenas emuladores disponíveis). Validações no checkout compartilhado: `flutter analyze --no-pub` (código 0, `No issues found!`), suíte F14 em 13 arquivos sem duplicação (`flutter test --no-pub`, código 0, `+130: All tests passed!`), `git diff --check` (código 0), `python scripts/check_arb_key_parity.py` (código 0, `ARB key parity OK across 1 locales.`) e build release `1.0.29+165` (`segundamente_global_1.0.29_165.apk`, `130082619` bytes, SHA-256 `6d59fe4dc3962c70528d3eff78023bc36919a1ea6c182e8e440d06dd55cfb00b`, notas em [docs/releases/v1.0.29.md](docs/releases/v1.0.29.md)). Próxima ação: executar `F14-04` e `F14-09` no S25 conforme [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md).
 
@@ -15,11 +15,11 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - **F14 — Assistente ativo:** `REVIEW` (D-074). F14-01 a F14-03 com código e testes no celular; S25 `NOT_RUN`. Calendar (F13-04) e Lumen (F12-06) entram depois.
 - **F19 — Conversa natural:** `REVIEW`. O dono mandou fechar com os comentários empatados (D-094). [Só a F19-05](docs/roadmap/F19-conversa-natural.md) espera o S25. Auditoria: [F19.md](docs/reviews/F19.md).
 - **F15 — Widget e atalhos:** F15-02 a F15-08 com código na `main`. Bolha da versão pública em `REVIEW` (D-078). Widgets médio e grande e painel rápido conferidos no S25 em 2026-12-23; itens restantes no arquivo da fase.
-- **F12 — Sync com o Lumen:** `IN_PROGRESS` (D-066). F12-02 a F12-05 DONE; F12-01 espera o dono ler o contrato; F12-06 e F12-07 READY.
+- **F12 — Sync com o Lumen:** `IN_PROGRESS` (D-066). F12-02 a F12-05 DONE; F12-01 espera o dono ler o contrato; F12-06 READY; F12-07 IN_PROGRESS (celular coberto por teste; falta S25 com o Lumen).
 
 ## Próxima ação
 
-0. **Conectar o S25 e instalar a 1.0.34 por cima:** o aviso da persona chegou às 9:33 de 2026-12-24 (previsto 9h), com texto genérico. Corrigido na D-096. Conferir no histórico qual mensagem foi, o tom do texto e o toque; se passar, marcar a F19-05 como DONE e arquivar a F19.
+0. **Conferir a mensagem real da persona no S25 (1.0.35 instalada), às 9h de 2026-12-25:** o aviso da persona chegou às 9:33 de 2026-12-24 (previsto 9h), com texto genérico. Corrigido na D-096. Conferir no histórico qual mensagem foi, o tom do texto e o toque; se passar, marcar a F19-05 como DONE e arquivar a F19.
    Depois, conferir o aviso com a mensagem e o retrato, "Planejar para hoje" (continua após fechar o app), "Só esta ocorrência" e a F14-10 (sem aviso de madrugada, no máximo três por dia, tokens antes e depois).
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
@@ -49,14 +49,28 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Evidências recentes
 
+### Release 1.0.35 (2026-12-24)
+
+Corrige as três falhas do teste da 1.0.34 no S25 e uma perda de conflito no sync, achada pela F12-07.
+
+- S25, 1.0.35 por cima da 1.0.34: processo encerrado (`am kill`) e reaberto pelo ícone e pelo aviso, sem `FATAL EXCEPTION` → PASS. Hora digitada 06:28 e 19:05 gravadas iguais → PASS. Lembrete das 19:05 chegou às 19:05 com o app encerrado e abriu a entrada de texto → PASS. Dias lado a lado → PASS. Lembrete devolvido a 21:00 desligado.
+- Emulador (o já aberto): duas voltas após `am kill`, sem erro.
+- `todo_sync_chaos_test.dart`: rede caindo antes e depois da resposta, erro 500, mensagem repetida, relógio errado em 400 dias e 10 sequências aleatórias entre dois aparelhos simulados. Com `todo_sync_service_test.dart`: 43 aprovados. Falhava antes da correção: a metade do outro aparelho da mesma mesclagem apagava o conflito de texto.
+- A ordem de criação do motor tem checagem em `tests/`, que falha sem a correção. O teste instrumentado não roda no emulador (debug ARM traduzido dá ANR) e não foi mantido.
+- `NOT_RUN`: F12-07 com o S25 e o Lumen reais; mensagem real de persona no aviso.
+
 ### Release 1.0.34 (2026-12-24)
 
-PR #121 (lembrete do diário, exportação, tela de backup) mais a correção do fuso do lembrete. S25: `NOT_RUN`.
+PR #121 (lembrete do diário, exportação, tela de backup) mais a correção do fuso do lembrete. S25: testada, com falhas (abaixo).
 
 - O lembrete usava `tz.local`, que é UTC no app: 21h tocaria às 18h. Agora usa `todoTimeZone`, com teste novo.
 - `flutter test --no-pub -j 6` nos seis arquivos de lembrete, backup, exportação e busca de ajustes: 58 aprovados.
 - Emulador (GMT): 1.0.34 por cima da 1.0.33 manteve o perfil; lembrete das 21h agendou sete alarmes às 00:00 GMT, com janela de 1 h do Android. Chegada do aviso e toque: `NOT_RUN`.
-- Conferir no S25: ligar o lembrete, receber no horário e abrir a nota nova pelo toque.
+- S25 (24/12, 18h23): 1.0.34 por cima da 1.0.31, dados mantidos → PASS. Lembrete das 18:28 chegou 18:28:06 com o app em segundo plano, e o das 18:32 chegou até 18:32:50 com o processo encerrado → PASS. Toque com o app vivo abriu a entrada de texto → PASS. Aviso de teste da persona com retrato, e o toque abriu a conversa dela → PASS.
+- **FAIL, prioridade:** com o processo encerrado em segundo plano (`am kill`), voltar ao app fecha com `IllegalStateException: cached FlutterEngine did not exist`, pelo aviso ou pelo ícone. Existe desde a F15-02 (`d787e85d`): o `super.onCreate` restaura o fragmento antes de `SharedFlutterEngine.ensure`. A segunda abertura funciona. Corrigir em `MainActivity` e `FloatingChatActivity`.
+- **FAIL:** com o Android em 12 h e o app em português, digitar a hora no seletor recusa 13 a 23 e soma 12 às demais quando o horário atual é da tarde (06 virou 18). Afeta os quatro `showTimePicker` do app.
+- **Visual:** na tela do lembrete, os dias da semana ocupam uma linha inteira cada.
+- `NOT_RUN` no S25: conteúdo de uma mensagem real de persona no aviso, exportação e backup.
 
 ### Junção com a 1.0.32 e release 1.0.33 (2026-12-24)
 

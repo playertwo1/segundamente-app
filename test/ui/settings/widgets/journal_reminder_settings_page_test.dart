@@ -111,6 +111,14 @@ void main() {
     expect(size.width, greaterThanOrEqualTo(48));
     expect(size.height, greaterThanOrEqualTo(48));
 
+    // Days sit side by side instead of taking one full row each.
+    final monday =
+        tester.getRect(find.byKey(const ValueKey('journal-reminder-day-1')));
+    final tuesday =
+        tester.getRect(find.byKey(const ValueKey('journal-reminder-day-2')));
+    expect(tuesday.top, monday.top);
+    expect(tuesday.left, greaterThan(monday.right));
+
     await tester.tap(sunChip);
     await tester.pumpAndSettle();
 

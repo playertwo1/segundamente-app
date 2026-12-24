@@ -3,6 +3,7 @@ import 'package:memex/data/services/active_assistant_notifier.dart';
 import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/app_time_picker.dart';
 import 'package:memex/utils/user_storage.dart';
 
 class ActiveAssistantSettingsPage extends StatefulWidget {
@@ -107,7 +108,7 @@ class _ActiveAssistantSettingsPageState
       hour: currentMinutes ~/ 60,
       minute: currentMinutes % 60,
     );
-    final picked = await showTimePicker(
+    final picked = await showAppTimePicker(
       context: context,
       initialTime: initial,
     );

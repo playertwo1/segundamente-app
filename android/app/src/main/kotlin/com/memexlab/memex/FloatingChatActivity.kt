@@ -27,6 +27,9 @@ open class FloatingChatActivity : FlutterFragmentActivity() {
         SharedFlutterEngine.releaseHost(MainActivity.current?.get())
         SharedFlutterEngine.releaseHost(current?.get())
         FloatingChatChannelHandler.setPendingMode(intent?.getStringExtra(EXTRA_MODE) ?: defaultMode)
+        // A restored Flutter fragment looks the engine up inside super.onCreate. After the system
+        // kills the process the cache is empty, so the engine must exist before that.
+        SharedFlutterEngine.ensure(this)
         super.onCreate(savedInstanceState)
         applyKeyboardState(intent)
         current = WeakReference(this)
