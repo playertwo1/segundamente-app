@@ -2704,58 +2704,16 @@ class FileSystemService {
   /// Get recently modified PKM files
   Future<List<Map<String, dynamic>>> getRecentPkmFiles(String userId,
       {int limit = 10}) async {
+    if (limit <= 0) {
+      return [];
+    }
+
     final pkmPath = getPkmPath(userId);
-    final dir = Directory(pkmPath);
-
-    if (!await dir.exists()) {
-      return [];
+    final result = await _runRecentPkmFilesScanInIsolate(pkmPath, limit);
+    if (result.errorMessage != null) {
+      _logger.warning('Error listing PKM directory: ${result.errorMessage}');
     }
-
-    List<FileSystemEntity> entities = [];
-    try {
-      // Recursively get all files
-      entities = await dir.list(recursive: true, followLinks: false).toList();
-    } catch (e) {
-      _logger.warning('Error listing PKM directory: $e');
-      return [];
-    }
-
-    // Filter for files only, and .md extension
-    final files = entities.whereType<File>().where((f) {
-      final ext = path.extension(f.path).toLowerCase();
-      // Exclude hidden files
-      final name = path.basename(f.path);
-      if (name.startsWith('.')) return false;
-      return ext == '.md';
-    }).toList();
-
-    // Get stat for each file (async map)
-    final List<Map<String, dynamic>> fileList = [];
-    for (final file in files) {
-      try {
-        final stat = await file.stat();
-        // Calculate relative path
-        final relativePath = path.relative(file.path, from: pkmPath);
-
-        fileList.add({
-          'name': path.basename(file.path),
-          'path': relativePath, // API expects relative path usually
-          'modified': stat.modified.millisecondsSinceEpoch,
-          'size': stat.size,
-          // 'isAiGenerated': check content? too slow? Default false.
-          'isAiGenerated': false, // TODO: Check metadata if needed
-        });
-      } catch (e) {
-        // Ignore file error
-      }
-    }
-
-    // Sort by modified desc
-    fileList
-        .sort((a, b) => (b['modified'] as int).compareTo(a['modified'] as int));
-
-    // Take limit
-    return fileList.take(limit).toList();
+    return result.files;
   }
 
   /// Single-pass multi-pattern PKM scan running off the main UI isolate.
@@ -3163,4 +3121,68 @@ Future<({List<Map<String, dynamic>> cards, List<String> warnings})>
     cards: parsed.whereType<Map<String, dynamic>>().toList(),
     warnings: warnings,
   );
+}
+
+Future<({List<Map<String, dynamic>> files, String? errorMessage})>
+    _runRecentPkmFilesScanInIsolate(String pkmPath, int limit) {
+  return Isolate.run(() => _scanRecentPkmFiles(pkmPath, limit));
+}
+
+({List<Map<String, dynamic>> files, String? errorMessage}) _scanRecentPkmFiles(
+  String pkmPath,
+  int limit,
+) {
+  if (limit <= 0) {
+    return (files: <Map<String, dynamic>>[], errorMessage: null);
+  }
+
+  final dir = Directory(pkmPath);
+  if (!dir.existsSync()) {
+    return (files: <Map<String, dynamic>>[], errorMessage: null);
+  }
+
+  final List<FileSystemEntity> entities;
+  try {
+    entities = dir.listSync(recursive: true, followLinks: false);
+  } catch (e) {
+    return (files: <Map<String, dynamic>>[], errorMessage: '$e');
+  }
+
+  final fileList = <Map<String, dynamic>>[];
+  for (final entity in entities) {
+    if (entity is! File) continue;
+
+    final name = path.basename(entity.path);
+    if (name.startsWith('.')) continue;
+
+    final ext = path.extension(entity.path).toLowerCase();
+    if (ext != '.md') continue;
+
+    final relativePath = path.relative(entity.path, from: pkmPath);
+    if (path.split(relativePath).any((segment) => segment.startsWith('.'))) {
+      continue;
+    }
+
+    try {
+      final stat = entity.statSync();
+      if (stat.type == FileSystemEntityType.notFound) continue;
+
+      fileList.add({
+        'name': name,
+        'path': relativePath,
+        'modified': stat.modified.millisecondsSinceEpoch,
+        'size': stat.size,
+        'isAiGenerated': false,
+      });
+    } catch (_) {
+      // Ignore per-file I/O errors (e.g., file deleted mid-scan)
+    }
+  }
+
+  fileList
+      .sort((a, b) => (b['modified'] as int).compareTo(a['modified'] as int));
+
+  final limited =
+      fileList.length > limit ? fileList.sublist(0, limit) : fileList;
+  return (files: limited, errorMessage: null);
 }
