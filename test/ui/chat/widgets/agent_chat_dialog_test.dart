@@ -1692,10 +1692,14 @@ void main() {
 
     testWidgets('leaving the screen ends a dictation and keeps its text',
         (tester) async {
+      // The microphone stays open until it is stopped.
+      final microphone = StreamController<Uint8List>()
+        ..add(pcm(40, loud: true));
+      addTearDown(microphone.close);
       var stops = 0;
       final voice = VoiceDictationViewModel(
         requestPermission: () async => true,
-        startStream: () async => Stream.value(pcm(40, loud: true)),
+        startStream: () async => microphone.stream,
         stopStream: () async => stops++,
         transcribe: (_) async => 'comprar leite',
       );

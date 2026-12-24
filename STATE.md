@@ -56,6 +56,7 @@ Branch das personas unida à `main` (PDF, mapa, estatísticas). S25: `NOT_RUN`.
 - No ritmo das personas valem a D-093 e a D-095; as métricas e as exclusões de tarefas adiadas ou dispensadas, vindas da `main`, foram mantidas. A recuperação de avisos ficou com uma só implementação.
 - `flutter analyze --no-pub`: `No issues found!`.
 - `flutter test --no-pub -j 8` no Windows: 3.273 aprovados, 2 ignorados, 14 falhas. Doze já eram conhecidas nesta máquina. Das outras, o teste do player foi ajustado e passou; `journal_map_service_test` passa de 500 ms na máquina ocupada (889 ms isolado), sem mudança no código do mapa.
+- CI no Linux: das falhas do Windows só quatro se repetiram, todas de testes de voz desatualizados (prévia do modelo de voz e microfone falso que fechava sozinho). Corrigidas nos testes. Restam no Windows as de caminho com `\` e de arquivo em uso.
 
 ### Motor das personas e aviso com a mensagem (2026-12-24)
 
