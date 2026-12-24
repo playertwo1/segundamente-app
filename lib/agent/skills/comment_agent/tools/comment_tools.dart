@@ -344,7 +344,7 @@ class CommentToolFactory {
       if (match != null) {
         return isSelfReply(match) ? null : match.id;
       }
-      return explicitToolReplyToId;
+      // The model made this id up: go on to the other hints.
     }
 
     if (tagReplyToId != null && tagReplyToId.isNotEmpty) {

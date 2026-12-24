@@ -976,7 +976,7 @@ class CharacterSelectionService {
     cleaned = cleaned.replaceAll(RegExp(r'\n?```$'), '');
     cleaned = cleaned.trim();
     // Strip surrounding brackets/quotes if the model wrapped them
-    cleaned = cleaned.replaceAll(RegExp(r'[\[\]"' ']'), '');
+    cleaned = cleaned.replaceAll(RegExp(r'''[\[\]"']'''), '');
     // Split by comma, trim each, drop empties
     return cleaned
         .split(',')

@@ -605,6 +605,7 @@ List<Comment> withResolvedReplyNames(
           character: c.character,
           replyToId: c.replyToId,
           replyToName: resolvedName,
+          todoProposal: c.todoProposal,
         );
       }
     }

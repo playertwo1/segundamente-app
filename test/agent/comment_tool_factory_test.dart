@@ -150,6 +150,18 @@ void main() {
       },
     );
 
+    test('a reply target the model made up is not saved', () async {
+      final tool = CommentToolFactory(
+        userId: userId,
+        cardId: cardId,
+        characterId: characterId,
+      ).buildSaveCommentTool();
+
+      await Function.apply(tool.executable!, ['Just a thought.', 'invented']);
+
+      expect((await _latestComment(userId, cardId)).replyToId, isNull);
+    });
+
     test('empty reply_to_id is normalized to a top-level comment', () async {
       final tool = CommentToolFactory(
         userId: userId,
@@ -221,7 +233,8 @@ void main() {
       expect(latest.todoProposal?.dueDate, isNull);
     });
 
-    test('parseGroupCommentOutput extracts [REPLY:] and [MEMORY:] without leaking tags',
+    test(
+        'parseGroupCommentOutput extracts [REPLY:] and [MEMORY:] without leaking tags',
         () {
       const raw = '[REPLY: other-char-comment]\n'
           'Concordo com o @Sócio, mas falta orçamento.\n\n'
@@ -243,7 +256,8 @@ void main() {
       expect(parsed.content, isNot(contains('[MEMORY:')));
     });
 
-    test('SaveComment strips [REPLY:]/[MEMORY:], persists MEMORY.md, and resolves @mention replyToId',
+    test(
+        'SaveComment strips [REPLY:]/[MEMORY:], persists MEMORY.md, and resolves @mention replyToId',
         () async {
       await CharacterWorkspaceService.instance.ensureInitialized(
         userId,
@@ -289,7 +303,8 @@ void main() {
       expect(latest.content, isNot(contains('[MEMORY:')));
       expect(latest.replyToId, 'other-char-comment');
 
-      final docs = await CharacterWorkspaceService.instance.loadPersonaLivingDocs(
+      final docs =
+          await CharacterWorkspaceService.instance.loadPersonaLivingDocs(
         userId,
         CharacterModel(
           id: characterId,
