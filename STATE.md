@@ -51,12 +51,16 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ### Release 1.0.34 (2026-12-24)
 
-PR #121 (lembrete do diário, exportação, tela de backup) mais a correção do fuso do lembrete. S25: `NOT_RUN`.
+PR #121 (lembrete do diário, exportação, tela de backup) mais a correção do fuso do lembrete. S25: testada, com falhas (abaixo).
 
 - O lembrete usava `tz.local`, que é UTC no app: 21h tocaria às 18h. Agora usa `todoTimeZone`, com teste novo.
 - `flutter test --no-pub -j 6` nos seis arquivos de lembrete, backup, exportação e busca de ajustes: 58 aprovados.
 - Emulador (GMT): 1.0.34 por cima da 1.0.33 manteve o perfil; lembrete das 21h agendou sete alarmes às 00:00 GMT, com janela de 1 h do Android. Chegada do aviso e toque: `NOT_RUN`.
-- Conferir no S25: ligar o lembrete, receber no horário e abrir a nota nova pelo toque.
+- S25 (24/12, 18h23): 1.0.34 por cima da 1.0.31, dados mantidos → PASS. Lembrete das 18:28 chegou 18:28:06 com o app em segundo plano, e o das 18:32 chegou até 18:32:50 com o processo encerrado → PASS. Toque com o app vivo abriu a entrada de texto → PASS. Aviso de teste da persona com retrato, e o toque abriu a conversa dela → PASS.
+- **FAIL, prioridade:** com o processo encerrado em segundo plano (`am kill`), voltar ao app fecha com `IllegalStateException: cached FlutterEngine did not exist`, pelo aviso ou pelo ícone. Existe desde a F15-02 (`d787e85d`): o `super.onCreate` restaura o fragmento antes de `SharedFlutterEngine.ensure`. A segunda abertura funciona. Corrigir em `MainActivity` e `FloatingChatActivity`.
+- **FAIL:** com o Android em 12 h e o app em português, digitar a hora no seletor recusa 13 a 23 e soma 12 às demais quando o horário atual é da tarde (06 virou 18). Afeta os quatro `showTimePicker` do app.
+- **Visual:** na tela do lembrete, os dias da semana ocupam uma linha inteira cada.
+- `NOT_RUN` no S25: conteúdo de uma mensagem real de persona no aviso, exportação e backup.
 
 ### Junção com a 1.0.32 e release 1.0.33 (2026-12-24)
 
