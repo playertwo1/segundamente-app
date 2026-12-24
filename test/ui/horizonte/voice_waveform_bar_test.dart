@@ -79,6 +79,29 @@ void main() {
     expect(slider.onChanged, isNull);
     expect(slider.max, 1.0);
   });
+
+  testWidgets('tapping the middle of the wave seeks to the middle',
+      (tester) async {
+    Duration? sought;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VoiceWaveformPlaybackBar(
+            position: Duration.zero,
+            duration: const Duration(seconds: 60),
+            isPlaying: false,
+            onTogglePlay: () {},
+            onSeek: (d) => sought = d,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('voice_waveform_bar')));
+    await tester.pump();
+
+    expect(sought!.inMilliseconds, closeTo(30000, 500));
+  });
 }
 
 void _noop() {}

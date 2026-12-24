@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/model/chat_events.dart';
+import 'package:memex/data/services/duplex_voice_service.dart';
 import 'package:memex/ui/chat/view_models/duplex_voice_viewmodel.dart';
 
 import '../../../helpers/duplex_voice_fakes.dart';
@@ -325,4 +326,65 @@ void main() {
     expect(device.speechShutdowns, 1);
     expect(device.awake, isFalse);
   });
+
+  test('erro atrasado de um microfone antigo não derruba a conversa nova',
+      () async {
+    final service = _ManualVoiceService();
+    final vm = DuplexVoiceViewModel(
+      router: router,
+      service: service,
+      transcribe: (_) async => '',
+      usesLocalSpeechModel: () async => false,
+      speechModelMissing: () async => false,
+      loadChatConfig: () async => fakeChatConfig,
+      locale: () => 'pt-BR',
+    );
+    addTearDown(vm.dispose);
+    await vm.loadRoutes();
+    await vm.start();
+    await vm.pause();
+    await vm.resume();
+    expect(service.onErrors, hasLength(2));
+
+    service.onErrors.first(StateError('old mic'));
+    await pumpEventQueue();
+    expect(vm.state, DuplexVoiceState.listening);
+
+    service.onErrors.last(StateError('current mic'));
+    await pumpEventQueue();
+    expect(vm.state, DuplexVoiceState.idle);
+  });
+}
+
+class _ManualVoiceService implements DuplexVoiceService {
+  final List<void Function(Object error)> onErrors = [];
+
+  @override
+  bool discardInput = false;
+
+  @override
+  bool get micOpen => true;
+
+  @override
+  Future<bool> requestPermission() async => true;
+
+  @override
+  Future<void> openMic({
+    required void Function() onSpeechStart,
+    required void Function(Float32List samples) onUtterance,
+    required void Function(Object error) onError,
+  }) async =>
+      onErrors.add(onError);
+
+  @override
+  Future<void> closeMic() async {}
+
+  @override
+  Future<void> stopSpeaking() async {}
+
+  @override
+  Future<void> release() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

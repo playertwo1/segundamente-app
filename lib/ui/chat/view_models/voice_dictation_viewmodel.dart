@@ -69,6 +69,9 @@ class VoiceDictationViewModel extends ChangeNotifier {
   bool interruptedInBackground = false;
   Object? error;
 
+  /// Receives the transcript of a recording that the system cut short.
+  ValueChanged<String>? onInterruptedText;
+
   bool get isRecording => state == VoiceDictationState.recording;
   bool get isBusy => state != VoiceDictationState.idle;
 
@@ -107,11 +110,7 @@ class VoiceDictationViewModel extends ChangeNotifier {
         onError: (Object err, StackTrace stack) {
           if (_disposed || generation != _opGeneration) return;
           _logger.severe('Dictation stream error', err, stack);
-          error = err;
-          unawaited(_stopQuietly().then((_) {
-            _pcm.clear();
-            _notify();
-          }));
+          unawaited(_finishInterrupted(fallbackError: err));
         },
         onDone: () {
           if (_disposed ||
@@ -120,10 +119,7 @@ class VoiceDictationViewModel extends ChangeNotifier {
             return;
           }
           interruptedInBackground = true;
-          unawaited(_stopQuietly().then((_) {
-            _pcm.clear();
-            _notify();
-          }));
+          unawaited(_finishInterrupted());
         },
       );
       state = VoiceDictationState.recording;
@@ -138,6 +134,27 @@ class VoiceDictationViewModel extends ChangeNotifier {
     }
     _notify();
     return null;
+  }
+
+  /// The microphone went away on its own: transcribe what was already heard and
+  /// hand it to [onInterruptedText] instead of dropping it.
+  Future<void> _finishInterrupted({Object? fallbackError}) async {
+    if (state != VoiceDictationState.recording) return;
+    if (_pcm.isEmpty) {
+      await _stopQuietly();
+      error = fallbackError;
+      _notify();
+      return;
+    }
+    final generation = _opGeneration;
+    final text = (await _finish())?.trim() ?? '';
+    if (_disposed || generation != _opGeneration) return;
+    if (text.isNotEmpty) {
+      onInterruptedText?.call(text);
+    } else if (error == null && fallbackError != null) {
+      error = fallbackError;
+      _notify();
+    }
   }
 
   Future<String?> _finish() async {

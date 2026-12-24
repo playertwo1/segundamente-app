@@ -73,6 +73,9 @@ class _HorizonteVoiceCaptureSheetState
     super.initState();
     _ownsVoice = widget.voiceViewModel == null;
     _voice = widget.voiceViewModel ?? VoiceDictationViewModel();
+    _voice
+      ..onInterruptedText = _showReview
+      ..addListener(_onVoiceChanged);
     _lifecycleListener = AppLifecycleListener(onHide: _releaseMicOnHide);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_startCapture());
@@ -82,6 +85,9 @@ class _HorizonteVoiceCaptureSheetState
   @override
   void dispose() {
     _lifecycleListener?.dispose();
+    _voice
+      ..onInterruptedText = null
+      ..removeListener(_onVoiceChanged);
     unawaited(_voice.cancel());
     if (_ownsVoice) {
       _voice.dispose();
@@ -90,13 +96,27 @@ class _HorizonteVoiceCaptureSheetState
     super.dispose();
   }
 
+  /// Leaving the app releases the microphone but keeps what was already said.
   void _releaseMicOnHide() {
-    if (_voice.isRecording) {
-      unawaited(_voice.cancel(interruptedInBackground: true));
-      if (mounted) {
-        setState(() => _phase = _VoiceCapturePhase.interrupted);
-      }
+    if (_voice.isRecording) unawaited(_stopAndTranscribe());
+  }
+
+  /// The system can end the recording by itself, without a tap on stop.
+  void _onVoiceChanged() {
+    if (!mounted || !_voice.interruptedInBackground) return;
+    if (_voice.state == VoiceDictationState.transcribing) {
+      setState(() => _phase = _VoiceCapturePhase.transcribing);
+    } else if (_voice.state == VoiceDictationState.idle &&
+        _phase != _VoiceCapturePhase.review) {
+      setState(() => _phase = _VoiceCapturePhase.interrupted);
     }
+  }
+
+  void _showReview(String text) {
+    if (!mounted) return;
+    _reviewController.text = text;
+    _reviewController.selection = TextSelection.collapsed(offset: text.length);
+    setState(() => _phase = _VoiceCapturePhase.review);
   }
 
   Future<void> _startCapture() async {
@@ -148,11 +168,7 @@ class _HorizonteVoiceCaptureSheetState
       if (trimmed.isEmpty) {
         setState(() => _phase = _VoiceCapturePhase.empty);
       } else {
-        _reviewController.text = trimmed;
-        _reviewController.selection = TextSelection.collapsed(
-          offset: trimmed.length,
-        );
-        setState(() => _phase = _VoiceCapturePhase.review);
+        _showReview(trimmed);
       }
     }
   }

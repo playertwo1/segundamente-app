@@ -52,9 +52,8 @@ class VoiceWaveformPlaybackBar extends StatelessWidget {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final posLabel = _formatDuration(position);
     final durLabel = _formatDuration(duration);
-    final maxMs = duration.inMilliseconds > 0
-        ? duration.inMilliseconds.toDouble()
-        : 1.0;
+    final maxMs =
+        duration.inMilliseconds > 0 ? duration.inMilliseconds.toDouble() : 1.0;
     final clampedMs = position.inMilliseconds.toDouble().clamp(0.0, maxMs);
 
     return Semantics(
@@ -90,38 +89,40 @@ class VoiceWaveformPlaybackBar extends StatelessWidget {
                   ),
                   iconSize: 28,
                   icon: Icon(
-                    isPlaying
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
+                    isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                     color: HorizonteTokens.copper,
                   ),
                   onPressed: onTogglePlay,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: onSeek == null || duration <= Duration.zero
-                        ? null
-                        : (details) {
-                            final box = context.findRenderObject() as RenderBox?;
-                            final width = box?.size.width ?? 0;
-                            if (width <= 0) return;
-                            final ratio =
-                                (details.localPosition.dx / width).clamp(0.0, 1.0);
-                            onSeek!(
-                              Duration(
-                                milliseconds:
-                                    (duration.inMilliseconds * ratio).round(),
-                              ),
-                            );
-                          },
-                    child: VoiceWaveformBar(
-                      key: const ValueKey('voice_waveform_bar'),
-                      progress: progress,
-                      samples: samples,
-                      semanticLabel:
-                          semanticLabel ?? (isPlaying ? 'Playing' : 'Paused'),
+                  // Builder: the tap is measured on the wave, not on the card.
+                  child: Builder(
+                    builder: (context) => GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: onSeek == null || duration <= Duration.zero
+                          ? null
+                          : (details) {
+                              final box =
+                                  context.findRenderObject() as RenderBox?;
+                              final width = box?.size.width ?? 0;
+                              if (width <= 0) return;
+                              final ratio = (details.localPosition.dx / width)
+                                  .clamp(0.0, 1.0);
+                              onSeek!(
+                                Duration(
+                                  milliseconds:
+                                      (duration.inMilliseconds * ratio).round(),
+                                ),
+                              );
+                            },
+                      child: VoiceWaveformBar(
+                        key: const ValueKey('voice_waveform_bar'),
+                        progress: progress,
+                        samples: samples,
+                        semanticLabel:
+                            semanticLabel ?? (isPlaying ? 'Playing' : 'Paused'),
+                      ),
                     ),
                   ),
                 ),

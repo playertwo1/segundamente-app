@@ -135,6 +135,51 @@ void main() {
     expect(localStops, 1);
   });
 
+  test('gravação cortada pelo sistema é transcrita e entregue', () async {
+    final vm = build();
+    addTearDown(vm.dispose);
+    final delivered = <String>[];
+    vm.onInterruptedText = delivered.add;
+
+    await vm.toggle();
+    audio.add(Uint8List.fromList([1, 0, 2, 0]));
+    await Future<void>.delayed(Duration.zero);
+    unawaited(audio.close());
+    await pumpEventQueue();
+
+    expect(delivered, ['olá mundo']);
+    expect(vm.state, VoiceDictationState.idle);
+    expect(vm.interruptedInBackground, isTrue);
+  });
+
+  test('erro do microfone também aproveita o que já foi gravado', () async {
+    final vm = build();
+    addTearDown(vm.dispose);
+    final delivered = <String>[];
+    vm.onInterruptedText = delivered.add;
+
+    await vm.toggle();
+    audio.add(Uint8List.fromList([1, 0, 2, 0]));
+    audio.addError(StateError('mic lost'));
+    await pumpEventQueue();
+
+    expect(delivered, ['olá mundo']);
+    expect(vm.error, isNull);
+  });
+
+  test('interrupção sem áudio nenhum não entrega texto', () async {
+    final vm = build();
+    addTearDown(vm.dispose);
+    vm.onInterruptedText = (_) => fail('nothing was said');
+
+    await vm.toggle();
+    unawaited(audio.close());
+    await pumpEventQueue();
+
+    expect(vm.state, VoiceDictationState.idle);
+    expect(vm.interruptedInBackground, isTrue);
+  });
+
   test('interrupção em segundo plano distingue de nada ouvido', () async {
     final firstAudio = StreamController<Uint8List>();
     final secondAudio = StreamController<Uint8List>();
@@ -145,7 +190,8 @@ void main() {
     var starts = 0;
     final vm = VoiceDictationViewModel(
       requestPermission: () async => true,
-      startStream: () async => (++starts == 1 ? firstAudio : secondAudio).stream,
+      startStream: () async =>
+          (++starts == 1 ? firstAudio : secondAudio).stream,
       stopStream: () async {},
       transcribe: (_) async => 'olá',
     );
