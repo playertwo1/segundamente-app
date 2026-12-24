@@ -31,13 +31,24 @@ Future<T> withFileLock<T>(
       return await action();
     } finally {
       alive.cancel();
-      try {
-        await file.delete();
-      } on FileSystemException {
-        // Already gone: taken over as stale or removed with its folder.
-      }
+      await _release(file, retryEvery);
     }
   });
+}
+
+/// Windows refuses to delete a file while a waiter is reading it. Giving up
+/// there would leave the lock behind until it goes stale.
+Future<void> _release(File file, Duration retryEvery) async {
+  for (var attempt = 0; attempt < 50; attempt++) {
+    try {
+      await file.delete();
+      return;
+    } on FileSystemException {
+      // Already gone: taken over as stale or removed with its folder.
+      if (!await file.exists()) return;
+    }
+    await Future<void>.delayed(retryEvery);
+  }
 }
 
 Future<void> _acquire(
