@@ -998,7 +998,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   String? _recordingPath;
   StreamingTranscriber? _quickTranscriber;
   StreamSubscription<Uint8List>? _quickAudioSub;
-  final List<int> _quickPcmBuffer = [];
+  final BytesBuilder _quickPcmBuffer = BytesBuilder();
+
+  /// Ten minutes of 16 kHz mono PCM; past it the recording ends by itself and
+  /// what was said is transcribed.
+  static const int _maxQuickPcmBytes = 10 * 60 * 16000 * 2;
   String _quickTranscribedText = '';
   Object? _quickTranscriptionError;
   bool _isQuickCalibrating = false;
@@ -1610,6 +1614,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     DemoService.instance.removeListener(_onDemoChanged);
     WidgetsBinding.instance.removeObserver(this);
     _memoryButtonTapTimer?.cancel();
+    unawaited(_quickAudioSub?.cancel());
+    _quickTranscriber?.dispose();
+    unawaited(_audioRecorder.dispose());
     _appActionSubscription?.cancel();
     _taskActivitySubscription?.cancel();
     _foregroundTaskSubscription?.cancel();
@@ -1707,7 +1714,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         break;
       case QuickVoiceStartStatus.started:
         _quickAudioSub = result.audioStream!.listen((chunk) {
-          _quickPcmBuffer.addAll(chunk);
+          _quickPcmBuffer.add(chunk);
+          if (_quickPcmBuffer.length >= _maxQuickPcmBytes) {
+            _handleShortcutSelect(null);
+            return;
+          }
           _quickTranscriber?.addAudioChunk(chunk);
           _recordQuickAudioLevel(chunk);
         });
@@ -1808,7 +1819,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       // Use samples — not a temp WAV named with epoch ms — so AssetSafetyService
       // never misreads the filename suffix as duration seconds.
       final result = await finalizeQuickRecordingTranscript(
-        pcmBytes: List<int>.from(_quickPcmBuffer),
+        pcmBytes: _quickPcmBuffer.toBytes(),
         existingText: _quickTranscribedText,
         transcribeSamples:
             SpeechTranscriptionService.instance.transcribeSamples,
@@ -2246,6 +2257,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       if (mounted) {
         ToastHelper.showError(context, UserStorage.l10n.operationFailed(e));
       }
+      // Not handled: the preview stays so the text can be tried again.
+      return;
     }
     if (!mounted) return;
 
@@ -2405,7 +2418,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                                 onOpenLatestEntry: latestCard == null
                                     ? null
                                     : () => context.push(
-                                          '${AppRoutes.timelineCardDetail}/${latestCard.id}',
+                                          AppRoutes.timelineCardDetailFor(
+                                              latestCard.id),
                                         ),
                               ),
                               TodoScreen(

@@ -140,6 +140,30 @@ void main() {
       expect(duplicated.proxyUrl, customConfig.proxyUrl);
     });
 
+    testWidgets('tapping save twice adds the model once', (tester) async {
+      await UserStorage.saveLLMConfigs(
+        [LLMConfig.createDefaultClientConfig()],
+      );
+      await UserStorage.saveLLMConsent(
+        true,
+        providerType: LLMConfig.typeChatCompletion,
+      );
+      final before = (await UserStorage.getLLMConfigs()).length;
+      await tester.pumpWidget(
+        buildTestableWidget(
+          const ModelConfigEditPage(duplicateSource: sourceConfig),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.save));
+      await tester.tap(find.byIcon(Icons.save));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final configs = await UserStorage.getLLMConfigs();
+      expect(configs.length, before + 1);
+    });
+
     testWidgets('increments counter when duplicate key already exists',
         (tester) async {
       final defaultConfig = LLMConfig.createDefaultClientConfig();
@@ -284,7 +308,8 @@ void main() {
         find.byKey(const ValueKey('model_catalog_status')),
         findsOneWidget,
       );
-      expect(find.text(UserStorage.l10n.catalogStatusSupported), findsOneWidget);
+      expect(
+          find.text(UserStorage.l10n.catalogStatusSupported), findsOneWidget);
       expect(
         LLMConfig.recommendedModels(LLMConfig.typeChatCompletion),
         isNot(contains('my-manual-model')),
@@ -310,7 +335,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       final configs = await UserStorage.getLLMConfigs();
-      final saved = configs.firstWhere((config) => config.key == 'manual-model');
+      final saved =
+          configs.firstWhere((config) => config.key == 'manual-model');
       expect(saved.modelId, 'my-manual-model');
       expect(saved.baseUrl, 'https://llm.example.test/v1');
 

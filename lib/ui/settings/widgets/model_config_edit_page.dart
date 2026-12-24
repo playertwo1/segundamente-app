@@ -993,7 +993,20 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
     super.dispose();
   }
 
+  bool _saving = false;
+
+  /// A second tap while the first save runs would add the model twice.
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveConfig();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _saveConfig() async {
     if (!_formKey.currentState!.validate()) return;
     if (widget.simpleSetupMode && _keyController.text.trim().isEmpty) {
       _keyController.text = await _nextSimpleConfigKey();

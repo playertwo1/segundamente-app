@@ -70,7 +70,15 @@ class TimelineScreen extends StatefulWidget {
 }
 
 class TimelineScreenState extends State<TimelineScreen> {
-  final ScrollController _scrollController = ScrollController();
+  /// One controller per page: two lists are alive at once during a swipe.
+  final Map<int, ScrollController> _scrollControllers = {};
+
+  ScrollController _scrollControllerFor(int page) =>
+      _scrollControllers.putIfAbsent(page, () {
+        final controller = ScrollController();
+        controller.addListener(() => _onScroll(page, controller));
+        return controller;
+      });
   bool _showPermissionBadge = false;
   String? _userAvatar;
   bool _showFitnessBanner = false;
@@ -80,11 +88,12 @@ class TimelineScreenState extends State<TimelineScreen> {
 
   /// Scroll to top and refresh timeline (called from main screen).
   void scrollToTopAndRefresh() {
-    if (_scrollController.hasClients) {
+    final controller = _scrollControllerFor(_currentPageIndex);
+    if (controller.hasClients) {
       if (MediaQuery.disableAnimationsOf(context)) {
-        _scrollController.jumpTo(0);
+        controller.jumpTo(0);
       } else {
-        _scrollController.animateTo(
+        controller.animateTo(
           0,
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeOutCubic,
@@ -100,7 +109,6 @@ class TimelineScreenState extends State<TimelineScreen> {
   void initState() {
     super.initState();
     _pageController = PageController();
-    _scrollController.addListener(_onScroll);
     EventBusService.instance.addHandler(
       EventBusMessageType.profileUpdated,
       _handleProfileUpdated,
@@ -185,14 +193,17 @@ class TimelineScreenState extends State<TimelineScreen> {
     );
     _pageController.dispose();
     _tagScrollController.dispose();
-    _scrollController.dispose();
+    for (final controller in _scrollControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
-  void _onScroll() {
+  void _onScroll(int page, ScrollController controller) {
+    if (page != _currentPageIndex) return;
     final vm = widget.viewModel;
-    if (_scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent * 0.8) {
+    if (controller.position.pixels >=
+        controller.position.maxScrollExtent * 0.8) {
       if (!vm.isLoading && vm.hasMore) {
         vm.loadMore();
       }
@@ -662,7 +673,7 @@ class TimelineScreenState extends State<TimelineScreen> {
                             );
                           }
                           // Timeline page (All or filtered by tag)
-                          return _buildTimelineBody(vm);
+                          return _buildTimelineBody(vm, index);
                         },
                       ),
                     ),
@@ -688,15 +699,15 @@ class TimelineScreenState extends State<TimelineScreen> {
     );
   }
 
-  Widget _buildTimelineBody(TimelineViewModel vm) {
+  Widget _buildTimelineBody(TimelineViewModel vm, int page) {
     if ((vm.isLoading || vm.load.running) && vm.cards.isEmpty) {
       return const Center(child: AgentLogoLoading(size: 72));
     }
 
-    return _buildTimelineContent(vm);
+    return _buildTimelineContent(vm, page);
   }
 
-  Widget _buildTimelineContent(TimelineViewModel vm) {
+  Widget _buildTimelineContent(TimelineViewModel vm, int page) {
     if (vm.errorMessage != null) {
       return RefreshIndicator(
         onRefresh: () async {
@@ -735,18 +746,16 @@ class TimelineScreenState extends State<TimelineScreen> {
     }
 
     if (!AppDatabase.isInitialized) {
-      return _buildTimelineList(vm);
+      return _buildTimelineList(vm, page);
     }
 
     if (vm.cards.isEmpty && (vm.isLoading || vm.load.running)) {
       return const Center(child: AgentLogoLoading(size: 72));
     }
-    return _buildTimelineList(vm);
+    return _buildTimelineList(vm, page);
   }
 
-  Widget _buildTimelineList(
-    TimelineViewModel vm,
-  ) {
+  Widget _buildTimelineList(TimelineViewModel vm, int page) {
     final entries = _buildTimelineFeedEntries(vm);
 
     if (entries.isEmpty) {
@@ -808,7 +817,7 @@ class TimelineScreenState extends State<TimelineScreen> {
         widget.onRefreshAction?.call();
       },
       child: ListView.builder(
-        controller: _scrollController,
+        controller: _scrollControllerFor(page),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 220),
         scrollCacheExtent: const ScrollCacheExtent.pixels(400),

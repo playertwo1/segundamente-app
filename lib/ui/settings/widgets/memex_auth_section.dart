@@ -333,6 +333,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
       if ((_userInfo?.quota ?? 0) > 0) {
         await _fetchAndNotifyCredentials();
       }
+      if (!mounted) return;
       setState(() => _isAuthLoading = false);
     } else {
       setState(() => _isAuthLoading = false);
@@ -429,6 +430,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
               await _service.logout();
               widget.onLoginStateChanged?.call(false);
               widget.onLogout?.call();
+              if (!mounted) return;
               setState(() {
                 _isLoggedIn = false;
                 _username = null;
@@ -785,8 +787,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
-                  color:
-                      isSelected ? AppColors.primary : AppColors.textPrimary,
+                  color: isSelected ? AppColors.primary : AppColors.textPrimary,
                 ),
               ),
             ],
@@ -997,6 +998,12 @@ class _MemexHistorySheetState extends State<_MemexHistorySheet> {
     super.initState();
     _loadMore();
     widget.scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    widget.scrollController.removeListener(_onScroll);
+    super.dispose();
   }
 
   void _onScroll() {

@@ -16,6 +16,7 @@ import 'package:memex/ui/todo/widgets/active_assistant_settings_page.dart';
 import 'package:memex/ui/todo/widgets/todo_labels.dart';
 import 'package:memex/ui/todo/widgets/todo_proposal_card.dart';
 import 'package:memex/utils/result.dart';
+import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 
 Future<void> showActiveAssistantSheet({
@@ -743,7 +744,9 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
           await widget.viewModel.recordPersonaSuggestionAccepted(suggestion.id);
         }
       },
-      onError: (_, __) async {},
+      onError: (error, _) async {
+        if (mounted) ToastHelper.showError(context, error);
+      },
     );
     await _proposalViewModel.load();
     await widget.viewModel.load();
@@ -768,8 +771,7 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
         ? '$fromBase · ${item.dueTime}'
         : fromBase;
     final toBase = '${l10n.todoShortcutToday} ($todayLabel)';
-    final toLabel =
-        item.dueTime != null ? '$toBase · ${item.dueTime}' : toBase;
+    final toLabel = item.dueTime != null ? '$toBase · ${item.dueTime}' : toBase;
 
     final confirmed = await showDialog<bool>(
       context: context,

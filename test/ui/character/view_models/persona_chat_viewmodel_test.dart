@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/event_bus_service.dart';
@@ -448,6 +450,26 @@ void main() {
       viewModel.dispose();
     });
   });
+
+  test('with two quick switches the last persona wins', () async {
+    final router = _SlowSwitchRouter();
+    final viewModel = PersonaChatViewModel(
+      router: router,
+      initialCharacterId: 'character-1',
+      eventBus: eventBus,
+    );
+    addTearDown(viewModel.dispose);
+
+    final first = viewModel.switchCharacter('character-2');
+    final second = viewModel.switchCharacter('character-3');
+    router.release('character-3');
+    await second;
+    router.release('character-2');
+    await first;
+
+    expect(viewModel.currentCharacterId, 'character-3');
+    expect(viewModel.isLoading, isFalse);
+  });
 }
 
 class _FakeMemexRouter implements MemexRouter {
@@ -677,4 +699,19 @@ PersonaChatMessageModel _bubble(
     origin: 'conversation',
     turnId: turnId,
   );
+}
+
+class _SlowSwitchRouter extends _LiveRouter {
+  final Map<String, Completer<void>> _gates = {};
+
+  void release(String characterId) => _gates[characterId]!.complete();
+
+  @override
+  Future<Result<PersonaChatThreadModel>> switchPersonaChatCharacter(
+    String characterId, {
+    int limit = 30,
+  }) async {
+    await (_gates[characterId] = Completer<void>()).future;
+    return _thread(characterId);
+  }
 }

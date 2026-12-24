@@ -1765,6 +1765,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the last chunk survives a stream that closes right after it',
+        (tester) async {
+      final events = StreamController<ChatEvent>();
+      await _pumpDialog(
+        tester,
+        dialog: AgentChatDialog(
+          personasForTesting: [persona],
+          initialItems: [UserMessageItem('oi')],
+          chatEventsForTesting: events.stream,
+        ),
+      );
+
+      events.add(ChatResponseChunkEvent('t', 'Começo e fim.', isDone: false));
+      unawaited(events.close());
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text('Começo e fim.', findRichText: true), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     for (final reduced in [false, true]) {
       testWidgets('new replies ${reduced ? 'skip' : 'play'} the entrance',
           (tester) async {

@@ -773,6 +773,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       });
     }
     _lifecycleListener = AppLifecycleListener(onHide: _releaseMicrophone);
+    _voice.onInterruptedText = _appendDictation;
     if (widget.listenOnStart) {
       final listenOnce = widget.listenOnceForTesting ?? ListenOnceViewModel();
       listenOnce.onText = _onListenedText;
@@ -1513,6 +1514,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   void _handleChatStreamError(Object error, {String? turnId}) {
     if (!mounted) return;
+    _chatEventBatcher.flush();
     final errorEvent = buildChatErrorEvent(turnId ?? '', error);
     setState(() {
       _applyChatErrorEvent(errorEvent, fallbackTurnId: turnId);
@@ -1524,6 +1526,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   void _handleChatStreamDone() {
     if (!mounted) return;
+    // The last chunks may still be waiting for the next frame.
+    _chatEventBatcher.flush();
     setState(() {
       _isStreaming = false;
       _isLoadingAgent = false;
@@ -3320,15 +3324,20 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       if (text.trim().isEmpty) {
         ToastHelper.showInfo(context, l10n.voiceNothingHeard);
       } else {
-        final current = _messageController.text.trimRight();
-        final next = current.isEmpty ? text.trim() : '$current ${text.trim()}';
-        _messageController.value = TextEditingValue(
-          text: next,
-          selection: TextSelection.collapsed(offset: next.length),
-        );
+        _appendDictation(text);
         _messageFocusNode.requestFocus();
       }
     }
+  }
+
+  void _appendDictation(String text) {
+    if (!mounted) return;
+    final current = _messageController.text.trimRight();
+    final next = current.isEmpty ? text.trim() : '$current ${text.trim()}';
+    _messageController.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
   }
 
   /// The mic only dictates: the local model is downloaded in Settings, so a

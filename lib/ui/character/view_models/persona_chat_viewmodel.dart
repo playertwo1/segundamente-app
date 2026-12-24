@@ -305,8 +305,17 @@ class PersonaChatViewModel extends ChangeNotifier {
     return characters;
   }
 
+  int _switchRequest = 0;
+
   Future<void> switchCharacter(String characterId) async {
-    if (characterId == _currentCharacterId) return;
+    final request = ++_switchRequest;
+    if (characterId == _currentCharacterId) {
+      if (isLoading) {
+        isLoading = false;
+        _notify();
+      }
+      return;
+    }
     isLoading = true;
     _typingIndicatorTimer?.cancel();
     _typingIndicatorTimer = null;
@@ -321,6 +330,8 @@ class PersonaChatViewModel extends ChangeNotifier {
       characterId,
       limit: pageSize,
     );
+    // A later tap won: its answer is the one that counts.
+    if (request != _switchRequest) return;
     result.when(
       onOk: (thread) {
         _currentCharacterId = characterId;
