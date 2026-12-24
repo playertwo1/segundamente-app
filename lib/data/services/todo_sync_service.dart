@@ -182,6 +182,11 @@ class TaskTextConflict {
   final String remoteUpdatedAt;
   final String conflictState;
 
+  /// Task version both devices reach when they merge the two texts. A remote
+  /// mutation up to it is the other device's half of the same merge; only a
+  /// later one is a new edit that settles the conflict.
+  final int? mergedVersion;
+
   const TaskTextConflict({
     required this.id,
     required this.entityId,
@@ -194,7 +199,23 @@ class TaskTextConflict {
     required this.localUpdatedAt,
     required this.remoteUpdatedAt,
     this.conflictState = 'pending_review',
+    this.mergedVersion,
   });
+
+  TaskTextConflict withMergedVersion(int version) => TaskTextConflict(
+        id: id,
+        entityId: entityId,
+        field: field,
+        localText: localText,
+        remoteText: remoteText,
+        winnerSide: winnerSide,
+        winnerText: winnerText,
+        loserText: loserText,
+        localUpdatedAt: localUpdatedAt,
+        remoteUpdatedAt: remoteUpdatedAt,
+        conflictState: conflictState,
+        mergedVersion: version,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -208,6 +229,7 @@ class TaskTextConflict {
         'local_updated_at': localUpdatedAt,
         'remote_updated_at': remoteUpdatedAt,
         'conflict_state': conflictState,
+        if (mergedVersion != null) 'merged_version': mergedVersion,
       };
 
   static TaskTextConflict fromJson(Map<String, dynamic> json) =>
@@ -230,6 +252,9 @@ class TaskTextConflict {
             json['conflict_state']?.toString().trim().isNotEmpty == true
                 ? json['conflict_state'].toString().trim()
                 : 'pending_review',
+        mergedVersion: json['merged_version'] is int
+            ? json['merged_version'] as int
+            : null,
       );
 }
 
@@ -1588,10 +1613,17 @@ class TodoSyncService {
 
     items[localIndex] = merge.item;
     for (final conflict in merge.conflicts) {
-      state.conflicts[conflict.id] = conflict;
+      state.conflicts[conflict.id] =
+          conflict.withMergedVersion(merge.item.version);
     }
     if (merge.conflicts.isEmpty) {
-      _clearConflictsForEntity(state, entityId);
+      // The other device's half of the same merge brings no new conflict, but
+      // it settles nothing: dropping the record here would lose one text.
+      state.conflicts.removeWhere((_, c) =>
+          c.entityId == entityId &&
+          (merge.item.deletedAt != null ||
+              c.mergedVersion == null ||
+              envelope.newVersion > c.mergedVersion!));
     }
 
     if (merge.divergesFromRemote) {
