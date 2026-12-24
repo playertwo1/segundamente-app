@@ -110,7 +110,7 @@ ver (1 byte = 0x01) ‖ nonce (12 bytes aleatórios, CSPRNG) ‖ ciphertext ‖ 
 
 - **Não existe `op`.** Exclusão é `upsert` com `payload.deleted_at` preenchido (tombstone). Tombstones ficam no mínimo 90 dias.
 - Envelope com `contract_version` maior ou `entity_type` desconhecido não é aplicado: fica guardado localmente em quarentena (e confirmado no relay) até o app ser atualizado.
-- Campos desconhecidos no `payload` são preservados quando possível e nunca causam erro.
+- Campos desconhecidos no `payload` são preservados quando possível e nunca causam erro. Chave desconhecida no envelope é ignorada.
 
 ---
 
@@ -345,8 +345,8 @@ Quando o JSON do envelope passaria de 65.536 bytes, ele vai em partes. Vale para
 | `chunk.sha256` | SHA-256 dos bytes completos, em hexadecimal minúsculo. |
 
 - `mutation_id` é o mesmo em todas; o `X-Lumen-Msg-Id` é `<mutation_id>_c<index>` (exceção à seção 4, onde é o próprio `mutation_id`).
-- O receptor grava cada parte antes do `ack`. Só com todas elas junta os bytes, confere o SHA-256, lê o `payload` e aplica. O `mutation_id` só entra em `applied_mutations` nesse momento; parte repetida é ignorada pelo par (`mutation_id`, `index`).
-- Partes com `count` ou `sha256` diferentes para o mesmo `mutation_id`, ou SHA-256 que não confere: descarta o conjunto e registra o erro, sem conteúdo.
+- O receptor grava cada parte antes do `ack`. Só com todas elas junta os bytes, confere o SHA-256, lê o `payload` e aplica. O `mutation_id` só entra em `applied_mutations` nesse momento; parte repetida é ignorada pelo par (`mutation_id`, `index`), desde que o conteúdo seja igual.
+- Partes com `count` ou `sha256` diferentes para o mesmo `mutation_id`, o mesmo `index` com outro conteúdo, ou SHA-256 que não confere: descarta o conjunto e registra o erro, sem conteúdo.
 - Conjunto incompleto não aparece na interface. É descartado após 30 dias ou quando uma mutação de `new_version` maior da mesma entidade é aplicada.
 
 ### 9.3 Regras comuns
@@ -359,13 +359,16 @@ Quando o JSON do envelope passaria de 65.536 bytes, ele vai em partes. Vale para
 - **Receber nunca chama a IA**, nem cria tarefa ou aviso.
 - **Espaço para as tarefas:** os tipos da v1.1 somam no máximo 200 mensagens e 8 MiB pendentes para o par, com uma só versão por entidade em envio; a edição seguinte espera. `task` sempre vai na frente. Com `507`, o item fica na outbox, a tentativa seguinte começa por `task` e o status mostra o erro.
 
+- **Obrigatórios:** todo campo das tabelas está presente, com `null` quando a regra permite. Na leitura, campo que aceita `null` e veio ausente vale `null`. Só os marcados como opcionais podem faltar no envio.
+- `preference` com `id` desconhecido vai para a quarentena.
+
 ### 9.4 `preference`
 
 `id` é a chave. São só duas. Cada payload leva os campos da chave, `version` e `deleted_at` (sempre `null`; voltar ao padrão é uma alteração comum).
 
 | `id` | Campo | Regra |
 |---|---|---|
-| `todo.shortcuts` | `enabled_date_shortcuts` | Lista de `"today"`, `"tomorrow"`, `"inThreeDays"`, `"nextMonday"`. Pode ser vazia. |
+| `todo.shortcuts` | `enabled_date_shortcuts` | Lista de `"today"`, `"tomorrow"`, `"inThreeDays"`, `"nextMonday"`. Pode ser vazia; a ordem não importa e repetido conta uma vez. |
 | | `time_shortcuts_minutes` | Exatamente 3 valores distintos, em ordem crescente, de 0 a 1439. |
 | | `default_alert_minutes` | Inteiro, 0 ou mais. |
 | `comment.settings` | `enable_character_comment` | Booleano. |
@@ -418,6 +421,7 @@ O Lumen é a fonte. O celular só lê e comenta.
 | `todos` | `[{id, text, owner, due, done}]`; `owner` e `due` podem ser `null`. |
 | `version`, `deleted_at` | Como na tarefa. |
 
+- `due` é texto livre, como a pessoa falou. `lines[].speaker` pode não existir em `speakers`; a interface mostra sem nome.
 - Só sai nota pronta. `error`, `comment_hash`, `review`, `origin`, `task_id` (da nota e dos itens), `summary_edited`, `template_id`, `audio_notice` e `linked_note_ids` são locais. Os comentários vão em `note_comment`.
 - **Janela inicial:** notas com `start` nos últimos 30 dias. As anteriores só saem pelo botão do Lumen (D-097). A janela decide só o primeiro envio: nota fora dela continua fora se for editada, e nota já enviada leva sempre edições, exclusão e comentários.
 - Nota arquivada no Lumen também sai; o estado de revisão é que não viaja.
