@@ -11407,6 +11407,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not read backup location.'**
   String get backupLocationLoadError;
+
+  /// No description provided for @writingTemplatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing templates'**
+  String get writingTemplatesTitle;
+
+  /// No description provided for @writingTemplatesManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get writingTemplatesManage;
+
+  /// No description provided for @writingTemplatesBuiltInSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in templates'**
+  String get writingTemplatesBuiltInSection;
+
+  /// No description provided for @writingTemplatesCustomSection.
+  ///
+  /// In en, this message translates to:
+  /// **'My templates'**
+  String get writingTemplatesCustomSection;
+
+  /// No description provided for @writingTemplatesEmptyCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'No custom templates yet. Create one to reuse your favorite prompts.'**
+  String get writingTemplatesEmptyCustom;
+
+  /// No description provided for @writingTemplateCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'New template'**
+  String get writingTemplateCreate;
+
+  /// No description provided for @writingTemplateEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit template'**
+  String get writingTemplateEdit;
+
+  /// No description provided for @writingTemplateNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Template name'**
+  String get writingTemplateNameLabel;
+
+  /// No description provided for @writingTemplateNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. End-of-day review'**
+  String get writingTemplateNameHint;
+
+  /// No description provided for @writingTemplateContentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Template text'**
+  String get writingTemplateContentLabel;
+
+  /// No description provided for @writingTemplateContentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write headings or prompts in Markdown...'**
+  String get writingTemplateContentHint;
+
+  /// No description provided for @writingTemplateValidationRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter both a name and template text.'**
+  String get writingTemplateValidationRequired;
+
+  /// No description provided for @writingTemplateDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete template'**
+  String get writingTemplateDeleteConfirmTitle;
+
+  /// No description provided for @writingTemplateDeleteConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove \"{name}\" from your custom templates?'**
+  String writingTemplateDeleteConfirmMessage(String name);
+
+  /// No description provided for @writingTemplateApplyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply template'**
+  String get writingTemplateApplyTitle;
+
+  /// No description provided for @writingTemplateApplyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your note already has text. Do you want to append this template below it or replace the current draft?'**
+  String get writingTemplateApplyMessage;
+
+  /// No description provided for @writingTemplateAppend.
+  ///
+  /// In en, this message translates to:
+  /// **'Append'**
+  String get writingTemplateAppend;
+
+  /// No description provided for @writingTemplateReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get writingTemplateReplace;
+
+  /// No description provided for @writingTemplateMorningCheckInName.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning Check-In'**
+  String get writingTemplateMorningCheckInName;
+
+  /// No description provided for @writingTemplateMorningCheckInBody.
+  ///
+  /// In en, this message translates to:
+  /// **'## Morning Check-In\n- How I feel:\n- Top priority today:\n- One intention:'**
+  String get writingTemplateMorningCheckInBody;
+
+  /// No description provided for @writingTemplateDailyGratitudeName.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Gratitude'**
+  String get writingTemplateDailyGratitudeName;
+
+  /// No description provided for @writingTemplateDailyGratitudeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'## Daily Gratitude\n1. \n2. \n3. \n\nHighlight of the day:'**
+  String get writingTemplateDailyGratitudeBody;
+
+  /// No description provided for @writingTemplateWeeklyReviewName.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly Review'**
+  String get writingTemplateWeeklyReviewName;
+
+  /// No description provided for @writingTemplateWeeklyReviewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'## Weekly Review\n- Wins this week:\n- Lessons learned:\n- Focus for next week:'**
+  String get writingTemplateWeeklyReviewBody;
+
+  /// No description provided for @writingTemplateMeetingNotesName.
+  ///
+  /// In en, this message translates to:
+  /// **'Meeting Notes'**
+  String get writingTemplateMeetingNotesName;
+
+  /// No description provided for @writingTemplateMeetingNotesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'## Meeting Notes\n- Topic:\n- Key decisions:\n- Next actions:'**
+  String get writingTemplateMeetingNotesBody;
+
+  /// No description provided for @removeChatBackgroundImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove background image'**
+  String get removeChatBackgroundImage;
+
+  /// No description provided for @dismissInsightActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss insight actions'**
+  String get dismissInsightActions;
+
+  /// No description provided for @insightCardOpenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Double tap to open details'**
+  String get insightCardOpenHint;
+
+  /// No description provided for @insightCardLongPressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press for reorder or delete actions'**
+  String get insightCardLongPressHint;
 }
 
 class _AppLocalizationsDelegate

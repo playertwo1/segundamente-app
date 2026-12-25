@@ -6573,4 +6573,105 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupLocationLoadError => 'Could not read backup location.';
+
+  @override
+  String get writingTemplatesTitle => 'Writing templates';
+
+  @override
+  String get writingTemplatesManage => 'Manage';
+
+  @override
+  String get writingTemplatesBuiltInSection => 'Built-in templates';
+
+  @override
+  String get writingTemplatesCustomSection => 'My templates';
+
+  @override
+  String get writingTemplatesEmptyCustom =>
+      'No custom templates yet. Create one to reuse your favorite prompts.';
+
+  @override
+  String get writingTemplateCreate => 'New template';
+
+  @override
+  String get writingTemplateEdit => 'Edit template';
+
+  @override
+  String get writingTemplateNameLabel => 'Template name';
+
+  @override
+  String get writingTemplateNameHint => 'e.g. End-of-day review';
+
+  @override
+  String get writingTemplateContentLabel => 'Template text';
+
+  @override
+  String get writingTemplateContentHint =>
+      'Write headings or prompts in Markdown...';
+
+  @override
+  String get writingTemplateValidationRequired =>
+      'Enter both a name and template text.';
+
+  @override
+  String get writingTemplateDeleteConfirmTitle => 'Delete template';
+
+  @override
+  String writingTemplateDeleteConfirmMessage(String name) {
+    return 'Remove \"$name\" from your custom templates?';
+  }
+
+  @override
+  String get writingTemplateApplyTitle => 'Apply template';
+
+  @override
+  String get writingTemplateApplyMessage =>
+      'Your note already has text. Do you want to append this template below it or replace the current draft?';
+
+  @override
+  String get writingTemplateAppend => 'Append';
+
+  @override
+  String get writingTemplateReplace => 'Replace';
+
+  @override
+  String get writingTemplateMorningCheckInName => 'Morning Check-In';
+
+  @override
+  String get writingTemplateMorningCheckInBody =>
+      '## Morning Check-In\n- How I feel:\n- Top priority today:\n- One intention:';
+
+  @override
+  String get writingTemplateDailyGratitudeName => 'Daily Gratitude';
+
+  @override
+  String get writingTemplateDailyGratitudeBody =>
+      '## Daily Gratitude\n1. \n2. \n3. \n\nHighlight of the day:';
+
+  @override
+  String get writingTemplateWeeklyReviewName => 'Weekly Review';
+
+  @override
+  String get writingTemplateWeeklyReviewBody =>
+      '## Weekly Review\n- Wins this week:\n- Lessons learned:\n- Focus for next week:';
+
+  @override
+  String get writingTemplateMeetingNotesName => 'Meeting Notes';
+
+  @override
+  String get writingTemplateMeetingNotesBody =>
+      '## Meeting Notes\n- Topic:\n- Key decisions:\n- Next actions:';
+
+  @override
+  String get removeChatBackgroundImage => 'Remove background image';
+
+  @override
+  String get dismissInsightActions => 'Dismiss insight actions';
+
+  @override
+  String get insightCardOpenHint => 'Double tap to open details';
+
+  @override
+  String get insightCardLongPressHint =>
+      'Long press for reorder or delete actions';
 }

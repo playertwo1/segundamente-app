@@ -2718,5 +2718,42 @@
   "loadingStoredBackups": "Carregando backups salvos...",
   "storedBackupsLoadError": "Não foi possível carregar os backups salvos.",
   "estimatedSizeLoadError": "Não foi possível calcular o tamanho do backup.",
-  "backupLocationLoadError": "Não foi possível ler o local do backup."
+  "backupLocationLoadError": "Não foi possível ler o local do backup.",
+  "writingTemplatesTitle": "Modelos de escrita",
+  "writingTemplatesManage": "Gerenciar",
+  "writingTemplatesBuiltInSection": "Modelos prontos",
+  "writingTemplatesCustomSection": "Meus modelos",
+  "writingTemplatesEmptyCustom": "Nenhum modelo personalizado ainda. Crie um para reutilizar suas estruturas favoritas.",
+  "writingTemplateCreate": "Novo modelo",
+  "writingTemplateEdit": "Editar modelo",
+  "writingTemplateNameLabel": "Nome do modelo",
+  "writingTemplateNameHint": "ex.: Revisão do fim do dia",
+  "writingTemplateContentLabel": "Texto do modelo",
+  "writingTemplateContentHint": "Escreva títulos ou perguntas em Markdown...",
+  "writingTemplateValidationRequired": "Informe um nome e o texto do modelo.",
+  "writingTemplateDeleteConfirmTitle": "Excluir modelo",
+  "writingTemplateDeleteConfirmMessage": "Remover \"{name}\" dos seus modelos personalizados?",
+  "@writingTemplateDeleteConfirmMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "writingTemplateApplyTitle": "Aplicar modelo",
+  "writingTemplateApplyMessage": "Sua nota já tem texto. Deseja anexar este modelo abaixo ou substituir o rascunho atual?",
+  "writingTemplateAppend": "Anexar",
+  "writingTemplateReplace": "Substituir",
+  "writingTemplateMorningCheckInName": "Check-in matinal",
+  "writingTemplateMorningCheckInBody": "## Check-in matinal\n- Como me sinto:\n- Prioridade principal de hoje:\n- Uma intenção:",
+  "writingTemplateDailyGratitudeName": "Gratidão diária",
+  "writingTemplateDailyGratitudeBody": "## Gratidão diária\n1. \n2. \n3. \n\nDestaque do dia:",
+  "writingTemplateWeeklyReviewName": "Revisão semanal",
+  "writingTemplateWeeklyReviewBody": "## Revisão semanal\n- Conquistas da semana:\n- Aprendizados:\n- Foco da próxima semana:",
+  "writingTemplateMeetingNotesName": "Notas de reunião",
+  "writingTemplateMeetingNotesBody": "## Notas de reunião\n- Tema:\n- Decisões principais:\n- Próximas ações:",
+  "removeChatBackgroundImage": "Remover imagem de fundo",
+  "dismissInsightActions": "Fechar ações do insight",
+  "insightCardOpenHint": "Toque duas vezes para abrir detalhes",
+  "insightCardLongPressHint": "Pressione e segure para reordenar ou excluir"
 }

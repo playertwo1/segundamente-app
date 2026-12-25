@@ -7,7 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:memex/data/model/chat_events.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/writing_template_service.dart';
 import 'package:memex/domain/models/floating_chat_mode.dart';
+import 'package:memex/domain/models/writing_template.dart';
+import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -23,11 +26,13 @@ class FloatingCaptureViewModel extends ChangeNotifier {
     Future<String?> Function()? readClipboard,
     Future<XFile?> Function(ImageSource source)? pickImage,
     Future<String?> Function()? currentSessionId,
+    WritingTemplateService? templateService,
     this.draftDebounce = const Duration(milliseconds: 350),
   })  : _router = router,
         _readClipboard = readClipboard ?? _systemClipboardText,
         _pickImage = pickImage ?? _systemPickImage,
-        _sessionIdOverride = currentSessionId;
+        _sessionIdOverride = currentSessionId,
+        _templateService = templateService ?? WritingTemplateService();
 
   static final _logger = getLogger('FloatingCapture');
   static const String _draftKeyPrefix = 'floating_capture_draft_';
@@ -42,6 +47,83 @@ class FloatingCaptureViewModel extends ChangeNotifier {
 
   /// Test seam for the conversation lookup; null means the Registrar's lookup.
   final Future<String?> Function()? _sessionIdOverride;
+  final WritingTemplateService _templateService;
+
+  /// User-authored templates persisted locally.
+  List<WritingTemplate> customTemplates = const <WritingTemplate>[];
+
+  /// Localized built-in writing templates available offline.
+  List<WritingTemplate> builtInTemplates(AppLocalizations l10n) =>
+      _templateService.builtInTemplates(l10n);
+
+  /// All available templates (built-in first, followed by custom templates).
+  List<WritingTemplate> allTemplates(AppLocalizations l10n) =>
+      <WritingTemplate>[
+        ...builtInTemplates(l10n),
+        ...customTemplates,
+      ];
+
+  /// Loads custom templates from local preferences.
+  Future<void> loadTemplates() async {
+    customTemplates = await _templateService.loadCustomTemplates();
+    notifyListeners();
+  }
+
+  /// Creates a new local custom template and refreshes the in-memory list.
+  Future<WritingTemplate?> createTemplate({
+    required String name,
+    required String content,
+  }) async {
+    try {
+      final created = await _templateService.createCustomTemplate(
+        name: name,
+        content: content,
+      );
+      customTemplates = await _templateService.loadCustomTemplates();
+      notifyListeners();
+      return created;
+    } catch (error, stackTrace) {
+      _logger.warning('Could not create writing template', error, stackTrace);
+      return null;
+    }
+  }
+
+  /// Updates an existing local custom template and refreshes the list.
+  Future<WritingTemplate?> updateTemplate(WritingTemplate template) async {
+    try {
+      final updated = await _templateService.updateCustomTemplate(template);
+      customTemplates = await _templateService.loadCustomTemplates();
+      notifyListeners();
+      return updated;
+    } catch (error, stackTrace) {
+      _logger.warning('Could not update writing template', error, stackTrace);
+      return null;
+    }
+  }
+
+  /// Deletes a local custom template and refreshes the list.
+  Future<void> deleteTemplate(String id) async {
+    try {
+      await _templateService.deleteCustomTemplate(id);
+      customTemplates = await _templateService.loadCustomTemplates();
+      notifyListeners();
+    } catch (error, stackTrace) {
+      _logger.warning('Could not delete writing template', error, stackTrace);
+    }
+  }
+
+  /// Applies [template] to [currentText] using [mode].
+  String applyTemplate(
+    String currentText,
+    WritingTemplate template,
+    WritingTemplateApplyMode mode,
+  ) {
+    return applyWritingTemplate(
+      existingText: currentText,
+      templateContent: template.content,
+      mode: mode,
+    );
+  }
 
   Timer? _draftDebounceTimer;
   String? _pendingDraftText;
