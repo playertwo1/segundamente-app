@@ -1523,6 +1523,91 @@ void main() {
     expect(capturedPrompts.single, contains('2 days ago'));
   });
 
+  test(
+      'default generator skips excluded top-scoring todo and sends contextual nudge for eligible card',
+      () async {
+    final clock = _FakeClock(DateTime.utc(2026, 12, 8, 13, 0));
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final history = _FakeHistoryWriter();
+    final capturedPrompts = <String>[];
+
+    final generator = PersonaDailyMessageService.createDefaultContentGenerator(
+      prefsStore: prefs,
+      clock: clock.call,
+      loadCards: (_) async => [
+        TimelineCardModel(
+          id: 'eligible_card_1',
+          title: 'Architecture notes',
+          rawText: 'Compare local-first sync conflict strategies for notes.',
+          timestamp: DateTime.utc(2026, 12, 6, 18, 0),
+          tags: const [],
+          status: 'completed',
+          uiConfigs: const [],
+        ),
+      ],
+      loadTodos: (_) async => [
+        TodoItem(
+          id: 'snoozed-todo-top',
+          text: 'Submit expense report today',
+          due: '2026-12-08',
+          dueDate: '2026-12-08',
+          done: false,
+          createdAt: DateTime.utc(2026, 12, 5, 10, 0).toIso8601String(),
+        ),
+      ],
+      invokeLlm: ({required String userId, required String prompt}) async {
+        capturedPrompts.add(prompt);
+        return 'Como está a comparação das estratégias de sync local-first?';
+      },
+    );
+
+    final assistantService = ActiveAssistantService.forTesting(
+      clock: clock.call,
+      loadSettings: () async => ActiveAssistantSettings(
+        quietHoursEnabled: false,
+      ),
+      saveSettings: (_) async {},
+      loadStalledSnoozeMap: () async => {
+        'snoozed-todo-top': DateTime.utc(2026, 12, 10, 0, 0).toIso8601String(),
+      },
+      loadPersonaSuggestionsRaw: () async => null,
+    );
+
+    final service = createService(
+      clock: clock,
+      prefs: prefs,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+      activeAssistantService: assistantService,
+    );
+
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'aria',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+
+    final outcome = await service.runScheduledCheck(userId: 'u1');
+    expect(outcome, PersonaDailyRunOutcome.deliveredWithContext);
+    expect(capturedPrompts, hasLength(1));
+    expect(capturedPrompts.single, contains('Architecture notes'));
+    expect(capturedPrompts.single, isNot(contains('Submit expense report')));
+    expect(history.saved, hasLength(1));
+    expect(history.saved.single.factId, 'eligible_card_1');
+    expect(
+      history.saved.single.content,
+      contains('memex://card/eligible_card_1'),
+    );
+  });
+
   test('isDailyMessageTask matches one-off and periodic task names', () {
     expect(
       PersonaDailyMessageService.isDailyMessageTask(personaDailyMessageTask),
