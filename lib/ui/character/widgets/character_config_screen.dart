@@ -92,7 +92,7 @@ class _CharacterConfigScreenState extends State<CharacterConfigScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.cardBackground,
+        backgroundColor: AppColors.surface,
         title: Text(UserStorage.l10n.confirmDelete),
         content: Text(UserStorage.l10n.confirmDeleteCharacter(character.name)),
         actions: [
@@ -102,7 +102,7 @@ class _CharacterConfigScreenState extends State<CharacterConfigScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             child: Text(UserStorage.l10n.delete),
           ),
         ],
@@ -424,9 +424,9 @@ class _CharacterConfigScreenState extends State<CharacterConfigScreen> {
                         value: character.enabled,
                         onChanged: (enabled) =>
                             _toggleCharacterEnabled(vm, character, enabled),
-                        activeThumbColor: Colors.white,
+                        activeThumbColor: AppColors.onPrimary,
                         activeTrackColor: AppColors.primary,
-                        inactiveThumbColor: Colors.white,
+                        inactiveThumbColor: AppColors.textPrimary,
                         inactiveTrackColor: AppColors.divider,
                       ),
                     ),
@@ -648,57 +648,67 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
     final hasBackground =
         preview != null && preview.isNotEmpty && File(preview).existsSync();
 
-    return GestureDetector(
-      onTap: _pickChatBackground,
-      child: Container(
-        height: 120,
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.divider),
-          image: hasBackground
-              ? DecorationImage(
-                  image: LocalImage.provider(preview),
-                  fit: BoxFit.cover,
-                )
-              : null,
-        ),
-        child: hasBackground
-            ? Align(
-                alignment: Alignment.topRight,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: GestureDetector(
-                    onTap: _removeChatBackground,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.5),
-                        shape: BoxShape.circle,
+    return Semantics(
+      button: true,
+      label: UserStorage.l10n.chooseChatBackgroundImage,
+      child: GestureDetector(
+        key: const ValueKey('character_chat_background_picker'),
+        onTap: _pickChatBackground,
+        child: Container(
+          height: 120,
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.divider),
+            image: hasBackground
+                ? DecorationImage(
+                    image: LocalImage.provider(preview),
+                    fit: BoxFit.cover,
+                  )
+                : null,
+          ),
+          child: hasBackground
+              ? Align(
+                  alignment: Alignment.topRight,
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: IconButton(
+                      key: const ValueKey('character_remove_chat_background'),
+                      tooltip: UserStorage.l10n.removeChatBackgroundImage,
+                      onPressed: _removeChatBackground,
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                      style: IconButton.styleFrom(
+                        backgroundColor:
+                            AppColors.background.withValues(alpha: 0.6),
+                        minimumSize: const Size(48, 48),
                       ),
-                      child: const Icon(Icons.close,
-                          size: 16, color: Colors.white),
+                      icon: const Icon(
+                        Icons.close,
+                        size: 18,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
-                ),
-              )
-            : Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.add_photo_alternate_outlined,
-                        size: 32, color: AppColors.textTertiary),
-                    const SizedBox(height: 8),
-                    Text(
-                      UserStorage.l10n.chooseChatBackgroundImage,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textTertiary,
+                )
+              : Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.add_photo_alternate_outlined,
+                          size: 32, color: AppColors.textTertiary),
+                      const SizedBox(height: 8),
+                      Text(
+                        UserStorage.l10n.chooseChatBackgroundImage,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textTertiary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -877,45 +887,53 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
               ),
               // Avatar — tap to change
               Center(
-                child: GestureDetector(
-                  onTap: _pickAvatar,
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 88,
-                        height: 88,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.primary.withValues(alpha: 0.3),
-                            width: 2.5,
-                          ),
-                        ),
-                        child: CharacterAvatar(
-                          key: ValueKey(_avatarPreview),
-                          avatar:
-                              _avatarPreview.isEmpty ? null : _avatarPreview,
-                          name: _nameController.text,
-                          size: 82,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                child: Semantics(
+                  button: true,
+                  label: UserStorage.l10n.chooseAvatar,
+                  child: GestureDetector(
+                    key: const ValueKey('character_avatar_picker'),
+                    onTap: _pickAvatar,
+                    child: ExcludeSemantics(
+                      child: Column(
                         children: [
-                          const Icon(Icons.edit,
-                              size: 13, color: AppColors.textTertiary),
-                          const SizedBox(width: 4),
-                          Text(
-                            UserStorage.l10n.chooseAvatar,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textTertiary,
+                          Container(
+                            width: 88,
+                            height: 88,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.3),
+                                width: 2.5,
+                              ),
                             ),
+                            child: CharacterAvatar(
+                              key: ValueKey(_avatarPreview),
+                              avatar: _avatarPreview.isEmpty
+                                  ? null
+                                  : _avatarPreview,
+                              name: _nameController.text,
+                              size: 82,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.edit,
+                                  size: 13, color: AppColors.textTertiary),
+                              const SizedBox(width: 4),
+                              Text(
+                                UserStorage.l10n.chooseAvatar,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textTertiary,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -1307,7 +1325,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: AppColors.cardBackground,
+          backgroundColor: AppColors.surface,
           title: Text(index == null
               ? UserStorage.l10n.addWorldEntry
               : UserStorage.l10n.editWorldEntry),
@@ -1417,7 +1435,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: AppColors.cardBackground,
+          backgroundColor: AppColors.surface,
           title: Text(index == null
               ? UserStorage.l10n.addMemory
               : UserStorage.l10n.editMemory),
@@ -1557,11 +1575,11 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.divider),
+        borderSide: const BorderSide(color: AppColors.controlBorder),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.divider),
+        borderSide: const BorderSide(color: AppColors.controlBorder),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -1569,7 +1587,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.red[300]!),
+        borderSide: const BorderSide(color: AppColors.danger),
       ),
     );
   }

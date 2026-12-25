@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/domain/models/insight_trigger.dart';
 import 'package:memex/domain/models/knowledge_insight_card.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/insight/view_models/insight_viewmodel.dart';
 import 'package:memex/ui/insight/widgets/insight_screen.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -196,6 +198,55 @@ void main() {
     await tester.tap(find.byTooltip(UserStorage.l10n.cancel));
     await tester.pump();
     expect(viewModel.activeCardId, isNull);
+  });
+
+  testWidgets(
+      'insight cards and action overlay expose Semantics and delete dialog uses AppColors.surface',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    final viewModel = InsightViewModel(router: MemexRouter())
+      ..isLoading = false
+      ..insights = [_insight(id: 'first', quote: 'First insight')];
+    addTearDown(viewModel.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: InsightScreen(viewModel: viewModel, isEmbedded: true),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final cardSemantics = tester.getSemantics(
+      find.byKey(const ValueKey('insight_card_tap_first')),
+    );
+    final cardData = cardSemantics.getSemanticsData();
+    expect(cardData.label, contains('First insight'));
+    expect(cardData.hint, UserStorage.l10n.insightCardOpenHint);
+    expect(cardData.hasAction(SemanticsAction.tap), isTrue);
+    expect(cardData.hasAction(SemanticsAction.longPress), isTrue);
+
+    // Open action overlay via long press and verify overlay semantics + dialog surface.
+    viewModel.setActiveCardId('first');
+    await tester.pump();
+
+    final overlaySemantics = tester.getSemantics(
+      find.byKey(const ValueKey('insight_action_overlay_first')),
+    );
+    final overlayData = overlaySemantics.getSemanticsData();
+    expect(overlayData.label, contains(UserStorage.l10n.dismissInsightActions));
+    expect(overlayData.hasAction(SemanticsAction.tap), isTrue);
+
+    await tester.tap(find.text(UserStorage.l10n.delete));
+    await tester.pumpAndSettle();
+
+    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(dialog.backgroundColor, AppColors.surface);
+
+    handle.dispose();
   });
 }
 
