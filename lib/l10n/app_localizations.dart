@@ -11395,6 +11395,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not read backup location.'**
   String get backupLocationLoadError;
+
+  /// No description provided for @writingTemplatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing templates'**
+  String get writingTemplatesTitle;
+
+  /// No description provided for @writingTemplatesDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Create and manage reusable note templates for quick capture.'**
+  String get writingTemplatesDescription;
+
+  /// No description provided for @writingTemplatesManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get writingTemplatesManage;
+
+  /// No description provided for @writingTemplatesNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New template'**
+  String get writingTemplatesNew;
+
+  /// No description provided for @writingTemplatesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit template'**
+  String get writingTemplatesEdit;
+
+  /// No description provided for @writingTemplatesDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete template'**
+  String get writingTemplatesDelete;
+
+  /// No description provided for @writingTemplatesBuiltInSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in templates'**
+  String get writingTemplatesBuiltInSection;
+
+  /// No description provided for @writingTemplatesCustomSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Your templates'**
+  String get writingTemplatesCustomSection;
+
+  /// No description provided for @writingTemplatesBuiltInBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get writingTemplatesBuiltInBadge;
+
+  /// No description provided for @writingTemplatesEmptyCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'No custom templates yet. Create one to reuse your own prompts.'**
+  String get writingTemplatesEmptyCustom;
+
+  /// No description provided for @writingTemplateTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Template name'**
+  String get writingTemplateTitleLabel;
+
+  /// No description provided for @writingTemplateTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 1:1 Notes or End-of-Day Review'**
+  String get writingTemplateTitleHint;
+
+  /// No description provided for @writingTemplateBodyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Template content (Markdown)'**
+  String get writingTemplateBodyLabel;
+
+  /// No description provided for @writingTemplateBodyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'## Highlights\n- \n\n## Next steps\n- '**
+  String get writingTemplateBodyHint;
+
+  /// No description provided for @writingTemplateValidationEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter both a template name and content.'**
+  String get writingTemplateValidationEmpty;
+
+  /// No description provided for @writingTemplateDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete template?'**
+  String get writingTemplateDeleteConfirmTitle;
+
+  /// No description provided for @writingTemplateDeleteConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This custom template will be permanently removed.'**
+  String get writingTemplateDeleteConfirmMessage;
+
+  /// No description provided for @writingTemplateApplyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply template?'**
+  String get writingTemplateApplyTitle;
+
+  /// No description provided for @writingTemplateApplyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have text in this note. Append the template below your draft or replace it?'**
+  String get writingTemplateApplyMessage;
+
+  /// No description provided for @writingTemplateAppend.
+  ///
+  /// In en, this message translates to:
+  /// **'Append'**
+  String get writingTemplateAppend;
+
+  /// No description provided for @writingTemplateReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get writingTemplateReplace;
+
+  /// No description provided for @writingTemplateMorningCheckInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning Check-In'**
+  String get writingTemplateMorningCheckInTitle;
+
+  /// No description provided for @writingTemplateDailyGratitudeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Gratitude'**
+  String get writingTemplateDailyGratitudeTitle;
+
+  /// No description provided for @writingTemplateWeeklyReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly Review'**
+  String get writingTemplateWeeklyReviewTitle;
+
+  /// No description provided for @writingTemplateMeetingNotesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Meeting Notes'**
+  String get writingTemplateMeetingNotesTitle;
 }
 
 class _AppLocalizationsDelegate

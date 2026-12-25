@@ -7,7 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:memex/data/model/chat_events.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/data/services/writing_template_service.dart';
 import 'package:memex/domain/models/floating_chat_mode.dart';
+import 'package:memex/domain/models/writing_template.dart';
+import 'package:memex/l10n/app_localizations_ext.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -20,14 +23,18 @@ class FloatingCaptureViewModel extends ChangeNotifier {
   FloatingCaptureViewModel({
     required MemexRouter router,
     required this.mode,
+    WritingTemplateService? templateService,
     Future<String?> Function()? readClipboard,
     Future<XFile?> Function(ImageSource source)? pickImage,
     Future<String?> Function()? currentSessionId,
     this.draftDebounce = const Duration(milliseconds: 350),
   })  : _router = router,
+        _templateService = templateService ?? WritingTemplateService.instance,
         _readClipboard = readClipboard ?? _systemClipboardText,
         _pickImage = pickImage ?? _systemPickImage,
-        _sessionIdOverride = currentSessionId;
+        _sessionIdOverride = currentSessionId {
+    _templateService.addListener(_onTemplatesChanged);
+  }
 
   static final _logger = getLogger('FloatingCapture');
   static const String _draftKeyPrefix = 'floating_capture_draft_';
@@ -36,6 +43,7 @@ class FloatingCaptureViewModel extends ChangeNotifier {
 
   final FloatingChatMode mode;
   final MemexRouter _router;
+  final WritingTemplateService _templateService;
   final Future<String?> Function() _readClipboard;
   final Future<XFile?> Function(ImageSource source) _pickImage;
   final Duration draftDebounce;
@@ -47,6 +55,34 @@ class FloatingCaptureViewModel extends ChangeNotifier {
   String? _pendingDraftText;
   String? _lastPersistedDraft;
   int _draftGeneration = 0;
+  bool _disposed = false;
+  AppLocalizationsExt? _templatesL10n;
+
+  /// Available writing templates (custom first, then built-in).
+  List<WritingTemplate> templates = const <WritingTemplate>[];
+
+  /// The service backing writing template persistence and updates.
+  WritingTemplateService get templateService => _templateService;
+
+  /// Loads custom and built-in writing templates for the capture picker.
+  Future<void> loadTemplates({AppLocalizationsExt? l10n}) async {
+    _templatesL10n = l10n ?? _templatesL10n;
+    try {
+      final loaded = await _templateService.loadAllTemplates(
+        l10n: _templatesL10n,
+      );
+      if (_disposed) return;
+      templates = loaded;
+      notifyListeners();
+    } catch (error, stackTrace) {
+      _logger.warning('Could not load writing templates', error, stackTrace);
+    }
+  }
+
+  void _onTemplatesChanged() {
+    if (_disposed) return;
+    unawaited(loadTemplates(l10n: _templatesL10n));
+  }
 
   /// The photo to save with the text (Foto), if one was picked.
   XFile? image;
@@ -151,6 +187,8 @@ class FloatingCaptureViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _templateService.removeListener(_onTemplatesChanged);
     _draftGeneration++;
     _draftDebounceTimer?.cancel();
     _draftDebounceTimer = null;

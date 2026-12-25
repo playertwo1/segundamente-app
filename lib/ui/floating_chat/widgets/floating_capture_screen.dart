@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:memex/data/services/floating_chat_service.dart';
 import 'package:memex/domain/models/floating_chat_mode.dart';
+import 'package:memex/domain/models/writing_template.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/content_notice.dart';
 import 'package:memex/ui/floating_chat/floating_chat_host.dart';
 import 'package:memex/ui/floating_chat/view_models/floating_capture_viewmodel.dart';
+import 'package:memex/ui/floating_chat/widgets/writing_templates_page.dart';
 import 'package:memex/utils/user_storage.dart';
 
 /// The compact capture sheet over the home screen (F15-04): Anotar, Foto or
@@ -30,6 +32,7 @@ class FloatingCaptureScreen extends StatefulWidget {
 
 class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
   final TextEditingController _text = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
 
   FloatingCaptureViewModel get _vm => widget.viewModel;
 
@@ -39,6 +42,7 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(_vm.loadTemplates());
     // Colar reads the clipboard once the sheet is on screen (it has focus).
     if (_vm.mode == FloatingChatMode.paste) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -64,8 +68,81 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
   @override
   void dispose() {
     unawaited(_vm.flushDraft());
+    _focusNode.dispose();
     _text.dispose();
     super.dispose();
+  }
+
+  Future<void> _onTemplateSelected(WritingTemplate template) async {
+    if (_vm.saving) return;
+    if (_text.text.trim().isEmpty) {
+      _applyTemplate(template, TemplateApplyMode.replace);
+      return;
+    }
+
+    final l10n = UserStorage.l10n;
+    final mode = await showDialog<TemplateApplyMode>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text(
+          l10n.writingTemplateApplyTitle,
+          style: const TextStyle(color: AppColors.textPrimary),
+        ),
+        content: Text(
+          l10n.writingTemplateApplyMessage,
+          style: const TextStyle(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            key: const ValueKey('writing_template_append_button'),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(TemplateApplyMode.append),
+            child: Text(l10n.writingTemplateAppend),
+          ),
+          FilledButton(
+            key: const ValueKey('writing_template_replace_button'),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(TemplateApplyMode.replace),
+            child: Text(l10n.writingTemplateReplace),
+          ),
+        ],
+      ),
+    );
+    if (mode == null || !mounted) return;
+    _applyTemplate(template, mode);
+  }
+
+  void _applyTemplate(WritingTemplate template, TemplateApplyMode mode) {
+    final applied = template.applyTo(_text.text, mode: mode);
+    _text.value = TextEditingValue(
+      text: applied.text,
+      selection: TextSelection.collapsed(offset: applied.cursorOffset),
+    );
+    _vm.scheduleDraftSave(applied.text);
+    _focusNode.requestFocus();
+  }
+
+  Future<void> _openTemplateManager() async {
+    if (_vm.saving) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WritingTemplatesPage(
+          service: _vm.templateService,
+          onSelectTemplate: (template) {
+            if (!mounted) return;
+            unawaited(_onTemplateSelected(template));
+          },
+        ),
+      ),
+    );
+    if (mounted) {
+      await _vm.loadTemplates();
+    }
   }
 
   Future<void> _paste() async {
@@ -153,13 +230,41 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
                       ),
                     ),
                   ),
-                  Text(
-                    _title(),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _title(),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      if (_vm.mode != FloatingChatMode.photo ||
+                          _vm.image != null)
+                        TextButton.icon(
+                          key: const ValueKey(
+                            'floating_capture_manage_templates',
+                          ),
+                          onPressed: _vm.saving ? null : _openTemplateManager,
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            minimumSize: const Size(48, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: const Icon(
+                            Icons.dashboard_customize_outlined,
+                            size: 16,
+                          ),
+                          label: Text(
+                            l10n.writingTemplatesManage,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   if (_vm.mode == FloatingChatMode.photo && _vm.image == null)
@@ -167,13 +272,18 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
                   if (_vm.image != null) _buildImagePreview(_vm.image!),
                   if (_vm.mode != FloatingChatMode.photo ||
                       _vm.image != null) ...[
-                    const SizedBox(height: 8),
+                    if (_vm.templates.isNotEmpty) ...[
+                      _buildTemplateChipBar(),
+                      const SizedBox(height: 8),
+                    ],
+                    const SizedBox(height: 4),
                     TextField(
                       controller: _text,
+                      focusNode: _focusNode,
                       enabled: !_vm.saving,
                       autofocus: _vm.mode == FloatingChatMode.note,
                       minLines: 1,
-                      maxLines: 4,
+                      maxLines: 6,
                       onChanged: (value) => _vm.scheduleDraftSave(value),
                       decoration: InputDecoration(
                         hintText: _vm.mode == FloatingChatMode.photo
@@ -246,8 +356,8 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
                     children: [
                       TextButton(
                         onPressed: _vm.saving ? null : _close,
-                        style:
-                            TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                        style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48)),
                         child: Text(l10n.close),
                       ),
                       const Spacer(),
@@ -262,7 +372,8 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
                               const SizedBox(
                                 width: 14,
                                 height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               ),
                               const SizedBox(width: 8),
                             ],
@@ -278,6 +389,49 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildTemplateChipBar() {
+    return SizedBox(
+      key: const ValueKey('floating_capture_template_bar'),
+      height: 36,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var i = 0; i < _vm.templates.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              _buildTemplateChip(_vm.templates[i]),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTemplateChip(WritingTemplate template) {
+    return ActionChip(
+      key: ValueKey('writing_template_chip_${template.id}'),
+      onPressed: _vm.saving ? null : () => _onTemplateSelected(template),
+      backgroundColor: AppColors.iconBgLight,
+      side: const BorderSide(color: AppColors.divider),
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      labelPadding: const EdgeInsets.only(right: 6),
+      avatar: Icon(
+        template.isBuiltIn ? Icons.article_outlined : Icons.bookmark_outline,
+        size: 14,
+        color: AppColors.primary,
+      ),
+      label: Text(
+        template.title,
+        style: const TextStyle(
+          fontSize: 12,
+          color: AppColors.textPrimary,
+        ),
+      ),
     );
   }
 

@@ -12,6 +12,7 @@ import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/settings/widgets/backup_restore_page.dart';
 import 'package:memex/ui/settings/widgets/journal_reminder_settings_page.dart';
+import 'package:memex/ui/floating_chat/widgets/writing_templates_page.dart';
 import 'package:memex/ui/settings/widgets/chat_bubble_setting.dart';
 import 'package:memex/ui/settings/widgets/data_import_page.dart';
 import 'package:memex/ui/settings/widgets/data_storage_page.dart';
@@ -806,6 +807,63 @@ class _SettingsPageState extends State<SettingsPage> {
                             const SizedBox(height: 2),
                             Text(
                               UserStorage.l10n.journalReminderDescription,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textTertiary,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right, color: AppColors.divider),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Writing templates
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const ValueKey('writing-templates-settings'),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const WritingTemplatesPage(),
+                  ),
+                ),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: const BoxDecoration(
+                    border:
+                        Border(bottom: BorderSide(color: AppColors.divider)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.dashboard_customize_outlined,
+                        color: AppColors.primary,
+                        size: 22,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              UserStorage.l10n.writingTemplatesTitle,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              UserStorage.l10n.writingTemplatesDescription,
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: AppColors.textTertiary,

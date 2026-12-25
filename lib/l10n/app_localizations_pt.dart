@@ -6635,4 +6635,85 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get backupLocationLoadError =>
       'Não foi possível ler o local do backup.';
+
+  @override
+  String get writingTemplatesTitle => 'Modelos de escrita';
+
+  @override
+  String get writingTemplatesDescription =>
+      'Crie e gerencie modelos reutilizáveis para captura rápida.';
+
+  @override
+  String get writingTemplatesManage => 'Gerenciar';
+
+  @override
+  String get writingTemplatesNew => 'Novo modelo';
+
+  @override
+  String get writingTemplatesEdit => 'Editar modelo';
+
+  @override
+  String get writingTemplatesDelete => 'Excluir modelo';
+
+  @override
+  String get writingTemplatesBuiltInSection => 'Modelos integrados';
+
+  @override
+  String get writingTemplatesCustomSection => 'Seus modelos';
+
+  @override
+  String get writingTemplatesBuiltInBadge => 'Integrado';
+
+  @override
+  String get writingTemplatesEmptyCustom =>
+      'Nenhum modelo personalizado ainda. Crie um para reutilizar sua estrutura.';
+
+  @override
+  String get writingTemplateTitleLabel => 'Nome do modelo';
+
+  @override
+  String get writingTemplateTitleHint => 'Ex.: Notas de 1:1 ou Revisão do dia';
+
+  @override
+  String get writingTemplateBodyLabel => 'Conteúdo do modelo (Markdown)';
+
+  @override
+  String get writingTemplateBodyHint =>
+      '## Destaques\n- \n\n## Próximos passos\n- ';
+
+  @override
+  String get writingTemplateValidationEmpty =>
+      'Preencha o nome e o conteúdo do modelo.';
+
+  @override
+  String get writingTemplateDeleteConfirmTitle => 'Excluir modelo?';
+
+  @override
+  String get writingTemplateDeleteConfirmMessage =>
+      'Este modelo personalizado será removido permanentemente.';
+
+  @override
+  String get writingTemplateApplyTitle => 'Aplicar modelo?';
+
+  @override
+  String get writingTemplateApplyMessage =>
+      'Você já tem texto nesta nota. Deseja anexar o modelo abaixo do rascunho ou substituí-lo?';
+
+  @override
+  String get writingTemplateAppend => 'Anexar';
+
+  @override
+  String get writingTemplateReplace => 'Substituir';
+
+  @override
+  String get writingTemplateMorningCheckInTitle => 'Check-in matinal';
+
+  @override
+  String get writingTemplateDailyGratitudeTitle => 'Gratidão diária';
+
+  @override
+  String get writingTemplateWeeklyReviewTitle => 'Revisão semanal';
+
+  @override
+  String get writingTemplateMeetingNotesTitle => 'Notas de reunião';
 }

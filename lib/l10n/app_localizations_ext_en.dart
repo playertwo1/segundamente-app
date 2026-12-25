@@ -594,4 +594,53 @@ Segunda Mente is a local-first, AI-native personal life recording app.
         openSettings: 'Open settings',
         errorNoticeLabel: 'Message failed to send',
       );
+
+  @override
+  String get writingTemplateMorningCheckInBody => '''## Morning Check-In
+
+**How I'm feeling:** 
+
+**Top 3 priorities:**
+- 
+- 
+- 
+
+**One intention for today:**
+''';
+
+  @override
+  String get writingTemplateDailyGratitudeBody => '''## Daily Gratitude
+
+**3 things I'm grateful for:**
+- 
+- 
+- 
+
+**A small moment worth remembering:**
+''';
+
+  @override
+  String get writingTemplateWeeklyReviewBody => '''## Weekly Review
+
+**Wins this week:**
+- 
+
+**What felt heavy or unfinished:**
+- 
+
+**Focus for next week:**
+- 
+''';
+
+  @override
+  String get writingTemplateMeetingNotesBody => '''## Meeting Notes
+
+**Topic / People:** 
+
+**Key notes:**
+- 
+
+**Decisions & next steps:**
+- 
+''';
 }

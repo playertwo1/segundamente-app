@@ -594,4 +594,53 @@ Segunda Mente é um aplicativo local-first e nativo de IA para registrar sua vid
         openSettings: 'Abrir configurações',
         errorNoticeLabel: 'Falha ao enviar mensagem',
       );
+
+  @override
+  String get writingTemplateMorningCheckInBody => '''## Check-in matinal
+
+**Como estou me sentindo:** 
+
+**3 prioridades de hoje:**
+- 
+- 
+- 
+
+**Uma intenção para o dia:**
+''';
+
+  @override
+  String get writingTemplateDailyGratitudeBody => '''## Gratidão diária
+
+**3 coisas pelas quais sou grato hoje:**
+- 
+- 
+- 
+
+**Um pequeno momento que vale lembrar:**
+''';
+
+  @override
+  String get writingTemplateWeeklyReviewBody => '''## Revisão semanal
+
+**Conquistas da semana:**
+- 
+
+**O que pesou ou ficou pendente:**
+- 
+
+**Foco para a próxima semana:**
+- 
+''';
+
+  @override
+  String get writingTemplateMeetingNotesBody => '''## Notas de reunião
+
+**Assunto / Participantes:** 
+
+**Pontos principais:**
+- 
+
+**Decisões e próximos passos:**
+- 
+''';
 }

@@ -70,6 +70,12 @@ mixin AppLocalizationsExt on AppLocalizations {
   MemexDemoCopy get demoCopy;
   String timelineWeekdayLabel(String shortWeekday);
 
+  /// Built-in writing template Markdown bodies.
+  String get writingTemplateMorningCheckInBody;
+  String get writingTemplateDailyGratitudeBody;
+  String get writingTemplateWeeklyReviewBody;
+  String get writingTemplateMeetingNotesBody;
+
   List<gallery.TemplateGallerySection> get timelineTemplateGallerySections =>
       lookupTemplateGallery(localeName).timelineSections;
 

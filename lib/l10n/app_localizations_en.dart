@@ -6566,4 +6566,85 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupLocationLoadError => 'Could not read backup location.';
+
+  @override
+  String get writingTemplatesTitle => 'Writing templates';
+
+  @override
+  String get writingTemplatesDescription =>
+      'Create and manage reusable note templates for quick capture.';
+
+  @override
+  String get writingTemplatesManage => 'Manage';
+
+  @override
+  String get writingTemplatesNew => 'New template';
+
+  @override
+  String get writingTemplatesEdit => 'Edit template';
+
+  @override
+  String get writingTemplatesDelete => 'Delete template';
+
+  @override
+  String get writingTemplatesBuiltInSection => 'Built-in templates';
+
+  @override
+  String get writingTemplatesCustomSection => 'Your templates';
+
+  @override
+  String get writingTemplatesBuiltInBadge => 'Built-in';
+
+  @override
+  String get writingTemplatesEmptyCustom =>
+      'No custom templates yet. Create one to reuse your own prompts.';
+
+  @override
+  String get writingTemplateTitleLabel => 'Template name';
+
+  @override
+  String get writingTemplateTitleHint => 'e.g. 1:1 Notes or End-of-Day Review';
+
+  @override
+  String get writingTemplateBodyLabel => 'Template content (Markdown)';
+
+  @override
+  String get writingTemplateBodyHint =>
+      '## Highlights\n- \n\n## Next steps\n- ';
+
+  @override
+  String get writingTemplateValidationEmpty =>
+      'Enter both a template name and content.';
+
+  @override
+  String get writingTemplateDeleteConfirmTitle => 'Delete template?';
+
+  @override
+  String get writingTemplateDeleteConfirmMessage =>
+      'This custom template will be permanently removed.';
+
+  @override
+  String get writingTemplateApplyTitle => 'Apply template?';
+
+  @override
+  String get writingTemplateApplyMessage =>
+      'You already have text in this note. Append the template below your draft or replace it?';
+
+  @override
+  String get writingTemplateAppend => 'Append';
+
+  @override
+  String get writingTemplateReplace => 'Replace';
+
+  @override
+  String get writingTemplateMorningCheckInTitle => 'Morning Check-In';
+
+  @override
+  String get writingTemplateDailyGratitudeTitle => 'Daily Gratitude';
+
+  @override
+  String get writingTemplateWeeklyReviewTitle => 'Weekly Review';
+
+  @override
+  String get writingTemplateMeetingNotesTitle => 'Meeting Notes';
 }
