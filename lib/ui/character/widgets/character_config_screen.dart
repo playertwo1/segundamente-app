@@ -1599,7 +1599,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.red[300]!),
+        borderSide: const BorderSide(color: AppColors.danger),
       ),
     );
   }
