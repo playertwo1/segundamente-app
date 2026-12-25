@@ -2,7 +2,7 @@
 
 **20/12/2026 · Horizonte** — 15 artes substituídas sem mudar caminhos. [Plano e prompt V3](docs/v3/agy.md). Flutter test --no-pub via snapshot do SDK em character_service_default_seed_test, persona_avatar_button_test, avatar_widgets_test e persona_avatar_viewmodel_test passou com 30 testes. python docs/v3/verificar.py conferiu 115 entradas e 230 PNGs. Próximo passo visual é conferir recortes no S25 (NOT_RUN). Sem alteração de estado das fases.
 
-**Atualizado:** 2026-12-24 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.35 (2026-12-24, [notas](docs/releases/v1.0.35.md)) · **Fase ativa:** F19 — Conversa natural (`REVIEW`); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
+**Atualizado:** 2026-12-25 · **MVP:** pronto (portão da F5 fechado em 2026-11-05, `docs/reviews/F5.md`: AUDIT RESULT: PASS) · **Última release:** 1.0.35 (2026-12-24, [notas](docs/releases/v1.0.35.md)) · **Fase ativa:** F19 — Conversa natural (`REVIEW`); F14 — Assistente ativo (`REVIEW`, `D-074`, falta S25); F12 — Sync com o Lumen (`IN_PROGRESS`, `D-066`)
 
 **20/12/2026 · Personas (QA consolidado F14 + Release 1.0.29)** — Implementação local de `F14-05` a `F14-08` em `REVIEW`; `F14-04` (diagnóstico físico) e `F14-09` seguem `NOT_RUN` (Galaxy S25 Ultra desconectado, apenas emuladores disponíveis). Validações no checkout compartilhado: `flutter analyze --no-pub` (código 0, `No issues found!`), suíte F14 em 13 arquivos sem duplicação (`flutter test --no-pub`, código 0, `+130: All tests passed!`), `git diff --check` (código 0), `python scripts/check_arb_key_parity.py` (código 0, `ARB key parity OK across 1 locales.`) e build release `1.0.29+165` (`segundamente_global_1.0.29_165.apk`, `130082619` bytes, SHA-256 `6d59fe4dc3962c70528d3eff78023bc36919a1ea6c182e8e440d06dd55cfb00b`, notas em [docs/releases/v1.0.29.md](docs/releases/v1.0.29.md)). Próxima ação: executar `F14-04` e `F14-09` no S25 conforme [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md).
 
@@ -24,7 +24,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
-4. **F12:** começar pela F12-06a (contrato v1.1 com exemplos testados nos dois lados), conforme o [plano da F12-06](docs/fases/F12-06-personas-comentarios-preferencias.md), de 2026-12-24. Nenhum código da F12-06 foi feito. O S25 dev está revogado: parear de novo antes da F12-06 e conferir o rótulo "sem conexão" com o modo avião. Abertos no Lumen: QR maior e edição de horário que não salva.
+4. **F12:** F12-06a DONE (D-098, [§9 do contrato](docs/lumen/CONTRATO-SYNC.md) aceita e integrada na `main` dos dois apps). Próximo passo: F12-06b, conforme o [plano da F12-06](docs/fases/F12-06-personas-comentarios-preferencias.md). A camada de formato existe nos dois apps, ainda sem ligação com o sync. O S25 dev está revogado: parear de novo antes da F12-06g e conferir o rótulo "sem conexão" com o modo avião. Abertos no Lumen: QR maior e edição de horário que não salva.
 5. **Conferir no S25:** confirmar no `logcat` que o erro de cold start do `FlutterSecureStorage` (`Could not decrypt key`) não aparece mais após o ajuste de `AndroidOptions` e exclusão do Auto Backup.
 6. **Validar F2-11 no S25:** baixar o Whisper turbo, gravar em português e medir qualidade, latência e memória em gravação longa.
 
@@ -34,7 +34,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 - Criar o projeto Google Cloud em produção sem verificação (F13-01, D-055).
 - Escolher o visual do Lumen no protótipo (Fase L1 do fork).
-- Ler o texto final de `docs/lumen/CONTRATO-SYNC.md` (F12-01); a v1.1 chega pronta no fim da F12-06a.
+- Ler o texto final de `docs/lumen/CONTRATO-SYNC.md` (F12-01), incluindo a §9 (v1.1), pronta em 2026-12-24.
 - Apagar a `PONTE 6` e a `PONTE 7` no Lumen, e o link `coucou://pair…` do histórico da área de transferência do teclado do S25.
 
 ## Ambiente (fora do repositório)
@@ -48,6 +48,14 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### F12-06a — Contrato de sync v1.1 integrado (2026-12-25)
+
+Contrato v1.1 (§9 de `docs/lumen/CONTRATO-SYNC.md`) aceito pelo dono (D-098) e integrado na `main` da Segunda Mente e do Lumen.
+
+- Segunda Mente: `CI Main` verde na branch `feat/f12-06a-contrato-v11` (run `51682442503`), 47 testes do contrato aprovados e análise sem avisos.
+- Lumen: 14 exemplos do contrato validados em Rust (`sync_contract`), suíte e clippy sem erros.
+- S25 e notebook: `NOT_RUN` (camada de formato ainda sem ligação com o sync).
 
 ### Release 1.0.35 (2026-12-24)
 
