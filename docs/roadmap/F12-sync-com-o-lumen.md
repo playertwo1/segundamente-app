@@ -27,7 +27,7 @@ Uma por vez, nesta ordem. Detalhes, arquivos e testes no [plano](../fases/F12-06
 |---|---|---|---|---|
 | F12-06a | Contrato v1.1 fechado, com exemplos testados em Dart e Rust | SM + Lumen | — | DONE (2026-12-25: D-098; contrato v1.1 aceito e integrado na `main` dos dois apps; CI Main verde no celular e suíte Rust verde no Lumen) |
 | F12-06b | Motor comum: um consumidor, anúncio de suporte, quarentena reaproveitada | SM + Lumen | a | DONE (2026-12-25: 49 testes Dart + 26 testes Rust aprovados sem alterar os testes existentes; estado v1.1 separado, `peer_info`, quarentena reaproveitada, prioridade `task`, 200/8MiB e prazo 30d; integrado na `main` dos dois apps) |
-| F12-06c | Preferências | SM + Lumen | b | READY |
+| F12-06c | Preferências | SM + Lumen | b | REVIEW (2026-12-25: 56 testes Dart + 31 testes Rust aprovados sem alterar testes anteriores; LWW por preferência com desempate §6.3, celular vence no primeiro encontro + `initial_sync_done`, validação estrita de 1..15 e 3 horários distintos, `id` desconhecido em quarentena; falta merge na `main`) |
 | F12-06d | Personas, com exclusão e primeiro encontro | SM + Lumen | c; decisão 2 | BACKLOG |
 | F12-06e | Notas do Lumen no celular, só leitura, em partes | SM + Lumen | b; decisão 1 | BACKLOG |
 | F12-06f | Comentários das notas e resposta pelo celular | SM + Lumen | d, e; decisão 3 | BACKLOG |
