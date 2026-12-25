@@ -1524,7 +1524,7 @@ void main() {
   });
 
   test(
-      'default generator skips excluded top-scoring todo and sends contextual nudge for eligible card',
+      'default generator skips excluded top-scoring todo and sends contextual nudge for lower-scoring eligible card',
       () async {
     final clock = _FakeClock(DateTime.utc(2026, 12, 8, 13, 0));
     final prefs = _InMemoryPrefsStore();
@@ -1532,6 +1532,7 @@ void main() {
     final scheduler = _FakeWorkScheduler();
     final history = _FakeHistoryWriter();
     final capturedPrompts = <String>[];
+    final complianceEvents = <PersonaFeedbackComplianceEvent>[];
 
     final generator = PersonaDailyMessageService.createDefaultContentGenerator(
       prefsStore: prefs,
@@ -1539,8 +1540,8 @@ void main() {
       loadCards: (_) async => [
         TimelineCardModel(
           id: 'eligible_card_1',
-          title: 'Architecture notes',
-          rawText: 'Compare local-first sync conflict strategies for notes.',
+          title: 'Study plan',
+          rawText: 'Outline the next two chapters of the systems book.',
           timestamp: DateTime.utc(2026, 12, 6, 18, 0),
           tags: const [],
           status: 'completed',
@@ -1549,8 +1550,8 @@ void main() {
       ],
       loadTodos: (_) async => [
         TodoItem(
-          id: 'snoozed-todo-top',
-          text: 'Submit expense report today',
+          id: 'snoozed_todo_1',
+          text: 'Pay annual domain renewal',
           due: '2026-12-08',
           dueDate: '2026-12-08',
           done: false,
@@ -1559,7 +1560,7 @@ void main() {
       ],
       invokeLlm: ({required String userId, required String prompt}) async {
         capturedPrompts.add(prompt);
-        return 'Como está a comparação das estratégias de sync local-first?';
+        return 'Como está indo o plano dos próximos capítulos do livro?';
       },
     );
 
@@ -1570,7 +1571,7 @@ void main() {
       ),
       saveSettings: (_) async {},
       loadStalledSnoozeMap: () async => {
-        'snoozed-todo-top': DateTime.utc(2026, 12, 10, 0, 0).toIso8601String(),
+        'snoozed_todo_1': DateTime.utc(2026, 12, 10, 0, 0).toIso8601String(),
       },
       loadPersonaSuggestionsRaw: () async => null,
     );
@@ -1583,6 +1584,7 @@ void main() {
       contentGenerator: generator,
       historyWriter: history,
       activeAssistantService: assistantService,
+      feedbackRecorder: (event) async => complianceEvents.add(event),
     );
 
     await service.updateSettings(
@@ -1596,15 +1598,26 @@ void main() {
     );
 
     final outcome = await service.runScheduledCheck(userId: 'u1');
+
     expect(outcome, PersonaDailyRunOutcome.deliveredWithContext);
     expect(capturedPrompts, hasLength(1));
-    expect(capturedPrompts.single, contains('Architecture notes'));
-    expect(capturedPrompts.single, isNot(contains('Submit expense report')));
+    expect(capturedPrompts.single, contains('Study plan'));
+    expect(
+        capturedPrompts.single, isNot(contains('Pay annual domain renewal')));
     expect(history.saved, hasLength(1));
     expect(history.saved.single.factId, 'eligible_card_1');
     expect(
       history.saved.single.content,
       contains('memex://card/eligible_card_1'),
+    );
+    expect(complianceEvents, isNotEmpty);
+    expect(
+      complianceEvents.first.gate,
+      PersonaFeedbackGate.snoozedTask,
+    );
+    expect(
+      complianceEvents.first.status,
+      PersonaFeedbackComplianceStatus.respected,
     );
   });
 

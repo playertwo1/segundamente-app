@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,7 +77,8 @@ void main() {
     await tester.pumpWidget(app(CharacterViewModel(router: router)));
     await tester.pump();
     expect(
-      find.descendant(of: find.byType(ListView), matching: find.text('Curador')),
+      find.descendant(
+          of: find.byType(ListView), matching: find.text('Curador')),
       findsOneWidget,
     );
 
@@ -82,7 +86,8 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(
-      find.descendant(of: find.byType(ListView), matching: find.text('Curador')),
+      find.descendant(
+          of: find.byType(ListView), matching: find.text('Curador')),
       findsOneWidget,
     );
     expect(find.text(UserStorage.l10n.noCharacters), findsNothing);
@@ -94,11 +99,13 @@ void main() {
     await pump(tester);
 
     expect(
-      find.descendant(of: find.byType(ListView), matching: find.text('Curador')),
+      find.descendant(
+          of: find.byType(ListView), matching: find.text('Curador')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: find.byType(ListView), matching: find.text('Tradutor')),
+      find.descendant(
+          of: find.byType(ListView), matching: find.text('Tradutor')),
       findsOneWidget,
     );
     expect(find.text('leitura  ·  link'), findsOneWidget);
@@ -242,7 +249,223 @@ void main() {
     expect(router.deleted, ['curador']);
     expect(find.text('Curador'), findsNothing);
   });
+
+  testWidgets(
+      'switch uses high-contrast thumb tokens and delete dialog uses surface and danger',
+      (tester) async {
+    await pump(tester);
+
+    final switches = tester.widgetList<Switch>(find.byType(Switch)).toList();
+    expect(switches, hasLength(2));
+    for (final sw in switches) {
+      expect(sw.activeThumbColor, AppColors.onPrimary);
+      expect(sw.activeTrackColor, AppColors.primary);
+      expect(sw.inactiveThumbColor, AppColors.textPrimary);
+      expect(sw.inactiveTrackColor, AppColors.divider);
+    }
+
+    await tester.tap(find.byKey(const ValueKey('character_delete_curador')));
+    await tester.pumpAndSettle();
+
+    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(dialog.backgroundColor, AppColors.surface);
+
+    final confirmButton = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, UserStorage.l10n.delete).last,
+    );
+    expect(
+      confirmButton.style?.foregroundColor?.resolve(<WidgetState>{}),
+      AppColors.danger,
+    );
+  });
+
+  testWidgets(
+      'editor exposes picker semantics, 48dp remove-background button, controlBorder inputs, and surface dialogs',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final tempDir = Directory.systemTemp.createTempSync('char_bg_test_');
+    addTearDown(() => tempDir.deleteSync(recursive: true));
+    final bgFile = File('${tempDir.path}/bg.png')
+      ..writeAsBytesSync(_transparentPngBytes);
+
+    final existing = curador.copyWith(chatBackground: bgFile.path);
+    final viewModel = CharacterEditViewModel(
+      router: _FakeRouter([existing]),
+      character: existing,
+    );
+
+    final handle = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('pt'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: CharacterEditPage(viewModel: viewModel),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Input fields use AppColors.controlBorder for default and enabled borders.
+      final nameField = tester.widget<TextField>(
+        find
+            .descendant(
+              of: find.byType(TextFormField).first,
+              matching: find.byType(TextField),
+            )
+            .first,
+      );
+      expect(
+        (nameField.decoration?.border as OutlineInputBorder?)?.borderSide.color,
+        AppColors.controlBorder,
+      );
+      expect(
+        (nameField.decoration?.enabledBorder as OutlineInputBorder?)
+            ?.borderSide
+            .color,
+        AppColors.controlBorder,
+      );
+
+      // Avatar and background pickers expose button semantics.
+      expect(
+        tester.getSemantics(
+          find.byKey(const ValueKey('character_avatar_picker')),
+        ),
+        isSemantics(
+          label: UserStorage.l10n.chooseAvatar,
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(
+          find.byKey(const ValueKey('character_chat_background_picker')),
+        ),
+        isSemantics(
+          label: UserStorage.l10n.chooseChatBackgroundImage,
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+
+      // Remove-background IconButton has >= 48dp hit target and tooltip.
+      final removeFinder =
+          find.byKey(const ValueKey('character_remove_chat_background'));
+      expect(removeFinder, findsOneWidget);
+      final removeButton = tester.widget<IconButton>(removeFinder);
+      expect(removeButton.tooltip, UserStorage.l10n.removeImageTooltip);
+      final removeSize = tester.getSize(removeFinder);
+      expect(removeSize.width, greaterThanOrEqualTo(48));
+      expect(removeSize.height, greaterThanOrEqualTo(48));
+
+      // Tapping remove clears the background cleanly.
+      await tester.tap(removeFinder);
+      await tester.pumpAndSettle();
+      expect(removeFinder, findsNothing);
+      expect(
+        find.text(UserStorage.l10n.chooseChatBackgroundImage),
+        findsOneWidget,
+      );
+
+      // World entry and memory entry dialogs use AppColors.surface.
+      final addButtons = find.byTooltip(UserStorage.l10n.addTooltip);
+      expect(addButtons, findsNWidgets(2));
+
+      await tester.tap(addButtons.first);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<AlertDialog>(find.byType(AlertDialog)).backgroundColor,
+        AppColors.surface,
+      );
+      await tester.tap(find.text(UserStorage.l10n.cancel));
+      await tester.pumpAndSettle();
+
+      await tester.tap(addButtons.last);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<AlertDialog>(find.byType(AlertDialog)).backgroundColor,
+        AppColors.surface,
+      );
+      await tester.tap(find.text(UserStorage.l10n.cancel));
+      await tester.pumpAndSettle();
+    } finally {
+      handle.dispose();
+    }
+  });
 }
+
+final Uint8List _transparentPngBytes = Uint8List.fromList(const <int>[
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
+]);
 
 class _FakeRouter implements MemexRouter {
   @override

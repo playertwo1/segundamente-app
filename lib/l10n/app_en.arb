@@ -2722,8 +2722,43 @@
   "journalReminderWeekdaySun": "Sun",
   "journalReminderScheduleSaved": "Daily reminder updated.",
   "journalReminderScheduleError": "Could not update the reminder schedule.",
+  "journalReminderLoadError": "Could not load reminder settings.",
+  "journalReminderMinOneDaySelected": "Select at least one day, or turn off the daily reminder above.",
   "loadingStoredBackups": "Loading stored backups...",
   "storedBackupsLoadError": "Could not load stored backups.",
   "estimatedSizeLoadError": "Could not calculate backup size.",
-  "backupLocationLoadError": "Could not read backup location."
+  "backupLocationLoadError": "Could not read backup location.",
+  "writingTemplatesTitle": "Writing templates",
+  "writingTemplatesManage": "Manage",
+  "writingTemplatesBuiltInSection": "Built-in templates",
+  "writingTemplatesCustomSection": "My templates",
+  "writingTemplatesEmptyCustom": "No custom templates yet. Create one to reuse your favorite prompts.",
+  "writingTemplateCreate": "New template",
+  "writingTemplateEdit": "Edit template",
+  "writingTemplateNameLabel": "Template name",
+  "writingTemplateNameHint": "e.g. End-of-day review",
+  "writingTemplateContentLabel": "Template text",
+  "writingTemplateContentHint": "Write headings or prompts in Markdown...",
+  "writingTemplateValidationRequired": "Enter both a name and template text.",
+  "writingTemplateDeleteConfirmTitle": "Delete template",
+  "writingTemplateDeleteConfirmMessage": "Remove \"{name}\" from your custom templates?",
+  "@writingTemplateDeleteConfirmMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "writingTemplateApplyTitle": "Apply template",
+  "writingTemplateApplyMessage": "Your note already has text. Do you want to append this template below it or replace the current draft?",
+  "writingTemplateAppend": "Append",
+  "writingTemplateReplace": "Replace",
+  "writingTemplateMorningCheckInName": "Morning Check-In",
+  "writingTemplateMorningCheckInBody": "## Morning Check-In\n- How I feel:\n- Top priority today:\n- One intention:",
+  "writingTemplateDailyGratitudeName": "Daily Gratitude",
+  "writingTemplateDailyGratitudeBody": "## Daily Gratitude\n1. \n2. \n3. \n\nHighlight of the day:",
+  "writingTemplateWeeklyReviewName": "Weekly Review",
+  "writingTemplateWeeklyReviewBody": "## Weekly Review\n- Wins this week:\n- Lessons learned:\n- Focus for next week:",
+  "writingTemplateMeetingNotesName": "Meeting Notes",
+  "writingTemplateMeetingNotesBody": "## Meeting Notes\n- Topic:\n- Key decisions:\n- Next actions:"
 }

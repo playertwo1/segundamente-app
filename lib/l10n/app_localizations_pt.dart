@@ -6622,6 +6622,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível atualizar o agendamento do lembrete.';
 
   @override
+  String get journalReminderLoadError =>
+      'Não foi possível carregar as configurações de lembrete.';
+
+  @override
+  String get journalReminderMinOneDaySelected =>
+      'Selecione pelo menos um dia ou desative o lembrete diário acima.';
+
+  @override
   String get loadingStoredBackups => 'Carregando backups salvos...';
 
   @override
@@ -6635,4 +6643,92 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get backupLocationLoadError =>
       'Não foi possível ler o local do backup.';
+
+  @override
+  String get writingTemplatesTitle => 'Modelos de escrita';
+
+  @override
+  String get writingTemplatesManage => 'Gerenciar';
+
+  @override
+  String get writingTemplatesBuiltInSection => 'Modelos prontos';
+
+  @override
+  String get writingTemplatesCustomSection => 'Meus modelos';
+
+  @override
+  String get writingTemplatesEmptyCustom =>
+      'Nenhum modelo personalizado ainda. Crie um para reutilizar suas estruturas favoritas.';
+
+  @override
+  String get writingTemplateCreate => 'Novo modelo';
+
+  @override
+  String get writingTemplateEdit => 'Editar modelo';
+
+  @override
+  String get writingTemplateNameLabel => 'Nome do modelo';
+
+  @override
+  String get writingTemplateNameHint => 'ex.: Revisão do fim do dia';
+
+  @override
+  String get writingTemplateContentLabel => 'Texto do modelo';
+
+  @override
+  String get writingTemplateContentHint =>
+      'Escreva títulos ou perguntas em Markdown...';
+
+  @override
+  String get writingTemplateValidationRequired =>
+      'Informe um nome e o texto do modelo.';
+
+  @override
+  String get writingTemplateDeleteConfirmTitle => 'Excluir modelo';
+
+  @override
+  String writingTemplateDeleteConfirmMessage(String name) {
+    return 'Remover \"$name\" dos seus modelos personalizados?';
+  }
+
+  @override
+  String get writingTemplateApplyTitle => 'Aplicar modelo';
+
+  @override
+  String get writingTemplateApplyMessage =>
+      'Sua nota já tem texto. Deseja anexar este modelo abaixo ou substituir o rascunho atual?';
+
+  @override
+  String get writingTemplateAppend => 'Anexar';
+
+  @override
+  String get writingTemplateReplace => 'Substituir';
+
+  @override
+  String get writingTemplateMorningCheckInName => 'Check-in matinal';
+
+  @override
+  String get writingTemplateMorningCheckInBody =>
+      '## Check-in matinal\n- Como me sinto:\n- Prioridade principal de hoje:\n- Uma intenção:';
+
+  @override
+  String get writingTemplateDailyGratitudeName => 'Gratidão diária';
+
+  @override
+  String get writingTemplateDailyGratitudeBody =>
+      '## Gratidão diária\n1. \n2. \n3. \n\nDestaque do dia:';
+
+  @override
+  String get writingTemplateWeeklyReviewName => 'Revisão semanal';
+
+  @override
+  String get writingTemplateWeeklyReviewBody =>
+      '## Revisão semanal\n- Conquistas da semana:\n- Aprendizados:\n- Foco da próxima semana:';
+
+  @override
+  String get writingTemplateMeetingNotesName => 'Notas de reunião';
+
+  @override
+  String get writingTemplateMeetingNotesBody =>
+      '## Notas de reunião\n- Tema:\n- Decisões principais:\n- Próximas ações:';
 }

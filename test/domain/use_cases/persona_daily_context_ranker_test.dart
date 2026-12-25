@@ -326,20 +326,19 @@ void main() {
   });
 
   group('PersonaDailyContextRanker excludedIds', () {
-    test('skips excluded card ID and selects next highest-scoring candidate',
-        () {
+    test('skips excluded card ID and selects next highest-scoring card', () {
       final now = DateTime(2026, 12, 10, 9, 0);
       final topCard = _card(
         id: 'card_top',
-        title: 'Top recent question',
-        rawText: 'Should we ship the local-first sync milestone today?',
+        title: 'Fresh question',
+        rawText: 'Should we ship the new planner layout this week?',
         timestamp: DateTime(2026, 12, 10, 8, 0),
       );
       final fallbackCard = _card(
         id: 'card_next',
-        title: 'Older reflection',
-        rawText: 'Outline the quarterly architecture review notes.',
-        timestamp: DateTime(2026, 12, 8, 12, 0),
+        title: 'Follow-up note',
+        rawText: 'Draft notes from the architecture sync.',
+        timestamp: DateTime(2026, 12, 8, 10, 0),
       );
 
       final selected = PersonaDailyContextRanker.selectBestCandidate(
@@ -354,48 +353,48 @@ void main() {
       expect(selected!.factId, 'card_next');
     });
 
-    test('skips todo excluded by raw todo ID and selects next eligible item',
+    test('skips excluded todo by raw todo ID and selects next eligible item',
         () {
       final now = DateTime(2026, 12, 10, 9, 0);
-      final topTodo = _todo(
-        id: 't_due',
-        text: 'Send quarterly budget draft',
+      final dueTodayTodo = _todo(
+        id: 'todo_1',
+        text: 'Submit expense report',
         createdAt: DateTime(2026, 12, 8, 10, 0),
         dueDate: '2026-12-10',
       );
       final eligibleCard = _card(
         id: 'card_eligible',
-        title: 'Design note',
-        rawText: 'Draft the offline sync edge cases before Friday.',
+        title: 'Design sketch',
+        rawText: 'Outline the offline backup verification flow.',
         timestamp: DateTime(2026, 12, 9, 18, 0),
       );
 
       final selected = PersonaDailyContextRanker.selectBestCandidate(
         cards: [eligibleCard],
-        todos: [topTodo],
+        todos: [dueTodayTodo],
         recentNudges: const [],
         now: now,
-        excludedIds: const {'t_due'},
+        excludedIds: const {'todo_1'},
       );
 
       expect(selected, isNotNull);
       expect(selected!.factId, 'card_eligible');
+      expect(selected.kind, PersonaDailyContextKind.note);
     });
 
-    test(
-        'skips todo excluded by prefixed todo:<id> key and selects next eligible item',
+    test('skips excluded todo by todo:<id> key and selects next eligible item',
         () {
       final now = DateTime(2026, 12, 10, 9, 0);
       final topTodo = _todo(
-        id: 't_due',
-        text: 'Send quarterly budget draft',
+        id: 'todo_top',
+        text: 'Confirm travel itinerary',
         createdAt: DateTime(2026, 12, 8, 10, 0),
         dueDate: '2026-12-10',
       );
       final nextTodo = _todo(
-        id: 't_next',
-        text: 'Review insurance renewal options',
-        createdAt: DateTime(2026, 12, 5, 10, 0),
+        id: 'todo_next',
+        text: 'Review quarterly reading list',
+        createdAt: DateTime(2026, 12, 6, 10, 0),
       );
 
       final selected = PersonaDailyContextRanker.selectBestCandidate(
@@ -403,25 +402,26 @@ void main() {
         todos: [topTodo, nextTodo],
         recentNudges: const [],
         now: now,
-        excludedIds: const {'todo:t_due'},
+        excludedIds: const {'todo:todo_top'},
       );
 
       expect(selected, isNotNull);
-      expect(selected!.factId, 'todo:t_next');
+      expect(selected!.factId, 'todo:todo_next');
+      expect(selected.taskId, 'todo_next');
     });
 
     test('returns null when all eligible candidates are excluded', () {
       final now = DateTime(2026, 12, 10, 9, 0);
       final card = _card(
-        id: 'card_only',
+        id: 'card_1',
         title: 'Fresh note',
-        rawText: 'Capture key takeaways from the product sync.',
+        rawText: 'Capture the main takeaways from today.',
         timestamp: DateTime(2026, 12, 10, 8, 0),
       );
       final todo = _todo(
-        id: 't_only',
-        text: 'Confirm dentist appointment',
-        createdAt: DateTime(2026, 12, 8, 10, 0),
+        id: 'todo_1',
+        text: 'Send follow-up email',
+        createdAt: DateTime(2026, 12, 9, 10, 0),
         dueDate: '2026-12-10',
       );
 
@@ -430,7 +430,7 @@ void main() {
         todos: [todo],
         recentNudges: const [],
         now: now,
-        excludedIds: const {'card_only', 't_only'},
+        excludedIds: const {'card_1', 'todo_1'},
       );
 
       expect(selected, isNull);

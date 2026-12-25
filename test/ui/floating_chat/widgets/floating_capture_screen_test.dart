@@ -222,7 +222,8 @@ void main() {
     expect(find.byKey(const ValueKey('floating_capture_clear_image')),
         findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('floating_capture_clear_image')));
+    await tester
+        .tap(find.byKey(const ValueKey('floating_capture_clear_image')));
     await tester.pump();
 
     expect(find.byType(Image), findsNothing);
@@ -278,5 +279,148 @@ void main() {
 
     expect(nativeCalls, ['close']);
     expect(find.text('home-screen'), findsOneWidget);
+  });
+
+  testWidgets('note mode shows built-in template chips and inserts in one tap',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'en'});
+    await UserStorage.initL10n();
+    await pumpSheet(tester, FloatingChatMode.note);
+
+    expect(
+      find.byKey(const ValueKey('floating_capture_template_bar')),
+      findsOneWidget,
+    );
+    final morningChip = find.byKey(
+      const ValueKey('floating_capture_template_built_in_morning_check_in'),
+    );
+    expect(morningChip, findsOneWidget);
+
+    await tester.tap(morningChip);
+    await tester.pump();
+
+    final controller =
+        tester.widget<TextField>(find.byType(TextField)).controller!;
+    expect(controller.text, UserStorage.l10n.writingTemplateMorningCheckInBody);
+    expect(saveButton(tester).onPressed, isNotNull);
+  });
+
+  testWidgets(
+      'applying a template onto non-empty text prompts Append or Replace',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'en'});
+    await UserStorage.initL10n();
+    await pumpSheet(tester, FloatingChatMode.note);
+
+    await tester.enterText(find.byType(TextField), 'Initial thought');
+    await tester.pump();
+
+    final morningChip = find.byKey(
+      const ValueKey('floating_capture_template_built_in_morning_check_in'),
+    );
+    await tester.tap(morningChip);
+    await tester.pumpAndSettle();
+
+    expect(
+        find.text(UserStorage.l10n.writingTemplateApplyTitle), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('writing_template_apply_append')),
+    );
+    await tester.pumpAndSettle();
+
+    final controller =
+        tester.widget<TextField>(find.byType(TextField)).controller!;
+    expect(
+      controller.text,
+      'Initial thought\n\n${UserStorage.l10n.writingTemplateMorningCheckInBody}',
+    );
+
+    // Tapping another template and choosing Replace overwrites the draft.
+    final gratitudeChip = find.byKey(
+      const ValueKey('floating_capture_template_built_in_daily_gratitude'),
+    );
+    await tester.drag(
+      find.descendant(
+        of: find.byKey(const ValueKey('floating_capture_template_bar')),
+        matching: find.byType(ListView),
+      ),
+      const Offset(-160, 0),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(gratitudeChip);
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('writing_template_apply_replace')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      controller.text,
+      UserStorage.l10n.writingTemplateDailyGratitudeBody,
+    );
+  });
+
+  testWidgets(
+      'template manager creates, edits, and deletes custom templates locally',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'en'});
+    await UserStorage.initL10n();
+    await pumpSheet(tester, FloatingChatMode.note);
+
+    final manageButton =
+        find.byKey(const ValueKey('floating_capture_manage_templates'));
+    expect(manageButton, findsOneWidget);
+    await tester.tap(manageButton);
+    await tester.pumpAndSettle();
+
+    // Create custom template
+    await tester.tap(find.byKey(const ValueKey('writing_template_new_button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('writing_template_name_field')),
+      'End of Day',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('writing_template_content_field')),
+      '## EOD\n- Done:',
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('writing_template_save_button')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('End of Day'), findsWidgets);
+
+    // Edit custom template
+    await tester
+        .tap(find.byTooltip(UserStorage.l10n.writingTemplateEdit).first);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('writing_template_name_field')),
+      'Evening Wrap',
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('writing_template_save_button')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Evening Wrap'), findsWidgets);
+    expect(find.text('End of Day'), findsNothing);
+
+    // Delete custom template
+    await tester.tap(find.byTooltip(UserStorage.l10n.delete).first);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('writing_template_confirm_delete')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Evening Wrap'), findsNothing);
+    expect(
+      find.text(UserStorage.l10n.writingTemplatesEmptyCustom),
+      findsOneWidget,
+    );
   });
 }
