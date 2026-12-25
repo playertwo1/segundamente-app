@@ -28,8 +28,8 @@ Aberta em 2026-12-24. [Plano](../fases/F12-06-personas-comentarios-preferencias.
 
 | # | Lado | Passo | Fatia | Estado |
 |---|---|---|---|---|
-| 10 | SM | Campos finais da v1.1, `peer_info`, partes e exemplos no contrato, com teste Dart | F12-06a | A fazer |
-| 11 | Lumen | Teste Rust dos mesmos exemplos | F12-06a | A fazer |
+| 10 | SM | Campos finais da v1.1, `peer_info`, partes e exemplos no contrato, com teste Dart | F12-06a | Feito em 2026-12-24 (`test/domain/models/sync_contract_v11_test.dart`) |
+| 11 | Lumen | Teste Rust dos mesmos exemplos | F12-06a | Feito em 2026-12-24 na branch `feat/contrato-sync-v11` do Lumen (`sync_contract.rs`), sem merge |
 | 12 | Dono | Aceitar o contrato v1.1 (fecha também o passo 1) | F12-06a | A fazer |
 | 13 | SM + Lumen | Motor comum, sem tipo novo ligado | F12-06b | A fazer |
 | 14 | SM + Lumen | Preferências nos dois sentidos | F12-06c | A fazer |

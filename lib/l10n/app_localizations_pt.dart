@@ -6622,6 +6622,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível atualizar o agendamento do lembrete.';
 
   @override
+  String get journalReminderLoadError =>
+      'Não foi possível carregar as configurações de lembrete.';
+
+  @override
+  String get journalReminderMinOneDaySelected =>
+      'Selecione pelo menos um dia ou desative o lembrete diário acima.';
+
+  @override
   String get loadingStoredBackups => 'Carregando backups salvos...';
 
   @override

@@ -83,7 +83,7 @@ class _InsightScreenState extends State<InsightScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.cardBackground,
+        backgroundColor: AppColors.surface,
         title: Text(l10n.confirmDelete),
         content: Text(l10n.confirmDeleteCardMessage),
         actions: [
@@ -145,77 +145,83 @@ class _InsightScreenState extends State<InsightScreen> {
 
   Widget _buildActionOverlay(InsightViewModel vm, KnowledgeInsightCard item) {
     return Positioned.fill(
-      child: GestureDetector(
-        onTap: () => vm.setActiveCardId(null),
-        child: Container(
-          color: Colors.black.withValues(alpha: 0.6),
-          child: Stack(
-            children: [
-              Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 140,
-                      child: TextButton.icon(
-                        onPressed: () {
-                          vm.setActiveCardId(null);
-                          vm.setReordering(true);
-                        },
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.textPrimary,
-                          minimumSize: const Size(140, 56),
-                        ),
-                        icon: const Icon(Icons.swap_vert_outlined),
-                        label: Text(UserStorage.l10n.reorderInsights),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 140,
-                      child: TextButton.icon(
-                        onPressed: vm.isDeleting
-                            ? null
-                            : () => _onDeleteCard(vm, item),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.textPrimary,
-                          minimumSize: const Size(140, 56),
-                        ),
-                        icon: vm.isDeleting
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.textPrimary,
-                                ),
-                              )
-                            : const Icon(Icons.delete_outline),
-                        label: Text(UserStorage.l10n.delete),
-                      ),
-                    ),
-                  ],
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Semantics(
+              button: true,
+              label: UserStorage.l10n.close,
+              child: GestureDetector(
+                key: ValueKey('insight_overlay_backdrop_${item.id}'),
+                onTap: () => vm.setActiveCardId(null),
+                child: ColoredBox(
+                  color: AppColors.background.withValues(alpha: 0.6),
                 ),
               ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: IconButton(
-                  tooltip: UserStorage.l10n.cancel,
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  onPressed: () => vm.setActiveCardId(null),
-                  icon: const Icon(
-                    Icons.close,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 140,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      vm.setActiveCardId(null);
+                      vm.setReordering(true);
+                    },
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.textPrimary,
+                      minimumSize: const Size(140, 56),
+                    ),
+                    icon: const Icon(Icons.swap_vert_outlined),
+                    label: Text(UserStorage.l10n.reorderInsights),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 140,
+                  child: TextButton.icon(
+                    onPressed:
+                        vm.isDeleting ? null : () => _onDeleteCard(vm, item),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.textPrimary,
+                      minimumSize: const Size(140, 56),
+                    ),
+                    icon: vm.isDeleting
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.textPrimary,
+                            ),
+                          )
+                        : const Icon(Icons.delete_outline),
+                    label: Text(UserStorage.l10n.delete),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: IconButton(
+              tooltip: UserStorage.l10n.cancel,
+              constraints: const BoxConstraints(
+                minWidth: 48,
+                minHeight: 48,
+              ),
+              onPressed: () => vm.setActiveCardId(null),
+              icon: const Icon(
+                Icons.close,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -310,28 +316,35 @@ class _InsightScreenState extends State<InsightScreen> {
       return _buildPreviewCards();
     }
     final item = insights[index - headerCount];
+    final longPressHint =
+        '${UserStorage.l10n.reorderInsights}, ${UserStorage.l10n.delete}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: GestureDetector(
-        onLongPress: () => vm.setActiveCardId(item.id),
-        child: Stack(
-          children: [
-            _buildItemCard(
-              vm,
-              item,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        InsightDetailPage.insight(insightId: item.id),
-                  ),
-                );
-              },
-            ),
-            Positioned(top: 8, right: 8, child: _buildPinButton(vm, item)),
-            if (vm.activeCardId == item.id) _buildActionOverlay(vm, item),
-          ],
+      child: Semantics(
+        container: true,
+        onLongPressHint: longPressHint,
+        child: GestureDetector(
+          key: ValueKey('insight_card_actions_${item.id}'),
+          onLongPress: () => vm.setActiveCardId(item.id),
+          child: Stack(
+            children: [
+              _buildItemCard(
+                vm,
+                item,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          InsightDetailPage.insight(insightId: item.id),
+                    ),
+                  );
+                },
+              ),
+              Positioned(top: 8, right: 8, child: _buildPinButton(vm, item)),
+              if (vm.activeCardId == item.id) _buildActionOverlay(vm, item),
+            ],
+          ),
         ),
       ),
     );
@@ -348,9 +361,18 @@ class _InsightScreenState extends State<InsightScreen> {
         item.mergedWidgetData,
       );
       if (widget != null) {
-        return GestureDetector(
-          onTap: onTap,
-          child: AbsorbPointer(absorbing: vm.isReordering, child: widget),
+        final trimmedTitle = item.title?.trim() ?? '';
+        final cardLabel = trimmedTitle.isNotEmpty
+            ? trimmedTitle
+            : UserStorage.l10n.knowledgeInsight;
+        return Semantics(
+          button: onTap != null,
+          label: cardLabel,
+          child: GestureDetector(
+            key: ValueKey('insight_card_tap_${item.id}'),
+            onTap: onTap,
+            child: AbsorbPointer(absorbing: vm.isReordering, child: widget),
+          ),
         );
       }
     }

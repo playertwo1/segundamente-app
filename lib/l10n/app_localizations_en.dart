@@ -6556,6 +6556,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not update the reminder schedule.';
 
   @override
+  String get journalReminderLoadError => 'Could not load reminder settings.';
+
+  @override
+  String get journalReminderMinOneDaySelected =>
+      'Select at least one day, or turn off the daily reminder above.';
+
+  @override
   String get loadingStoredBackups => 'Loading stored backups...';
 
   @override

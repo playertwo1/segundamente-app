@@ -637,3 +637,12 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 - **Notas antigas:** o Lumen envia as dos últimos 30 dias; as anteriores só por um botão.
 - **Persona criada só no Lumen:** fica local, com o rótulo "só neste PC".
 - **Resposta pelo celular:** não faz a persona responder sozinha. Receber dados do sync nunca chama a IA.
+
+## D-098 — Contrato de sync v1.1 (§9) aceito (2026-12-25)
+
+**ACCEPTED.** O dono mandou commitar, integrar e publicar a F12-06a, aceitando a seção 9 de [CONTRATO-SYNC.md](lumen/CONTRATO-SYNC.md).
+- **Personas:** o celular manda; o Lumen só liga e desliga, sem sobrescrever persona vinda do celular em atualização ou "restaurar padrão". Foto não viaja; no PC aparecem iniciais.
+- **Notas:** vão do PC para o celular só para leitura (incluindo arquivadas), sem entrar na timeline nem virar tarefa sozinhas.
+- **Comentários:** só o PC gera comentário de persona; o usuário pode responder e apagar nos dois lados.
+- **Preferências:** vale a última alteração (no primeiro encontro, vale o celular); atalhos de horário só sincronizam com exatamente 3 horários diferentes.
+- **Backup:** restaurar backup em qualquer lado pede novo pareamento para evitar que edições posteriores sejam ignoradas pelo outro aparelho.

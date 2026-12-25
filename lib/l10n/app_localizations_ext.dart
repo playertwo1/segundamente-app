@@ -52,6 +52,7 @@ mixin AppLocalizationsExt on AppLocalizations {
 
   /// OAuth error, cancel, invalid-state, and missing-code pages (HTML) after redirect.
   String oauthErrorMessageWithDetail(String detail);
+
   /// Share poster localization.
   String get sharePreviewTitle;
   String get shareNow;
