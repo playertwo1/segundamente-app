@@ -1,0 +1,382 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:memex/data/services/todo_sync_service.dart';
+import 'package:memex/domain/models/sync_contract_v11.dart';
+import 'package:memex/utils/file_lock.dart';
+import 'package:path/path.dart' as p;
+
+/// Separate state file for sync v1.1 (`peer_info`, v1.1 outbox, 30-day TTL).
+///
+/// Kept outside `todo-sync-v1.json` so rolling back to an older app version
+/// leaves v1 task sync state untouched and readable.
+const String syncV11StateFileName = 'sync_v11_state.json';
+
+const int syncV11SchemaVersion = 1;
+
+/// Maximum pending v1.1 messages in flight for the peer (§9.3).
+const int syncV11MaxPendingMessages = 200;
+
+/// Maximum pending v1.1 payload bytes in flight for the peer (§9.3, 8 MiB).
+const int syncV11MaxPendingBytes = 8 * 1024 * 1024;
+
+/// A zero `/stats` pending count only confirms delivery before 30 days (§9.3).
+const Duration syncV11DeliveryTtl = Duration(days: 30);
+
+/// Pending v1.1 envelope waiting in the local outbox.
+class SyncV11OutboxEntry {
+  final SyncEnvelope envelope;
+  final int queuedAtMs;
+  final int estimatedBytes;
+
+  const SyncV11OutboxEntry({
+    required this.envelope,
+    required this.queuedAtMs,
+    required this.estimatedBytes,
+  });
+
+  String get entityType => envelope.entityType;
+  String get entityId => envelope.entityId;
+  String get mutationId => envelope.mutationId;
+
+  Map<String, dynamic> toJson() => {
+        'envelope': envelope.toJson(),
+        'queued_at_ms': queuedAtMs,
+        'estimated_bytes': estimatedBytes,
+      };
+
+  static SyncV11OutboxEntry fromJson(Map<String, dynamic> json) {
+    final env = SyncEnvelope.fromJson(
+      (json['envelope'] as Map).cast<String, dynamic>(),
+    );
+    final rawBytes = json['estimated_bytes'];
+    final estimatedBytes = rawBytes is num
+        ? rawBytes.toInt()
+        : utf8.encode(jsonEncode(env.toJson())).length;
+    return SyncV11OutboxEntry(
+      envelope: env,
+      queuedAtMs: (json['queued_at_ms'] as num?)?.toInt() ?? 0,
+      estimatedBytes: estimatedBytes,
+    );
+  }
+}
+
+/// A v1.1 envelope already POSTed to the relay, awaiting `/stats` confirmation.
+class SyncV11InFlightEntry {
+  final SyncEnvelope envelope;
+  final int postedAtMs;
+  final int estimatedBytes;
+
+  const SyncV11InFlightEntry({
+    required this.envelope,
+    required this.postedAtMs,
+    required this.estimatedBytes,
+  });
+
+  String get entityType => envelope.entityType;
+  String get entityId => envelope.entityId;
+  String get mutationId => envelope.mutationId;
+
+  bool isExpiredAt(int nowMs) =>
+      nowMs - postedAtMs >= syncV11DeliveryTtl.inMilliseconds;
+
+  Map<String, dynamic> toJson() => {
+        'envelope': envelope.toJson(),
+        'posted_at_ms': postedAtMs,
+        'estimated_bytes': estimatedBytes,
+      };
+
+  static SyncV11InFlightEntry fromJson(Map<String, dynamic> json) {
+    final env = SyncEnvelope.fromJson(
+      (json['envelope'] as Map).cast<String, dynamic>(),
+    );
+    final rawBytes = json['estimated_bytes'];
+    final estimatedBytes = rawBytes is num
+        ? rawBytes.toInt()
+        : utf8.encode(jsonEncode(env.toJson())).length;
+    return SyncV11InFlightEntry(
+      envelope: env,
+      postedAtMs: (json['posted_at_ms'] as num?)?.toInt() ?? 0,
+      estimatedBytes: estimatedBytes,
+    );
+  }
+}
+
+/// Snapshot of the last `peer_info` payload we sent, used to detect changes.
+class SyncLocalPeerInfoSnapshot {
+  final List<String> entityTypes;
+  final bool chunks;
+  final bool initialSyncDone;
+  final int version;
+
+  const SyncLocalPeerInfoSnapshot({
+    required this.entityTypes,
+    required this.chunks,
+    required this.initialSyncDone,
+    required this.version,
+  });
+
+  bool matchesContent({
+    required List<String> entityTypes,
+    required bool chunks,
+    required bool initialSyncDone,
+  }) {
+    if (this.chunks != chunks || this.initialSyncDone != initialSyncDone) {
+      return false;
+    }
+    if (this.entityTypes.length != entityTypes.length) {
+      return false;
+    }
+    for (var i = 0; i < entityTypes.length; i++) {
+      if (this.entityTypes[i] != entityTypes[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'entity_types': entityTypes,
+        'chunks': chunks,
+        'initial_sync_done': initialSyncDone,
+        'version': version,
+      };
+
+  static SyncLocalPeerInfoSnapshot fromJson(Map<String, dynamic> json) =>
+      SyncLocalPeerInfoSnapshot(
+        entityTypes: [
+          for (final item in (json['entity_types'] as List? ?? const []))
+            if (item is String) item,
+        ],
+        chunks: json['chunks'] == true,
+        initialSyncDone: json['initial_sync_done'] == true,
+        version: (json['version'] as num?)?.toInt() ?? 1,
+      );
+}
+
+/// In-memory representation of `sync_v11_state.json`.
+class SyncV11State {
+  int schemaVersion;
+  String? pairedRoom;
+  Map<String, dynamic>? peerInfoPayload;
+  SyncLocalPeerInfoSnapshot? lastSentPeerInfo;
+  bool initialSyncDone;
+  final List<SyncV11OutboxEntry> outbox;
+  final List<SyncV11InFlightEntry> inFlight;
+
+  SyncV11State({
+    this.schemaVersion = syncV11SchemaVersion,
+    this.pairedRoom,
+    this.peerInfoPayload,
+    this.lastSentPeerInfo,
+    this.initialSyncDone = false,
+    List<SyncV11OutboxEntry>? outbox,
+    List<SyncV11InFlightEntry>? inFlight,
+  })  : outbox = outbox ?? [],
+        inFlight = inFlight ?? [];
+
+  SyncPeerInfo? get peerInfo {
+    final raw = peerInfoPayload;
+    if (raw == null) return null;
+    try {
+      return SyncPeerInfo.fromPayload(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  int get inFlightBytes =>
+      inFlight.fold<int>(0, (sum, entry) => sum + entry.estimatedBytes);
+
+  bool canSendNext(int nextBytes) =>
+      inFlight.length < syncV11MaxPendingMessages &&
+      inFlightBytes + nextBytes <= syncV11MaxPendingBytes;
+
+  void resetForNewRoom(String roomDigest) {
+    pairedRoom = roomDigest;
+    peerInfoPayload = null;
+    lastSentPeerInfo = null;
+    initialSyncDone = false;
+    outbox.clear();
+    inFlight.clear();
+  }
+
+  /// Records a received `peer_info` payload if its `version` is strictly newer.
+  bool recordPeerInfo(SyncPeerInfo incoming) {
+    final current = peerInfo;
+    if (current != null && incoming.version <= current.version) {
+      return false;
+    }
+    peerInfoPayload = incoming.toPayload();
+    return true;
+  }
+
+  /// Enqueues or replaces the pending v1.1 envelope for `(entity_type, entity_id)`.
+  ///
+  /// Enforces a single pending version per entity in the outbox (§9.3).
+  void upsertOutbox(SyncEnvelope envelope, {required int queuedAtMs}) {
+    final bytes = utf8.encode(jsonEncode(envelope.toJson())).length;
+    final entry = SyncV11OutboxEntry(
+      envelope: envelope,
+      queuedAtMs: queuedAtMs,
+      estimatedBytes: bytes,
+    );
+    final idx = outbox.indexWhere(
+      (existing) =>
+          existing.entityType == envelope.entityType &&
+          existing.entityId == envelope.entityId,
+    );
+    if (idx >= 0) {
+      outbox[idx] = entry;
+    } else {
+      outbox.add(entry);
+    }
+  }
+
+  /// Reconciles `inFlight` when `GET /stats` observes zero pending for the peer.
+  ///
+  /// Entries observed before 30 days are confirmed delivered and removed.
+  /// Entries at or past 30 days may have expired on the relay without being
+  /// read, so they are re-queued into [outbox] with a fresh `mutation_id` (§9.3).
+  int reconcileDeliveredOnZeroPending({
+    required int nowMs,
+    required String nowIso,
+    required String Function() uuidGenerator,
+  }) {
+    var requeued = 0;
+    final kept = <SyncV11InFlightEntry>[];
+    for (final entry in inFlight) {
+      if (entry.isExpiredAt(nowMs)) {
+        final hasNewerPending = outbox.any(
+          (queued) =>
+              queued.entityType == entry.entityType &&
+              queued.entityId == entry.entityId,
+        );
+        if (!hasNewerPending) {
+          final old = entry.envelope;
+          final resent = SyncEnvelope(
+            contractVersion: old.contractVersion,
+            mutationId: uuidGenerator(),
+            deviceId: old.deviceId,
+            originRole: old.originRole,
+            entityType: old.entityType,
+            entityId: old.entityId,
+            baseVersion: old.baseVersion,
+            newVersion: old.newVersion,
+            updatedAt: nowIso,
+            payload: old.payload,
+          );
+          upsertOutbox(resent, queuedAtMs: nowMs);
+          requeued++;
+        }
+      }
+      // Confirmed (age < 30d) or handled above: remove from inFlight.
+    }
+    inFlight
+      ..clear()
+      ..addAll(kept);
+    return requeued;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'schema_version': schemaVersion,
+        'paired_room': pairedRoom,
+        'peer_info': peerInfoPayload,
+        'last_sent_peer_info': lastSentPeerInfo?.toJson(),
+        'initial_sync_done': initialSyncDone,
+        'outbox': [for (final entry in outbox) entry.toJson()],
+        'in_flight': [for (final entry in inFlight) entry.toJson()],
+      };
+
+  static SyncV11State fromJson(Map<String, dynamic> json) {
+    final outbox = <SyncV11OutboxEntry>[];
+    final rawOutbox = json['outbox'];
+    if (rawOutbox is List) {
+      for (final raw in rawOutbox) {
+        if (raw is Map) {
+          outbox.add(
+            SyncV11OutboxEntry.fromJson(raw.cast<String, dynamic>()),
+          );
+        }
+      }
+    }
+
+    final inFlight = <SyncV11InFlightEntry>[];
+    final rawInFlight = json['in_flight'];
+    if (rawInFlight is List) {
+      for (final raw in rawInFlight) {
+        if (raw is Map) {
+          inFlight.add(
+            SyncV11InFlightEntry.fromJson(raw.cast<String, dynamic>()),
+          );
+        }
+      }
+    }
+
+    final rawPeerInfo = json['peer_info'];
+    final rawLastSent = json['last_sent_peer_info'];
+
+    return SyncV11State(
+      schemaVersion:
+          (json['schema_version'] as num?)?.toInt() ?? syncV11SchemaVersion,
+      pairedRoom: json['paired_room']?.toString(),
+      peerInfoPayload:
+          rawPeerInfo is Map ? rawPeerInfo.cast<String, dynamic>() : null,
+      lastSentPeerInfo: rawLastSent is Map
+          ? SyncLocalPeerInfoSnapshot.fromJson(
+              rawLastSent.cast<String, dynamic>(),
+            )
+          : null,
+      initialSyncDone: json['initial_sync_done'] == true,
+      outbox: outbox,
+      inFlight: inFlight,
+    );
+  }
+}
+
+/// Atomic locked persistence helper for `sync_v11_state.json`.
+class SyncV11StateStore {
+  const SyncV11StateStore();
+
+  String filePathForTodoDir(String todoDir) =>
+      p.join(todoDir, syncV11StateFileName);
+
+  Future<T> withLock<T>(
+    String filePath,
+    FutureOr<T> Function() action,
+  ) =>
+      withFileLock(p.normalize(filePath), action);
+
+  Future<SyncV11State> readOrInit(String filePath) async {
+    final file = File(filePath);
+    if (await file.exists()) {
+      try {
+        final raw = await file.readAsString();
+        if (raw.trim().isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map<String, dynamic>) {
+            return SyncV11State.fromJson(decoded);
+          }
+        }
+      } on FileSystemException {
+        rethrow;
+      } catch (_) {
+        final kept =
+            '$filePath.corrupt-${DateTime.now().microsecondsSinceEpoch}';
+        await file.rename(kept);
+      }
+    }
+    return SyncV11State();
+  }
+
+  Future<void> writeAtomic(String filePath, SyncV11State state) async {
+    final dir = Directory(p.dirname(filePath));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    final tmp = File('$filePath.tmp-${DateTime.now().microsecondsSinceEpoch}');
+    await tmp.writeAsString(jsonEncode(state.toJson()), flush: true);
+    await tmp.rename(filePath);
+  }
+}

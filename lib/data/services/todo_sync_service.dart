@@ -12,9 +12,12 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/lumen_mailbox_client.dart';
 import 'package:memex/data/services/lumen_pairing_service.dart';
 import 'package:memex/data/services/lumen_relay_crypto.dart';
+import 'package:memex/data/services/sync_entity_router.dart';
+import 'package:memex/data/services/sync_v11_state_store.dart';
 import 'package:memex/data/services/todo_service.dart';
 import 'package:memex/domain/models/lumen_pairing.dart';
 import 'package:memex/domain/models/session_report.dart';
+import 'package:memex/domain/models/sync_contract_v11.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/utils/file_lock.dart';
 import 'package:memex/utils/logger.dart';
@@ -335,6 +338,9 @@ class TodoSyncService {
   final DateTime Function() _now;
   final String Function() _uuidGenerator;
   final Future<String?> Function()? _userIdResolver;
+  final SyncEntityRouter _entityRouter;
+  final SyncV11StateStore _v11StateStore;
+  final bool _announcePeerInfo;
   bool autoSyncEnabled;
 
   final Lock _syncRunLock = Lock();
@@ -352,6 +358,9 @@ class TodoSyncService {
     DateTime Function()? now,
     String Function()? uuidGenerator,
     Future<String?> Function()? userIdResolver,
+    SyncEntityRouter? entityRouter,
+    SyncV11StateStore? v11StateStore,
+    bool? announcePeerInfo,
     this.autoSyncEnabled = true,
   })  : _pairingService = pairingService,
         _mailboxClient = mailboxClient ?? const LumenMailboxClient(),
@@ -359,7 +368,14 @@ class TodoSyncService {
         _todoServiceOverride = todoService,
         _now = now ?? (() => DateTime.now().toUtc()),
         _uuidGenerator = uuidGenerator ?? _defaultUuid.v4,
-        _userIdResolver = userIdResolver;
+        _userIdResolver = userIdResolver,
+        _entityRouter = entityRouter ?? SyncEntityRouter(),
+        _v11StateStore = v11StateStore ?? const SyncV11StateStore(),
+        _announcePeerInfo =
+            announcePeerInfo ?? (entityRouter?.hasV11TypesEnabled ?? false);
+
+  /// The entity dispatch router backing v1.1 types.
+  SyncEntityRouter get entityRouter => _entityRouter;
 
   static bool isPeriodicSyncTask(String taskName) =>
       taskName == lumenTodoPeriodicSyncTask ||
@@ -674,6 +690,24 @@ class TodoSyncService {
             preferredDeviceId: pairingStatus?.deviceId,
           );
 
+          final v11FilePath = _v11StateFilePath(resolvedFiles, resolvedUserId);
+          final roomDigest = _sha256Hex(pairing.room);
+
+          // 0. Ensure v1.1 state matches room and queue `peer_info` if enabled/changed.
+          if (_announcePeerInfo) {
+            await _ensurePeerInfoQueued(
+              v11FilePath: v11FilePath,
+              roomDigest: roomDigest,
+              deviceId: initialState.deviceId,
+            );
+          }
+
+          // 0b. Reapply quarantined envelopes for types now handled & enabled.
+          await _replayQuarantinedEnvelopes(
+            userId: resolvedUserId,
+            filePath: filePath,
+          );
+
           statusNotifier.value = _buildStatus(
             state: initialState,
             paired: true,
@@ -682,7 +716,7 @@ class TodoSyncService {
 
           final derived = LumenRelayCrypto.deriveFromBase64Url(pairing.key);
 
-          // 1. Push outbox sequentially.
+          // 1. Push task outbox first (tasks always have priority over v1.1).
           final pushOutcome = await _pushOutbox(
             filePath: filePath,
             pairing: pairing,
@@ -707,6 +741,8 @@ class TodoSyncService {
             userId: resolvedUserId,
             files: resolvedFiles,
             filePath: filePath,
+            v11FilePath: v11FilePath,
+            roomDigest: roomDigest,
             pairing: pairing,
             derived: derived,
           );
@@ -750,9 +786,31 @@ class TodoSyncService {
             }
           }
 
+          // 3b. Push eligible v1.1 outbox entries (including `peer_info`) after tasks.
+          final v11PushOutcome = await _pushV11Outbox(
+            filePath: filePath,
+            v11FilePath: v11FilePath,
+            pairing: pairing,
+            derived: derived,
+          );
+          if (!v11PushOutcome.proceed) {
+            final latest = await _withStateLock(
+              filePath,
+              () => _readOrInitState(filePath),
+            );
+            final status = _buildStatus(
+              state: latest,
+              paired: true,
+              allowSyncingBadge: false,
+            );
+            statusNotifier.value = status;
+            return status;
+          }
+
           // 4. Query mailbox stats so "Sincronizado" reflects PC consumption.
           final statsStatus = await _refreshStats(
             filePath: filePath,
+            v11FilePath: v11FilePath,
             pairing: pairing,
             derived: derived,
           );
@@ -987,6 +1045,184 @@ class TodoSyncService {
   String _syncFilePath(FileSystemService files, String userId) =>
       p.join(files.getTodoPath(userId), todoSyncFileName);
 
+  String _v11StateFilePath(FileSystemService files, String userId) =>
+      _v11StateStore.filePathForTodoDir(files.getTodoPath(userId));
+
+  /// Reads the separate v1.1 sync state file (`sync_v11_state.json`).
+  Future<SyncV11State> loadV11State({
+    required String userId,
+    FileSystemService? files,
+  }) async {
+    final resolvedFiles = await _resolveFileService(userId, files);
+    final v11FilePath = _v11StateFilePath(resolvedFiles, userId);
+    return _v11StateStore.withLock(
+      v11FilePath,
+      () => _v11StateStore.readOrInit(v11FilePath),
+    );
+  }
+
+  /// Reads the last received `peer_info` from `sync_v11_state.json`.
+  Future<SyncPeerInfo?> loadPeerInfo({
+    required String userId,
+    FileSystemService? files,
+  }) async =>
+      (await loadV11State(userId: userId, files: files)).peerInfo;
+
+  /// Enqueues an outgoing v1.1 envelope into the separate `sync_v11_state.json`.
+  Future<void> enqueueV11Envelope({
+    required String userId,
+    required SyncEnvelope envelope,
+    FileSystemService? files,
+  }) async {
+    final resolvedFiles = await _resolveFileService(userId, files);
+    final v11FilePath = _v11StateFilePath(resolvedFiles, userId);
+    final pairingStatus = await _safeLoadPairingStatus();
+    final roomDigest = pairingStatus?.pairing == null
+        ? null
+        : _sha256Hex(pairingStatus!.pairing!.room);
+    await _v11StateStore.withLock(v11FilePath, () async {
+      final v11State = await _v11StateStore.readOrInit(v11FilePath);
+      if (roomDigest != null && v11State.pairedRoom != roomDigest) {
+        v11State.resetForNewRoom(roomDigest);
+      }
+      v11State.upsertOutbox(
+        envelope,
+        queuedAtMs: _now().toUtc().millisecondsSinceEpoch,
+      );
+      await _v11StateStore.writeAtomic(v11FilePath, v11State);
+    });
+  }
+
+  Future<void> _ensurePeerInfoQueued({
+    required String v11FilePath,
+    required String roomDigest,
+    required String deviceId,
+  }) async {
+    await _v11StateStore.withLock(v11FilePath, () async {
+      final v11State = await _v11StateStore.readOrInit(v11FilePath);
+      if (v11State.pairedRoom != roomDigest) {
+        v11State.resetForNewRoom(roomDigest);
+      }
+      final advertised = _entityRouter.advertisedEntityTypes();
+      final chunks = _entityRouter.chunksSupported;
+      final initialDone = v11State.initialSyncDone;
+      final lastSent = v11State.lastSentPeerInfo;
+      if (lastSent != null &&
+          lastSent.matchesContent(
+            entityTypes: advertised,
+            chunks: chunks,
+            initialSyncDone: initialDone,
+          )) {
+        await _v11StateStore.writeAtomic(v11FilePath, v11State);
+        return;
+      }
+
+      final nextVersion = (lastSent?.version ?? 0) + 1;
+      final nowIso = _now().toUtc().toIso8601String();
+      final nowMs = _now().toUtc().millisecondsSinceEpoch;
+      final payload = <String, dynamic>{
+        'id': deviceId,
+        'app': _entityRouter.appName,
+        'app_version': _entityRouter.appVersion,
+        'entity_types': advertised,
+        'chunks': chunks,
+        'initial_sync_done': initialDone,
+        'version': nextVersion,
+        'deleted_at': null,
+      };
+      final env = SyncEnvelope(
+        contractVersion: todoSyncContractVersion,
+        mutationId: _uuidGenerator(),
+        deviceId: deviceId,
+        originRole: LumenMailboxRole.phone.wireName,
+        entityType: 'peer_info',
+        entityId: deviceId,
+        baseVersion: lastSent?.version ?? 0,
+        newVersion: nextVersion,
+        updatedAt: nowIso,
+        payload: payload,
+      );
+      v11State.upsertOutbox(env, queuedAtMs: nowMs);
+      v11State.lastSentPeerInfo = SyncLocalPeerInfoSnapshot(
+        entityTypes: advertised,
+        chunks: chunks,
+        initialSyncDone: initialDone,
+        version: nextVersion,
+      );
+      await _v11StateStore.writeAtomic(v11FilePath, v11State);
+    });
+  }
+
+  Future<void> _replayQuarantinedEnvelopes({
+    required String userId,
+    required String filePath,
+  }) async {
+    if (!_entityRouter.hasV11TypesEnabled) return;
+    await _withStateLock(filePath, () async {
+      final state = await _readOrInitState(filePath);
+      if (state.quarantinedEnvelopes.isEmpty) return;
+
+      final nowUtc = _now().toUtc();
+      final nowMs = nowUtc.millisecondsSinceEpoch;
+      final nowIso = nowUtc.toIso8601String();
+      final remaining = <Map<String, dynamic>>[];
+      var changed = false;
+
+      for (final item in state.quarantinedEnvelopes) {
+        final rawContractVersion = item['contract_version'];
+        final rawEntityType = item['entity_type'];
+        final rawEnvelope = item['envelope'];
+        if (rawContractVersion is int &&
+            rawContractVersion <= todoSyncContractVersion &&
+            rawEntityType is String &&
+            _entityRouter.canHandle(rawEntityType) &&
+            rawEnvelope is Map) {
+          final handler = _entityRouter.handlerFor(rawEntityType)!;
+          SyncEnvelope? envelope;
+          try {
+            envelope =
+                SyncEnvelope.fromJson(rawEnvelope.cast<String, dynamic>());
+          } catch (_) {
+            remaining.add(item);
+            continue;
+          }
+
+          if (_hasAppliedMutation(state, envelope.mutationId)) {
+            changed = true;
+            continue;
+          }
+
+          final outcome = await handler.apply(
+            envelope,
+            SyncEntityHandlerContext(
+              userId: userId,
+              deviceId: state.deviceId,
+              nowMs: nowMs,
+              nowIso: nowIso,
+            ),
+          );
+          if (outcome == SyncDispatchOutcome.applied ||
+              outcome == SyncDispatchOutcome.ignored) {
+            _recordAppliedMutation(state, envelope.mutationId, nowMs);
+            _pruneAppliedMutations(state, nowMs);
+            changed = true;
+          } else {
+            remaining.add(item);
+          }
+        } else {
+          remaining.add(item);
+        }
+      }
+
+      if (changed) {
+        state.quarantinedEnvelopes
+          ..clear()
+          ..addAll(remaining);
+        await _writeStateAtomic(filePath, state);
+      }
+    });
+  }
+
   Future<T> _withStateLock<T>(
     String filePath,
     FutureOr<T> Function() action,
@@ -1014,7 +1250,7 @@ class TodoSyncService {
     final todoService = _resolveTodoService(files);
     final allItems = await todoService.load(userId, includeDeleted: true);
 
-    return _withStateLock(filePath, () async {
+    final resolvedResult = await _withStateLock(filePath, () async {
       final state = await _readOrInitState(
         filePath,
         preferredDeviceId: preferredDeviceId,
@@ -1039,6 +1275,19 @@ class TodoSyncService {
       }
       return state;
     });
+
+    final v11FilePath = _v11StateFilePath(files, userId);
+    if (_announcePeerInfo || await File(v11FilePath).exists()) {
+      await _v11StateStore.withLock(v11FilePath, () async {
+        final v11State = await _v11StateStore.readOrInit(v11FilePath);
+        if (v11State.pairedRoom != roomDigest) {
+          v11State.resetForNewRoom(roomDigest);
+          await _v11StateStore.writeAtomic(v11FilePath, v11State);
+        }
+      });
+    }
+
+    return resolvedResult;
   }
 
   void _resetForNewRoom(_SyncFileState state, String roomDigest) {
@@ -1232,10 +1481,115 @@ class TodoSyncService {
     }
   }
 
+  Future<({bool proceed})> _pushV11Outbox({
+    required String filePath,
+    required String v11FilePath,
+    required LumenPairing pairing,
+    required LumenDerivedKeys derived,
+  }) async {
+    final v11Exists = await File(v11FilePath).exists();
+    if (!v11Exists) return (proceed: true);
+
+    while (true) {
+      final snapshot = await _v11StateStore.withLock(v11FilePath, () async {
+        final v11State = await _v11StateStore.readOrInit(v11FilePath);
+        if (v11State.outbox.isEmpty) return null;
+        final peerInfo = v11State.peerInfo;
+
+        // `peer_info` goes first among v1.1 envelopes so capabilities land early.
+        SyncV11OutboxEntry? next;
+        for (final candidate in v11State.outbox) {
+          if (candidate.entityType == 'peer_info') {
+            next = candidate;
+            break;
+          }
+        }
+        if (next == null) {
+          for (final candidate in v11State.outbox) {
+            if (_entityRouter.shouldSendToPeer(
+              candidate.entityType,
+              peerInfo,
+            )) {
+              if (!v11State.canSendNext(candidate.estimatedBytes)) {
+                // Reached 200 pending messages or 8 MiB v1.1 cap (§9.3).
+                return null;
+              }
+              next = candidate;
+              break;
+            }
+          }
+        }
+        return next;
+      });
+      if (snapshot == null) {
+        return (proceed: true);
+      }
+
+      final env = snapshot.envelope;
+      final Uint8List encryptedBody;
+      try {
+        encryptedBody = LumenRelayCrypto.sealMailboxEnvelope(
+          kMailbox: derived.kMailbox,
+          room: pairing.room,
+          to: LumenMailboxRole.pc,
+          envelope: env.toJson(),
+        );
+      } on LumenMailboxCipherException catch (e) {
+        await _recordError(filePath, 'cipher:${e.reason}');
+        return (proceed: false);
+      }
+
+      try {
+        await _mailboxClient.postMessage(
+          pairing: pairing,
+          joinProof: derived.joinProof,
+          mutationId: env.mutationId,
+          encryptedBody: encryptedBody,
+          to: LumenMailboxRole.pc,
+        );
+      } on LumenMailboxHttpException catch (e) {
+        if (e.isRevoked) {
+          await _markRevoked(filePath);
+        } else {
+          // On 507 mailbox_full, leave entry in outbox; next cycle tries task first.
+          await _recordError(filePath, 'http_${e.statusCode}');
+        }
+        return (proceed: false);
+      } catch (e) {
+        await _recordError(filePath, _sanitizeErrorType(e));
+        return (proceed: false);
+      }
+
+      final postedAtMs = _now().toUtc().millisecondsSinceEpoch;
+      await _v11StateStore.withLock(v11FilePath, () async {
+        final v11State = await _v11StateStore.readOrInit(v11FilePath);
+        final idx = v11State.outbox.indexWhere(
+          (entry) =>
+              entry.entityType == env.entityType &&
+              entry.entityId == env.entityId &&
+              entry.mutationId == env.mutationId,
+        );
+        if (idx >= 0) {
+          final removed = v11State.outbox.removeAt(idx);
+          v11State.inFlight.add(
+            SyncV11InFlightEntry(
+              envelope: removed.envelope,
+              postedAtMs: postedAtMs,
+              estimatedBytes: removed.estimatedBytes,
+            ),
+          );
+          await _v11StateStore.writeAtomic(v11FilePath, v11State);
+        }
+      });
+    }
+  }
+
   Future<({bool proceed})> _pullAndApplyMessages({
     required String userId,
     required FileSystemService files,
     required String filePath,
+    required String v11FilePath,
+    required String roomDigest,
     required LumenPairing pairing,
     required LumenDerivedKeys derived,
   }) async {
@@ -1352,6 +1706,82 @@ class TodoSyncService {
                 );
                 if (entry.seq > ackUptoSeq) {
                   ackUptoSeq = entry.seq;
+                }
+                stateDirty = true;
+                break;
+
+              case _DecodedKind.peerInfo:
+                state.poisonAttempts.remove('${entry.seq}');
+                final peerInfo = entry.peerInfo!;
+                final env = entry.envelope!;
+                if (entry.seq > ackUptoSeq) {
+                  ackUptoSeq = entry.seq;
+                }
+                if (env.deviceId != state.deviceId &&
+                    !_hasAppliedMutation(state, env.mutationId)) {
+                  await _v11StateStore.withLock(v11FilePath, () async {
+                    final v11State =
+                        await _v11StateStore.readOrInit(v11FilePath);
+                    if (v11State.pairedRoom != roomDigest) {
+                      v11State.resetForNewRoom(roomDigest);
+                    }
+                    v11State.recordPeerInfo(peerInfo);
+                    await _v11StateStore.writeAtomic(v11FilePath, v11State);
+                  });
+                  _recordAppliedMutation(state, env.mutationId, nowMs);
+                  _pruneAppliedMutations(state, nowMs);
+                }
+                stateDirty = true;
+                break;
+
+              case _DecodedKind.v11Entity:
+                state.poisonAttempts.remove('${entry.seq}');
+                final env = entry.envelope!;
+                if (entry.seq > ackUptoSeq) {
+                  ackUptoSeq = entry.seq;
+                }
+                if (env.deviceId == state.deviceId ||
+                    _hasAppliedMutation(state, env.mutationId)) {
+                  stateDirty = true;
+                  continue;
+                }
+                final handler = _entityRouter.handlerFor(env.entityType);
+                if (handler == null) {
+                  _appendQuarantine(
+                    state: state,
+                    seq: entry.seq,
+                    receivedAt: nowIso,
+                    rawMap: entry.rawEnvelope!,
+                  );
+                  stateDirty = true;
+                  break;
+                }
+                final outcome = await handler.apply(
+                  env,
+                  SyncEntityHandlerContext(
+                    userId: userId,
+                    deviceId: state.deviceId,
+                    nowMs: nowMs,
+                    nowIso: nowIso,
+                  ),
+                );
+                switch (outcome) {
+                  case SyncDispatchOutcome.applied:
+                  case SyncDispatchOutcome.ignored:
+                    _recordAppliedMutation(state, env.mutationId, nowMs);
+                    _pruneAppliedMutations(state, nowMs);
+                    break;
+                  case SyncDispatchOutcome.quarantine:
+                    _appendQuarantine(
+                      state: state,
+                      seq: entry.seq,
+                      receivedAt: nowIso,
+                      rawMap: entry.rawEnvelope!,
+                    );
+                    break;
+                  case SyncDispatchOutcome.poison:
+                    state.poisonCount++;
+                    break;
                 }
                 stateDirty = true;
                 break;
@@ -1473,7 +1903,38 @@ class TodoSyncService {
     if (rawEntityType is! String || rawEntityType.trim().isEmpty) {
       return _DecodedMailboxRecord.poison(seq: record.seq);
     }
+    if (rawEntityType == 'peer_info') {
+      try {
+        final envelope = SyncEnvelope.fromJson(map);
+        final peerInfo = SyncPeerInfo.fromPayload(envelope.payload);
+        return _DecodedMailboxRecord.peerInfo(
+          seq: record.seq,
+          envelope: envelope,
+          peerInfo: peerInfo,
+        );
+      } catch (_) {
+        return _DecodedMailboxRecord.poison(seq: record.seq);
+      }
+    }
     if (rawEntityType != 'task') {
+      if (_entityRouter.canHandle(rawEntityType)) {
+        try {
+          final envelope = SyncEnvelope.fromJson(map);
+          if (envelope.baseVersion < 0 || envelope.newVersion < 1) {
+            return _DecodedMailboxRecord.poison(seq: record.seq);
+          }
+          if (DateTime.tryParse(envelope.updatedAt) == null) {
+            return _DecodedMailboxRecord.poison(seq: record.seq);
+          }
+          return _DecodedMailboxRecord.v11Entity(
+            seq: record.seq,
+            envelope: envelope,
+            rawEnvelope: map,
+          );
+        } catch (_) {
+          return _DecodedMailboxRecord.poison(seq: record.seq);
+        }
+      }
       return _DecodedMailboxRecord.quarantine(
           seq: record.seq, rawEnvelope: map);
     }
@@ -1673,6 +2134,7 @@ class TodoSyncService {
 
   Future<TodoSyncStatus> _refreshStats({
     required String filePath,
+    required String v11FilePath,
     required LumenPairing pairing,
     required LumenDerivedKeys derived,
   }) async {
@@ -1730,6 +2192,23 @@ class TodoSyncService {
       await _writeStateAtomic(filePath, state);
       return state;
     });
+
+    if (!stats.revoked && stats.pendingPc == 0) {
+      if (await File(v11FilePath).exists()) {
+        final nowUtc = _now().toUtc();
+        await _v11StateStore.withLock(v11FilePath, () async {
+          final v11State = await _v11StateStore.readOrInit(v11FilePath);
+          if (v11State.inFlight.isNotEmpty) {
+            v11State.reconcileDeliveredOnZeroPending(
+              nowMs: nowUtc.millisecondsSinceEpoch,
+              nowIso: nowUtc.toIso8601String(),
+              uuidGenerator: _uuidGenerator,
+            );
+            await _v11StateStore.writeAtomic(v11FilePath, v11State);
+          }
+        });
+      }
+    }
 
     return _buildStatus(
       state: state,
@@ -2443,7 +2922,7 @@ String _requireStringAllowEmpty(Object? value, String field) {
   return value;
 }
 
-enum _DecodedKind { validTask, quarantine, poison }
+enum _DecodedKind { validTask, peerInfo, v11Entity, quarantine, poison }
 
 class _DecodedMailboxRecord {
   final _DecodedKind kind;
@@ -2451,6 +2930,7 @@ class _DecodedMailboxRecord {
   final SyncEnvelope? envelope;
   final TodoItem? remoteItem;
   final Map<String, dynamic>? remoteExtras;
+  final SyncPeerInfo? peerInfo;
   final Map<String, dynamic>? rawEnvelope;
   final int attemptCount;
   final bool dropAndAck;
@@ -2461,6 +2941,7 @@ class _DecodedMailboxRecord {
     this.envelope,
     this.remoteItem,
     this.remoteExtras,
+    this.peerInfo,
     this.rawEnvelope,
     this.attemptCount = 0,
     this.dropAndAck = false,
@@ -2478,6 +2959,30 @@ class _DecodedMailboxRecord {
         envelope: envelope,
         remoteItem: remoteItem,
         remoteExtras: remoteExtras,
+      );
+
+  factory _DecodedMailboxRecord.peerInfo({
+    required int seq,
+    required SyncEnvelope envelope,
+    required SyncPeerInfo peerInfo,
+  }) =>
+      _DecodedMailboxRecord._(
+        kind: _DecodedKind.peerInfo,
+        seq: seq,
+        envelope: envelope,
+        peerInfo: peerInfo,
+      );
+
+  factory _DecodedMailboxRecord.v11Entity({
+    required int seq,
+    required SyncEnvelope envelope,
+    required Map<String, dynamic> rawEnvelope,
+  }) =>
+      _DecodedMailboxRecord._(
+        kind: _DecodedKind.v11Entity,
+        seq: seq,
+        envelope: envelope,
+        rawEnvelope: rawEnvelope,
       );
 
   factory _DecodedMailboxRecord.quarantine({
