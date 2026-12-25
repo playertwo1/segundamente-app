@@ -648,68 +648,80 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
     final hasBackground =
         preview != null && preview.isNotEmpty && File(preview).existsSync();
 
-    return Semantics(
-      button: true,
-      label: UserStorage.l10n.chooseChatBackgroundImage,
-      child: GestureDetector(
-        key: const ValueKey('character_chat_background_picker'),
-        onTap: _pickChatBackground,
-        child: Container(
-          height: 120,
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.divider),
-            image: hasBackground
-                ? DecorationImage(
-                    image: LocalImage.provider(preview),
-                    fit: BoxFit.cover,
-                  )
-                : null,
-          ),
-          child: hasBackground
-              ? Align(
-                  alignment: Alignment.topRight,
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: IconButton(
-                      key: const ValueKey('character_remove_chat_background'),
-                      tooltip: UserStorage.l10n.removeChatBackgroundImage,
-                      onPressed: _removeChatBackground,
-                      constraints:
-                          const BoxConstraints(minWidth: 48, minHeight: 48),
-                      style: IconButton.styleFrom(
-                        backgroundColor:
-                            AppColors.background.withValues(alpha: 0.6),
-                        minimumSize: const Size(48, 48),
-                      ),
-                      icon: const Icon(
-                        Icons.close,
-                        size: 18,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                )
-              : Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.add_photo_alternate_outlined,
-                          size: 32, color: AppColors.textTertiary),
-                      const SizedBox(height: 8),
-                      Text(
-                        UserStorage.l10n.chooseChatBackgroundImage,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textTertiary,
+    return Stack(
+      children: [
+        Semantics(
+          button: true,
+          label: UserStorage.l10n.chooseChatBackgroundImage,
+          child: GestureDetector(
+            key: const ValueKey('character_chat_background_picker'),
+            onTap: _pickChatBackground,
+            child: ExcludeSemantics(
+              child: Container(
+                width: double.infinity,
+                height: 120,
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.divider),
+                  image: hasBackground
+                      ? DecorationImage(
+                          image: LocalImage.provider(preview),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
+                ),
+                child: hasBackground
+                    ? null
+                    : Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.add_photo_alternate_outlined,
+                                size: 32, color: AppColors.textTertiary),
+                            const SizedBox(height: 8),
+                            Text(
+                              UserStorage.l10n.chooseChatBackgroundImage,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textTertiary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
+              ),
+            ),
+          ),
         ),
-      ),
+        if (hasBackground)
+          Positioned(
+            top: 4,
+            right: 4,
+            child: IconButton(
+              key: const ValueKey('character_remove_chat_background'),
+              onPressed: _removeChatBackground,
+              tooltip: UserStorage.l10n.removeImageTooltip,
+              constraints: const BoxConstraints(
+                minWidth: 48,
+                minHeight: 48,
+              ),
+              padding: EdgeInsets.zero,
+              icon: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AppColors.background.withValues(alpha: 0.7),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.close,
+                  size: 16,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 

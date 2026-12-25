@@ -11563,30 +11563,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'## Meeting Notes\n- Topic:\n- Key decisions:\n- Next actions:'**
   String get writingTemplateMeetingNotesBody;
-
-  /// No description provided for @removeChatBackgroundImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove background image'**
-  String get removeChatBackgroundImage;
-
-  /// No description provided for @dismissInsightActions.
-  ///
-  /// In en, this message translates to:
-  /// **'Dismiss insight actions'**
-  String get dismissInsightActions;
-
-  /// No description provided for @insightCardOpenHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Double tap to open details'**
-  String get insightCardOpenHint;
-
-  /// No description provided for @insightCardLongPressHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Long press for reorder or delete actions'**
-  String get insightCardLongPressHint;
 }
 
 class _AppLocalizationsDelegate

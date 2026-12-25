@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/event_bus_service.dart';
@@ -201,52 +200,89 @@ void main() {
   });
 
   testWidgets(
-      'insight cards and action overlay expose Semantics and delete dialog uses AppColors.surface',
+      'insight cards and action overlay expose semantics and delete dialog uses surface',
       (tester) async {
-    final handle = tester.ensureSemantics();
     final viewModel = InsightViewModel(router: MemexRouter())
       ..isLoading = false
       ..insights = [_insight(id: 'first', quote: 'First insight')];
     addTearDown(viewModel.dispose);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: InsightScreen(viewModel: viewModel, isEmbedded: true),
+    final handle = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: InsightScreen(viewModel: viewModel, isEmbedded: true),
+          ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pump();
 
-    final cardSemantics = tester.getSemantics(
-      find.byKey(const ValueKey('insight_card_tap_first')),
-    );
-    final cardData = cardSemantics.getSemanticsData();
-    expect(cardData.label, contains('First insight'));
-    expect(cardData.hint, UserStorage.l10n.insightCardOpenHint);
-    expect(cardData.hasAction(SemanticsAction.tap), isTrue);
-    expect(cardData.hasAction(SemanticsAction.longPress), isTrue);
+      final cardTapFinder =
+          find.byKey(const ValueKey('insight_card_tap_first'));
+      expect(cardTapFinder, findsOneWidget);
+      final cardTapSemantics = tester.getSemantics(cardTapFinder);
+      expect(cardTapSemantics.label, contains('First insight'));
+      expect(
+        cardTapSemantics,
+        matchesSemantics(
+          isButton: true,
+          hasTapAction: true,
+          hasLongPressAction: true,
+        ),
+      );
 
-    // Open action overlay via long press and verify overlay semantics + dialog surface.
-    viewModel.setActiveCardId('first');
-    await tester.pump();
+      final cardActionsFinder =
+          find.byKey(const ValueKey('insight_card_actions_first'));
+      expect(cardActionsFinder, findsOneWidget);
+      final cardActionsSemanticsWidget = tester.widget<Semantics>(
+        find
+            .ancestor(
+              of: cardActionsFinder,
+              matching: find.byType(Semantics),
+            )
+            .first,
+      );
+      expect(
+        cardActionsSemanticsWidget.properties.hintOverrides?.onLongPressHint,
+        '${UserStorage.l10n.reorderInsights}, ${UserStorage.l10n.delete}',
+      );
 
-    final overlaySemantics = tester.getSemantics(
-      find.byKey(const ValueKey('insight_action_overlay_first')),
-    );
-    final overlayData = overlaySemantics.getSemanticsData();
-    expect(overlayData.label, contains(UserStorage.l10n.dismissInsightActions));
-    expect(overlayData.hasAction(SemanticsAction.tap), isTrue);
+      // Long press opens action overlay with a semantic dismiss backdrop.
+      await tester.longPress(cardActionsFinder);
+      await tester.pump();
+      expect(viewModel.activeCardId, 'first');
 
-    await tester.tap(find.text(UserStorage.l10n.delete));
-    await tester.pumpAndSettle();
+      final backdropFinder =
+          find.byKey(const ValueKey('insight_overlay_backdrop_first'));
+      expect(backdropFinder, findsOneWidget);
+      expect(
+        tester.getSemantics(backdropFinder),
+        isSemantics(
+          label: UserStorage.l10n.close,
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
 
-    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
-    expect(dialog.backgroundColor, AppColors.surface);
+      // Delete confirmation AlertDialog uses AppColors.surface.
+      await tester.tap(find.text(UserStorage.l10n.delete));
+      await tester.pumpAndSettle();
+      final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+      expect(dialog.backgroundColor, AppColors.surface);
+      await tester.tap(find.text(UserStorage.l10n.cancel));
+      await tester.pumpAndSettle();
 
-    handle.dispose();
+      // Tapping the backdrop dismisses the action overlay.
+      await tester
+          .tapAt(tester.getTopLeft(backdropFinder) + const Offset(8, 8));
+      await tester.pump();
+      expect(viewModel.activeCardId, isNull);
+    } finally {
+      handle.dispose();
+    }
   });
 }
 

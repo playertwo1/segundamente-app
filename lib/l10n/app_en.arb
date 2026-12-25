@@ -2760,9 +2760,5 @@
   "writingTemplateWeeklyReviewName": "Weekly Review",
   "writingTemplateWeeklyReviewBody": "## Weekly Review\n- Wins this week:\n- Lessons learned:\n- Focus for next week:",
   "writingTemplateMeetingNotesName": "Meeting Notes",
-  "writingTemplateMeetingNotesBody": "## Meeting Notes\n- Topic:\n- Key decisions:\n- Next actions:",
-  "removeChatBackgroundImage": "Remove background image",
-  "dismissInsightActions": "Dismiss insight actions",
-  "insightCardOpenHint": "Double tap to open details",
-  "insightCardLongPressHint": "Long press for reorder or delete actions"
+  "writingTemplateMeetingNotesBody": "## Meeting Notes\n- Topic:\n- Key decisions:\n- Next actions:"
 }

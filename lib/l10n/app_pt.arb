@@ -2751,9 +2751,5 @@
   "writingTemplateWeeklyReviewName": "Revisão semanal",
   "writingTemplateWeeklyReviewBody": "## Revisão semanal\n- Conquistas da semana:\n- Aprendizados:\n- Foco da próxima semana:",
   "writingTemplateMeetingNotesName": "Notas de reunião",
-  "writingTemplateMeetingNotesBody": "## Notas de reunião\n- Tema:\n- Decisões principais:\n- Próximas ações:",
-  "removeChatBackgroundImage": "Remover imagem de fundo",
-  "dismissInsightActions": "Fechar ações do insight",
-  "insightCardOpenHint": "Toque duas vezes para abrir detalhes",
-  "insightCardLongPressHint": "Pressione e segure para reordenar ou excluir"
+  "writingTemplateMeetingNotesBody": "## Notas de reunião\n- Tema:\n- Decisões principais:\n- Próximas ações:"
 }

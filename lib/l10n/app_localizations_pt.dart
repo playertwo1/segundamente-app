@@ -6731,17 +6731,4 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get writingTemplateMeetingNotesBody =>
       '## Notas de reunião\n- Tema:\n- Decisões principais:\n- Próximas ações:';
-
-  @override
-  String get removeChatBackgroundImage => 'Remover imagem de fundo';
-
-  @override
-  String get dismissInsightActions => 'Fechar ações do insight';
-
-  @override
-  String get insightCardOpenHint => 'Toque duas vezes para abrir detalhes';
-
-  @override
-  String get insightCardLongPressHint =>
-      'Pressione e segure para reordenar ou excluir';
 }

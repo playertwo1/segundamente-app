@@ -6661,17 +6661,4 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get writingTemplateMeetingNotesBody =>
       '## Meeting Notes\n- Topic:\n- Key decisions:\n- Next actions:';
-
-  @override
-  String get removeChatBackgroundImage => 'Remove background image';
-
-  @override
-  String get dismissInsightActions => 'Dismiss insight actions';
-
-  @override
-  String get insightCardOpenHint => 'Double tap to open details';
-
-  @override
-  String get insightCardLongPressHint =>
-      'Long press for reorder or delete actions';
 }
