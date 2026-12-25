@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:synchronized/synchronized.dart';
+import 'package:uuid/uuid.dart';
 import 'package:yaml/yaml.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/data/services/avatar_media_service.dart';
@@ -11,6 +12,7 @@ import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/data/services/default_character_text_v6.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
+import 'package:memex/data/services/persona_sync_handler.dart';
 import 'package:memex/l10n/app_localizations_ext_en.dart';
 import 'package:memex/l10n/app_localizations_ext_pt.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -87,10 +89,73 @@ class CharacterService {
   final Logger _logger = getLogger('CharacterService');
   FileSystemService get _fileSystem => FileSystemService.instance;
 
+  static const _uuid = Uuid();
+  static const _personaSyncStateStore = PersonaSyncStateStore();
+
+  /// Optional sync hooks wired by the app when persona sync is enabled.
+  Future<void> Function(String userId, CharacterModel character)?
+      onCharacterChanged;
+  Future<void> Function(String userId, String characterId)? onCharacterDeleted;
+  Future<Set<String>> Function(String userId)? loadTombstonedIds;
+
   /// Keeps two concurrent loads from migrating the same files at once.
   final Lock _migrationLock = Lock();
 
   CharacterService._();
+
+  Future<Set<String>> _getTombstonedIds(String userId) async {
+    final override = loadTombstonedIds;
+    if (override != null) {
+      return override(userId);
+    }
+    try {
+      final todoDir = _fileSystem.getTodoPath(userId);
+      final statePath = _personaSyncStateStore.filePathForTodoDir(todoDir);
+      final file = File(statePath);
+      if (!await file.exists()) return const {};
+      final state = await _personaSyncStateStore.withLock(
+        statePath,
+        () => _personaSyncStateStore.readOrInit(statePath),
+      );
+      final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+      return {
+        for (final entry in state.tombstones.entries)
+          if (!entry.value.isExpiredAt(nowMs)) entry.key,
+      };
+    } catch (e) {
+      _logger.warning('Failed to read persona tombstones for $userId: $e');
+      return const {};
+    }
+  }
+
+  Future<void> _recordLocalDeletionTombstone(
+    String userId,
+    String characterId,
+  ) async {
+    try {
+      final todoDir = _fileSystem.getTodoPath(userId);
+      final statePath = _personaSyncStateStore.filePathForTodoDir(todoDir);
+      final nowUtc = DateTime.now().toUtc();
+      final nowIso = nowUtc.toIso8601String();
+      final nowMs = nowUtc.millisecondsSinceEpoch;
+      await _personaSyncStateStore.withLock(statePath, () async {
+        final state = await _personaSyncStateStore.readOrInit(statePath);
+        state.pruneExpiredTombstones(nowMs);
+        final prevVersion = state.records[characterId]?.version ??
+            state.tombstones[characterId]?.version ??
+            1;
+        state.tombstones[characterId] = PersonaTombstoneRecord(
+          id: characterId,
+          version: prevVersion + 1,
+          deletedAt: nowIso,
+        );
+        state.records.remove(characterId);
+        await _personaSyncStateStore.writeAtomic(statePath, state);
+      });
+    } catch (e) {
+      _logger.warning('Failed to record persona tombstone $characterId: $e');
+    }
+  }
 
   /// Resolve relative media paths (avatar, chatBackground) to absolute.
   /// Absolute paths (legacy) and DiceBear seeds are returned as-is.
@@ -158,12 +223,14 @@ class CharacterService {
     return charsPath;
   }
 
-  /// Create default characters
+  /// Create default characters (skipping IDs with local tombstones).
   Future<void> _createDefaultCharacters(String userId, String charsPath) async {
     final defaultCharacters = UserStorage.l10n.defaultCharacters;
+    final tombstonedIds = await _getTombstonedIds(userId);
 
     for (var charData in defaultCharacters) {
       final charId = charData['id'] as String;
+      if (tombstonedIds.contains(charId)) continue;
       await _seedCharacterFromData(userId, charsPath, charId, charData);
     }
   }
@@ -197,13 +264,17 @@ class CharacterService {
     };
   }
 
-  /// Seed a single character from its data map. Skips if file already exists.
+  /// Seed a single character from its data map. Skips if file already exists
+  /// or if the ID has a local deletion tombstone (`CONTRATO-SYNC.md` §9.5).
   Future<void> _seedCharacterFromData(
     String userId,
     String charsPath,
     String charId,
     Map<String, dynamic> charData,
   ) async {
+    final tombstonedIds = await _getTombstonedIds(userId);
+    if (tombstonedIds.contains(charId)) return;
+
     final charFile = p.join(charsPath, '$charId.yaml');
     if (await File(charFile).exists()) return;
 
@@ -534,56 +605,16 @@ class CharacterService {
     }
   }
 
-  /// Path to the file that tracks the next available numeric character ID.
-  /// This prevents ID reuse after character deletion.
-  static const String _nextIdFile = '.next_id';
-
-  /// Read the next available ID from the tracker file.
-  /// If the file doesn't exist, scans existing files to bootstrap.
-  Future<int> _readNextId(String charsPath) async {
-    final file = File(p.join(charsPath, _nextIdFile));
-    if (await file.exists()) {
-      try {
-        return int.parse((await file.readAsString()).trim());
-      } catch (_) {
-        // Corrupted file — fall through to bootstrap
-      }
-    }
-
-    // Bootstrap: scan existing numeric IDs and pick max + 1
-    final dir = Directory(charsPath);
-    int maxId = 0;
-    await for (final entity in dir.list()) {
-      if (entity is File && !p.basename(entity.path).startsWith('.')) {
-        final name = p.basenameWithoutExtension(entity.path);
-        final parsed = int.tryParse(name);
-        if (parsed != null && parsed > maxId) {
-          maxId = parsed;
-        }
-      }
-    }
-    final nextId = maxId + 1;
-    await _writeNextId(charsPath, nextId);
-    return nextId;
-  }
-
-  /// Persist the next available ID.
-  Future<void> _writeNextId(String charsPath, int nextId) async {
-    final file = File(p.join(charsPath, _nextIdFile));
-    await file.writeAsString(nextId.toString());
-  }
-
-  /// Create new character
+  /// Create new character (new phone-created personas use UUID v4 per §9.5;
+  /// existing numeric IDs continue to work).
   Future<CharacterModel> createCharacter({
     required String userId,
     required Map<String, dynamic> characterData,
+    bool notifySync = true,
   }) async {
     final charsPath = await _ensureCharactersDirectory(userId);
 
-    // Generate new ID using monotonically increasing counter (never reuses deleted IDs)
-    final nextId = await _readNextId(charsPath);
-    final newId = nextId.toString();
-    await _writeNextId(charsPath, nextId + 1);
+    final newId = _uuid.v4();
 
     final charFile = p.join(charsPath, '$newId.yaml');
     final charDict = {
@@ -616,7 +647,14 @@ class CharacterService {
       EventBusService.instance.emitEvent(
         CharacterUpdatedMessage(userId: userId, characterId: newId),
       );
-      return _resolveMediaPaths(CharacterModel.fromJson(charDict));
+      final created = _resolveMediaPaths(CharacterModel.fromJson(charDict));
+      if (notifySync) {
+        final callback = onCharacterChanged;
+        if (callback != null) {
+          await callback(userId, created);
+        }
+      }
+      return created;
     } catch (e) {
       _logger.severe("Failed to create character for user $userId: $e");
       rethrow;
@@ -628,6 +666,7 @@ class CharacterService {
     required String userId,
     required String characterId,
     required Map<String, dynamic> updates,
+    bool notifySync = true,
   }) async {
     final charsPath = await _ensureCharactersDirectory(userId);
     var charFile = File(p.join(charsPath, '$characterId.yaml'));
@@ -717,7 +756,14 @@ class CharacterService {
       EventBusService.instance.emitEvent(
         CharacterUpdatedMessage(userId: userId, characterId: characterId),
       );
-      return _resolveMediaPaths(CharacterModel.fromJson(charData));
+      final updated = _resolveMediaPaths(CharacterModel.fromJson(charData));
+      if (notifySync) {
+        final callback = onCharacterChanged;
+        if (callback != null) {
+          await callback(userId, updated);
+        }
+      }
+      return updated;
     } catch (e) {
       _logger.severe(
         "Failed to update character $characterId for user $userId: $e",
@@ -726,8 +772,13 @@ class CharacterService {
     }
   }
 
-  /// Physically delete character
-  Future<bool> deleteCharacter(String userId, String characterId) async {
+  /// Physically delete character and persist a short tombstone so default
+  /// seeding never recreates it (`CONTRATO-SYNC.md` §9.3, §9.5).
+  Future<bool> deleteCharacter(
+    String userId,
+    String characterId, {
+    bool notifySync = true,
+  }) async {
     final charsPath = await _ensureCharactersDirectory(userId);
     var charFile = File(p.join(charsPath, '$characterId.yaml'));
     if (!await charFile.exists()) {
@@ -740,6 +791,13 @@ class CharacterService {
       _logger.info(
         "Physically deleted character $characterId for user $userId",
       );
+      await _recordLocalDeletionTombstone(userId, characterId);
+      if (notifySync) {
+        final callback = onCharacterDeleted;
+        if (callback != null) {
+          await callback(userId, characterId);
+        }
+      }
       EventBusService.instance.emitEvent(
         CharacterUpdatedMessage(userId: userId, characterId: characterId),
       );
@@ -754,12 +812,14 @@ class CharacterService {
   Future<bool> setCharacterEnabled(
     String userId,
     String characterId,
-    bool enabled,
-  ) async {
+    bool enabled, {
+    bool notifySync = true,
+  }) async {
     final result = await updateCharacter(
       userId: userId,
       characterId: characterId,
       updates: {"enabled": enabled},
+      notifySync: notifySync,
     );
     return result != null;
   }
