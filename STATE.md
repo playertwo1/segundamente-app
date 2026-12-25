@@ -24,7 +24,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
-4. **F12:** F12-06a e F12-06b DONE na `main` dos dois apps (D-098; 49 testes Dart + 26 testes Rust aprovados sem alterar testes v1). Próximo passo: F12-06c (preferências), conforme o [plano da F12-06](docs/fases/F12-06-personas-comentarios-preferencias.md). O S25 dev está revogado: parear de novo antes da F12-06g e conferir o rótulo "sem conexão" com o modo avião. Abertos no Lumen: QR maior e edição de horário que não salva.
+4. **F12:** F12-06a, F12-06b e F12-06c DONE na `main` dos dois apps (D-098; 56 testes Dart + 31 testes Rust aprovados). Próximo passo: F12-06d (personas), conforme o [plano da F12-06](docs/fases/F12-06-personas-comentarios-preferencias.md). O S25 dev está revogado: parear de novo antes da F12-06g e conferir o rótulo "sem conexão" com o modo avião. Abertos no Lumen: QR maior e edição de horário que não salva.
 5. **Conferir no S25:** confirmar no `logcat` que o erro de cold start do `FlutterSecureStorage` (`Could not decrypt key`) não aparece mais após o ajuste de `AndroidOptions` e exclusão do Auto Backup.
 6. **Validar F2-11 no S25:** baixar o Whisper turbo, gravar em português e medir qualidade, latência e memória em gravação longa.
 
@@ -48,6 +48,14 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### F12-06c — Preferências (`todo.shortcuts` e `comment.settings`) (2026-12-25)
+
+Implementado em `feat/f12-06c-preferencias` nos dois repositórios, com estado separado dos arquivos locais de configuração.
+
+- Segunda Mente: `preference_sync_handler.dart` + `preference_sync_handler_test.dart` (`sync_preferences_state.json`). `flutter test --no-pub` nos 4 arquivos (`todo_sync_service_test`, `todo_sync_chaos_test`, `sync_motor_comum_test`, `preference_sync_handler_test`): 56 aprovados (49 existentes sem alteração + 7 novos). `dart format`, `check_arb_key_parity.py` e `check_hardcoded_colors.py` sem avisos.
+- Lumen (worktree `lumen-preferencias`): `windows/src-tauri/src/tasks/sync_preferences.rs` (`sync_preferences_v11.json`) + suporte em `tasks/sync_v11.rs`. `cargo test --lib tasks::sync`: 31 aprovados, 0 falhas (26 existentes sem alteração + 5 novos).
+- S25 e notebook: `NOT_RUN` (validação física entra na F12-06g).
 
 ### F12-06b — Motor comum de sync v1.1 (2026-12-25)
 
