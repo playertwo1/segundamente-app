@@ -51,10 +51,10 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
         env:
-          ANDROID_EARLY_KEYSTORE_BASE64: ${{ secrets.ANDROID_EARLY_KEYSTORE_BASE64 }}
-          ANDROID_EARLY_KEY_ALIAS: ${{ secrets.ANDROID_EARLY_KEY_ALIAS }}
-          ANDROID_EARLY_KEY_PASSWORD: ${{ secrets.ANDROID_EARLY_KEY_PASSWORD }}
-          ANDROID_EARLY_STORE_PASSWORD: ${{ secrets.ANDROID_EARLY_STORE_PASSWORD }}
+          ANDROID_EARLY_KEYSTORE_BASE64: ${{ secrets.ANDROID_EARLY_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 }}
+          ANDROID_EARLY_KEY_ALIAS: ${{ secrets.ANDROID_EARLY_KEY_ALIAS || secrets.KEY_ALIAS }}
+          ANDROID_EARLY_KEY_PASSWORD: ${{ secrets.ANDROID_EARLY_KEY_PASSWORD || secrets.KEY_PASSWORD }}
+          ANDROID_EARLY_STORE_PASSWORD: ${{ secrets.ANDROID_EARLY_STORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
 
       - name: Check out repository
         if: steps.secrets.outputs.ready == 'true'
@@ -86,10 +86,10 @@ jobs:
           keyAlias=$ANDROID_EARLY_KEY_ALIAS
           EOF
         env:
-          ANDROID_EARLY_KEYSTORE_BASE64: ${{ secrets.ANDROID_EARLY_KEYSTORE_BASE64 }}
-          ANDROID_EARLY_KEY_ALIAS: ${{ secrets.ANDROID_EARLY_KEY_ALIAS }}
-          ANDROID_EARLY_KEY_PASSWORD: ${{ secrets.ANDROID_EARLY_KEY_PASSWORD }}
-          ANDROID_EARLY_STORE_PASSWORD: ${{ secrets.ANDROID_EARLY_STORE_PASSWORD }}
+          ANDROID_EARLY_KEYSTORE_BASE64: ${{ secrets.ANDROID_EARLY_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 }}
+          ANDROID_EARLY_KEY_ALIAS: ${{ secrets.ANDROID_EARLY_KEY_ALIAS || secrets.KEY_ALIAS }}
+          ANDROID_EARLY_KEY_PASSWORD: ${{ secrets.ANDROID_EARLY_KEY_PASSWORD || secrets.KEY_PASSWORD }}
+          ANDROID_EARLY_STORE_PASSWORD: ${{ secrets.ANDROID_EARLY_STORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
 
       - name: Install Flutter dependencies
         if: steps.secrets.outputs.ready == 'true'
