@@ -9,6 +9,10 @@ enum SyncDispatchOutcome {
   /// Intentionally skipped (e.g. older version or duplicate id); record `mutation_id`.
   ignored,
 
+  /// Valid chunk persisted to disk; waiting for remaining parts before
+  /// recording `mutation_id` in `applied_mutations` (§9.2).
+  incompleteChunk,
+
   /// Cannot be applied yet; keep in quarantine without recording `mutation_id`.
   quarantine,
 

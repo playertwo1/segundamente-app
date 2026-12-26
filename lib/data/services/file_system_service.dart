@@ -1990,6 +1990,11 @@ class FileSystemService {
     return path.join(getWorkspacePath(userId), 'Todo');
   }
 
+  /// Folder of read-only notes synced from Lumen (never enters Cards/Facts or Timeline).
+  String getLumenNotesPath(String userId) {
+    return path.join(getWorkspacePath(userId), 'LumenNotes');
+  }
+
   String getLegacyTodoFilePath(String userId) {
     return path.join(getTodoPath(userId), 'todo.json');
   }
