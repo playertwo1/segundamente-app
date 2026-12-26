@@ -311,7 +311,7 @@ void main() {
     );
 
     final todoDir = FileSystemService.instance.getTodoPath(userId);
-    final personaStore = const PersonaSyncStateStore();
+    const personaStore = PersonaSyncStateStore();
     final statePath = personaStore.filePathForTodoDir(todoDir);
     final savedState = await personaStore.readOrInit(statePath);
     expect(savedState.hasTombstone('socio_tecnico'), isTrue);
