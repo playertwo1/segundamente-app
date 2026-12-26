@@ -283,6 +283,75 @@ void main() {
     },
   );
 
+  test(
+    'automatic backup short-circuits before workspace scan within 24 hours unless forced',
+    () async {
+      await UserStorage.setAutoBackupEnabled('backup-service-user', true);
+      await UserStorage.setLastAutoBackupMetadata(
+        'backup-service-user',
+        createdAt: DateTime.now().subtract(const Duration(hours: 2)),
+        fingerprint: 'stale-fingerprint',
+      );
+
+      BackupService.debugSourceStatsScanCount = 0;
+      addTearDown(() => BackupService.debugSourceStatsScanCount = 0);
+
+      final skipped = await BackupService.maybeCreateAutoBackup(
+        trigger: 'test-short-circuit',
+      );
+      expect(skipped, isNull);
+      expect(BackupService.debugSourceStatsScanCount, 0);
+
+      final forced = await BackupService.maybeCreateAutoBackup(
+        trigger: 'test-forced',
+        force: true,
+      );
+      expect(forced, isNotNull);
+      expect(BackupService.debugSourceStatsScanCount, 1);
+    },
+  );
+
+  test(
+    'estimateBackupSize and source fingerprint report consistent totals across nested and SQLite files',
+    () async {
+      final workspacePath =
+          FileSystemService.instance.getWorkspacePath('backup-service-user');
+      final nestedFile = File(p.join(workspacePath, 'PKM', 'sub', 'note.md'));
+      await nestedFile.create(recursive: true);
+      await nestedFile.writeAsString('nested markdown note');
+
+      final dbFile = File(
+        p.join(tempDir.path, 'memex_local_backup-service-user.sqlite'),
+      );
+      await dbFile.writeAsBytes(List<int>.filled(256, 7));
+
+      final cardFile = File(p.join(workspacePath, 'Cards', 'card.md'));
+      final expectedFiles = [cardFile, nestedFile, dbFile];
+      var expectedSize = 0;
+      var expectedLatestModifiedMs = 0;
+      for (final file in expectedFiles) {
+        final stat = await file.stat();
+        expectedSize += stat.size;
+        final modifiedMs = stat.modified.millisecondsSinceEpoch;
+        if (modifiedMs > expectedLatestModifiedMs) {
+          expectedLatestModifiedMs = modifiedMs;
+        }
+      }
+
+      final estimatedSize = await BackupService.estimateBackupSize();
+      final fingerprint =
+          await BackupService.calculateSourceFingerprintForTesting(
+        'backup-service-user',
+      );
+
+      expect(estimatedSize, expectedSize);
+      expect(
+        fingerprint,
+        '${expectedFiles.length}:$expectedSize:$expectedLatestModifiedMs',
+      );
+    },
+  );
+
   test('automatic backup retention preference defaults and persists', () async {
     expect(
       await UserStorage.getAutoBackupRetentionDays('backup-service-user'),

@@ -734,18 +734,20 @@ class BackupService {
       if (!enabled && !force) return null;
 
       final now = DateTime.now();
-      final fingerprint = await _calculateSourceFingerprint(userId);
       final lastBackupAt = await UserStorage.getLastAutoBackupAt(userId);
+      if (!force &&
+          lastBackupAt != null &&
+          now.difference(lastBackupAt) < _autoBackupInterval) {
+        await pruneAutoBackups(now: now);
+        return null;
+      }
+
+      final fingerprint = await _calculateSourceFingerprint(userId);
       final lastFingerprint = await UserStorage.getLastAutoBackupFingerprint(
         userId,
       );
 
-      final shouldSkip = !force &&
-          ((lastBackupAt != null &&
-                  now.difference(lastBackupAt) < _autoBackupInterval) ||
-              lastFingerprint == fingerprint);
-
-      if (shouldSkip) {
+      if (!force && lastFingerprint == fingerprint) {
         await pruneAutoBackups(now: now);
         return null;
       }
@@ -1190,57 +1192,27 @@ class BackupService {
     return child == parent || path.isWithin(parent, child);
   }
 
+  @visibleForTesting
+  static int debugSourceStatsScanCount = 0;
+
+  @visibleForTesting
+  static Future<String> calculateSourceFingerprintForTesting(String userId) =>
+      _calculateSourceFingerprint(userId);
+
   static Future<_BackupSourceStats> _collectSourceStats(String userId) async {
+    debugSourceStatsScanCount += 1;
     final fs = FileSystemService.instance;
     final workspacePath = fs.getWorkspacePath(userId);
-    var totalSize = 0;
-    var fileCount = 0;
-    var latestModifiedMs = 0;
-
-    final workspaceDir = Directory(workspacePath);
-    if (await workspaceDir.exists()) {
-      await for (final entity in workspaceDir.list(
-        recursive: true,
-        followLinks: false,
-      )) {
-        if (entity is File) {
-          try {
-            final stat = await entity.stat();
-            totalSize += stat.size;
-            fileCount += 1;
-            latestModifiedMs =
-                latestModifiedMs > stat.modified.millisecondsSinceEpoch
-                    ? latestModifiedMs
-                    : stat.modified.millisecondsSinceEpoch;
-          } catch (_) {}
-        }
-      }
-    }
-
     final dbName = 'memex_local_$userId.sqlite';
     final appDir = await getApplicationDocumentsDirectory();
     final supportDir = await getApplicationSupportDirectory();
-    for (final dbPath in [
+    final dbPaths = <String>[
       path.join(appDir.path, dbName),
       path.join(supportDir.path, dbName),
-    ]) {
-      final file = File(dbPath);
-      if (await file.exists()) {
-        final stat = await file.stat();
-        totalSize += stat.size;
-        fileCount += 1;
-        latestModifiedMs =
-            latestModifiedMs > stat.modified.millisecondsSinceEpoch
-                ? latestModifiedMs
-                : stat.modified.millisecondsSinceEpoch;
-        break;
-      }
-    }
+    ];
 
-    return _BackupSourceStats(
-      totalSize: totalSize,
-      fileCount: fileCount,
-      latestModifiedMs: latestModifiedMs,
+    return Isolate.run(
+      () => _collectSourceStatsInIsolate(workspacePath, dbPaths),
     );
   }
 
@@ -2067,6 +2039,66 @@ void _addBytesToBackupArchive(
     'size': bytes.length,
     'sha256': sha256.convert(bytes).toString(),
   });
+}
+
+_BackupSourceStats _collectSourceStatsInIsolate(
+  String workspacePath,
+  List<String> dbPaths,
+) {
+  var totalSize = 0;
+  var fileCount = 0;
+  var latestModifiedMs = 0;
+
+  final workspaceDir = Directory(workspacePath);
+  if (workspaceDir.existsSync()) {
+    final pendingDirs = <Directory>[workspaceDir];
+    while (pendingDirs.isNotEmpty) {
+      final dir = pendingDirs.removeLast();
+      List<FileSystemEntity> entities;
+      try {
+        entities = dir.listSync(recursive: false, followLinks: false);
+      } catch (_) {
+        continue;
+      }
+      for (final entity in entities) {
+        if (entity is Directory) {
+          pendingDirs.add(entity);
+        } else if (entity is File) {
+          try {
+            final stat = entity.statSync();
+            totalSize += stat.size;
+            fileCount += 1;
+            final modifiedMs = stat.modified.millisecondsSinceEpoch;
+            if (modifiedMs > latestModifiedMs) {
+              latestModifiedMs = modifiedMs;
+            }
+          } catch (_) {}
+        }
+      }
+    }
+  }
+
+  for (final dbPath in dbPaths) {
+    final file = File(dbPath);
+    try {
+      if (file.existsSync()) {
+        final stat = file.statSync();
+        totalSize += stat.size;
+        fileCount += 1;
+        final modifiedMs = stat.modified.millisecondsSinceEpoch;
+        if (modifiedMs > latestModifiedMs) {
+          latestModifiedMs = modifiedMs;
+        }
+        break;
+      }
+    } catch (_) {}
+  }
+
+  return _BackupSourceStats(
+    totalSize: totalSize,
+    fileCount: fileCount,
+    latestModifiedMs: latestModifiedMs,
+  );
 }
 
 class _BackupSourceStats {
