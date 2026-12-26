@@ -24,7 +24,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
-4. **F12:** F12-06a a F12-06e DONE na `main` dos dois apps (D-098). Próximo passo: F12-06f (comentários das notas e resposta pelo celular), seguida de F12-06g (caos + S25/notebook) e auditoria completa, conforme o [plano da F12-06](docs/fases/F12-06-personas-comentarios-preferencias.md). O S25 dev está revogado: parear de novo antes da F12-06g e conferir o rótulo "sem conexão" com o modo avião. Abertos no Lumen: QR maior e edição de horário que não salva.
+4. **F12:** F12-06a a F12-06f DONE na `main` dos dois apps (D-098). F12-06g em andamento (testes de caos automatizados nos dois lados; checkpoint físico S25 + notebook `NOT_RUN`), seguida da auditoria completa da F12-06, conforme o [plano da F12-06](docs/fases/F12-06-personas-comentarios-preferencias.md). O S25 dev está revogado: parear de novo antes da F12-06g física e conferir o rótulo "sem conexão" com o modo avião. Abertos no Lumen: QR maior e edição de horário que não salva.
 5. **Conferir no S25:** confirmar no `logcat` que o erro de cold start do `FlutterSecureStorage` (`Could not decrypt key`) não aparece mais após o ajuste de `AndroidOptions` e exclusão do Auto Backup.
 6. **Validar F2-11 no S25:** baixar o Whisper turbo, gravar em português e medir qualidade, latência e memória em gravação longa.
 
@@ -48,6 +48,14 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### F12-06f — Comentários das notas e resposta pelo celular (2026-12-25)
+
+Implementado e integrado na `main` dos dois repositórios, sem nenhuma chamada de IA ao receber.
+
+- Segunda Mente: `note_comment_sync_handler.dart` (`sync_note_comments_state.json`, dedup por `id`, órfãos com TTL 30d + `onNoteStored`, cascata `deleteAllForNote`, resposta sempre `author_kind: "user"` com ISO UTC ms) e conversa na `LumenNoteDetailScreen` (fallback para 1º nível em `reply_to_id` ausente, sem cores hardcoded). Testes: 17/17 (`note_sync`, `note_comment_sync`, `lumen_notes_screen`, `sync_motor_comum`), `dart format`, `check_hardcoded_colors.py` e `check_arb_key_parity.py` sem avisos.
+- Lumen: `windows/src-tauri/src/tasks/sync_note_comments.rs` (`sync_note_comments_v11.json`, envio só de nota sincronizada, conversão `"character"`→`"persona"` e ms→ISO, rejeição de `"persona"` vinda do celular, tombstones >= 90d, zero chamadas de IA). `cargo test --lib tasks::sync`: 44/44 aprovados.
+- S25 e notebook: `NOT_RUN` (validação física na F12-06g).
 
 ### F12-06e — Notas do Lumen no celular, só leitura, em partes (2026-12-25)
 
