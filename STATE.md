@@ -24,7 +24,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
 2. **Validar a F14 no S25:** executar a fila autorizada `F14-04` a `F14-09` (roteiro de `F14-04` e `F14-09` em [docs/testes/F14-personas-s25.md](docs/testes/F14-personas-s25.md), S25 `NOT_RUN`) e, na aba Todo, validar o painel do Assistente Ativo (resumo manhã/tarde, tarefas paradas, sugestões das personas pelo `TodoProposalCard`, silêncio).
 3. **Validar F15-02 a F15-08 no S25:** chat flutuante pelos atalhos, continuidade da conversa ao alternar entre o app e a bolha, widgets pequeno, médio e grande, painel rápido e **Configurações → Bolha do chat**. Também os pontos R01, R02, R04 e R05 de `docs/reviews/F15.md`. O texto do limite de Falar (R03) aguarda decisão do dono.
-4. **F12:** F12-06a, F12-06b e F12-06c DONE na `main` dos dois apps (D-098; 56 testes Dart + 31 testes Rust aprovados). Próximo passo: F12-06d (personas), conforme o [plano da F12-06](docs/fases/F12-06-personas-comentarios-preferencias.md). O S25 dev está revogado: parear de novo antes da F12-06g e conferir o rótulo "sem conexão" com o modo avião. Abertos no Lumen: QR maior e edição de horário que não salva.
+4. **F12:** F12-06a, F12-06b, F12-06c e F12-06d DONE na `main` dos dois apps (D-098). Próximo passo: F12-06e (notas do Lumen no celular, só leitura, em partes), seguida de F12-06f (comentários) e F12-06g (caos + S25/notebook), conforme o [plano da F12-06](docs/fases/F12-06-personas-comentarios-preferencias.md). O S25 dev está revogado: parear de novo antes da F12-06g e conferir o rótulo "sem conexão" com o modo avião. Abertos no Lumen: QR maior e edição de horário que não salva.
 5. **Conferir no S25:** confirmar no `logcat` que o erro de cold start do `FlutterSecureStorage` (`Could not decrypt key`) não aparece mais após o ajuste de `AndroidOptions` e exclusão do Auto Backup.
 6. **Validar F2-11 no S25:** baixar o Whisper turbo, gravar em português e medir qualidade, latência e memória em gravação longa.
 
@@ -48,6 +48,14 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### F12-06d — Personas (`persona`, exclusão e primeiro encontro) (2026-12-25)
+
+Implementado em `feat/f12-06d-personas` nos dois repositórios, com celular como fonte da verdade e estado separado.
+
+- Segunda Mente: `persona_sync_handler.dart` (`sync_personas_state.json`) + UUID v4, hooks e respeito a tombstones na semente em `character_service.dart`. `flutter test --no-pub` em `character_service_default_seed_test`, `preference_sync_handler_test` e `persona_sync_handler_test`: 40 aprovados. `dart format`, `check_arb_key_parity.py` e `check_hardcoded_colors.py` sem avisos.
+- Lumen (worktree `lumen-personas`): `windows/src-tauri/src/tasks/sync_personas.rs` (`sync_personas_v11.json`), backup pré-sync, recálculo de `identity`/`rules`, proteção de personas sincronizadas/apagadas em `notes/personas.rs` e `notes/mod.rs`, e renomeação `pc-<uuid>` em colisão de ID. `cargo test --lib tasks::sync`: 36 aprovados; `cargo test --lib notes::personas`: 13 aprovados, 1 ignorado (ADB real).
+- S25 e notebook: `NOT_RUN` (validação física entra na F12-06g).
 
 ### F12-06c — Preferências (`todo.shortcuts` e `comment.settings`) (2026-12-25)
 
