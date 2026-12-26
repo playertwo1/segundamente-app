@@ -6578,55 +6578,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String get writingTemplatesTitle => 'Writing templates';
 
   @override
+  String get writingTemplatesDescription =>
+      'Create and manage reusable note templates for quick capture.';
+
+  @override
   String get writingTemplatesManage => 'Manage';
+
+  @override
+  String get writingTemplatesNew => 'New template';
+
+  @override
+  String get writingTemplatesEdit => 'Edit template';
+
+  @override
+  String get writingTemplatesDelete => 'Delete template';
 
   @override
   String get writingTemplatesBuiltInSection => 'Built-in templates';
 
   @override
-  String get writingTemplatesCustomSection => 'My templates';
+  String get writingTemplatesCustomSection => 'Your templates';
+
+  @override
+  String get writingTemplatesBuiltInBadge => 'Built-in';
 
   @override
   String get writingTemplatesEmptyCustom =>
-      'No custom templates yet. Create one to reuse your favorite prompts.';
+      'No custom templates yet. Create one to reuse your own prompts.';
 
   @override
-  String get writingTemplateCreate => 'New template';
+  String get writingTemplateTitleLabel => 'Template name';
 
   @override
-  String get writingTemplateEdit => 'Edit template';
+  String get writingTemplateTitleHint => 'e.g. 1:1 Notes or End-of-Day Review';
 
   @override
-  String get writingTemplateNameLabel => 'Template name';
+  String get writingTemplateBodyLabel => 'Template content (Markdown)';
 
   @override
-  String get writingTemplateNameHint => 'e.g. End-of-day review';
+  String get writingTemplateBodyHint =>
+      '## Highlights\n- \n\n## Next steps\n- ';
 
   @override
-  String get writingTemplateContentLabel => 'Template text';
+  String get writingTemplateValidationEmpty =>
+      'Enter both a template name and content.';
 
   @override
-  String get writingTemplateContentHint =>
-      'Write headings or prompts in Markdown...';
+  String get writingTemplateDeleteConfirmTitle => 'Delete template?';
 
   @override
-  String get writingTemplateValidationRequired =>
-      'Enter both a name and template text.';
+  String get writingTemplateDeleteConfirmMessage =>
+      'This custom template will be permanently removed.';
 
   @override
-  String get writingTemplateDeleteConfirmTitle => 'Delete template';
-
-  @override
-  String writingTemplateDeleteConfirmMessage(String name) {
-    return 'Remove \"$name\" from your custom templates?';
-  }
-
-  @override
-  String get writingTemplateApplyTitle => 'Apply template';
+  String get writingTemplateApplyTitle => 'Apply template?';
 
   @override
   String get writingTemplateApplyMessage =>
-      'Your note already has text. Do you want to append this template below it or replace the current draft?';
+      'You already have text in this note. Append the template below your draft or replace it?';
 
   @override
   String get writingTemplateAppend => 'Append';
@@ -6635,30 +6644,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get writingTemplateReplace => 'Replace';
 
   @override
-  String get writingTemplateMorningCheckInName => 'Morning Check-In';
+  String get writingTemplateMorningCheckInTitle => 'Morning Check-In';
 
   @override
-  String get writingTemplateMorningCheckInBody =>
-      '## Morning Check-In\n- How I feel:\n- Top priority today:\n- One intention:';
+  String get writingTemplateDailyGratitudeTitle => 'Daily Gratitude';
 
   @override
-  String get writingTemplateDailyGratitudeName => 'Daily Gratitude';
+  String get writingTemplateWeeklyReviewTitle => 'Weekly Review';
 
   @override
-  String get writingTemplateDailyGratitudeBody =>
-      '## Daily Gratitude\n1. \n2. \n3. \n\nHighlight of the day:';
-
-  @override
-  String get writingTemplateWeeklyReviewName => 'Weekly Review';
-
-  @override
-  String get writingTemplateWeeklyReviewBody =>
-      '## Weekly Review\n- Wins this week:\n- Lessons learned:\n- Focus for next week:';
-
-  @override
-  String get writingTemplateMeetingNotesName => 'Meeting Notes';
-
-  @override
-  String get writingTemplateMeetingNotesBody =>
-      '## Meeting Notes\n- Topic:\n- Key decisions:\n- Next actions:';
+  String get writingTemplateMeetingNotesTitle => 'Meeting Notes';
 }

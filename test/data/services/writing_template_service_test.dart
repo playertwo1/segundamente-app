@@ -1,155 +1,127 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/writing_template_service.dart';
-import 'package:memex/domain/models/writing_template.dart';
-import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/l10n/app_localizations_ext_en.dart';
+import 'package:memex/l10n/app_localizations_ext_pt.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  group('applyWritingTemplate', () {
-    test('inserts directly when existing text is empty or whitespace', () {
-      expect(
-        applyWritingTemplate(
-          existingText: '',
-          templateContent: '## Morning\n- Focus:',
-          mode: WritingTemplateApplyMode.append,
-        ),
-        '## Morning\n- Focus:',
-      );
-      expect(
-        applyWritingTemplate(
-          existingText: '   \n  ',
-          templateContent: '## Morning\n- Focus:',
-          mode: WritingTemplateApplyMode.append,
-        ),
-        '## Morning\n- Focus:',
-      );
-    });
+  WritingTemplateService createService({int startId = 1}) {
+    var nextId = startId;
+    return WritingTemplateService(
+      idGenerator: () => '${nextId++}',
+      clock: () => DateTime.utc(2026, 12, 25, 10, 0),
+    );
+  }
 
-    test('replaces non-empty text in replace mode', () {
-      expect(
-        applyWritingTemplate(
-          existingText: 'Existing draft',
-          templateContent: '## Gratitude\n1. ',
-          mode: WritingTemplateApplyMode.replace,
-        ),
-        '## Gratitude\n1. ',
-      );
-    });
+  test(
+      'provides localized built-in templates offline in English and Portuguese',
+      () {
+    final service = createService();
+    final en = service.builtInTemplates(AppLocalizationsExtEn());
+    final pt = service.builtInTemplates(AppLocalizationsExtPt());
 
-    test(
-        'appends below non-empty text with blank line separator in append mode',
-        () {
-      expect(
-        applyWritingTemplate(
-          existingText: 'Existing draft  \n',
-          templateContent: '## Gratitude\n1. ',
-          mode: WritingTemplateApplyMode.append,
-        ),
-        'Existing draft\n\n## Gratitude\n1. ',
-      );
-    });
-  });
-
-  group('WritingTemplateService', () {
-    test('returns localized built-in templates offline in EN and PT', () async {
-      final service = WritingTemplateService();
-      final enL10n = await AppLocalizations.delegate.load(const Locale('en'));
-      final ptL10n = await AppLocalizations.delegate.load(const Locale('pt'));
-
-      final enTemplates = service.builtInTemplates(enL10n);
-      final ptTemplates = service.builtInTemplates(ptL10n);
-
-      expect(enTemplates, hasLength(4));
-      expect(ptTemplates, hasLength(4));
-      expect(enTemplates.every((t) => t.isBuiltIn), isTrue);
-      expect(
-        enTemplates.map((t) => t.name),
+    expect(en, hasLength(4));
+    expect(pt, hasLength(4));
+    expect(en.every((t) => t.isBuiltIn), isTrue);
+    expect(pt.every((t) => t.isBuiltIn), isTrue);
+    expect(
+        en.map((t) => t.title),
         containsAll(<String>[
           'Morning Check-In',
           'Daily Gratitude',
           'Weekly Review',
           'Meeting Notes',
-        ]),
-      );
-      expect(
-        ptTemplates.map((t) => t.name),
+        ]));
+    expect(
+        pt.map((t) => t.title),
         containsAll(<String>[
           'Check-in matinal',
           'Gratidão diária',
           'Revisão semanal',
           'Notas de reunião',
-        ]),
-      );
+        ]));
+  });
+
+  test('custom templates CRUD persists across service restarts', () async {
+    final service = createService();
+    var notifications = 0;
+    service.addListener(() => notifications++);
+
+    // Create
+    final created = await service.createTemplate(
+      title: '  1:1 Notes  ',
+      body: '## Agenda\n- ',
+    );
+    expect(created.id, 'custom_1');
+    expect(created.title, '1:1 Notes');
+    expect(created.isBuiltIn, isFalse);
+    expect(notifications, 1);
+
+    // Simulate app restart with a brand new service instance.
+    final restarted = createService(startId: 2);
+    final loadedAfterCreate = await restarted.loadCustomTemplates();
+    expect(loadedAfterCreate, hasLength(1));
+    expect(loadedAfterCreate.single.title, '1:1 Notes');
+    expect(loadedAfterCreate.single.body, '## Agenda\n-');
+
+    // Update
+    final updated = await restarted.updateTemplate(
+      loadedAfterCreate.single.copyWith(
+        title: '1:1 Check-In',
+        body: '## Wins\n- \n\n## Blockers\n- ',
+      ),
+    );
+    expect(updated.title, '1:1 Check-In');
+
+    // Verify loadAllTemplates returns custom first, then built-in.
+    final all = await restarted.loadAllTemplates(
+      l10n: AppLocalizationsExtEn(),
+    );
+    expect(all.first.id, created.id);
+    expect(all.first.title, '1:1 Check-In');
+    expect(all.length, 5);
+
+    // Delete
+    await restarted.deleteTemplate(created.id);
+    expect(await createService().loadCustomTemplates(), isEmpty);
+  });
+
+  test('guards against mutating or deleting built-in templates', () async {
+    final service = createService();
+    final builtIn = service.builtInTemplates(AppLocalizationsExtEn()).first;
+
+    await expectLater(
+      () => service.updateTemplate(builtIn.copyWith(title: 'Hacked')),
+      throwsArgumentError,
+    );
+    await expectLater(
+      () => service.deleteTemplate(builtIn.id),
+      throwsArgumentError,
+    );
+  });
+
+  test('recovers gracefully from corrupted stored JSON', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      WritingTemplateService.storageKey: '{not valid json',
     });
+    final service = createService();
 
-    test('creates, updates, deletes, and persists custom templates locally',
-        () async {
-      final service1 = WritingTemplateService();
+    expect(await service.loadCustomTemplates(), isEmpty);
+  });
 
-      final created = await service1.createCustomTemplate(
-        name: '1:1 Notes',
-        content: '## 1:1\n- Wins:\n- Blockers:',
-      );
-      expect(created.isBuiltIn, isFalse);
-      expect(created.name, '1:1 Notes');
-
-      // New service instance simulates app restart reading SharedPreferences.
-      final service2 = WritingTemplateService();
-      final loaded = await service2.loadCustomTemplates();
-      expect(loaded, <WritingTemplate>[created]);
-
-      final updated = await service2.updateCustomTemplate(
-        created.copyWith(
-          name: 'Weekly 1:1',
-          content: '## Weekly 1:1\n- Follow-ups:',
-        ),
-      );
-      expect(updated.name, 'Weekly 1:1');
-
-      final afterUpdate = await WritingTemplateService().loadCustomTemplates();
-      expect(afterUpdate, <WritingTemplate>[updated]);
-
-      await service2.deleteCustomTemplate(created.id);
-      final afterDelete = await WritingTemplateService().loadCustomTemplates();
-      expect(afterDelete, isEmpty);
-    });
-
-    test('rejects empty name/content and editing built-in templates', () async {
-      final service = WritingTemplateService();
-      await expectLater(
-        service.createCustomTemplate(name: '   ', content: 'Body'),
-        throwsArgumentError,
-      );
-      await expectLater(
-        service.createCustomTemplate(name: 'Title', content: '   '),
-        throwsArgumentError,
-      );
-      await expectLater(
-        service.updateCustomTemplate(
-          const WritingTemplate(
-            id: 'built_in_morning_check_in',
-            name: 'Morning',
-            content: 'Body',
-            isBuiltIn: true,
-          ),
-        ),
-        throwsArgumentError,
-      );
-    });
-
-    test('gracefully ignores malformed JSON in SharedPreferences', () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{
-        WritingTemplateService.storageKey: '{not valid json',
-      });
-      final service = WritingTemplateService();
-      expect(await service.loadCustomTemplates(), isEmpty);
-    });
+  test('rejects empty title or body on create', () async {
+    final service = createService();
+    await expectLater(
+      () => service.createTemplate(title: '   ', body: 'content'),
+      throwsArgumentError,
+    );
+    await expectLater(
+      () => service.createTemplate(title: 'Title', body: '   '),
+      throwsArgumentError,
+    );
   });
 }

@@ -1,147 +1,204 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:memex/domain/models/writing_template.dart';
-import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/l10n/app_localizations_ext.dart';
 import 'package:memex/utils/logger.dart';
+import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
-/// Local, deterministic storage for built-in and user-authored writing
-/// templates. Uses [SharedPreferences] only — zero network or LLM calls.
-class WritingTemplateService {
+/// Local-only storage and provider for built-in and custom writing templates.
+///
+/// Built-in templates are localized offline via [AppLocalizations].
+/// Custom templates are persisted as JSON in [SharedPreferences] with no
+/// network or AI dependencies.
+class WritingTemplateService extends ChangeNotifier {
   WritingTemplateService({
     Future<SharedPreferences> Function()? prefsProvider,
-    DateTime Function()? now,
+    String Function()? idGenerator,
+    DateTime Function()? clock,
   })  : _prefsProvider = prefsProvider ?? SharedPreferences.getInstance,
-        _now = now ?? DateTime.now;
+        _idGenerator = idGenerator ?? const Uuid().v4,
+        _clock = clock ?? DateTime.now;
+
+  static final WritingTemplateService instance = WritingTemplateService();
 
   static final _logger = getLogger('WritingTemplateService');
 
-  /// SharedPreferences key storing the JSON array of custom templates.
-  static const String storageKey = 'custom_writing_templates_v1';
+  @visibleForTesting
+  static const String storageKey = 'writing_templates_custom_v1';
+
+  static const String morningCheckInId = 'builtin_morning_checkin';
+  static const String dailyGratitudeId = 'builtin_daily_gratitude';
+  static const String weeklyReviewId = 'builtin_weekly_review';
+  static const String meetingNotesId = 'builtin_meeting_notes';
+
+  static const Set<String> builtInIds = <String>{
+    morningCheckInId,
+    dailyGratitudeId,
+    weeklyReviewId,
+    meetingNotesId,
+  };
 
   final Future<SharedPreferences> Function() _prefsProvider;
-  final DateTime Function() _now;
-  int _idCounter = 0;
+  final String Function() _idGenerator;
+  final DateTime Function() _clock;
 
-  /// Localized built-in writing templates available offline by default.
-  List<WritingTemplate> builtInTemplates(AppLocalizations l10n) {
+  /// Returns the curated localized built-in writing templates.
+  List<WritingTemplate> builtInTemplates([AppLocalizationsExt? l10n]) {
+    final loc = l10n ?? UserStorage.l10n;
     return <WritingTemplate>[
       WritingTemplate(
-        id: 'built_in_morning_check_in',
-        name: l10n.writingTemplateMorningCheckInName,
-        content: l10n.writingTemplateMorningCheckInBody,
+        id: morningCheckInId,
+        title: loc.writingTemplateMorningCheckInTitle,
+        body: loc.writingTemplateMorningCheckInBody,
         isBuiltIn: true,
       ),
       WritingTemplate(
-        id: 'built_in_daily_gratitude',
-        name: l10n.writingTemplateDailyGratitudeName,
-        content: l10n.writingTemplateDailyGratitudeBody,
+        id: dailyGratitudeId,
+        title: loc.writingTemplateDailyGratitudeTitle,
+        body: loc.writingTemplateDailyGratitudeBody,
         isBuiltIn: true,
       ),
       WritingTemplate(
-        id: 'built_in_weekly_review',
-        name: l10n.writingTemplateWeeklyReviewName,
-        content: l10n.writingTemplateWeeklyReviewBody,
+        id: weeklyReviewId,
+        title: loc.writingTemplateWeeklyReviewTitle,
+        body: loc.writingTemplateWeeklyReviewBody,
         isBuiltIn: true,
       ),
       WritingTemplate(
-        id: 'built_in_meeting_notes',
-        name: l10n.writingTemplateMeetingNotesName,
-        content: l10n.writingTemplateMeetingNotesBody,
+        id: meetingNotesId,
+        title: loc.writingTemplateMeetingNotesTitle,
+        body: loc.writingTemplateMeetingNotesBody,
         isBuiltIn: true,
       ),
     ];
   }
 
-  /// Loads all user-authored templates persisted in local preferences.
+  /// Loads persisted custom templates from local preferences.
   Future<List<WritingTemplate>> loadCustomTemplates() async {
     try {
       final prefs = await _prefsProvider();
       final raw = prefs.getString(storageKey);
-      if (raw == null || raw.trim().isEmpty) return const <WritingTemplate>[];
+      if (raw == null || raw.trim().isEmpty) {
+        return const <WritingTemplate>[];
+      }
       final decoded = jsonDecode(raw);
-      if (decoded is! List) return const <WritingTemplate>[];
+      if (decoded is! List) {
+        _logger.warning('Stored custom templates JSON is not a list');
+        return const <WritingTemplate>[];
+      }
       final templates = <WritingTemplate>[];
       for (final item in decoded) {
-        final parsed = WritingTemplate.fromJson(item);
-        if (parsed != null) templates.add(parsed);
+        if (item is Map<String, dynamic>) {
+          final parsed = WritingTemplate.fromJson(item);
+          if (parsed != null && !builtInIds.contains(parsed.id)) {
+            templates.add(parsed);
+          }
+        } else if (item is Map) {
+          final parsed =
+              WritingTemplate.fromJson(Map<String, dynamic>.from(item));
+          if (parsed != null && !builtInIds.contains(parsed.id)) {
+            templates.add(parsed);
+          }
+        }
       }
-      return templates;
+      return List<WritingTemplate>.unmodifiable(templates);
     } catch (error, stackTrace) {
       _logger.warning(
-          'Could not load custom writing templates', error, stackTrace);
+        'Failed to load custom writing templates',
+        error,
+        stackTrace,
+      );
       return const <WritingTemplate>[];
     }
   }
 
-  /// Loads built-in templates followed by user-authored custom templates.
-  Future<List<WritingTemplate>> loadAllTemplates(AppLocalizations l10n) async {
+  /// Loads custom templates followed by built-in templates.
+  Future<List<WritingTemplate>> loadAllTemplates({
+    AppLocalizationsExt? l10n,
+  }) async {
     final custom = await loadCustomTemplates();
-    return <WritingTemplate>[
-      ...builtInTemplates(l10n),
+    final builtIn = builtInTemplates(l10n);
+    return List<WritingTemplate>.unmodifiable(<WritingTemplate>[
       ...custom,
-    ];
+      ...builtIn,
+    ]);
   }
 
-  /// Creates and persists a new custom writing template.
-  Future<WritingTemplate> createCustomTemplate({
-    required String name,
-    required String content,
+  /// Creates and persists a new custom template.
+  Future<WritingTemplate> createTemplate({
+    required String title,
+    required String body,
   }) async {
-    final trimmedName = name.trim();
-    final trimmedContent = content.trim();
-    if (trimmedName.isEmpty || trimmedContent.isEmpty) {
-      throw ArgumentError('Template name and content must not be empty.');
+    final trimmedTitle = title.trim();
+    final trimmedBody = body.trim();
+    if (trimmedTitle.isEmpty || trimmedBody.isEmpty) {
+      throw ArgumentError('Template title and body must not be empty');
     }
-    final existing = await loadCustomTemplates();
-    final id = 'custom_${_now().microsecondsSinceEpoch}_${_idCounter++}';
+
+    final existing = List<WritingTemplate>.of(await loadCustomTemplates());
     final created = WritingTemplate(
-      id: id,
-      name: trimmedName,
-      content: content.trimRight(),
+      id: 'custom_${_idGenerator()}',
+      title: trimmedTitle,
+      body: trimmedBody,
       isBuiltIn: false,
+      updatedAt: _clock().toUtc(),
     );
-    await _saveCustomTemplates(<WritingTemplate>[...existing, created]);
+    existing.insert(0, created);
+    await _saveCustomTemplates(existing);
+    notifyListeners();
     return created;
   }
 
-  /// Updates an existing custom writing template by [template.id].
-  Future<WritingTemplate> updateCustomTemplate(WritingTemplate template) async {
-    if (template.isBuiltIn) {
-      throw ArgumentError('Built-in writing templates cannot be edited.');
+  /// Updates an existing custom template.
+  Future<WritingTemplate> updateTemplate(WritingTemplate template) async {
+    if (template.isBuiltIn || builtInIds.contains(template.id)) {
+      throw ArgumentError('Built-in templates cannot be modified');
     }
-    final trimmedName = template.name.trim();
-    final trimmedContent = template.content.trim();
-    if (trimmedName.isEmpty || trimmedContent.isEmpty) {
-      throw ArgumentError('Template name and content must not be empty.');
+    final trimmedTitle = template.title.trim();
+    final trimmedBody = template.body.trim();
+    if (trimmedTitle.isEmpty || trimmedBody.isEmpty) {
+      throw ArgumentError('Template title and body must not be empty');
     }
-    final existing = await loadCustomTemplates();
-    final index = existing.indexWhere((t) => t.id == template.id);
-    if (index < 0) {
-      throw StateError('Writing template not found: ${template.id}');
+
+    final existing = List<WritingTemplate>.of(await loadCustomTemplates());
+    final index = existing.indexWhere((item) => item.id == template.id);
+    if (index == -1) {
+      throw StateError('Template ${template.id} not found');
     }
+
     final updated = template.copyWith(
-      name: trimmedName,
-      content: template.content.trimRight(),
+      title: trimmedTitle,
+      body: trimmedBody,
       isBuiltIn: false,
+      updatedAt: _clock().toUtc(),
     );
-    final next = List<WritingTemplate>.of(existing);
-    next[index] = updated;
-    await _saveCustomTemplates(next);
+    existing[index] = updated;
+    await _saveCustomTemplates(existing);
+    notifyListeners();
     return updated;
   }
 
-  /// Deletes a custom writing template by [id].
-  Future<void> deleteCustomTemplate(String id) async {
-    final existing = await loadCustomTemplates();
-    final next = existing.where((t) => t.id != id).toList();
-    if (next.length == existing.length) return;
-    await _saveCustomTemplates(next);
+  /// Deletes a custom template by [id].
+  Future<void> deleteTemplate(String id) async {
+    if (builtInIds.contains(id)) {
+      throw ArgumentError('Built-in templates cannot be deleted');
+    }
+    final existing = List<WritingTemplate>.of(await loadCustomTemplates());
+    final before = existing.length;
+    existing.removeWhere((item) => item.id == id);
+    if (existing.length == before) return;
+    await _saveCustomTemplates(existing);
+    notifyListeners();
   }
 
   Future<void> _saveCustomTemplates(List<WritingTemplate> templates) async {
     final prefs = await _prefsProvider();
-    final payload = jsonEncode(templates.map((t) => t.toJson()).toList());
-    await prefs.setString(storageKey, payload);
+    final encoded = jsonEncode(
+      templates.map((template) => template.toJson()).toList(growable: false),
+    );
+    await prefs.setString(storageKey, encoded);
   }
 }

@@ -1,90 +1,133 @@
-/// How a writing template is applied when the capture composer already has text.
-enum WritingTemplateApplyMode {
+/// How a writing template should be applied onto an existing capture draft.
+enum TemplateApplyMode {
+  /// Replaces the entire draft with the template body.
   replace,
+
+  /// Appends the template body below the existing draft text.
   append,
 }
 
-/// A reusable local journal writing template (built-in or user-authored).
+/// Result of applying a [WritingTemplate] to a draft string.
+class WritingTemplateApplication {
+  const WritingTemplateApplication({
+    required this.text,
+    required this.cursorOffset,
+  });
+
+  final String text;
+  final int cursorOffset;
+}
+
+/// A reusable writing template for structured journal entries.
+///
+/// Built-in templates are localized and read-only (`isBuiltIn == true`).
+/// Custom templates are created by the user and persisted locally.
 class WritingTemplate {
   const WritingTemplate({
     required this.id,
-    required this.name,
-    required this.content,
+    required this.title,
+    required this.body,
     this.isBuiltIn = false,
+    this.updatedAt,
   });
 
   final String id;
-  final String name;
-  final String content;
+  final String title;
+  final String body;
   final bool isBuiltIn;
+  final DateTime? updatedAt;
 
   WritingTemplate copyWith({
     String? id,
-    String? name,
-    String? content,
+    String? title,
+    String? body,
     bool? isBuiltIn,
+    DateTime? updatedAt,
   }) {
     return WritingTemplate(
       id: id ?? this.id,
-      name: name ?? this.name,
-      content: content ?? this.content,
+      title: title ?? this.title,
+      body: body ?? this.body,
       isBuiltIn: isBuiltIn ?? this.isBuiltIn,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'content': content,
-      };
+  /// Applies this template to [currentText] using [mode] and returns the
+  /// resulting text together with a cursor offset positioned ready to write.
+  WritingTemplateApplication applyTo(
+    String currentText, {
+    required TemplateApplyMode mode,
+  }) {
+    if (mode == TemplateApplyMode.replace || currentText.trim().isEmpty) {
+      return WritingTemplateApplication(
+        text: body,
+        cursorOffset: computeCursorOffset(body),
+      );
+    }
 
-  static WritingTemplate? fromJson(dynamic raw) {
-    if (raw is! Map) return null;
-    final id = raw['id'];
-    final name = raw['name'];
-    final content = raw['content'];
-    if (id is! String || name is! String || content is! String) {
+    final prefix = '${currentText.trimRight()}\n\n';
+    final combined = '$prefix$body';
+    return WritingTemplateApplication(
+      text: combined,
+      cursorOffset: prefix.length + computeCursorOffset(body),
+    );
+  }
+
+  /// Computes a convenient initial cursor offset inside [content].
+  ///
+  /// Places the cursor at the end of the first prompt line ending with `: ` or
+  /// `- `, or at the end of [content] if no such prompt line is found.
+  static int computeCursorOffset(String content) {
+    var offset = 0;
+    final lines = content.split('\n');
+    for (final line in lines) {
+      final lineEnd = offset + line.length;
+      if (line.endsWith(': ') || line.endsWith(':** ') || line.endsWith('- ')) {
+        return lineEnd;
+      }
+      offset = lineEnd + 1;
+    }
+    return content.length;
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'title': title,
+      'body': body,
+      if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
+    };
+  }
+
+  static WritingTemplate? fromJson(Map<String, dynamic> json) {
+    final id = (json['id'] as String?)?.trim() ?? '';
+    final title = (json['title'] as String?)?.trim() ?? '';
+    final body = (json['body'] as String?) ?? '';
+    if (id.isEmpty || title.isEmpty || body.trim().isEmpty) {
       return null;
     }
-    final trimmedId = id.trim();
-    final trimmedName = name.trim();
-    final trimmedContent = content.trim();
-    if (trimmedId.isEmpty || trimmedName.isEmpty || trimmedContent.isEmpty) {
-      return null;
-    }
+    final rawUpdatedAt = json['updatedAt'] as String?;
     return WritingTemplate(
-      id: trimmedId,
-      name: trimmedName,
-      content: content,
+      id: id,
+      title: title,
+      body: body,
       isBuiltIn: false,
+      updatedAt: rawUpdatedAt == null ? null : DateTime.tryParse(rawUpdatedAt),
     );
   }
 
   @override
   bool operator ==(Object other) {
-    return identical(this, other) ||
-        other is WritingTemplate &&
-            other.id == id &&
-            other.name == name &&
-            other.content == content &&
-            other.isBuiltIn == isBuiltIn;
+    if (identical(this, other)) return true;
+    return other is WritingTemplate &&
+        other.id == id &&
+        other.title == title &&
+        other.body == body &&
+        other.isBuiltIn == isBuiltIn &&
+        other.updatedAt == updatedAt;
   }
 
   @override
-  int get hashCode => Object.hash(id, name, content, isBuiltIn);
-}
-
-/// Applies [templateContent] to [existingText] according to [mode].
-///
-/// When [existingText] is blank, the template content is returned directly
-/// regardless of [mode].
-String applyWritingTemplate({
-  required String existingText,
-  required String templateContent,
-  required WritingTemplateApplyMode mode,
-}) {
-  if (existingText.trim().isEmpty || mode == WritingTemplateApplyMode.replace) {
-    return templateContent;
-  }
-  return '${existingText.trimRight()}\n\n$templateContent';
+  int get hashCode => Object.hash(id, title, body, isBuiltIn, updatedAt);
 }

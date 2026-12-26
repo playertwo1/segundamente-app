@@ -52,6 +52,7 @@ mixin AppLocalizationsExt on AppLocalizations {
 
   /// OAuth error, cancel, invalid-state, and missing-code pages (HTML) after redirect.
   String oauthErrorMessageWithDetail(String detail);
+
   /// Share poster localization.
   String get sharePreviewTitle;
   String get shareNow;
@@ -69,6 +70,12 @@ mixin AppLocalizationsExt on AppLocalizations {
   AgentChatCopy get agentChat;
   MemexDemoCopy get demoCopy;
   String timelineWeekdayLabel(String shortWeekday);
+
+  /// Built-in writing template Markdown bodies.
+  String get writingTemplateMorningCheckInBody;
+  String get writingTemplateDailyGratitudeBody;
+  String get writingTemplateWeeklyReviewBody;
+  String get writingTemplateMeetingNotesBody;
 
   List<gallery.TemplateGallerySection> get timelineTemplateGallerySections =>
       lookupTemplateGallery(localeName).timelineSections;

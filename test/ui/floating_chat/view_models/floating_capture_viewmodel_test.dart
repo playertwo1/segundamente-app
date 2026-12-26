@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:memex/data/model/chat_events.dart';
+import 'package:memex/data/services/writing_template_service.dart';
 import 'package:memex/domain/models/floating_chat_mode.dart';
+import 'package:memex/l10n/app_localizations_ext_en.dart';
 import 'package:memex/ui/floating_chat/view_models/floating_capture_viewmodel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -222,5 +224,30 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 80));
     expect(prefs.getString('floating_capture_draft_note'), isNull);
     expect(vm.restoredDraft, isNull);
+  });
+
+  test('loads writing templates and refreshes immediately when service changes',
+      () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final templateService = WritingTemplateService(idGenerator: () => 'custom');
+    final vm = FloatingCaptureViewModel(
+      router: router,
+      mode: FloatingChatMode.note,
+      templateService: templateService,
+    );
+    addTearDown(vm.dispose);
+
+    await vm.loadTemplates(l10n: AppLocalizationsExtEn());
+    expect(vm.templates, hasLength(4));
+    expect(vm.templates.every((t) => t.isBuiltIn), isTrue);
+
+    await templateService.createTemplate(
+      title: 'Quick Standup',
+      body: '## Yesterday\n- ',
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(vm.templates, hasLength(5));
+    expect(vm.templates.first.title, 'Quick Standup');
   });
 }
