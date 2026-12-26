@@ -354,6 +354,10 @@ class NoteSyncHandler implements SyncEntityHandler {
   final FileSystemService _fileService;
   final NoteSyncStateStore _stateStore;
 
+  /// Optional callback invoked after a live note is stored on disk
+  /// (used by F12-06f to promote queued orphan comments for that note).
+  final FutureOr<void> Function(String noteId)? onNoteStored;
+
   /// Optional callback invoked after a note tombstone deletes the note file
   /// (used by F12-06f to cascade-delete comments without per-comment mutations).
   final FutureOr<void> Function(String noteId)? onNoteDeleted;
@@ -361,6 +365,7 @@ class NoteSyncHandler implements SyncEntityHandler {
   NoteSyncHandler({
     required FileSystemService fileService,
     NoteSyncStateStore? stateStore,
+    this.onNoteStored,
     this.onNoteDeleted,
   })  : _fileService = fileService,
         _stateStore = stateStore ?? const NoteSyncStateStore();
@@ -404,6 +409,7 @@ class NoteSyncHandler implements SyncEntityHandler {
     }
 
     final statePath = _stateFilePath(context.userId);
+    String? storedNoteId;
     String? deletedNoteId;
     final outcome = await _stateStore.withLock(statePath, () async {
       final state = await _stateStore.readOrInit(statePath);
@@ -414,6 +420,7 @@ class NoteSyncHandler implements SyncEntityHandler {
         userId: context.userId,
         envelope: envelope,
         nowMs: context.nowMs,
+        onStored: (noteId) => storedNoteId = noteId,
         onDeleted: (noteId) => deletedNoteId = noteId,
       );
       if (result == SyncDispatchOutcome.ignored && pruned) {
@@ -422,6 +429,9 @@ class NoteSyncHandler implements SyncEntityHandler {
       return result;
     });
 
+    if (storedNoteId != null) {
+      await onNoteStored?.call(storedNoteId!);
+    }
     if (deletedNoteId != null) {
       await onNoteDeleted?.call(deletedNoteId!);
     }
@@ -453,6 +463,7 @@ class NoteSyncHandler implements SyncEntityHandler {
     }
 
     final statePath = _stateFilePath(context.userId);
+    String? storedNoteId;
     String? deletedNoteId;
     final outcome = await _stateStore.withLock(statePath, () async {
       final state = await _stateStore.readOrInit(statePath);
@@ -569,6 +580,7 @@ class NoteSyncHandler implements SyncEntityHandler {
         userId: context.userId,
         envelope: wholeEnvelope,
         nowMs: context.nowMs,
+        onStored: (noteId) => storedNoteId = noteId,
         onDeleted: (noteId) => deletedNoteId = noteId,
       );
       if (result == SyncDispatchOutcome.ignored ||
@@ -578,6 +590,9 @@ class NoteSyncHandler implements SyncEntityHandler {
       return result;
     });
 
+    if (storedNoteId != null) {
+      await onNoteStored?.call(storedNoteId!);
+    }
     if (deletedNoteId != null) {
       await onNoteDeleted?.call(deletedNoteId!);
     }
@@ -590,6 +605,7 @@ class NoteSyncHandler implements SyncEntityHandler {
     required String userId,
     required SyncEnvelope envelope,
     required int nowMs,
+    required void Function(String noteId) onStored,
     required void Function(String noteId) onDeleted,
   }) async {
     final payload = envelope.payload;
@@ -670,6 +686,7 @@ class NoteSyncHandler implements SyncEntityHandler {
           buffer.entityId == note.id && buffer.newVersion <= note.version,
     );
     await _stateStore.writeAtomic(statePath, state);
+    onStored(note.id);
     return SyncDispatchOutcome.applied;
   }
 

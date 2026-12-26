@@ -138,4 +138,122 @@ void main() {
       findsOneWidget,
     );
   });
+
+  SyncNoteComment makeComment({
+    required String id,
+    required String noteId,
+    required String characterName,
+    required String authorKind,
+    required String content,
+    required String createdAt,
+    String? replyToId,
+  }) =>
+      SyncNoteComment.fromPayload({
+        'id': id,
+        'note_id': noteId,
+        'character_id': authorKind == 'user' ? 'user' : 'socio_tecnico',
+        'character_name': characterName,
+        'author_kind': authorKind,
+        'content': content,
+        'reply_to_id': replyToId,
+        'created_at': createdAt,
+        'version': 1,
+        'deleted_at': null,
+      });
+
+  testWidgets(
+      'displays comments, falls back orphan reply to top level, and sends user reply',
+      (tester) async {
+    final note = makeNote(
+      id: 'note-cmt-1',
+      title: 'Revisão de arquitetura',
+      start: 1735100000000,
+      startLocal: '2026-12-25 14:30',
+    );
+    final rootComment = makeComment(
+      id: 'cmt-1',
+      noteId: note.id,
+      characterName: 'Sócio Técnico',
+      authorKind: 'persona',
+      content: 'Vale alinhar o risco antes da entrega.',
+      createdAt: '2026-12-25T14:31:00.000Z',
+    );
+    final nestedReply = makeComment(
+      id: 'cmt-2',
+      noteId: note.id,
+      characterName: 'Rafa',
+      authorKind: 'user',
+      content: 'Vou checar isso hoje.',
+      replyToId: 'cmt-1',
+      createdAt: '2026-12-25T14:32:00.000Z',
+    );
+    final orphanReply = makeComment(
+      id: 'cmt-3',
+      noteId: note.id,
+      characterName: 'Analista',
+      authorKind: 'persona',
+      content: 'Resposta a comentário removido.',
+      replyToId: 'cmt-deleted-missing',
+      createdAt: '2026-12-25T14:33:00.000Z',
+    );
+
+    final sentReplies = <({String content, String? replyToId})>[];
+    final deletedComments = <String>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LumenNoteDetailScreen(
+          note: note,
+          comments: [rootComment, nestedReply, orphanReply],
+          onSendReply: (content, {replyToId}) {
+            sentReplies.add((content: content, replyToId: replyToId));
+          },
+          onDeleteComment: (comment) {
+            deletedComments.add(comment.id);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Comentários'), findsOneWidget);
+    expect(find.text('Vale alinhar o risco antes da entrega.'), findsOneWidget);
+    expect(find.text('Vou checar isso hoje.'), findsOneWidget);
+    expect(find.text('Resposta a comentário removido.'), findsOneWidget);
+
+    // Nested reply is indented relative to root; orphan reply falls back to top level.
+    final rootX =
+        tester.getTopLeft(find.byKey(const ValueKey('comment-cmt-1'))).dx;
+    final nestedX =
+        tester.getTopLeft(find.byKey(const ValueKey('comment-cmt-2'))).dx;
+    final orphanX =
+        tester.getTopLeft(find.byKey(const ValueKey('comment-cmt-3'))).dx;
+    expect(nestedX, greaterThan(rootX));
+    expect(orphanX, equals(rootX));
+
+    // Tap "Responder" on root comment, type reply, and send.
+    await tester.tap(find.widgetWithText(TextButton, 'Responder').first);
+    await tester.pump();
+    expect(find.text('Respondendo a Sócio Técnico'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+        find.byType(TextField), 'Fechado, vamos seguir assim.');
+    await tester.ensureVisible(find.byTooltip('Enviar resposta'));
+    await tester.tap(find.byTooltip('Enviar resposta'));
+    await tester.pump();
+
+    expect(sentReplies, [
+      (content: 'Fechado, vamos seguir assim.', replyToId: 'cmt-1'),
+    ]);
+
+    // Tap delete on the first comment.
+    await tester.drag(find.byType(ListView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Apagar comentário').first);
+    await tester.pump();
+    expect(deletedComments, ['cmt-1']);
+  });
 }

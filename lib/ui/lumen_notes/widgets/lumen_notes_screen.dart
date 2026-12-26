@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:memex/domain/models/sync_contract_v11.dart';
 
@@ -180,13 +182,21 @@ class _LumenNoteCard extends StatelessWidget {
   }
 }
 
-/// Read-only detail view for a single synced Lumen note.
-class LumenNoteDetailScreen extends StatelessWidget {
+/// Read-only detail view for a single synced Lumen note, with optional
+/// comment thread and owner reply composer (`CONTRATO-SYNC.md` §9.6, §9.7).
+class LumenNoteDetailScreen extends StatefulWidget {
   final SyncNote note;
+  final List<SyncNoteComment>? comments;
+  final FutureOr<void> Function(String content, {String? replyToId})?
+      onSendReply;
+  final FutureOr<void> Function(SyncNoteComment comment)? onDeleteComment;
 
   const LumenNoteDetailScreen({
     super.key,
     required this.note,
+    this.comments,
+    this.onSendReply,
+    this.onDeleteComment,
   });
 
   static String _formatSeconds(num seconds) {
@@ -199,7 +209,98 @@ class LumenNoteDetailScreen extends StatelessWidget {
   }
 
   @override
+  State<LumenNoteDetailScreen> createState() => _LumenNoteDetailScreenState();
+}
+
+class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
+  final TextEditingController _replyController = TextEditingController();
+  final FocusNode _replyFocusNode = FocusNode();
+  SyncNoteComment? _replyToComment;
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _replyController.dispose();
+    _replyFocusNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitReply() async {
+    final onSendReply = widget.onSendReply;
+    if (onSendReply == null || _sending) return;
+    final content = _replyController.text.trim();
+    if (content.isEmpty) return;
+
+    final replyToId = _replyToComment?.id;
+    setState(() => _sending = true);
+    try {
+      await onSendReply(content, replyToId: replyToId);
+      if (!mounted) return;
+      _replyController.clear();
+      setState(() => _replyToComment = null);
+    } finally {
+      if (mounted) {
+        setState(() => _sending = false);
+      }
+    }
+  }
+
+  List<_ThreadedComment> _buildCommentThreads(List<SyncNoteComment> raw) {
+    final sorted = [...raw]..sort((a, b) {
+        final ta = DateTime.tryParse(a.createdAt)?.toUtc();
+        final tb = DateTime.tryParse(b.createdAt)?.toUtc();
+        if (ta != null && tb != null) {
+          final cmp = ta.compareTo(tb);
+          if (cmp != 0) return cmp;
+        } else {
+          final cmp = a.createdAt.compareTo(b.createdAt);
+          if (cmp != 0) return cmp;
+        }
+        return a.id.compareTo(b.id);
+      });
+
+    final existingIds = {for (final c in sorted) c.id};
+    final childrenByParent = <String, List<SyncNoteComment>>{};
+    final roots = <SyncNoteComment>[];
+
+    for (final comment in sorted) {
+      final parentId = comment.replyToId;
+      // Replies whose target comment no longer exists appear at top level (§9.7).
+      if (parentId == null || !existingIds.contains(parentId)) {
+        roots.add(comment);
+      } else {
+        childrenByParent.putIfAbsent(parentId, () => []).add(comment);
+      }
+    }
+
+    final flattened = <_ThreadedComment>[];
+    final visited = <String>{};
+
+    void visit(SyncNoteComment comment, int depth) {
+      if (!visited.add(comment.id)) return;
+      flattened.add(_ThreadedComment(comment: comment, depth: depth));
+      final children = childrenByParent[comment.id];
+      if (children == null) return;
+      for (final child in children) {
+        visit(child, depth + 1);
+      }
+    }
+
+    for (final root in roots) {
+      visit(root, 0);
+    }
+    // Safety net for any cycle in malformed reply_to_id chains.
+    for (final comment in sorted) {
+      if (!visited.contains(comment.id)) {
+        visit(comment, 0);
+      }
+    }
+    return flattened;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final note = widget.note;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final speakerById = <String, SyncSpeaker>{
@@ -210,6 +311,11 @@ class LumenNoteDetailScreen extends StatelessWidget {
       if (note.app != null && note.app!.trim().isNotEmpty) note.app!.trim(),
     ];
     final summary = note.summary?.trim();
+    final showCommentsSection =
+        widget.comments != null || widget.onSendReply != null;
+    final threadedComments = widget.comments != null
+        ? _buildCommentThreads(widget.comments!)
+        : const <_ThreadedComment>[];
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
@@ -351,11 +457,232 @@ class LumenNoteDetailScreen extends StatelessWidget {
             for (final line in note.lines)
               _TranscriptLineTile(
                 speakerName: speakerById[line.speaker]?.name,
-                timestamp: _formatSeconds(line.start),
+                timestamp: LumenNoteDetailScreen._formatSeconds(line.start),
                 text: line.text,
               ),
           ],
+          if (showCommentsSection) ...[
+            const SizedBox(height: 24),
+            const _SectionHeader(label: 'Comentários'),
+            const SizedBox(height: 8),
+            if (threadedComments.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'Nenhum comentário ainda.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else
+              for (final entry in threadedComments)
+                _CommentTile(
+                  comment: entry.comment,
+                  depth: entry.depth,
+                  onReply: widget.onSendReply != null
+                      ? () {
+                          setState(() => _replyToComment = entry.comment);
+                          _replyFocusNode.requestFocus();
+                        }
+                      : null,
+                  onDelete: widget.onDeleteComment != null
+                      ? () => widget.onDeleteComment!(entry.comment)
+                      : null,
+                ),
+            if (widget.onSendReply != null) ...[
+              const SizedBox(height: 8),
+              if (_replyToComment != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Respondendo a ${_replyToComment!.characterName}',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colorScheme.primary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      IconButton(
+                        icon: Icon(
+                          Icons.close,
+                          size: 18,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        tooltip: 'Cancelar resposta',
+                        onPressed: () => setState(() => _replyToComment = null),
+                      ),
+                    ],
+                  ),
+                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _replyController,
+                      focusNode: _replyFocusNode,
+                      enabled: !_sending,
+                      minLines: 1,
+                      maxLines: 4,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _submitReply(),
+                      decoration: InputDecoration(
+                        hintText: 'Escreva uma resposta...',
+                        filled: true,
+                        fillColor: colorScheme.surfaceContainerLow,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: colorScheme.outlineVariant,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: colorScheme.outlineVariant,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    onPressed: _sending ? null : _submitReply,
+                    tooltip: 'Enviar resposta',
+                    icon: const Icon(Icons.send),
+                    style: IconButton.styleFrom(
+                      backgroundColor: colorScheme.primary,
+                      foregroundColor: colorScheme.onPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _ThreadedComment {
+  final SyncNoteComment comment;
+  final int depth;
+
+  const _ThreadedComment({required this.comment, required this.depth});
+}
+
+class _CommentTile extends StatelessWidget {
+  final SyncNoteComment comment;
+  final int depth;
+  final VoidCallback? onReply;
+  final VoidCallback? onDelete;
+
+  const _CommentTile({
+    required this.comment,
+    required this.depth,
+    this.onReply,
+    this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isUser = comment.authorKind == 'user';
+    final leftIndent = depth > 0 ? (depth.clamp(1, 3) * 20.0) : 0.0;
+
+    return Padding(
+      padding: EdgeInsets.only(left: leftIndent, bottom: 8),
+      child: Container(
+        key: ValueKey('comment-${comment.id}'),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isUser
+              ? colorScheme.primaryContainer
+              : colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: colorScheme.outlineVariant,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    comment.characterName,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: isUser
+                          ? colorScheme.onPrimaryContainer
+                          : colorScheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Text(
+                  isUser ? 'Você' : 'Persona',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: isUser
+                        ? colorScheme.onPrimaryContainer
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              comment.content,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: isUser
+                    ? colorScheme.onPrimaryContainer
+                    : colorScheme.onSurface,
+              ),
+            ),
+            if (onReply != null || onDelete != null) ...[
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (onReply != null)
+                    TextButton(
+                      onPressed: onReply,
+                      style: TextButton.styleFrom(
+                        foregroundColor: isUser
+                            ? colorScheme.onPrimaryContainer
+                            : colorScheme.primary,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      child: const Text('Responder'),
+                    ),
+                  if (onDelete != null)
+                    IconButton(
+                      onPressed: onDelete,
+                      tooltip: 'Apagar comentário',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.delete_outline,
+                        size: 18,
+                        color: isUser
+                            ? colorScheme.onPrimaryContainer
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
