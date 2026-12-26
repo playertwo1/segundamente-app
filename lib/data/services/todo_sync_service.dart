@@ -86,6 +86,7 @@ class SyncEnvelope {
   final int newVersion;
   final String updatedAt;
   final Map<String, dynamic> payload;
+  final Map<String, dynamic>? chunk;
 
   const SyncEnvelope({
     required this.contractVersion,
@@ -98,6 +99,7 @@ class SyncEnvelope {
     required this.newVersion,
     required this.updatedAt,
     required this.payload,
+    this.chunk,
   });
 
   /// Serializes [item] into the v1 wire payload, merging unknown [extraFields]
@@ -135,6 +137,7 @@ class SyncEnvelope {
         'new_version': newVersion,
         'updated_at': updatedAt,
         'payload': payload,
+        if (chunk != null) 'chunk': chunk,
       };
 
   static SyncEnvelope fromJson(Map<String, dynamic> json) {
@@ -155,6 +158,14 @@ class SyncEnvelope {
     final baseVersion = _requireInt(json['base_version'], 'base_version');
     final newVersion = _requireInt(json['new_version'], 'new_version');
     final updatedAt = _requireNonEmptyString(json['updated_at'], 'updated_at');
+    final rawChunk = json['chunk'];
+    Map<String, dynamic>? chunk;
+    if (rawChunk != null) {
+      if (rawChunk is! Map) {
+        throw const FormatException('envelope chunk must be a JSON object');
+      }
+      chunk = Map<String, dynamic>.from(rawChunk);
+    }
 
     return SyncEnvelope(
       contractVersion: contractVersion,
@@ -167,6 +178,7 @@ class SyncEnvelope {
       newVersion: newVersion,
       updatedAt: updatedAt,
       payload: Map<String, dynamic>.from(rawPayload),
+      chunk: chunk,
     );
   }
 }
@@ -1413,10 +1425,14 @@ class TodoSyncService {
       }
 
       try {
+        final chunkIndex = env.chunk?['index'];
+        final msgId = chunkIndex is int
+            ? '${env.mutationId}_c$chunkIndex'
+            : env.mutationId;
         await _mailboxClient.postMessage(
           pairing: pairing,
           joinProof: derived.joinProof,
-          mutationId: env.mutationId,
+          mutationId: msgId,
           encryptedBody: encryptedBody,
           to: LumenMailboxRole.pc,
         );
@@ -1540,10 +1556,14 @@ class TodoSyncService {
       }
 
       try {
+        final chunkIndex = env.chunk?['index'];
+        final msgId = chunkIndex is int
+            ? '${env.mutationId}_c$chunkIndex'
+            : env.mutationId;
         await _mailboxClient.postMessage(
           pairing: pairing,
           joinProof: derived.joinProof,
-          mutationId: env.mutationId,
+          mutationId: msgId,
           encryptedBody: encryptedBody,
           to: LumenMailboxRole.pc,
         );
@@ -1770,6 +1790,10 @@ class TodoSyncService {
                   case SyncDispatchOutcome.ignored:
                     _recordAppliedMutation(state, env.mutationId, nowMs);
                     _pruneAppliedMutations(state, nowMs);
+                    break;
+                  case SyncDispatchOutcome.incompleteChunk:
+                    // Part is persisted; ack seq now, but keep mutation_id out
+                    // of applied_mutations until all parts arrive (§9.2).
                     break;
                   case SyncDispatchOutcome.quarantine:
                     _appendQuarantine(
