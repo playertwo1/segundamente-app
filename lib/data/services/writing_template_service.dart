@@ -199,6 +199,9 @@ class WritingTemplateService extends ChangeNotifier {
     final encoded = jsonEncode(
       templates.map((template) => template.toJson()).toList(growable: false),
     );
-    await prefs.setString(storageKey, encoded);
+    final saved = await prefs.setString(storageKey, encoded);
+    if (!saved) {
+      throw StateError('Failed to persist writing templates');
+    }
   }
 }

@@ -75,15 +75,18 @@ class EditorialScaffold extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: titleStyle ??
-                          const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                            height: 1.15,
-                          ),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: titleStyle ??
+                            const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                              height: 1.15,
+                            ),
+                      ),
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 8),
