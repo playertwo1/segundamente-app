@@ -12,6 +12,7 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/lumen_mailbox_client.dart';
 import 'package:memex/data/services/lumen_pairing_service.dart';
 import 'package:memex/data/services/lumen_relay_crypto.dart';
+import 'package:memex/data/services/lumen_sync_bootstrap.dart';
 import 'package:memex/data/services/sync_entity_router.dart';
 import 'package:memex/data/services/sync_v11_state_store.dart';
 import 'package:memex/data/services/todo_service.dart';
@@ -338,7 +339,8 @@ class TodoSyncReconcileResult {
 
 /// Local outbox, E2EE relay transport, and 3-way task sync engine.
 class TodoSyncService {
-  static final TodoSyncService instance = TodoSyncService();
+  static TodoSyncService get instance =>
+      LumenSyncBootstrap.instance.syncService;
 
   static final Logger _logger = getLogger('TodoSyncService');
   static const Uuid _defaultUuid = Uuid();
@@ -353,6 +355,10 @@ class TodoSyncService {
   final SyncEntityRouter _entityRouter;
   final SyncV11StateStore _v11StateStore;
   final bool _announcePeerInfo;
+  final Future<String> Function()? _appVersionResolver;
+  final Future<void> Function(String userId, String roomDigest)? _onNewRoom;
+  final Future<void> Function(
+      String userId, String deviceId, String roomDigest)? _onInitialV11Sync;
   bool autoSyncEnabled;
 
   final Lock _syncRunLock = Lock();
@@ -373,6 +379,10 @@ class TodoSyncService {
     SyncEntityRouter? entityRouter,
     SyncV11StateStore? v11StateStore,
     bool? announcePeerInfo,
+    Future<String> Function()? appVersionResolver,
+    Future<void> Function(String userId, String roomDigest)? onNewRoom,
+    Future<void> Function(String userId, String deviceId, String roomDigest)?
+        onInitialV11Sync,
     this.autoSyncEnabled = true,
   })  : _pairingService = pairingService,
         _mailboxClient = mailboxClient ?? const LumenMailboxClient(),
@@ -384,7 +394,10 @@ class TodoSyncService {
         _entityRouter = entityRouter ?? SyncEntityRouter(),
         _v11StateStore = v11StateStore ?? const SyncV11StateStore(),
         _announcePeerInfo =
-            announcePeerInfo ?? (entityRouter?.hasV11TypesEnabled ?? false);
+            announcePeerInfo ?? (entityRouter?.hasV11TypesEnabled ?? false),
+        _appVersionResolver = appVersionResolver,
+        _onNewRoom = onNewRoom,
+        _onInitialV11Sync = onInitialV11Sync;
 
   /// The entity dispatch router backing v1.1 types.
   SyncEntityRouter get entityRouter => _entityRouter;
@@ -705,13 +718,29 @@ class TodoSyncService {
           final v11FilePath = _v11StateFilePath(resolvedFiles, resolvedUserId);
           final roomDigest = _sha256Hex(pairing.room);
 
-          // 0. Ensure v1.1 state matches room and queue `peer_info` if enabled/changed.
+          // 0. Ensure v1.1 state matches room, run coordinated initial sync
+          // (preference + persona) before announcing initial_sync_done=true,
+          // and queue `peer_info` if enabled/changed.
           if (_announcePeerInfo) {
-            await _ensurePeerInfoQueued(
+            if (_appVersionResolver != null) {
+              try {
+                final resolvedVersion = await _appVersionResolver();
+                _entityRouter.updateAppVersion(resolvedVersion);
+              } catch (_) {}
+            }
+            await _prepareV11StateForRoom(
+              userId: resolvedUserId,
+              deviceId: initialState.deviceId,
               v11FilePath: v11FilePath,
               roomDigest: roomDigest,
-              deviceId: initialState.deviceId,
             );
+            if (_onInitialV11Sync == null) {
+              await _ensurePeerInfoQueued(
+                v11FilePath: v11FilePath,
+                roomDigest: roomDigest,
+                deviceId: initialState.deviceId,
+              );
+            }
           }
 
           // 0b. Reapply quarantined envelopes for types now handled & enabled.
@@ -802,6 +831,8 @@ class TodoSyncService {
           final v11PushOutcome = await _pushV11Outbox(
             filePath: filePath,
             v11FilePath: v11FilePath,
+            roomDigest: roomDigest,
+            deviceId: initialState.deviceId,
             pairing: pairing,
             derived: derived,
           );
@@ -1105,6 +1136,138 @@ class TodoSyncService {
     });
   }
 
+  /// Clears pairing-room references in `todo-sync-v1.json` and
+  /// `sync_v11_state.json` after a backup restore without deleting user data
+  /// or tombstones (§9.3).
+  Future<void> clearPairingState({
+    required String userId,
+    FileSystemService? files,
+  }) async {
+    final resolvedFiles = await _resolveFileService(userId, files);
+    final filePath = _syncFilePath(resolvedFiles, userId);
+    await _withStateLock(filePath, () async {
+      final state = await _readOrInitState(filePath);
+      state.pairedRoom = null;
+      state.hasCompletedSync = false;
+      state.lastSyncedAt = null;
+      state.pendingPc = null;
+      state.revoked = false;
+      state.lastError = null;
+      state.outbox.clear();
+      state.appliedMutations.clear();
+      state.baseCopies.clear();
+      state.baseExtraFields.clear();
+      state.awaitingPcIds.clear();
+      state.prePushAncestors.clear();
+      await _writeStateAtomic(filePath, state);
+    });
+
+    final v11FilePath = _v11StateFilePath(resolvedFiles, userId);
+    await _v11StateStore.withLock(v11FilePath, () async {
+      final v11State = await _v11StateStore.readOrInit(v11FilePath);
+      v11State.clearPairingState();
+      await _v11StateStore.writeAtomic(v11FilePath, v11State);
+    });
+  }
+
+  Future<void> _prepareV11StateForRoom({
+    required String userId,
+    required String deviceId,
+    required String v11FilePath,
+    required String roomDigest,
+  }) async {
+    final roomChanged = await _v11StateStore.withLock(v11FilePath, () async {
+      final v11State = await _v11StateStore.readOrInit(v11FilePath);
+      if (v11State.pairedRoom != roomDigest) {
+        v11State.resetForNewRoom(roomDigest);
+        await _v11StateStore.writeAtomic(v11FilePath, v11State);
+        return true;
+      }
+      return false;
+    });
+
+    if (roomChanged) {
+      await _onNewRoom?.call(userId, roomDigest);
+    }
+
+    final initialSyncCallback = _onInitialV11Sync;
+    if (initialSyncCallback == null) return;
+
+    final alreadyDone = await _v11StateStore.withLock(
+      v11FilePath,
+      () async =>
+          (await _v11StateStore.readOrInit(v11FilePath)).initialSyncDone,
+    );
+    if (alreadyDone) return;
+
+    try {
+      await initialSyncCallback(userId, deviceId, roomDigest);
+      await _v11StateStore.withLock(v11FilePath, () async {
+        final v11State = await _v11StateStore.readOrInit(v11FilePath);
+        if (v11State.pairedRoom != roomDigest) {
+          v11State.resetForNewRoom(roomDigest);
+        }
+        v11State.initialSyncDone = true;
+        await _v11StateStore.writeAtomic(v11FilePath, v11State);
+      });
+    } catch (e) {
+      _logger.warning(
+        'Initial v1.1 sync incomplete; will retry next cycle (${e.runtimeType})',
+      );
+    }
+  }
+
+  void _enqueuePeerInfoIntoState({
+    required SyncV11State v11State,
+    required String deviceId,
+    required bool initialSyncDone,
+    required String nowIso,
+    required int nowMs,
+  }) {
+    final advertised = _entityRouter.advertisedEntityTypes();
+    final chunks = _entityRouter.chunksSupported;
+    final lastSent = v11State.lastSentPeerInfo;
+    if (lastSent != null &&
+        lastSent.matchesContent(
+          entityTypes: advertised,
+          chunks: chunks,
+          initialSyncDone: initialSyncDone,
+        )) {
+      return;
+    }
+
+    final nextVersion = (lastSent?.version ?? 0) + 1;
+    final payload = <String, dynamic>{
+      'id': deviceId,
+      'app': _entityRouter.appName,
+      'app_version': _entityRouter.appVersion,
+      'entity_types': advertised,
+      'chunks': chunks,
+      'initial_sync_done': initialSyncDone,
+      'version': nextVersion,
+      'deleted_at': null,
+    };
+    final env = SyncEnvelope(
+      contractVersion: todoSyncContractVersion,
+      mutationId: _uuidGenerator(),
+      deviceId: deviceId,
+      originRole: LumenMailboxRole.phone.wireName,
+      entityType: 'peer_info',
+      entityId: deviceId,
+      baseVersion: lastSent?.version ?? 0,
+      newVersion: nextVersion,
+      updatedAt: nowIso,
+      payload: payload,
+    );
+    v11State.upsertOutbox(env, queuedAtMs: nowMs);
+    v11State.lastSentPeerInfo = SyncLocalPeerInfoSnapshot(
+      entityTypes: advertised,
+      chunks: chunks,
+      initialSyncDone: initialSyncDone,
+      version: nextVersion,
+    );
+  }
+
   Future<void> _ensurePeerInfoQueued({
     required String v11FilePath,
     required String roomDigest,
@@ -1115,51 +1278,13 @@ class TodoSyncService {
       if (v11State.pairedRoom != roomDigest) {
         v11State.resetForNewRoom(roomDigest);
       }
-      final advertised = _entityRouter.advertisedEntityTypes();
-      final chunks = _entityRouter.chunksSupported;
-      final initialDone = v11State.initialSyncDone;
-      final lastSent = v11State.lastSentPeerInfo;
-      if (lastSent != null &&
-          lastSent.matchesContent(
-            entityTypes: advertised,
-            chunks: chunks,
-            initialSyncDone: initialDone,
-          )) {
-        await _v11StateStore.writeAtomic(v11FilePath, v11State);
-        return;
-      }
-
-      final nextVersion = (lastSent?.version ?? 0) + 1;
-      final nowIso = _now().toUtc().toIso8601String();
-      final nowMs = _now().toUtc().millisecondsSinceEpoch;
-      final payload = <String, dynamic>{
-        'id': deviceId,
-        'app': _entityRouter.appName,
-        'app_version': _entityRouter.appVersion,
-        'entity_types': advertised,
-        'chunks': chunks,
-        'initial_sync_done': initialDone,
-        'version': nextVersion,
-        'deleted_at': null,
-      };
-      final env = SyncEnvelope(
-        contractVersion: todoSyncContractVersion,
-        mutationId: _uuidGenerator(),
+      final nowUtc = _now().toUtc();
+      _enqueuePeerInfoIntoState(
+        v11State: v11State,
         deviceId: deviceId,
-        originRole: LumenMailboxRole.phone.wireName,
-        entityType: 'peer_info',
-        entityId: deviceId,
-        baseVersion: lastSent?.version ?? 0,
-        newVersion: nextVersion,
-        updatedAt: nowIso,
-        payload: payload,
-      );
-      v11State.upsertOutbox(env, queuedAtMs: nowMs);
-      v11State.lastSentPeerInfo = SyncLocalPeerInfoSnapshot(
-        entityTypes: advertised,
-        chunks: chunks,
-        initialSyncDone: initialDone,
-        version: nextVersion,
+        initialSyncDone: v11State.initialSyncDone,
+        nowIso: nowUtc.toIso8601String(),
+        nowMs: nowUtc.millisecondsSinceEpoch,
       );
       await _v11StateStore.writeAtomic(v11FilePath, v11State);
     });
@@ -1289,7 +1414,8 @@ class TodoSyncService {
     });
 
     final v11FilePath = _v11StateFilePath(files, userId);
-    if (_announcePeerInfo || await File(v11FilePath).exists()) {
+    final v11Reset = _announcePeerInfo || await File(v11FilePath).exists();
+    if (v11Reset) {
       await _v11StateStore.withLock(v11FilePath, () async {
         final v11State = await _v11StateStore.readOrInit(v11FilePath);
         if (v11State.pairedRoom != roomDigest) {
@@ -1297,6 +1423,7 @@ class TodoSyncService {
           await _v11StateStore.writeAtomic(v11FilePath, v11State);
         }
       });
+      await _onNewRoom?.call(userId, roomDigest);
     }
 
     return resolvedResult;
@@ -1500,24 +1627,123 @@ class TodoSyncService {
   Future<({bool proceed})> _pushV11Outbox({
     required String filePath,
     required String v11FilePath,
+    required String roomDigest,
+    required String deviceId,
     required LumenPairing pairing,
     required LumenDerivedKeys derived,
   }) async {
     final v11Exists = await File(v11FilePath).exists();
     if (!v11Exists) return (proceed: true);
 
+    final coordinatedInitial = _onInitialV11Sync != null;
+
     while (true) {
       final snapshot = await _v11StateStore.withLock(v11FilePath, () async {
         final v11State = await _v11StateStore.readOrInit(v11FilePath);
-        if (v11State.outbox.isEmpty) return null;
         final peerInfo = v11State.peerInfo;
 
-        // `peer_info` goes first among v1.1 envelopes so capabilities land early.
+        if (coordinatedInitial) {
+          final hasEligibleInitial = v11State.outbox.any(
+            (candidate) =>
+                (candidate.entityType == 'preference' ||
+                    candidate.entityType == 'persona') &&
+                _entityRouter.shouldSendToPeer(candidate.entityType, peerInfo),
+          );
+
+          final canAnnounceDone = v11State.initialSyncDone &&
+              peerInfo != null &&
+              !hasEligibleInitial;
+
+          if (v11State.outbox.isEmpty) {
+            final nowUtc = _now().toUtc();
+            final before = v11State.lastSentPeerInfo;
+            final desiredDone = canAnnounceDone;
+            if (before == null ||
+                !before.matchesContent(
+                  entityTypes: _entityRouter.advertisedEntityTypes(),
+                  chunks: _entityRouter.chunksSupported,
+                  initialSyncDone: desiredDone,
+                )) {
+              if (desiredDone || before == null) {
+                _enqueuePeerInfoIntoState(
+                  v11State: v11State,
+                  deviceId: deviceId,
+                  initialSyncDone: desiredDone,
+                  nowIso: nowUtc.toIso8601String(),
+                  nowMs: nowUtc.millisecondsSinceEpoch,
+                );
+                await _v11StateStore.writeAtomic(v11FilePath, v11State);
+              }
+            }
+          } else if (peerInfo == null) {
+            final hasPeerInfo = v11State.outbox.any(
+              (c) => c.entityType == 'peer_info',
+            );
+            if (!hasPeerInfo && v11State.lastSentPeerInfo == null) {
+              final nowUtc = _now().toUtc();
+              _enqueuePeerInfoIntoState(
+                v11State: v11State,
+                deviceId: deviceId,
+                initialSyncDone: false,
+                nowIso: nowUtc.toIso8601String(),
+                nowMs: nowUtc.millisecondsSinceEpoch,
+              );
+              await _v11StateStore.writeAtomic(v11FilePath, v11State);
+            }
+          }
+        }
+
+        if (v11State.outbox.isEmpty) return null;
+
+        // `peer_info` with `initial_sync_done: false` goes first so
+        // capabilities land early. `peer_info` with `initial_sync_done: true`
+        // waits until eligible `preference` and `persona` entries are pushed.
         SyncV11OutboxEntry? next;
         for (final candidate in v11State.outbox) {
-          if (candidate.entityType == 'peer_info') {
+          if (candidate.entityType == 'peer_info' &&
+              candidate.envelope.payload['initial_sync_done'] != true) {
             next = candidate;
             break;
+          }
+        }
+        if (next == null && coordinatedInitial && peerInfo != null) {
+          // Push eligible preference and persona entries before any
+          // `peer_info(initial_sync_done: true)` or non-initial entities.
+          for (final candidate in v11State.outbox) {
+            if ((candidate.entityType == 'preference' ||
+                    candidate.entityType == 'persona') &&
+                _entityRouter.shouldSendToPeer(
+                  candidate.entityType,
+                  peerInfo,
+                )) {
+              if (!v11State.canSendNext(candidate.estimatedBytes)) {
+                return null;
+              }
+              next = candidate;
+              break;
+            }
+          }
+          if (next == null &&
+              v11State.initialSyncDone &&
+              v11State.lastSentPeerInfo?.initialSyncDone != true) {
+            final nowUtc = _now().toUtc();
+            _enqueuePeerInfoIntoState(
+              v11State: v11State,
+              deviceId: deviceId,
+              initialSyncDone: true,
+              nowIso: nowUtc.toIso8601String(),
+              nowMs: nowUtc.millisecondsSinceEpoch,
+            );
+            await _v11StateStore.writeAtomic(v11FilePath, v11State);
+          }
+        }
+        if (next == null) {
+          for (final candidate in v11State.outbox) {
+            if (candidate.entityType == 'peer_info' &&
+                candidate.envelope.payload['initial_sync_done'] == true) {
+              next = candidate;
+              break;
+            }
           }
         }
         if (next == null) {

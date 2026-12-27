@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/domain/models/sync_contract_v11.dart';
+import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/lumen_notes/widgets/lumen_notes_screen.dart';
 
 void main() {
@@ -91,6 +92,9 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('pt'),
         home: LumenNotesScreen(notes: [olderNote, newerNote]),
       ),
     );
@@ -129,6 +133,9 @@ void main() {
   testWidgets('renders empty state when there are no notes', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: Locale('pt'),
         home: LumenNotesScreen(notes: []),
       ),
     );
@@ -202,6 +209,9 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('pt'),
         home: LumenNoteDetailScreen(
           note: note,
           comments: [rootComment, nestedReply, orphanReply],

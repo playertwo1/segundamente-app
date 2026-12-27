@@ -54,21 +54,33 @@ class SyncEntityRouter {
   final Set<String> enabledEntityTypes;
   final bool chunksSupported;
   final String appName;
-  final String appVersion;
+  String _appVersion;
   final Map<String, SyncEntityHandler> _handlers = {};
 
   SyncEntityRouter({
     Set<String> enabledEntityTypes = const {'task'},
     this.chunksSupported = false,
     this.appName = 'segundamente',
-    this.appVersion = '1.0.0',
+    String appVersion = '1.0.0',
     Iterable<SyncEntityHandler> handlers = const [],
-  }) : enabledEntityTypes = Set.unmodifiable({
+  })  : _appVersion = appVersion,
+        enabledEntityTypes = Set.unmodifiable({
           'task',
           ...enabledEntityTypes,
         }) {
     for (final handler in handlers) {
       registerHandler(handler);
+    }
+  }
+
+  /// App version advertised in `peer_info` (§9.1, diagnostic only).
+  String get appVersion => _appVersion;
+
+  /// Updates the advertised [appVersion] after asynchronous package lookup.
+  void updateAppVersion(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isNotEmpty) {
+      _appVersion = trimmed;
     }
   }
 

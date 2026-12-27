@@ -6724,4 +6724,74 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get writingTemplateMeetingNotesTitle => 'Notas de reunião';
+
+  @override
+  String get lumenNotesTitle => 'Notas do Lumen';
+
+  @override
+  String get lumenNoteTitle => 'Nota do Lumen';
+
+  @override
+  String get lumenNotesLoadFailed => 'Não foi possível carregar as notas.';
+
+  @override
+  String get lumenNotesEmpty => 'Nenhuma nota do Lumen sincronizada ainda.';
+
+  @override
+  String get lumenNoteUntitled => 'Sem título';
+
+  @override
+  String get lumenNoteSummarySection => 'Resumo';
+
+  @override
+  String get lumenNoteKeyPointsSection => 'Pontos-chave';
+
+  @override
+  String get lumenNoteActionsSection => 'Ações (só leitura)';
+
+  @override
+  String get lumenNoteTranscriptSection => 'Transcrição';
+
+  @override
+  String get lumenNoteCommentsSection => 'Comentários';
+
+  @override
+  String get lumenNoteNoComments => 'Nenhum comentário ainda.';
+
+  @override
+  String lumenNoteReplyingTo(String name) {
+    return 'Respondendo a $name';
+  }
+
+  @override
+  String get lumenNoteCancelReply => 'Cancelar resposta';
+
+  @override
+  String get lumenNoteReplyHint => 'Escreva uma resposta...';
+
+  @override
+  String get lumenNoteSendReply => 'Enviar resposta';
+
+  @override
+  String get lumenNoteAuthorYou => 'Você';
+
+  @override
+  String get lumenNoteAuthorPersona => 'Persona';
+
+  @override
+  String get lumenNoteReplyAction => 'Responder';
+
+  @override
+  String get lumenNoteReplyFailed =>
+      'Não foi possível enviar a resposta. O texto foi mantido.';
+
+  @override
+  String get lumenNoteDeleteFailed => 'Não foi possível apagar o comentário.';
+
+  @override
+  String get lumenNoteDeleteComment => 'Apagar comentário';
+
+  @override
+  String get todoShortcutsLumenUniqueTimesWarning =>
+      'Os atalhos só sincronizam com o Lumen com 3 horários diferentes';
 }

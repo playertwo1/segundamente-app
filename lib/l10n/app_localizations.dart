@@ -11557,6 +11557,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Meeting Notes'**
   String get writingTemplateMeetingNotesTitle;
+
+  /// No description provided for @lumenNotesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lumen notes'**
+  String get lumenNotesTitle;
+
+  /// No description provided for @lumenNoteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lumen note'**
+  String get lumenNoteTitle;
+
+  /// No description provided for @lumenNotesLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load notes.'**
+  String get lumenNotesLoadFailed;
+
+  /// No description provided for @lumenNotesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No Lumen notes synced yet.'**
+  String get lumenNotesEmpty;
+
+  /// No description provided for @lumenNoteUntitled.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get lumenNoteUntitled;
+
+  /// No description provided for @lumenNoteSummarySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary'**
+  String get lumenNoteSummarySection;
+
+  /// No description provided for @lumenNoteKeyPointsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Key points'**
+  String get lumenNoteKeyPointsSection;
+
+  /// No description provided for @lumenNoteActionsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions (read-only)'**
+  String get lumenNoteActionsSection;
+
+  /// No description provided for @lumenNoteTranscriptSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get lumenNoteTranscriptSection;
+
+  /// No description provided for @lumenNoteCommentsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get lumenNoteCommentsSection;
+
+  /// No description provided for @lumenNoteNoComments.
+  ///
+  /// In en, this message translates to:
+  /// **'No comments yet.'**
+  String get lumenNoteNoComments;
+
+  /// No description provided for @lumenNoteReplyingTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Replying to {name}'**
+  String lumenNoteReplyingTo(String name);
+
+  /// No description provided for @lumenNoteCancelReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel reply'**
+  String get lumenNoteCancelReply;
+
+  /// No description provided for @lumenNoteReplyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a reply...'**
+  String get lumenNoteReplyHint;
+
+  /// No description provided for @lumenNoteSendReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Send reply'**
+  String get lumenNoteSendReply;
+
+  /// No description provided for @lumenNoteAuthorYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get lumenNoteAuthorYou;
+
+  /// No description provided for @lumenNoteAuthorPersona.
+  ///
+  /// In en, this message translates to:
+  /// **'Persona'**
+  String get lumenNoteAuthorPersona;
+
+  /// No description provided for @lumenNoteReplyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get lumenNoteReplyAction;
+
+  /// No description provided for @lumenNoteReplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send the reply. Your text was kept.'**
+  String get lumenNoteReplyFailed;
+
+  /// No description provided for @lumenNoteDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the comment.'**
+  String get lumenNoteDeleteFailed;
+
+  /// No description provided for @lumenNoteDeleteComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete comment'**
+  String get lumenNoteDeleteComment;
+
+  /// No description provided for @todoShortcutsLumenUniqueTimesWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcuts only sync with Lumen with 3 different times'**
+  String get todoShortcutsLumenUniqueTimesWarning;
 }
 
 class _AppLocalizationsDelegate

@@ -6654,4 +6654,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get writingTemplateMeetingNotesTitle => 'Meeting Notes';
+
+  @override
+  String get lumenNotesTitle => 'Lumen notes';
+
+  @override
+  String get lumenNoteTitle => 'Lumen note';
+
+  @override
+  String get lumenNotesLoadFailed => 'Could not load notes.';
+
+  @override
+  String get lumenNotesEmpty => 'No Lumen notes synced yet.';
+
+  @override
+  String get lumenNoteUntitled => 'Untitled';
+
+  @override
+  String get lumenNoteSummarySection => 'Summary';
+
+  @override
+  String get lumenNoteKeyPointsSection => 'Key points';
+
+  @override
+  String get lumenNoteActionsSection => 'Actions (read-only)';
+
+  @override
+  String get lumenNoteTranscriptSection => 'Transcript';
+
+  @override
+  String get lumenNoteCommentsSection => 'Comments';
+
+  @override
+  String get lumenNoteNoComments => 'No comments yet.';
+
+  @override
+  String lumenNoteReplyingTo(String name) {
+    return 'Replying to $name';
+  }
+
+  @override
+  String get lumenNoteCancelReply => 'Cancel reply';
+
+  @override
+  String get lumenNoteReplyHint => 'Write a reply...';
+
+  @override
+  String get lumenNoteSendReply => 'Send reply';
+
+  @override
+  String get lumenNoteAuthorYou => 'You';
+
+  @override
+  String get lumenNoteAuthorPersona => 'Persona';
+
+  @override
+  String get lumenNoteReplyAction => 'Reply';
+
+  @override
+  String get lumenNoteReplyFailed =>
+      'Could not send the reply. Your text was kept.';
+
+  @override
+  String get lumenNoteDeleteFailed => 'Could not delete the comment.';
+
+  @override
+  String get lumenNoteDeleteComment => 'Delete comment';
+
+  @override
+  String get todoShortcutsLumenUniqueTimesWarning =>
+      'Shortcuts only sync with Lumen with 3 different times';
 }

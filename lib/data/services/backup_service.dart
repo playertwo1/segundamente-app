@@ -14,6 +14,7 @@ import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/image_preview_cache_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
+import 'package:memex/data/services/lumen_sync_bootstrap.dart';
 import 'package:memex/data/services/memex_cloud_service.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/restore_journal.dart';
@@ -258,6 +259,10 @@ class BackupService {
   static const MethodChannel _backupStorageChannel = MethodChannel(
     'com.memexlab.memex/backup_storage',
   );
+
+  /// Optional test hook overriding post-restore Lumen unlink + v1.1 room reset.
+  @visibleForTesting
+  static Future<void> Function(String userId)? onAfterRestoreUnlinkOverride;
 
   static bool isSelectableBackupFile(String filePath) {
     final lowerPath = _normalizeFilePath(filePath).toLowerCase();
@@ -592,6 +597,18 @@ class BackupService {
         await journal.discard();
       } catch (e) {
         _logger.warning('Finished restore journal kept until next launch: $e');
+      }
+      // Unlink Lumen pairing and clear room-scoped sync v1.1 state so old
+      // versions restored from backup are never ignored by the peer (§9.3).
+      // Best-effort: remote revoke failures must never fail the restore.
+      try {
+        final resetHook = onAfterRestoreUnlinkOverride ??
+            LumenSyncBootstrap.instance.resetAfterRestore;
+        await resetHook(restoredUserId);
+      } catch (e) {
+        _logger.warning(
+          'Post-restore Lumen unlink skipped (${e.runtimeType})',
+        );
       }
       await _resumeBackgroundWork(
         taskExecutor: taskExecutor,
@@ -1534,9 +1551,16 @@ class BackupService {
   }
 
   static Archive _decodeBackupFile(String backupFilePath) {
+    InputFileStream? input;
     try {
-      return ZipDecoder().decodeStream(InputFileStream(backupFilePath));
+      input = InputFileStream(backupFilePath);
+      final archive = ZipDecoder().decodeStream(input);
+      // Clearing an archive closes the file through its entries; without
+      // entries nothing else would release it.
+      if (archive.isEmpty) input.closeSync();
+      return archive;
     } catch (_) {
+      input?.closeSync();
       throw const InvalidBackupFileException(
         'Invalid backup file. Please select a .memex file.',
       );

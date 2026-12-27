@@ -1,4 +1,5 @@
 import 'package:memex/data/services/active_assistant_service.dart';
+import 'package:memex/data/services/lumen_sync_bootstrap.dart';
 import 'package:memex/data/services/todo_service.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
@@ -13,12 +14,17 @@ class TodoRepository {
   TodoRepository({
     TodoService? service,
     ActiveAssistantService? activeAssistantService,
+    Future<void> Function(String userId, TodoShortcutSettings settings)?
+        onShortcutSettingsSaved,
   })  : _service = service ?? TodoService(),
         _activeAssistantService =
-            activeAssistantService ?? ActiveAssistantService.instance;
+            activeAssistantService ?? ActiveAssistantService.instance,
+        _onShortcutSettingsSaved = onShortcutSettingsSaved;
 
   final TodoService _service;
   final ActiveAssistantService _activeAssistantService;
+  final Future<void> Function(String userId, TodoShortcutSettings settings)?
+      _onShortcutSettingsSaved;
 
   Future<Result<ActiveAssistantSettings>> loadActiveAssistantSettings() =>
       runResult(_activeAssistantService.loadSettings);
@@ -34,7 +40,19 @@ class TodoRepository {
   Future<Result<void>> saveShortcutSettings(
     TodoShortcutSettings settings,
   ) =>
-      runResultVoid(() => UserStorage.setTodoShortcutSettings(settings));
+      runResultVoid(() async {
+        await UserStorage.setTodoShortcutSettings(settings);
+        try {
+          final userId = await UserStorage.getUserId();
+          if (userId != null && userId.isNotEmpty) {
+            final hook = _onShortcutSettingsSaved ??
+                LumenSyncBootstrap.instance.handleLocalTodoShortcutsChanged;
+            await hook(userId, settings);
+          }
+        } catch (_) {
+          // Sync enqueue failure must never prevent saving locally.
+        }
+      });
 
   Future<Result<List<TodoItem>>> load(
     String userId, {

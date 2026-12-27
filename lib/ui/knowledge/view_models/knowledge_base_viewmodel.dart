@@ -73,11 +73,15 @@ class KnowledgeBaseViewModel extends ChangeNotifier {
 
   bool isLoading = false;
   bool _hasLoaded = false;
+  bool isLumenPaired = false;
+  int lumenNotesCount = 0;
   List<Map<String, dynamic>> recentFiles = [];
   List<Map<String, dynamic>> additionalRootFolders = [];
   List<Map<String, dynamic>> rootLevelFiles = [];
   List<Map<String, dynamic>> resourcesFiles = [];
   Map<String, int> categoryCounts = {};
+
+  bool get showLumenNotesEntry => isLumenPaired || lumenNotesCount > 0;
 
   int countItems(String category) => categoryCounts[category] ?? 0;
 
@@ -122,6 +126,24 @@ class KnowledgeBaseViewModel extends ChangeNotifier {
       onOk: (r) => r,
       onError: (_, __) => <Map<String, dynamic>>[],
     );
+    try {
+      final pairingResult = await _router.getLumenPairingStatus();
+      isLumenPaired = pairingResult.when(
+        onOk: (s) => s.isPaired,
+        onError: (_, __) => false,
+      );
+    } catch (_) {
+      isLumenPaired = false;
+    }
+    try {
+      final notesResult = await _router.fetchLumenNotes();
+      lumenNotesCount = notesResult.when(
+        onOk: (items) => items.length,
+        onError: (_, __) => 0,
+      );
+    } catch (_) {
+      lumenNotesCount = 0;
+    }
     _hasLoaded = true;
     isLoading = false;
     notifyListeners();
