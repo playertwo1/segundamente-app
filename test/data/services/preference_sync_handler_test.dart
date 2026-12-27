@@ -2,10 +2,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/comment_settings_service.dart';
+import 'package:memex/data/services/persona_sync_handler.dart';
 import 'package:memex/data/services/preference_sync_handler.dart';
 import 'package:memex/data/services/sync_entity_router.dart';
 import 'package:memex/data/services/sync_v11_state_store.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
+import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
 
 SyncEnvelope _prefEnvelope({
@@ -700,5 +702,97 @@ void main() {
         SyncDispatchOutcome.applied);
     expect(harness.handler.hasInvalidLocalTodoShortcuts, isFalse);
     expect(harness.shortcuts.timeShortcutsMinutes, [480, 780, 1140]);
+  });
+
+  test(
+      'cross-handler first encounter: persona initial sync does not drop preference PC guard or publish initial_sync_done early',
+      () async {
+    final harness = _TestHarness(
+      tempDir: tempDir,
+      commentSettings: const CommentSettings(
+        showInsightText: true,
+        enableCharacterComment: true,
+        maxCommentCharacters: 8,
+      ),
+    );
+    final personaHandler = PersonaSyncHandler(
+      loadAllCharacters: (_) async => [
+        CharacterModel(
+          id: 'curador',
+          name: 'Curador',
+          tags: const [],
+          persona: 'Persona.',
+          enabled: true,
+        ),
+      ],
+      loadCharacter: (_, __) async => null,
+      setCharacterEnabled: (_, __, ___) async => true,
+      resolveTodoDir: (_) async => tempDir.path,
+      now: () => harness.clock,
+    );
+    final sharedRouter = SyncEntityRouter(
+      enabledEntityTypes: const {'task', 'preference', 'persona'},
+      handlers: [harness.handler, personaHandler],
+    );
+
+    // Only persona completes initial sync first.
+    final personaInit = await personaHandler.queueInitialSync(
+      userId: 'u-syn',
+      deviceId: 'dev-phone-1',
+      roomDigest: 'room-shared-2',
+      entityRouter: sharedRouter,
+    );
+    expect(personaInit.peerInfoUpdated, isFalse);
+
+    var v11 = await harness.readV11State();
+    expect(v11.initialSyncDone, isFalse);
+    expect(v11.completedInitialSyncTypes, {'persona'});
+    expect(v11.outbox.where((e) => e.entityType == 'peer_info'), isEmpty);
+
+    // PC preference update MUST still be ignored until preference initial sync runs.
+    final earlyPcPref = _prefEnvelope(
+      mutationId: 'mut-pc-cross-pref-01',
+      deviceId: 'dev-pc-1',
+      originRole: 'pc',
+      entityId: 'comment.settings',
+      baseVersion: 0,
+      newVersion: 4,
+      updatedAt: '2026-12-30T10:00:00Z',
+      payload: {
+        'id': 'comment.settings',
+        'enable_character_comment': false,
+        'max_comment_characters': 2,
+        'version': 4,
+        'deleted_at': null,
+      },
+    );
+    expect(
+      await harness.handler.apply(earlyPcPref, _ctx()),
+      SyncDispatchOutcome.ignored,
+    );
+    expect(harness.commentSettings.maxCommentCharacters, 8);
+    expect(harness.commentSettings.enableCharacterComment, isTrue);
+
+    // Once preference completes initial sync too, initial_sync_done flips to
+    // true and peer_info is published.
+    final prefInit = await harness.handler.queueInitialSync(
+      userId: 'u-syn',
+      deviceId: 'dev-phone-1',
+      roomDigest: 'room-shared-2',
+      entityRouter: sharedRouter,
+    );
+    expect(prefInit.peerInfoUpdated, isTrue);
+
+    v11 = await harness.readV11State();
+    expect(v11.initialSyncDone, isTrue);
+    expect(v11.completedInitialSyncTypes, {'preference', 'persona'});
+
+    // Now PC preference update applies.
+    expect(
+      await harness.handler.apply(earlyPcPref, _ctx()),
+      SyncDispatchOutcome.applied,
+    );
+    expect(harness.commentSettings.maxCommentCharacters, 2);
+    expect(harness.commentSettings.enableCharacterComment, isFalse);
   });
 }

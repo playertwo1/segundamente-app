@@ -29,6 +29,9 @@ class WritingTemplateService extends ChangeNotifier {
   @visibleForTesting
   static const String storageKey = 'writing_templates_custom_v1';
 
+  @visibleForTesting
+  static const String legacyStorageKey = 'custom_writing_templates_v1';
+
   static const String morningCheckInId = 'builtin_morning_checkin';
   static const String dailyGratitudeId = 'builtin_daily_gratitude';
   static const String weeklyReviewId = 'builtin_weekly_review';
@@ -76,18 +79,65 @@ class WritingTemplateService extends ChangeNotifier {
     ];
   }
 
-  /// Loads persisted custom templates from local preferences.
+  /// Loads persisted custom templates from local preferences, migrating any
+  /// legacy entries stored under [legacyStorageKey].
   Future<List<WritingTemplate>> loadCustomTemplates() async {
     try {
       final prefs = await _prefsProvider();
       final raw = prefs.getString(storageKey);
-      if (raw == null || raw.trim().isEmpty) {
-        return const <WritingTemplate>[];
+      final currentTemplates = raw != null && raw.trim().isNotEmpty
+          ? _decodeTemplatesList(raw, sourceKey: storageKey) ??
+              <WritingTemplate>[]
+          : <WritingTemplate>[];
+
+      final legacyRaw = prefs.getString(legacyStorageKey);
+      if (legacyRaw == null) {
+        return List<WritingTemplate>.unmodifiable(currentTemplates);
       }
+
+      final legacyTemplates = legacyRaw.trim().isEmpty
+          ? <WritingTemplate>[]
+          : _decodeTemplatesList(legacyRaw, sourceKey: legacyStorageKey);
+      if (legacyTemplates == null) {
+        // Legacy JSON is corrupt; warning already logged. Keep current data.
+        return List<WritingTemplate>.unmodifiable(currentTemplates);
+      }
+
+      final merged = List<WritingTemplate>.of(currentTemplates);
+      final existingIds = <String>{for (final t in merged) t.id};
+      var addedLegacy = false;
+      for (final legacy in legacyTemplates) {
+        if (existingIds.add(legacy.id)) {
+          merged.add(legacy);
+          addedLegacy = true;
+        }
+      }
+
+      if (addedLegacy || (raw == null && merged.isNotEmpty)) {
+        await _saveCustomTemplates(merged);
+      }
+      await prefs.remove(legacyStorageKey);
+      return List<WritingTemplate>.unmodifiable(merged);
+    } catch (error, stackTrace) {
+      _logger.warning(
+        'Failed to load custom writing templates',
+        error,
+        stackTrace,
+      );
+      return const <WritingTemplate>[];
+    }
+  }
+
+  List<WritingTemplate>? _decodeTemplatesList(
+    String raw, {
+    required String sourceKey,
+  }) {
+    try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) {
-        _logger.warning('Stored custom templates JSON is not a list');
-        return const <WritingTemplate>[];
+        _logger
+            .warning('Stored custom templates JSON ($sourceKey) is not a list');
+        return null;
       }
       final templates = <WritingTemplate>[];
       for (final item in decoded) {
@@ -104,14 +154,14 @@ class WritingTemplateService extends ChangeNotifier {
           }
         }
       }
-      return List<WritingTemplate>.unmodifiable(templates);
+      return templates;
     } catch (error, stackTrace) {
       _logger.warning(
-        'Failed to load custom writing templates',
+        'Failed to decode custom writing templates ($sourceKey)',
         error,
         stackTrace,
       );
-      return const <WritingTemplate>[];
+      return null;
     }
   }
 
