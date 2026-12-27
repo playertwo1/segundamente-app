@@ -6,9 +6,9 @@ import 'package:crypto/crypto.dart';
 import 'package:logging/logging.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/sync_entity_router.dart';
+import 'package:memex/data/services/sync_v11_state_store.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
 import 'package:memex/domain/models/sync_contract_v11.dart';
-import 'package:memex/utils/file_lock.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:path/path.dart' as p;
 
@@ -297,49 +297,21 @@ class NoteSyncState {
 }
 
 /// Atomic locked persistence helper for `sync_notes_state.json`.
-class NoteSyncStateStore {
+class NoteSyncStateStore extends JsonSyncStateStore<NoteSyncState> {
   const NoteSyncStateStore();
 
   String filePathForNotesDir(String notesDir) =>
       p.join(notesDir, noteSyncStateFileName);
 
-  Future<T> withLock<T>(
-    String filePath,
-    FutureOr<T> Function() action,
-  ) =>
-      withFileLock(p.normalize(filePath), action);
+  @override
+  NoteSyncState createEmpty() => NoteSyncState();
 
-  Future<NoteSyncState> readOrInit(String filePath) async {
-    final file = File(filePath);
-    if (await file.exists()) {
-      try {
-        final raw = await file.readAsString();
-        if (raw.trim().isNotEmpty) {
-          final decoded = jsonDecode(raw);
-          if (decoded is Map<String, dynamic>) {
-            return NoteSyncState.fromJson(decoded);
-          }
-        }
-      } on FileSystemException {
-        rethrow;
-      } catch (_) {
-        final kept =
-            '$filePath.corrupt-${DateTime.now().microsecondsSinceEpoch}';
-        await file.rename(kept);
-      }
-    }
-    return NoteSyncState();
-  }
+  @override
+  NoteSyncState fromJson(Map<String, dynamic> json) =>
+      NoteSyncState.fromJson(json);
 
-  Future<void> writeAtomic(String filePath, NoteSyncState state) async {
-    final dir = Directory(p.dirname(filePath));
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
-    }
-    final tmp = File('$filePath.tmp-${DateTime.now().microsecondsSinceEpoch}');
-    await tmp.writeAsString(jsonEncode(state.toJson()), flush: true);
-    await tmp.rename(filePath);
-  }
+  @override
+  Map<String, dynamic> toJson(NoteSyncState state) => state.toJson();
 }
 
 /// Sync handler for read-only Lumen `note` entities (`CONTRATO-SYNC.md` §9.2,

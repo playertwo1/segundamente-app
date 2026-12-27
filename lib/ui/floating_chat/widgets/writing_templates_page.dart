@@ -5,6 +5,7 @@ import 'package:memex/data/services/writing_template_service.dart';
 import 'package:memex/domain/models/writing_template.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 
 /// Page for browsing built-in writing templates and creating, editing, or
@@ -27,12 +28,15 @@ class WritingTemplatesPage extends StatefulWidget {
 }
 
 class _WritingTemplatesPageState extends State<WritingTemplatesPage> {
+  static final _logger = getLogger('WritingTemplatesPage');
+
   late final WritingTemplateService _service =
       widget.service ?? WritingTemplateService.instance;
 
   List<WritingTemplate> _customTemplates = const <WritingTemplate>[];
   List<WritingTemplate> _builtInTemplates = const <WritingTemplate>[];
   bool _loading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -63,23 +67,40 @@ class _WritingTemplatesPageState extends State<WritingTemplatesPage> {
     });
   }
 
+  void _clearErrorMessage() {
+    if (_errorMessage == null || !mounted) return;
+    setState(() {
+      _errorMessage = null;
+    });
+  }
+
   Future<void> _openEditor({WritingTemplate? existing}) async {
+    _clearErrorMessage();
     final saved = await showDialog<({String title, String body})>(
       context: context,
       builder: (_) => _WritingTemplateEditorDialog(existing: existing),
     );
 
     if (saved == null || !mounted) return;
-    if (existing == null) {
-      await _service.createTemplate(title: saved.title, body: saved.body);
-    } else {
-      await _service.updateTemplate(
-        existing.copyWith(title: saved.title, body: saved.body),
-      );
+    try {
+      if (existing == null) {
+        await _service.createTemplate(title: saved.title, body: saved.body);
+      } else {
+        await _service.updateTemplate(
+          existing.copyWith(title: saved.title, body: saved.body),
+        );
+      }
+    } catch (error, stackTrace) {
+      _logger.warning('Failed to save writing template', error, stackTrace);
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = UserStorage.l10n.saveFailed(error.toString());
+      });
     }
   }
 
   Future<void> _confirmDelete(WritingTemplate template) async {
+    _clearErrorMessage();
     final l10n = UserStorage.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -108,7 +129,15 @@ class _WritingTemplatesPageState extends State<WritingTemplatesPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await _service.deleteTemplate(template.id);
+    try {
+      await _service.deleteTemplate(template.id);
+    } catch (error, stackTrace) {
+      _logger.warning('Failed to delete writing template', error, stackTrace);
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = UserStorage.l10n.deleteFailed(error.toString());
+      });
+    }
   }
 
   void _handleSelect(WritingTemplate template) {
@@ -140,6 +169,10 @@ class _WritingTemplatesPageState extends State<WritingTemplatesPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
               children: [
+                if (_errorMessage != null) ...[
+                  _buildErrorBanner(_errorMessage!, l10n.close),
+                  const SizedBox(height: 12),
+                ],
                 _buildSectionHeader(l10n.writingTemplatesCustomSection),
                 const SizedBox(height: 8),
                 if (_customTemplates.isEmpty)
@@ -173,14 +206,62 @@ class _WritingTemplatesPageState extends State<WritingTemplatesPage> {
     );
   }
 
+  Widget _buildErrorBanner(String message, String dismissTooltip) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const ValueKey('writing_templates_error_banner'),
+        padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+        decoration: BoxDecoration(
+          color: AppColors.dangerSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.dangerBorder),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.error_outline,
+              size: 18,
+              color: AppColors.danger,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.danger,
+                  height: 1.35,
+                ),
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('writing_templates_error_dismiss'),
+              tooltip: dismissTooltip,
+              onPressed: _clearErrorMessage,
+              icon: const Icon(
+                Icons.close,
+                size: 18,
+                color: AppColors.danger,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSectionHeader(String title) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: AppColors.textSecondary,
-        letterSpacing: 0.2,
+    return Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSecondary,
+          letterSpacing: 0.2,
+        ),
       ),
     );
   }
@@ -340,6 +421,13 @@ class _WritingTemplateEditorDialogState
     super.dispose();
   }
 
+  void _clearError() {
+    if (_errorText == null) return;
+    setState(() {
+      _errorText = null;
+    });
+  }
+
   void _submit() {
     final title = _titleController.text.trim();
     final body = _bodyController.text.trim();
@@ -373,6 +461,7 @@ class _WritingTemplateEditorDialogState
               controller: _titleController,
               autofocus: true,
               textInputAction: TextInputAction.next,
+              onChanged: (_) => _clearError(),
               style: const TextStyle(color: AppColors.textPrimary),
               decoration: InputDecoration(
                 labelText: l10n.writingTemplateTitleLabel,
@@ -385,6 +474,7 @@ class _WritingTemplateEditorDialogState
               controller: _bodyController,
               minLines: 4,
               maxLines: 8,
+              onChanged: (_) => _clearError(),
               style: const TextStyle(color: AppColors.textPrimary),
               decoration: InputDecoration(
                 labelText: l10n.writingTemplateBodyLabel,
@@ -394,11 +484,15 @@ class _WritingTemplateEditorDialogState
             ),
             if (_errorText != null) ...[
               const SizedBox(height: 8),
-              Text(
-                _errorText!,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.danger,
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _errorText!,
+                  key: const ValueKey('writing_template_validation_error'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.danger,
+                  ),
                 ),
               ),
             ],

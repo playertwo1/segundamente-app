@@ -121,6 +121,8 @@ abstract final class AppTheme {
     const colorScheme = ColorScheme.dark(
       primary: AppColors.primary,
       onPrimary: AppColors.onPrimary,
+      primaryContainer: AppColors.chatOwnBubble,
+      onPrimaryContainer: AppColors.textPrimary,
       secondary: AppColors.primary,
       onSecondary: AppColors.onPrimary,
       surface: AppColors.background,

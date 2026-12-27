@@ -1092,17 +1092,12 @@ class TodoSyncService {
     final roomDigest = pairingStatus?.pairing == null
         ? null
         : _sha256Hex(pairingStatus!.pairing!.room);
-    await _v11StateStore.withLock(v11FilePath, () async {
-      final v11State = await _v11StateStore.readOrInit(v11FilePath);
-      if (roomDigest != null && v11State.pairedRoom != roomDigest) {
-        v11State.resetForNewRoom(roomDigest);
-      }
-      v11State.upsertOutbox(
-        envelope,
-        queuedAtMs: _now().toUtc().millisecondsSinceEpoch,
-      );
-      await _v11StateStore.writeAtomic(v11FilePath, v11State);
-    });
+    await _v11StateStore.enqueueEnvelope(
+      filePath: v11FilePath,
+      roomDigest: roomDigest,
+      envelope: envelope,
+      queuedAtMs: _now().toUtc().millisecondsSinceEpoch,
+    );
   }
 
   Future<void> _ensurePeerInfoQueued({
