@@ -2772,8 +2772,14 @@
   "lumenNoteAuthorYou": "You",
   "lumenNoteAuthorPersona": "Persona",
   "lumenNoteReplyAction": "Reply",
-  "lumenNoteReplyFailed": "Could not send the reply. Your text was kept.",
-  "lumenNoteDeleteFailed": "Could not delete the comment.",
+  "lumenNoteReplyFailed": "Could not send the reply. Try again.",
+  "lumenNoteDeleteFailed": "Could not delete the comment. Try again.",
+  "lumenNotesLoading": "Loading Lumen notes",
+  "lumenNoteTodoDone": "Done",
+  "lumenNoteTodoOpen": "Pending",
+  "lumenNoteDeleteConfirmTitle": "Delete comment?",
+  "lumenNoteDeleteConfirmBody": "This comment will be removed from the note.",
+  "lumenNoteDeleteAction": "Delete",
   "lumenNoteDeleteComment": "Delete comment",
   "todoShortcutsLumenUniqueTimesWarning": "Shortcuts only sync with Lumen with 3 different times"
 }

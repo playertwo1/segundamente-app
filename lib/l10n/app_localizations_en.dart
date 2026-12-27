@@ -6712,11 +6712,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lumenNoteReplyAction => 'Reply';
 
   @override
-  String get lumenNoteReplyFailed =>
-      'Could not send the reply. Your text was kept.';
+  String get lumenNoteReplyFailed => 'Could not send the reply. Try again.';
 
   @override
-  String get lumenNoteDeleteFailed => 'Could not delete the comment.';
+  String get lumenNoteDeleteFailed =>
+      'Could not delete the comment. Try again.';
+
+  @override
+  String get lumenNotesLoading => 'Loading Lumen notes';
+
+  @override
+  String get lumenNoteTodoDone => 'Done';
+
+  @override
+  String get lumenNoteTodoOpen => 'Pending';
+
+  @override
+  String get lumenNoteDeleteConfirmTitle => 'Delete comment?';
+
+  @override
+  String get lumenNoteDeleteConfirmBody =>
+      'This comment will be removed from the note.';
+
+  @override
+  String get lumenNoteDeleteAction => 'Delete';
 
   @override
   String get lumenNoteDeleteComment => 'Delete comment';

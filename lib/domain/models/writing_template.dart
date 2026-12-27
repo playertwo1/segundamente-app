@@ -101,19 +101,23 @@ class WritingTemplate {
   }
 
   static WritingTemplate? fromJson(Map<String, dynamic> json) {
-    final id = (json['id'] as String?)?.trim() ?? '';
-    final title = (json['title'] as String?)?.trim() ?? '';
-    final body = (json['body'] as String?) ?? '';
+    final rawId = json['id'];
+    final rawTitle = json['title'] ?? json['name'];
+    final rawBody = json['body'] ?? json['content'];
+    final id = rawId is String ? rawId.trim() : '';
+    final title = rawTitle is String ? rawTitle.trim() : '';
+    final body = rawBody is String ? rawBody : '';
     if (id.isEmpty || title.isEmpty || body.trim().isEmpty) {
       return null;
     }
-    final rawUpdatedAt = json['updatedAt'] as String?;
+    final rawUpdatedAt = json['updatedAt'];
     return WritingTemplate(
       id: id,
       title: title,
       body: body,
       isBuiltIn: false,
-      updatedAt: rawUpdatedAt == null ? null : DateTime.tryParse(rawUpdatedAt),
+      updatedAt:
+          rawUpdatedAt is String ? DateTime.tryParse(rawUpdatedAt) : null,
     );
   }
 

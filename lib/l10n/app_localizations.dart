@@ -11669,14 +11669,50 @@ abstract class AppLocalizations {
   /// No description provided for @lumenNoteReplyFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not send the reply. Your text was kept.'**
+  /// **'Could not send the reply. Try again.'**
   String get lumenNoteReplyFailed;
 
   /// No description provided for @lumenNoteDeleteFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not delete the comment.'**
+  /// **'Could not delete the comment. Try again.'**
   String get lumenNoteDeleteFailed;
+
+  /// No description provided for @lumenNotesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading Lumen notes'**
+  String get lumenNotesLoading;
+
+  /// No description provided for @lumenNoteTodoDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get lumenNoteTodoDone;
+
+  /// No description provided for @lumenNoteTodoOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get lumenNoteTodoOpen;
+
+  /// No description provided for @lumenNoteDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete comment?'**
+  String get lumenNoteDeleteConfirmTitle;
+
+  /// No description provided for @lumenNoteDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This comment will be removed from the note.'**
+  String get lumenNoteDeleteConfirmBody;
+
+  /// No description provided for @lumenNoteDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get lumenNoteDeleteAction;
 
   /// No description provided for @lumenNoteDeleteComment.
   ///

@@ -2763,8 +2763,14 @@
   "lumenNoteAuthorYou": "Você",
   "lumenNoteAuthorPersona": "Persona",
   "lumenNoteReplyAction": "Responder",
-  "lumenNoteReplyFailed": "Não foi possível enviar a resposta. O texto foi mantido.",
-  "lumenNoteDeleteFailed": "Não foi possível apagar o comentário.",
+  "lumenNoteReplyFailed": "Não foi possível enviar a resposta. Tente novamente.",
+  "lumenNoteDeleteFailed": "Não foi possível apagar o comentário. Tente novamente.",
+  "lumenNotesLoading": "Carregando notas do Lumen",
+  "lumenNoteTodoDone": "Concluída",
+  "lumenNoteTodoOpen": "Pendente",
+  "lumenNoteDeleteConfirmTitle": "Apagar comentário?",
+  "lumenNoteDeleteConfirmBody": "Este comentário será removido da nota.",
+  "lumenNoteDeleteAction": "Apagar",
   "lumenNoteDeleteComment": "Apagar comentário",
   "todoShortcutsLumenUniqueTimesWarning": "Os atalhos só sincronizam com o Lumen com 3 horários diferentes"
 }

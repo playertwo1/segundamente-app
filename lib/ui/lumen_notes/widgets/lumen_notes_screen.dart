@@ -5,7 +5,6 @@ import 'package:memex/domain/models/sync_contract_v11.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/lumen_notes/view_models/lumen_notes_viewmodel.dart';
 import 'package:memex/utils/result.dart';
-import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 
 AppLocalizations _l10n(BuildContext context) =>
@@ -31,27 +30,46 @@ class LumenNotesScreen extends StatefulWidget {
 }
 
 class _LumenNotesScreenState extends State<LumenNotesScreen> {
-  Future<List<SyncNote>>? _legacyNotesFuture;
+  Future<List<SyncNote>>? _notesFuture;
 
   @override
   void initState() {
     super.initState();
     final vm = widget.viewModel;
     if (vm != null) {
-      vm.loadNotes();
-    } else if (widget.loadNotes != null) {
-      _legacyNotesFuture = widget.loadNotes!();
+      unawaited(vm.loadNotes());
+    } else if (widget.notes == null && widget.loadNotes != null) {
+      _notesFuture = widget.loadNotes!();
     }
   }
 
   @override
   void didUpdateWidget(covariant LumenNotesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.viewModel != null && widget.viewModel != oldWidget.viewModel) {
-      widget.viewModel!.loadNotes();
-    } else if (widget.loadNotes != oldWidget.loadNotes &&
-        widget.loadNotes != null) {
-      _legacyNotesFuture = widget.loadNotes!();
+    final vm = widget.viewModel;
+    if (vm != null) {
+      if (vm != oldWidget.viewModel) unawaited(vm.loadNotes());
+    } else if (oldWidget.loadNotes != widget.loadNotes) {
+      _notesFuture = widget.notes == null ? widget.loadNotes?.call() : null;
+    } else if (oldWidget.notes != null &&
+        widget.notes == null &&
+        widget.loadNotes != null &&
+        _notesFuture == null) {
+      _notesFuture = widget.loadNotes!();
+    }
+  }
+
+  Future<void> _reloadNotes() async {
+    final loader = widget.loadNotes;
+    if (loader == null) return;
+    final future = loader();
+    setState(() {
+      _notesFuture = future;
+    });
+    try {
+      await future;
+    } catch (_) {
+      // Handled by FutureBuilder error state.
     }
   }
 
@@ -67,175 +85,194 @@ class _LumenNotesScreenState extends State<LumenNotesScreen> {
 
   Future<void> _openNoteDetail(SyncNote note) async {
     final vm = widget.viewModel;
-    if (vm != null) {
-      unawaited(vm.loadComments(note.id));
+    if (vm == null) {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => ListenableBuilder(
-            listenable: vm,
-            builder: (context, _) => LumenNoteDetailScreen(
-              note: note,
-              comments: vm.commentsFor(note.id),
-              onSendReply: (content, {replyToId}) async {
-                final result = await vm.sendReply(
-                  noteId: note.id,
-                  content: content,
-                  replyToId: replyToId,
-                );
-                result.valueOrThrow;
-              },
-              onDeleteComment: (comment) async {
-                final result = await vm.deleteComment(
-                  noteId: note.id,
-                  commentId: comment.id,
-                );
-                if (result.isError) {
-                  ToastHelper.showError(
-                    null,
-                    UserStorage.l10n.lumenNoteDeleteFailed,
-                  );
-                }
-              },
-            ),
-          ),
+          builder: (_) => LumenNoteDetailScreen(note: note),
         ),
       );
-      if (mounted) {
-        await vm.loadNotes();
-      }
       return;
     }
 
+    unawaited(vm.loadComments(note.id));
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => LumenNoteDetailScreen(note: note),
+        builder: (_) => ListenableBuilder(
+          listenable: vm,
+          builder: (context, _) => LumenNoteDetailScreen(
+            note: note,
+            comments: vm.commentsFor(note.id),
+            onSendReply: (content, {replyToId}) async {
+              final result = await vm.sendReply(
+                noteId: note.id,
+                content: content,
+                replyToId: replyToId,
+              );
+              result.valueOrThrow;
+            },
+            onDeleteComment: (comment) async {
+              final result = await vm.deleteComment(
+                noteId: note.id,
+                commentId: comment.id,
+              );
+              if (result.isError) {
+                throw StateError('Comment was not deleted');
+              }
+            },
+          ),
+        ),
       ),
     );
+    if (mounted) await vm.loadNotes();
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = _l10n(context);
     final colorScheme = Theme.of(context).colorScheme;
-    final vm = widget.viewModel;
-
     return Scaffold(
       backgroundColor: colorScheme.surface,
       appBar: AppBar(
-        title: Text(widget.title ?? l10n.lumenNotesTitle),
+        title: Text(widget.title ?? _l10n(context).lumenNotesTitle),
         backgroundColor: colorScheme.surface,
         foregroundColor: colorScheme.onSurface,
         elevation: 0,
       ),
-      body: vm != null
-          ? ListenableBuilder(
-              listenable: vm,
-              builder: (context, _) {
-                if (vm.isLoading && vm.notes.isEmpty) {
-                  return Center(
-                    child: CircularProgressIndicator(
-                      color: colorScheme.primary,
-                    ),
-                  );
-                }
-                if (vm.errorMessage != null && vm.notes.isEmpty) {
-                  return RefreshIndicator(
-                    onRefresh: vm.refresh,
-                    child: _buildScrollableMessage(
-                      context,
-                      text: l10n.lumenNotesLoadFailed,
-                      color: colorScheme.error,
-                    ),
-                  );
-                }
-                return RefreshIndicator(
-                  onRefresh: vm.refresh,
-                  child: _buildList(context, vm.notes),
-                );
-              },
-            )
-          : widget.notes != null
-              ? _buildList(context, _sorted(widget.notes!))
-              : _legacyNotesFuture != null
-                  ? FutureBuilder<List<SyncNote>>(
-                      future: _legacyNotesFuture,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return Center(
-                            child: CircularProgressIndicator(
-                              color: colorScheme.primary,
-                            ),
-                          );
-                        }
-                        if (snapshot.hasError) {
-                          return _buildScrollableMessage(
-                            context,
-                            text: l10n.lumenNotesLoadFailed,
-                            color: colorScheme.error,
-                          );
-                        }
-                        return _buildList(
-                          context,
-                          _sorted(snapshot.data ?? const []),
-                        );
-                      },
-                    )
-                  : _buildEmpty(context),
+      body: _buildBody(context),
     );
   }
 
-  Widget _buildList(BuildContext context, List<SyncNote> items) {
-    if (items.isEmpty) {
-      return _buildEmpty(context);
+  Widget _buildBody(BuildContext context) {
+    final vm = widget.viewModel;
+    if (vm != null) {
+      return ListenableBuilder(
+        listenable: vm,
+        builder: (context, _) {
+          if (vm.isLoading && vm.notes.isEmpty) return _buildLoading(context);
+          if (vm.errorMessage != null && vm.notes.isEmpty) {
+            return _buildError(context, vm.refresh);
+          }
+          return _buildList(context, vm.notes, onRefresh: vm.refresh);
+        },
+      );
     }
-    return ListView.separated(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      itemCount: items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final note = items[index];
-        return _LumenNoteCard(
-          note: note,
-          onTap: () => _openNoteDetail(note),
+    final notes = widget.notes;
+    if (notes != null) {
+      return _buildList(
+        context,
+        _sorted(notes),
+        onRefresh: widget.loadNotes != null ? _reloadNotes : null,
+      );
+    }
+    if (widget.loadNotes == null) return _buildEmpty(context);
+    return FutureBuilder<List<SyncNote>>(
+      future: _notesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return _buildLoading(context);
+        }
+        if (snapshot.hasError) return _buildError(context, _reloadNotes);
+        return _buildList(
+          context,
+          _sorted(snapshot.data ?? const []),
+          onRefresh: _reloadNotes,
         );
       },
     );
   }
 
-  Widget _buildEmpty(BuildContext context) {
+  Widget _buildLoading(BuildContext context) => Semantics(
+        liveRegion: true,
+        child: Center(
+          child: CircularProgressIndicator(
+            color: Theme.of(context).colorScheme.primary,
+            semanticsLabel: _l10n(context).lumenNotesLoading,
+          ),
+        ),
+      );
+
+  Widget _buildError(BuildContext context, Future<void> Function() onRetry) {
+    final theme = Theme.of(context);
     final l10n = _l10n(context);
-    final colorScheme = Theme.of(context).colorScheme;
-    return _buildScrollableMessage(
-      context,
-      text: l10n.lumenNotesEmpty,
-      color: colorScheme.onSurfaceVariant,
+    return Semantics(
+      liveRegion: true,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                l10n.lumenNotesLoadFailed,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.error),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton(onPressed: onRetry, child: Text(l10n.retry)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildScrollableMessage(
-    BuildContext context, {
-    required String text,
-    required Color color,
+  Widget _buildList(
+    BuildContext context,
+    List<SyncNote> items, {
+    Future<void> Function()? onRefresh,
   }) {
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                text,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: color),
-                textAlign: TextAlign.center,
-              ),
-            ),
+    final canRefresh = onRefresh != null;
+    final Widget content;
+    if (items.isEmpty) {
+      content = canRefresh
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _buildEmpty(context),
+                ),
+              ],
+            )
+          : _buildEmpty(context);
+    } else {
+      content = ListView.separated(
+        physics: canRefresh ? const AlwaysScrollableScrollPhysics() : null,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          final note = items[index];
+          return _LumenNoteCard(
+            note: note,
+            onTap: () => _openNoteDetail(note),
+          );
+        },
+      );
+    }
+    if (canRefresh) {
+      return RefreshIndicator(
+        onRefresh: onRefresh,
+        child: content,
+      );
+    }
+    return content;
+  }
+
+  Widget _buildEmpty(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            _l10n(context).lumenNotesEmpty,
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(color: colorScheme.onSurfaceVariant),
+            textAlign: TextAlign.center,
           ),
         ),
       ),
@@ -254,7 +291,6 @@ class _LumenNoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = _l10n(context);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final metaParts = <String>[
@@ -275,7 +311,9 @@ class _LumenNoteCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                note.title.trim().isEmpty ? l10n.lumenNoteUntitled : note.title,
+                note.title.trim().isEmpty
+                    ? _l10n(context).lumenNoteUntitled
+                    : note.title,
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: colorScheme.onSurface,
                   fontWeight: FontWeight.w600,
@@ -346,6 +384,7 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
   final FocusNode _replyFocusNode = FocusNode();
   SyncNoteComment? _replyToComment;
   bool _sending = false;
+  String? _deletingCommentId;
 
   @override
   void dispose() {
@@ -368,13 +407,51 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
       _replyController.clear();
       setState(() => _replyToComment = null);
     } catch (_) {
-      // Keep the typed text so the owner can try again.
-      if (mounted) {
-        ToastHelper.showError(context, _l10n(context).lumenNoteReplyFailed);
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_l10n(context).lumenNoteReplyFailed)),
+      );
     } finally {
       if (mounted) {
         setState(() => _sending = false);
+      }
+    }
+  }
+
+  Future<void> _confirmAndDeleteComment(SyncNoteComment comment) async {
+    final onDeleteComment = widget.onDeleteComment;
+    if (onDeleteComment == null || _deletingCommentId != null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_l10n(context).lumenNoteDeleteConfirmTitle),
+        content: Text(_l10n(context).lumenNoteDeleteConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(_l10n(context).cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(_l10n(context).lumenNoteDeleteAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deletingCommentId = comment.id);
+    try {
+      await onDeleteComment(comment);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_l10n(context).lumenNoteDeleteFailed)),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _deletingCommentId = null);
       }
     }
   }
@@ -434,7 +511,6 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = _l10n(context);
     final note = widget.note;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -455,7 +531,7 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
     return Scaffold(
       backgroundColor: colorScheme.surface,
       appBar: AppBar(
-        title: Text(l10n.lumenNoteTitle),
+        title: Text(_l10n(context).lumenNoteTitle),
         backgroundColor: colorScheme.surface,
         foregroundColor: colorScheme.onSurface,
         elevation: 0,
@@ -464,7 +540,9 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
           Text(
-            note.title.trim().isEmpty ? l10n.lumenNoteUntitled : note.title,
+            note.title.trim().isEmpty
+                ? _l10n(context).lumenNoteUntitled
+                : note.title,
             style: theme.textTheme.headlineSmall?.copyWith(
               color: colorScheme.onSurface,
               fontWeight: FontWeight.w600,
@@ -481,7 +559,7 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
           ],
           if (summary != null && summary.isNotEmpty) ...[
             const SizedBox(height: 20),
-            _SectionHeader(label: l10n.lumenNoteSummarySection),
+            _SectionHeader(label: _l10n(context).lumenNoteSummarySection),
             const SizedBox(height: 8),
             Text(
               summary,
@@ -492,7 +570,7 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
           ],
           if (note.keyPoints.isNotEmpty) ...[
             const SizedBox(height: 20),
-            _SectionHeader(label: l10n.lumenNoteKeyPointsSection),
+            _SectionHeader(label: _l10n(context).lumenNoteKeyPointsSection),
             const SizedBox(height: 8),
             for (final point in note.keyPoints)
               Padding(
@@ -521,7 +599,7 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
           ],
           if (note.todos.isNotEmpty) ...[
             const SizedBox(height: 20),
-            _SectionHeader(label: l10n.lumenNoteActionsSection),
+            _SectionHeader(label: _l10n(context).lumenNoteActionsSection),
             const SizedBox(height: 8),
             for (final todo in note.todos)
               Padding(
@@ -535,14 +613,21 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        todo.done
-                            ? Icons.check_box
-                            : Icons.check_box_outline_blank,
-                        size: 20,
-                        color: todo.done
-                            ? colorScheme.primary
-                            : colorScheme.onSurfaceVariant,
+                      Semantics(
+                        checked: todo.done,
+                        readOnly: true,
+                        label: todo.done
+                            ? _l10n(context).lumenNoteTodoDone
+                            : _l10n(context).lumenNoteTodoOpen,
+                        child: Icon(
+                          todo.done
+                              ? Icons.check_box
+                              : Icons.check_box_outline_blank,
+                          size: 20,
+                          color: todo.done
+                              ? colorScheme.primary
+                              : colorScheme.onSurfaceVariant,
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -587,7 +672,7 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
           ],
           if (note.lines.isNotEmpty) ...[
             const SizedBox(height: 20),
-            _SectionHeader(label: l10n.lumenNoteTranscriptSection),
+            _SectionHeader(label: _l10n(context).lumenNoteTranscriptSection),
             const SizedBox(height: 8),
             for (final line in note.lines)
               _TranscriptLineTile(
@@ -598,13 +683,13 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
           ],
           if (showCommentsSection) ...[
             const SizedBox(height: 24),
-            _SectionHeader(label: l10n.lumenNoteCommentsSection),
+            _SectionHeader(label: _l10n(context).lumenNoteCommentsSection),
             const SizedBox(height: 8),
             if (threadedComments.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
-                  l10n.lumenNoteNoComments,
+                  _l10n(context).lumenNoteNoComments,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -622,7 +707,9 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
                         }
                       : null,
                   onDelete: widget.onDeleteComment != null
-                      ? () => widget.onDeleteComment!(entry.comment)
+                      ? (_deletingCommentId != null
+                          ? null
+                          : () => _confirmAndDeleteComment(entry.comment))
                       : null,
                 ),
             if (widget.onSendReply != null) ...[
@@ -634,9 +721,8 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          l10n.lumenNoteReplyingTo(
-                            _replyToComment!.characterName,
-                          ),
+                          _l10n(context).lumenNoteReplyingTo(
+                              _replyToComment!.characterName),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: colorScheme.primary,
                           ),
@@ -649,7 +735,7 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
                           size: 18,
                           color: colorScheme.onSurfaceVariant,
                         ),
-                        tooltip: l10n.lumenNoteCancelReply,
+                        tooltip: _l10n(context).lumenNoteCancelReply,
                         onPressed: () => setState(() => _replyToComment = null),
                       ),
                     ],
@@ -668,7 +754,7 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _submitReply(),
                       decoration: InputDecoration(
-                        hintText: l10n.lumenNoteReplyHint,
+                        hintText: _l10n(context).lumenNoteReplyHint,
                         filled: true,
                         fillColor: colorScheme.surfaceContainerLow,
                         border: OutlineInputBorder(
@@ -693,8 +779,17 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
                   const SizedBox(width: 8),
                   IconButton.filled(
                     onPressed: _sending ? null : _submitReply,
-                    tooltip: l10n.lumenNoteSendReply,
-                    icon: const Icon(Icons.send),
+                    tooltip: _l10n(context).lumenNoteSendReply,
+                    icon: _sending
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: colorScheme.onPrimary,
+                            ),
+                          )
+                        : const Icon(Icons.send),
                     style: IconButton.styleFrom(
                       backgroundColor: colorScheme.primary,
                       foregroundColor: colorScheme.onPrimary,
@@ -732,7 +827,6 @@ class _CommentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = _l10n(context);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isUser = comment.authorKind == 'user';
@@ -770,8 +864,8 @@ class _CommentTile extends StatelessWidget {
                 ),
                 Text(
                   isUser
-                      ? l10n.lumenNoteAuthorYou
-                      : l10n.lumenNoteAuthorPersona,
+                      ? _l10n(context).lumenNoteAuthorYou
+                      : _l10n(context).lumenNoteAuthorPersona,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: isUser
                         ? colorScheme.onPrimaryContainer
@@ -801,15 +895,18 @@ class _CommentTile extends StatelessWidget {
                         foregroundColor: isUser
                             ? colorScheme.onPrimaryContainer
                             : colorScheme.primary,
-                        visualDensity: VisualDensity.compact,
+                        minimumSize: const Size(48, 48),
                       ),
-                      child: Text(l10n.lumenNoteReplyAction),
+                      child: Text(_l10n(context).lumenNoteReplyAction),
                     ),
                   if (onDelete != null)
                     IconButton(
                       onPressed: onDelete,
-                      tooltip: l10n.lumenNoteDeleteComment,
-                      visualDensity: VisualDensity.compact,
+                      tooltip: _l10n(context).lumenNoteDeleteComment,
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
                       icon: Icon(
                         Icons.delete_outline,
                         size: 18,
@@ -836,11 +933,14 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Text(
-      label,
-      style: theme.textTheme.titleSmall?.copyWith(
-        color: theme.colorScheme.primary,
-        fontWeight: FontWeight.w600,
+    return Semantics(
+      header: true,
+      child: Text(
+        label,
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: theme.colorScheme.primary,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

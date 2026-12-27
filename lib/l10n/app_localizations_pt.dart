@@ -6783,10 +6783,30 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get lumenNoteReplyFailed =>
-      'Não foi possível enviar a resposta. O texto foi mantido.';
+      'Não foi possível enviar a resposta. Tente novamente.';
 
   @override
-  String get lumenNoteDeleteFailed => 'Não foi possível apagar o comentário.';
+  String get lumenNoteDeleteFailed =>
+      'Não foi possível apagar o comentário. Tente novamente.';
+
+  @override
+  String get lumenNotesLoading => 'Carregando notas do Lumen';
+
+  @override
+  String get lumenNoteTodoDone => 'Concluída';
+
+  @override
+  String get lumenNoteTodoOpen => 'Pendente';
+
+  @override
+  String get lumenNoteDeleteConfirmTitle => 'Apagar comentário?';
+
+  @override
+  String get lumenNoteDeleteConfirmBody =>
+      'Este comentário será removido da nota.';
+
+  @override
+  String get lumenNoteDeleteAction => 'Apagar';
 
   @override
   String get lumenNoteDeleteComment => 'Apagar comentário';

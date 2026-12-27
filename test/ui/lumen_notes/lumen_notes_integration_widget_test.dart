@@ -242,7 +242,7 @@ void main() {
       });
 
       testWidgets(
-          'LumenNotesScreen opens detail, sends reply, deletes comment immediately, refreshes on pull and return',
+          'LumenNotesScreen opens detail, sends reply, deletes comment after confirming, refreshes on pull and return',
           (tester) async {
         final note = _makeNote(id: 'note-1', title: 'Planning call');
         final initialComment = _makeComment(
@@ -324,6 +324,8 @@ void main() {
             : 'Delete comment';
         await tester.ensureVisible(find.byTooltip(deleteTooltip).first);
         await tester.tap(find.byTooltip(deleteTooltip).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(UserStorage.l10n.lumenNoteDeleteAction));
         await tester.pumpAndSettle();
 
         expect(router.deleteCalls, 1);

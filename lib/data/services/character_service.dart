@@ -128,6 +128,28 @@ class CharacterService {
     }
   }
 
+  Future<PersonaTombstoneRecord?> _readTombstoneRecord(
+    String userId,
+    String characterId,
+  ) async {
+    try {
+      final todoDir = _fileSystem.getTodoPath(userId);
+      final statePath = _personaSyncStateStore.filePathForTodoDir(todoDir);
+      final file = File(statePath);
+      if (!await file.exists()) return null;
+      final state = await _personaSyncStateStore.withLock(
+        statePath,
+        () => _personaSyncStateStore.readOrInit(statePath),
+      );
+      return state.tombstones[characterId];
+    } catch (e) {
+      _logger.warning(
+        'Failed to inspect persona tombstone $characterId for $userId: $e',
+      );
+      return null;
+    }
+  }
+
   Future<void> _recordLocalDeletionTombstone(
     String userId,
     String characterId,
@@ -791,12 +813,31 @@ class CharacterService {
       _logger.info(
         "Physically deleted character $characterId for user $userId",
       );
-      await _recordLocalDeletionTombstone(userId, characterId);
-      if (notifySync) {
-        final callback = onCharacterDeleted;
-        if (callback != null) {
+      final callback = notifySync ? onCharacterDeleted : null;
+      if (callback != null) {
+        final previousTombstone =
+            await _readTombstoneRecord(userId, characterId);
+        var callbackSucceeded = false;
+        try {
           await callback(userId, characterId);
+          callbackSucceeded = true;
+        } catch (e) {
+          _logger.warning(
+            'onCharacterDeleted failed for $characterId, falling back to local tombstone: $e',
+          );
         }
+        final currentTombstone = callbackSucceeded
+            ? await _readTombstoneRecord(userId, characterId)
+            : null;
+        final tombstoneWritten = currentTombstone != null &&
+            (previousTombstone == null ||
+                currentTombstone.version != previousTombstone.version ||
+                currentTombstone.deletedAt != previousTombstone.deletedAt);
+        if (!tombstoneWritten) {
+          await _recordLocalDeletionTombstone(userId, characterId);
+        }
+      } else {
+        await _recordLocalDeletionTombstone(userId, characterId);
       }
       EventBusService.instance.emitEvent(
         CharacterUpdatedMessage(userId: userId, characterId: characterId),

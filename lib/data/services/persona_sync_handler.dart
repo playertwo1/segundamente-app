@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
@@ -10,7 +8,6 @@ import 'package:memex/data/services/sync_v11_state_store.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/sync_contract_v11.dart';
-import 'package:memex/utils/file_lock.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
@@ -230,49 +227,21 @@ class PersonaSyncState {
 }
 
 /// Atomic locked persistence helper for `sync_personas_state.json`.
-class PersonaSyncStateStore {
+class PersonaSyncStateStore extends JsonSyncStateStore<PersonaSyncState> {
   const PersonaSyncStateStore();
 
   String filePathForTodoDir(String todoDir) =>
       p.join(todoDir, personaSyncStateFileName);
 
-  Future<T> withLock<T>(
-    String filePath,
-    FutureOr<T> Function() action,
-  ) =>
-      withFileLock(p.normalize(filePath), action);
+  @override
+  PersonaSyncState createEmpty() => PersonaSyncState();
 
-  Future<PersonaSyncState> readOrInit(String filePath) async {
-    final file = File(filePath);
-    if (await file.exists()) {
-      try {
-        final raw = await file.readAsString();
-        if (raw.trim().isNotEmpty) {
-          final decoded = jsonDecode(raw);
-          if (decoded is Map<String, dynamic>) {
-            return PersonaSyncState.fromJson(decoded);
-          }
-        }
-      } on FileSystemException {
-        rethrow;
-      } catch (_) {
-        final kept =
-            '$filePath.corrupt-${DateTime.now().microsecondsSinceEpoch}';
-        await file.rename(kept);
-      }
-    }
-    return PersonaSyncState();
-  }
+  @override
+  PersonaSyncState fromJson(Map<String, dynamic> json) =>
+      PersonaSyncState.fromJson(json);
 
-  Future<void> writeAtomic(String filePath, PersonaSyncState state) async {
-    final dir = Directory(p.dirname(filePath));
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
-    }
-    final tmp = File('$filePath.tmp-${DateTime.now().microsecondsSinceEpoch}');
-    await tmp.writeAsString(jsonEncode(state.toJson()), flush: true);
-    await tmp.rename(filePath);
-  }
+  @override
+  Map<String, dynamic> toJson(PersonaSyncState state) => state.toJson();
 }
 
 /// Result of attempting to enqueue the initial persona snapshot (§9.3, §9.5).
@@ -542,17 +511,10 @@ class PersonaSyncHandler implements SyncEntityHandler {
     final statePath = _stateStore.filePathForTodoDir(todoDir);
     final v11Path = _v11StateStore.filePathForTodoDir(todoDir);
 
-    // First-encounter guard (§9.3 / §9.5): while paired and initial sync from
-    // the phone is not done yet, never let the Lumen overwrite `enabled`.
     final v11State = await _v11StateStore.withLock(
       v11Path,
       () => _v11StateStore.readOrInit(v11Path),
     );
-    if (v11State.pairedRoom != null &&
-        !v11State.initialSyncDone &&
-        envelope.originRole == LumenMailboxRole.pc.wireName) {
-      return SyncDispatchOutcome.ignored;
-    }
 
     return _stateStore.withLock(statePath, () async {
       final state = await _stateStore.readOrInit(statePath);
@@ -562,6 +524,15 @@ class PersonaSyncHandler implements SyncEntityHandler {
       if (v11State.pairedRoom != null &&
           state.pairedRoom != v11State.pairedRoom) {
         state.resetForNewRoom(v11State.pairedRoom!);
+      }
+
+      // First-encounter guard (§9.3 / §9.5): while paired and initial sync for
+      // personas is not done yet, never let the Lumen overwrite `enabled`.
+      if (v11State.pairedRoom != null &&
+          !state.initialSyncSent &&
+          !v11State.isInitialSyncCompletedFor(entityType) &&
+          envelope.originRole == LumenMailboxRole.pc.wireName) {
+        return SyncDispatchOutcome.ignored;
       }
 
       // Tombstoned personas NEVER resurrect from a remote enabled update.
@@ -666,8 +637,8 @@ class PersonaSyncHandler implements SyncEntityHandler {
         lumenFields: lumenFields,
       );
 
-      await _enqueueInV11Outbox(
-        v11Path: v11Path,
+      await _v11StateStore.enqueueEnvelope(
+        filePath: v11Path,
         roomDigest: roomDigest,
         envelope: env,
         queuedAtMs: nowMs,
@@ -722,8 +693,8 @@ class PersonaSyncHandler implements SyncEntityHandler {
         baseVersion: prevVersion,
       );
 
-      await _enqueueInV11Outbox(
-        v11Path: v11Path,
+      await _v11StateStore.enqueueEnvelope(
+        filePath: v11Path,
         roomDigest: roomDigest,
         envelope: env,
         queuedAtMs: nowMs,
@@ -831,10 +802,15 @@ class PersonaSyncHandler implements SyncEntityHandler {
         for (final env in tombstoneEnvelopes) {
           v11State.upsertOutbox(env, queuedAtMs: nowMs);
         }
-        if (markInitialSyncDone) {
-          v11State.initialSyncDone = true;
 
-          final advertised = entityRouter.advertisedEntityTypes();
+        final advertised = entityRouter.advertisedEntityTypes();
+        final allInitialSyncDone = markInitialSyncDone &&
+            v11State.markInitialSyncCompletedFor(
+              entityType,
+              advertisedEntityTypes: advertised,
+            );
+
+        if (allInitialSyncDone) {
           final chunks = entityRouter.chunksSupported;
           final lastSent = v11State.lastSentPeerInfo;
           if (lastSent == null ||
@@ -886,22 +862,6 @@ class PersonaSyncHandler implements SyncEntityHandler {
         queuedTombstoneEnvelopes: tombstoneEnvelopes,
         peerInfoUpdated: peerInfoUpdated,
       );
-    });
-  }
-
-  Future<void> _enqueueInV11Outbox({
-    required String v11Path,
-    required String roomDigest,
-    required SyncEnvelope envelope,
-    required int queuedAtMs,
-  }) async {
-    await _v11StateStore.withLock(v11Path, () async {
-      final v11State = await _v11StateStore.readOrInit(v11Path);
-      if (v11State.pairedRoom != roomDigest) {
-        v11State.resetForNewRoom(roomDigest);
-      }
-      v11State.upsertOutbox(envelope, queuedAtMs: queuedAtMs);
-      await _v11StateStore.writeAtomic(v11Path, v11State);
     });
   }
 

@@ -24,6 +24,13 @@ const int syncV11MaxPendingBytes = 8 * 1024 * 1024;
 /// A zero `/stats` pending count only confirms delivery before 30 days (§9.3).
 const Duration syncV11DeliveryTtl = Duration(days: 30);
 
+/// Entity types that require a phone-first initial sync before accepting PC
+/// mutations after pairing (`CONTRATO-SYNC.md` §9.3).
+const Set<String> syncV11FirstEncounterEntityTypes = {
+  'preference',
+  'persona',
+};
+
 /// Pending v1.1 envelope waiting in the local outbox.
 class SyncV11OutboxEntry {
   final SyncEnvelope envelope;
@@ -162,6 +169,7 @@ class SyncV11State {
   Map<String, dynamic>? peerInfoPayload;
   SyncLocalPeerInfoSnapshot? lastSentPeerInfo;
   bool initialSyncDone;
+  final Set<String> completedInitialSyncTypes;
   final List<SyncV11OutboxEntry> outbox;
   final List<SyncV11InFlightEntry> inFlight;
 
@@ -171,9 +179,11 @@ class SyncV11State {
     this.peerInfoPayload,
     this.lastSentPeerInfo,
     this.initialSyncDone = false,
+    Set<String>? completedInitialSyncTypes,
     List<SyncV11OutboxEntry>? outbox,
     List<SyncV11InFlightEntry>? inFlight,
-  })  : outbox = outbox ?? [],
+  })  : completedInitialSyncTypes = completedInitialSyncTypes ?? {},
+        outbox = outbox ?? [],
         inFlight = inFlight ?? [];
 
   SyncPeerInfo? get peerInfo {
@@ -198,6 +208,7 @@ class SyncV11State {
     peerInfoPayload = null;
     lastSentPeerInfo = null;
     initialSyncDone = false;
+    completedInitialSyncTypes.clear();
     outbox.clear();
     inFlight.clear();
   }
@@ -209,8 +220,37 @@ class SyncV11State {
     peerInfoPayload = null;
     lastSentPeerInfo = null;
     initialSyncDone = false;
+    completedInitialSyncTypes.clear();
     outbox.clear();
     inFlight.clear();
+  }
+
+  /// Whether first-encounter initial sync is already complete for [entityType].
+  ///
+  /// Preserves backward compatibility with legacy `sync_v11_state.json` files
+  /// where `initial_sync_done` is already `true` without per-type entries.
+  bool isInitialSyncCompletedFor(String entityType) =>
+      initialSyncDone || completedInitialSyncTypes.contains(entityType);
+
+  /// Records that [entityType] finished its initial sync and promotes
+  /// [initialSyncDone] to `true` only once all enabled first-encounter entity
+  /// types advertised in [advertisedEntityTypes] have completed.
+  bool markInitialSyncCompletedFor(
+    String entityType, {
+    required Iterable<String> advertisedEntityTypes,
+  }) {
+    completedInitialSyncTypes.add(entityType);
+    final requiredTypes = <String>{
+      for (final type in advertisedEntityTypes)
+        if (syncV11FirstEncounterEntityTypes.contains(type)) type,
+    };
+    if (syncV11FirstEncounterEntityTypes.contains(entityType)) {
+      requiredTypes.add(entityType);
+    }
+    if (requiredTypes.every(completedInitialSyncTypes.contains)) {
+      initialSyncDone = true;
+    }
+    return initialSyncDone;
   }
 
   /// Records a received `peer_info` payload if its `version` is strictly newer.
@@ -328,15 +368,20 @@ class SyncV11State {
     return requeued;
   }
 
-  Map<String, dynamic> toJson() => {
-        'schema_version': schemaVersion,
-        'paired_room': pairedRoom,
-        'peer_info': peerInfoPayload,
-        'last_sent_peer_info': lastSentPeerInfo?.toJson(),
-        'initial_sync_done': initialSyncDone,
-        'outbox': [for (final entry in outbox) entry.toJson()],
-        'in_flight': [for (final entry in inFlight) entry.toJson()],
-      };
+  Map<String, dynamic> toJson() {
+    final sortedCompleted = completedInitialSyncTypes.toList()..sort();
+    return {
+      'schema_version': schemaVersion,
+      'paired_room': pairedRoom,
+      'peer_info': peerInfoPayload,
+      'last_sent_peer_info': lastSentPeerInfo?.toJson(),
+      'initial_sync_done': initialSyncDone,
+      if (sortedCompleted.isNotEmpty)
+        'completed_initial_sync_types': sortedCompleted,
+      'outbox': [for (final entry in outbox) entry.toJson()],
+      'in_flight': [for (final entry in inFlight) entry.toJson()],
+    };
+  }
 
   static SyncV11State fromJson(Map<String, dynamic> json) {
     final outbox = <SyncV11OutboxEntry>[];
@@ -363,6 +408,16 @@ class SyncV11State {
       }
     }
 
+    final completedInitialSyncTypes = <String>{};
+    final rawCompleted = json['completed_initial_sync_types'];
+    if (rawCompleted is List) {
+      for (final item in rawCompleted) {
+        if (item is String && item.isNotEmpty) {
+          completedInitialSyncTypes.add(item);
+        }
+      }
+    }
+
     final rawPeerInfo = json['peer_info'];
     final rawLastSent = json['last_sent_peer_info'];
 
@@ -378,26 +433,28 @@ class SyncV11State {
             )
           : null,
       initialSyncDone: json['initial_sync_done'] == true,
+      completedInitialSyncTypes: completedInitialSyncTypes,
       outbox: outbox,
       inFlight: inFlight,
     );
   }
 }
 
-/// Atomic locked persistence helper for `sync_v11_state.json`.
-class SyncV11StateStore {
-  const SyncV11StateStore();
+/// Generic atomic locked JSON persistence base class for sync state files.
+abstract class JsonSyncStateStore<T> {
+  const JsonSyncStateStore();
 
-  String filePathForTodoDir(String todoDir) =>
-      p.join(todoDir, syncV11StateFileName);
+  T createEmpty();
+  T fromJson(Map<String, dynamic> json);
+  Map<String, dynamic> toJson(T state);
 
-  Future<T> withLock<T>(
+  Future<R> withLock<R>(
     String filePath,
-    FutureOr<T> Function() action,
+    FutureOr<R> Function() action,
   ) =>
       withFileLock(p.normalize(filePath), action);
 
-  Future<SyncV11State> readOrInit(String filePath) async {
+  Future<T> readOrInit(String filePath) async {
     final file = File(filePath);
     if (await file.exists()) {
       try {
@@ -405,7 +462,7 @@ class SyncV11StateStore {
         if (raw.trim().isNotEmpty) {
           final decoded = jsonDecode(raw);
           if (decoded is Map<String, dynamic>) {
-            return SyncV11State.fromJson(decoded);
+            return fromJson(decoded);
           }
         }
       } on FileSystemException {
@@ -416,16 +473,52 @@ class SyncV11StateStore {
         await file.rename(kept);
       }
     }
-    return SyncV11State();
+    return createEmpty();
   }
 
-  Future<void> writeAtomic(String filePath, SyncV11State state) async {
+  Future<void> writeAtomic(String filePath, T state) async {
     final dir = Directory(p.dirname(filePath));
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
     final tmp = File('$filePath.tmp-${DateTime.now().microsecondsSinceEpoch}');
-    await tmp.writeAsString(jsonEncode(state.toJson()), flush: true);
+    await tmp.writeAsString(jsonEncode(toJson(state)), flush: true);
     await tmp.rename(filePath);
+  }
+}
+
+/// Atomic locked persistence helper for `sync_v11_state.json`.
+class SyncV11StateStore extends JsonSyncStateStore<SyncV11State> {
+  const SyncV11StateStore();
+
+  String filePathForTodoDir(String todoDir) =>
+      p.join(todoDir, syncV11StateFileName);
+
+  @override
+  SyncV11State createEmpty() => SyncV11State();
+
+  @override
+  SyncV11State fromJson(Map<String, dynamic> json) =>
+      SyncV11State.fromJson(json);
+
+  @override
+  Map<String, dynamic> toJson(SyncV11State state) => state.toJson();
+
+  /// Enqueues [envelope] into the v1.1 outbox under file lock, resetting
+  /// room-scoped state first when [roomDigest] differs from `pairedRoom`.
+  Future<void> enqueueEnvelope({
+    required String filePath,
+    required SyncEnvelope envelope,
+    required int queuedAtMs,
+    String? roomDigest,
+  }) async {
+    await withLock(filePath, () async {
+      final v11State = await readOrInit(filePath);
+      if (roomDigest != null && v11State.pairedRoom != roomDigest) {
+        v11State.resetForNewRoom(roomDigest);
+      }
+      v11State.upsertOutbox(envelope, queuedAtMs: queuedAtMs);
+      await writeAtomic(filePath, v11State);
+    });
   }
 }

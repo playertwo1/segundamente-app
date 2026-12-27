@@ -2,14 +2,17 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/character_service.dart';
+import 'package:memex/data/services/comment_settings_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/persona_sync_handler.dart';
+import 'package:memex/data/services/preference_sync_handler.dart';
 import 'package:memex/data/services/sync_entity_router.dart';
 import 'package:memex/data/services/sync_v11_state_store.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
 import 'package:memex/domain/models/character_memory.dart';
 import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -553,5 +556,205 @@ void main() {
         v11.outbox.firstWhere((e) => e.entityType == 'peer_info').envelope;
     expect(peerInfo.payload['initial_sync_done'], isTrue);
     expect(peerInfo.payload['entity_types'], contains('persona'));
+  });
+
+  test(
+      'end-to-end deletion hook avoids double tombstone increment for synced v2 and unsynced personas',
+      () async {
+    final fsRoot = await Directory.systemTemp.createTemp('persona_del_hook_');
+    addTearDown(() async {
+      CharacterService.instance.onCharacterChanged = null;
+      CharacterService.instance.onCharacterDeleted = null;
+      CharacterService.instance.loadTombstonedIds = null;
+      if (await fsRoot.exists()) {
+        await fsRoot.delete(recursive: true);
+      }
+    });
+
+    SharedPreferences.setMockInitialValues({});
+    await UserStorage.initL10n();
+    await FileSystemService.init(fsRoot.path);
+    await EventBusService.instance.connect();
+
+    const userId = 'u-del-hook';
+    const roomDigest = 'room-del-hook';
+    const deviceId = 'dev-phone-1';
+    final todoDir = FileSystemService.instance.getTodoPath(userId);
+
+    final handler = PersonaSyncHandler(
+      resolveTodoDir: (_) async => todoDir,
+      now: () => DateTime.utc(2026, 12, 26, 10, 0, 0),
+    );
+
+    final queuedDeletes = <SyncEnvelope>[];
+    CharacterService.instance.onCharacterDeleted = (uid, characterId) async {
+      final env = await handler.enqueuePersonaDelete(
+        userId: uid,
+        deviceId: deviceId,
+        roomDigest: roomDigest,
+        characterId: characterId,
+      );
+      queuedDeletes.add(env);
+    };
+
+    // Create two characters on disk.
+    final syncedChar = await CharacterService.instance.createCharacter(
+      userId: userId,
+      characterData: {
+        'name': 'Synced V2',
+        'persona': 'Test persona',
+      },
+      notifySync: false,
+    );
+    final unsyncedChar = await CharacterService.instance.createCharacter(
+      userId: userId,
+      characterData: {
+        'name': 'Unsynced',
+        'persona': 'Unsynced persona',
+      },
+      notifySync: false,
+    );
+
+    // Sync first character twice so it is at version 2.
+    await handler.enqueuePersonaUpsert(
+      userId: userId,
+      deviceId: deviceId,
+      roomDigest: roomDigest,
+      character: syncedChar,
+    );
+    await handler.enqueuePersonaUpsert(
+      userId: userId,
+      deviceId: deviceId,
+      roomDigest: roomDigest,
+      character: syncedChar,
+    );
+
+    // Delete synced v2 persona via CharacterService -> base_version == 2, new_version == 3.
+    expect(
+      await CharacterService.instance.deleteCharacter(userId, syncedChar.id),
+      isTrue,
+    );
+    expect(queuedDeletes, hasLength(1));
+    expect(queuedDeletes[0].entityId, syncedChar.id);
+    expect(queuedDeletes[0].baseVersion, 2);
+    expect(queuedDeletes[0].newVersion, 3);
+
+    // Delete unsynced persona via CharacterService -> base_version == 0, new_version == 1.
+    expect(
+      await CharacterService.instance.deleteCharacter(userId, unsyncedChar.id),
+      isTrue,
+    );
+    expect(queuedDeletes, hasLength(2));
+    expect(queuedDeletes[1].entityId, unsyncedChar.id);
+    expect(queuedDeletes[1].baseVersion, 0);
+    expect(queuedDeletes[1].newVersion, 1);
+
+    // Unpaired callback returning early without writing a tombstone still
+    // falls back to recording a local tombstone so default seeding stays blocked.
+    final unpairedChar = await CharacterService.instance.createCharacter(
+      userId: userId,
+      characterData: {
+        'name': 'Unpaired',
+        'persona': 'Unpaired persona',
+      },
+      notifySync: false,
+    );
+    CharacterService.instance.onCharacterDeleted = (_, __) async {
+      // Simulates unpaired no-op callback.
+    };
+    expect(
+      await CharacterService.instance.deleteCharacter(userId, unpairedChar.id),
+      isTrue,
+    );
+    final stateAfterUnpaired = await handler.loadState(userId);
+    expect(stateAfterUnpaired.hasTombstone(unpairedChar.id), isTrue);
+  });
+
+  test(
+      'cross-handler first encounter: preference initial sync does not drop persona PC guard or publish initial_sync_done early',
+      () async {
+    final harness = _TestHarness(
+      tempDir: tempDir,
+      characters: {
+        'curador': CharacterModel(
+          id: 'curador',
+          name: 'Curador',
+          tags: const ['leitura'],
+          persona: 'Persona.',
+          enabled: true,
+        ),
+      },
+    );
+    final prefHandler = PreferenceSyncHandler(
+      loadTodoShortcuts: () async => TodoShortcutSettings.defaults,
+      saveTodoShortcuts: (_) async {},
+      loadCommentSettings: (_) async => const CommentSettings(
+        showInsightText: false,
+        enableCharacterComment: true,
+        maxCommentCharacters: 10,
+      ),
+      saveCommentSettings: (_, __) async {},
+      resolveTodoDir: (_) async => tempDir.path,
+      now: () => harness.clock,
+    );
+    final sharedRouter = SyncEntityRouter(
+      enabledEntityTypes: const {'task', 'preference', 'persona'},
+      handlers: [prefHandler, harness.handler],
+    );
+
+    // Only preference completes initial sync first.
+    final prefInit = await prefHandler.queueInitialSync(
+      userId: 'u-syn',
+      deviceId: 'dev-phone-1',
+      roomDigest: 'room-shared-1',
+      entityRouter: sharedRouter,
+    );
+    expect(prefInit.peerInfoUpdated, isFalse);
+
+    var v11 = await harness.readV11State();
+    expect(v11.initialSyncDone, isFalse);
+    expect(v11.completedInitialSyncTypes, {'preference'});
+    expect(v11.outbox.where((e) => e.entityType == 'peer_info'), isEmpty);
+
+    // PC persona update MUST still be ignored until persona initial sync runs.
+    final earlyPcPersona = _personaEnvelope(
+      mutationId: 'mut-pc-cross-01',
+      deviceId: 'dev-pc-1',
+      originRole: 'pc',
+      entityId: 'curador',
+      baseVersion: 0,
+      newVersion: 2,
+      updatedAt: '2026-12-30T10:00:00Z',
+      payload: _personaPayload(id: 'curador', enabled: false, version: 2),
+    );
+    expect(
+      await harness.handler.apply(earlyPcPersona, _ctx()),
+      SyncDispatchOutcome.ignored,
+    );
+    expect(harness.characters['curador']!.enabled, isTrue);
+
+    // Once persona completes initial sync too, initial_sync_done flips to true
+    // and peer_info is published.
+    final personaInit = await harness.handler.queueInitialSync(
+      userId: 'u-syn',
+      deviceId: 'dev-phone-1',
+      roomDigest: 'room-shared-1',
+      entityRouter: sharedRouter,
+    );
+    expect(personaInit.peerInfoUpdated, isTrue);
+
+    v11 = await harness.readV11State();
+    expect(v11.initialSyncDone, isTrue);
+    expect(v11.completedInitialSyncTypes, {'preference', 'persona'});
+    final peerInfo =
+        v11.outbox.firstWhere((e) => e.entityType == 'peer_info').envelope;
+    expect(peerInfo.payload['initial_sync_done'], isTrue);
+
+    // Now PC persona enabled update applies.
+    expect(
+      await harness.handler.apply(earlyPcPersona, _ctx()),
+      SyncDispatchOutcome.applied,
+    );
+    expect(harness.characters['curador']!.enabled, isFalse);
   });
 }
