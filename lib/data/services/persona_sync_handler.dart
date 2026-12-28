@@ -152,6 +152,14 @@ class PersonaSyncState {
     records.clear();
   }
 
+  /// Clears room-scoped metadata (e.g. after backup restore) while keeping
+  /// local persona data and [tombstones] intact (§9.3).
+  void clearPairingState() {
+    pairedRoom = null;
+    initialSyncSent = false;
+    records.clear();
+  }
+
   /// Removes only tombstones strictly older than [personaTombstoneRetention].
   int pruneExpiredTombstones(int nowMs) {
     final expiredIds = [
@@ -359,13 +367,14 @@ class PersonaSyncHandler implements SyncEntityHandler {
     return out;
   }
 
-  /// Compares two `(updatedAt, deviceId)` pairs for `enabled` LWW (§6.3):
-  /// later UTC timestamp wins; ties break by lexicographically greater
-  /// `device_id`.
+  /// Compares two `(updatedAt, deviceId, version)` tuples for `enabled` LWW
+  /// (§6.3): later UTC timestamp wins; ties break by lexicographically
+  /// greater `device_id`, then greater `version`.
   static bool incomingEnabledWinsLww({
     required String incomingUpdatedAt,
     required String incomingDeviceId,
     required PersonaSyncRecord current,
+    int? incomingVersion,
   }) {
     final incomingTime = DateTime.tryParse(incomingUpdatedAt)?.toUtc();
     final currentTime = DateTime.tryParse(current.enabledUpdatedAt)?.toUtc();
@@ -374,7 +383,10 @@ class PersonaSyncHandler implements SyncEntityHandler {
 
     final timeCmp = incomingTime.compareTo(currentTime);
     if (timeCmp != 0) return timeCmp > 0;
-    return incomingDeviceId.compareTo(current.enabledDeviceId) > 0;
+    final devCmp = incomingDeviceId.compareTo(current.enabledDeviceId);
+    if (devCmp != 0) return devCmp > 0;
+    if (incomingVersion == null) return false;
+    return incomingVersion > current.version;
   }
 
   /// Reads the current persona sync metadata state for [userId].
@@ -389,7 +401,11 @@ class PersonaSyncHandler implements SyncEntityHandler {
 
   /// Reads tombstoned persona IDs (pruning expired entries > 90 days).
   Future<Set<String>> loadTombstonedIds(String userId) async {
-    final state = await loadState(userId);
+    // No file lock: [CharacterService] calls this under its migration lock while
+    // [apply] holds the file lock and waits for it. Writes are atomic.
+    final todoDir = await _resolveTodoDir(userId);
+    final state =
+        await _stateStore.readOrInit(_stateStore.filePathForTodoDir(todoDir));
     final nowMs = _now().toUtc().millisecondsSinceEpoch;
     return {
       for (final entry in state.tombstones.entries)
@@ -426,6 +442,18 @@ class PersonaSyncHandler implements SyncEntityHandler {
       state.records.remove(characterId);
       await _stateStore.writeAtomic(statePath, state);
       return tombstone;
+    });
+  }
+
+  /// Clears pairing-scoped metadata (e.g. after backup restore) while keeping
+  /// local persona data and tombstones untouched (§9.3).
+  Future<void> clearPairingState(String userId) async {
+    final todoDir = await _resolveTodoDir(userId);
+    final statePath = _stateStore.filePathForTodoDir(todoDir);
+    await _stateStore.withLock(statePath, () async {
+      final state = await _stateStore.readOrInit(statePath);
+      state.clearPairingState();
+      await _stateStore.writeAtomic(statePath, state);
     });
   }
 
@@ -529,6 +557,7 @@ class PersonaSyncHandler implements SyncEntityHandler {
             incomingUpdatedAt: envelope.updatedAt,
             incomingDeviceId: envelope.deviceId,
             current: existing,
+            incomingVersion: persona.version,
           )) {
         return SyncDispatchOutcome.ignored;
       }
@@ -683,7 +712,10 @@ class PersonaSyncHandler implements SyncEntityHandler {
   }
 
   /// First encounter (§9.3, §9.5): sends all current live personas and all
-  /// stored tombstones, then updates `peer_info` with `initial_sync_done: true`.
+  /// stored tombstones. When [markInitialSyncDone] is `true` (default), also
+  /// updates `peer_info` with `initial_sync_done: true`. Coordinated
+  /// multi-handler initial sync passes `markInitialSyncDone: false` so the
+  /// flag is only set after both `preference` and `persona` succeed.
   ///
   /// Guarantees at most one live persona is emitted with
   /// `is_primary_companion: true`.
@@ -692,6 +724,7 @@ class PersonaSyncHandler implements SyncEntityHandler {
     required String deviceId,
     required String roomDigest,
     required SyncEntityRouter entityRouter,
+    bool markInitialSyncDone = true,
   }) async {
     final todoDir = await _resolveTodoDir(userId);
     final statePath = _stateStore.filePathForTodoDir(todoDir);
@@ -775,10 +808,11 @@ class PersonaSyncHandler implements SyncEntityHandler {
         }
 
         final advertised = entityRouter.advertisedEntityTypes();
-        final allInitialSyncDone = v11State.markInitialSyncCompletedFor(
-          entityType,
-          advertisedEntityTypes: advertised,
-        );
+        final allInitialSyncDone = markInitialSyncDone &&
+            v11State.markInitialSyncCompletedFor(
+              entityType,
+              advertisedEntityTypes: advertised,
+            );
 
         if (allInitialSyncDone) {
           final chunks = entityRouter.chunksSupported;

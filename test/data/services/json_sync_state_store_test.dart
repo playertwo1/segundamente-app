@@ -118,7 +118,7 @@ void main() {
         .where((e) => p.basename(e.path).contains('.corrupt-'))
         .toList();
     expect(quarantined, isEmpty);
-  });
+  }, skip: Platform.isWindows ? 'chmod does not block reads here' : false);
 
   test(
       'SyncV11StateStore.enqueueEnvelope resets on room change and upserts outbox',

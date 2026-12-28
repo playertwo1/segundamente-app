@@ -12,6 +12,7 @@ import 'package:memex/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:memex/config/dependencies.dart';
 import 'package:memex/config/app_flavor.dart';
+import 'package:memex/data/services/lumen_sync_bootstrap.dart';
 import 'package:memex/data/services/floating_chat_service.dart';
 import 'package:memex/domain/models/floating_chat_mode.dart';
 import 'package:memex/domain/models/llm_config.dart';
@@ -365,6 +366,7 @@ class RootShellState extends State<RootShell> {
     }
 
     if (hasUser) {
+      LumenSyncBootstrap.ensureInitialized();
       unawaited(
         TodoSyncService.instance
             .syncNow(reason: 'lifecycle')
@@ -484,6 +486,8 @@ class RootShellState extends State<RootShell> {
     }
 
     await OnboardingService.markOnboardingComplete();
+    // Wires persona edits to the Lumen sync already in this first session.
+    LumenSyncBootstrap.ensureInitialized();
 
     if (isICloud && mounted) {
       setState(() => _isLoadingFromICloud = true);

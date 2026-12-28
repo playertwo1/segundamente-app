@@ -6,8 +6,15 @@ import 'package:memex/domain/models/sync_contract_v11.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/themes/app_theme.dart';
 import 'package:memex/ui/lumen_notes/widgets/lumen_notes_screen.dart';
+import 'package:memex/utils/user_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({'language': 'pt'});
+    await UserStorage.initL10n();
+  });
+
   SyncNote makeNote({
     required String id,
     required String title,

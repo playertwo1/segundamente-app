@@ -271,7 +271,7 @@ class NoteCommentSyncHandler implements SyncEntityHandler {
   static final Logger _logger = getLogger('NoteCommentSyncHandler');
   static const Uuid _uuid = Uuid();
 
-  final FileSystemService _fileService;
+  final FileSystemService? _fileServiceOverride;
   final NoteSyncHandler _noteSyncHandler;
   final NoteCommentSyncStateStore _stateStore;
 
@@ -279,14 +279,22 @@ class NoteCommentSyncHandler implements SyncEntityHandler {
   /// envelopes into the v1.1 outbox.
   final FutureOr<void> Function(SyncEnvelope envelope)? onEnqueueEnvelope;
 
+  /// Optional user-scoped variant invoked alongside [onEnqueueEnvelope].
+  final FutureOr<void> Function(String userId, SyncEnvelope envelope)?
+      onEnqueueEnvelopeWithUser;
+
   NoteCommentSyncHandler({
-    required FileSystemService fileService,
+    FileSystemService? fileService,
     required NoteSyncHandler noteSyncHandler,
     NoteCommentSyncStateStore? stateStore,
     this.onEnqueueEnvelope,
-  })  : _fileService = fileService,
+    this.onEnqueueEnvelopeWithUser,
+  })  : _fileServiceOverride = fileService,
         _noteSyncHandler = noteSyncHandler,
         _stateStore = stateStore ?? const NoteCommentSyncStateStore();
+
+  FileSystemService get _fileService =>
+      _fileServiceOverride ?? FileSystemService.instance;
 
   @override
   String get entityType => 'note_comment';
@@ -477,7 +485,56 @@ class NoteCommentSyncHandler implements SyncEntityHandler {
     );
 
     await onEnqueueEnvelope?.call(envelope);
+    await onEnqueueEnvelopeWithUser?.call(userId, envelope);
     return envelope;
+  }
+
+  /// First exchange after a pairing (§9.1): queues every owner reply and every
+  /// comment tombstone again. The peer ignores the IDs it already knows.
+  Future<void> queueInitialSync({
+    required String userId,
+    required String deviceId,
+  }) async {
+    final state = await loadState(userId);
+    final envelopes = <SyncEnvelope>[
+      for (final bucket in state.commentsByNote.values)
+        for (final payload in bucket.values)
+          if (payload['author_kind'] == 'user')
+            SyncEnvelope(
+              contractVersion: syncContractVersion,
+              mutationId: _uuid.v4(),
+              deviceId: deviceId,
+              originRole: 'phone',
+              entityType: entityType,
+              entityId: payload['id'] as String,
+              baseVersion: 0,
+              newVersion: 1,
+              updatedAt: payload['created_at'] as String,
+              payload: payload,
+            ),
+      for (final tombstone in state.tombstones.values)
+        SyncEnvelope(
+          contractVersion: syncContractVersion,
+          mutationId: _uuid.v4(),
+          deviceId: deviceId,
+          originRole: 'phone',
+          entityType: entityType,
+          entityId: tombstone.id,
+          baseVersion: tombstone.version - 1,
+          newVersion: tombstone.version,
+          updatedAt: tombstone.deletedAt,
+          payload: {
+            'id': tombstone.id,
+            'note_id': tombstone.noteId,
+            'version': tombstone.version,
+            'deleted_at': tombstone.deletedAt,
+          },
+        ),
+    ];
+    for (final envelope in envelopes) {
+      await onEnqueueEnvelope?.call(envelope);
+      await onEnqueueEnvelopeWithUser?.call(userId, envelope);
+    }
   }
 
   /// Deletes any comment locally and returns a short tombstone [SyncEnvelope]
@@ -530,6 +587,7 @@ class NoteCommentSyncHandler implements SyncEntityHandler {
     );
 
     await onEnqueueEnvelope?.call(envelope);
+    await onEnqueueEnvelopeWithUser?.call(userId, envelope);
     return envelope;
   }
 

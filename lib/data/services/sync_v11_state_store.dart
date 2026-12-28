@@ -213,6 +213,18 @@ class SyncV11State {
     inFlight.clear();
   }
 
+  /// Clears room-scoped sync state (e.g. after restoring a backup) without
+  /// deleting user data or tombstones (§9.3).
+  void clearPairingState() {
+    pairedRoom = null;
+    peerInfoPayload = null;
+    lastSentPeerInfo = null;
+    initialSyncDone = false;
+    completedInitialSyncTypes.clear();
+    outbox.clear();
+    inFlight.clear();
+  }
+
   /// Whether first-encounter initial sync is already complete for [entityType].
   ///
   /// Preserves backward compatibility with legacy `sync_v11_state.json` files
@@ -253,13 +265,43 @@ class SyncV11State {
 
   /// Enqueues or replaces the pending v1.1 envelope for `(entity_type, entity_id)`.
   ///
-  /// Enforces a single pending version per entity in the outbox (§9.3).
+  /// Enforces a single pending version per entity in the outbox (§9.3), while
+  /// keeping sibling parts of the same chunked `mutation_id` together (§9.2).
   void upsertOutbox(SyncEnvelope envelope, {required int queuedAtMs}) {
     final bytes = utf8.encode(jsonEncode(envelope.toJson())).length;
     final entry = SyncV11OutboxEntry(
       envelope: envelope,
       queuedAtMs: queuedAtMs,
       estimatedBytes: bytes,
+    );
+    final chunkIndex = envelope.chunk?['index'];
+    if (chunkIndex is int) {
+      outbox.removeWhere(
+        (existing) =>
+            existing.entityType == envelope.entityType &&
+            existing.entityId == envelope.entityId &&
+            existing.mutationId != envelope.mutationId,
+      );
+      final idx = outbox.indexWhere(
+        (existing) =>
+            existing.entityType == envelope.entityType &&
+            existing.entityId == envelope.entityId &&
+            existing.mutationId == envelope.mutationId &&
+            existing.envelope.chunk?['index'] == chunkIndex,
+      );
+      if (idx >= 0) {
+        outbox[idx] = entry;
+      } else {
+        outbox.add(entry);
+      }
+      return;
+    }
+
+    outbox.removeWhere(
+      (existing) =>
+          existing.entityType == envelope.entityType &&
+          existing.entityId == envelope.entityId &&
+          existing.envelope.chunk != null,
     );
     final idx = outbox.indexWhere(
       (existing) =>
@@ -278,33 +320,50 @@ class SyncV11State {
   /// Entries observed before 30 days are confirmed delivered and removed.
   /// Entries at or past 30 days may have expired on the relay without being
   /// read, so they are re-queued into [outbox] with a fresh `mutation_id` (§9.3).
+  /// Chunked sets preserve their `chunk` metadata and share one new
+  /// `mutation_id` across all parts of the same original set (§9.2).
+  /// The original `updated_at` is kept and an entry followed by a newer mutation
+  /// of the same entity is dropped: a resend must never beat a newer edit.
   int reconcileDeliveredOnZeroPending({
     required int nowMs,
-    required String nowIso,
     required String Function() uuidGenerator,
   }) {
     var requeued = 0;
-    final kept = <SyncV11InFlightEntry>[];
-    for (final entry in inFlight) {
-      if (entry.isExpiredAt(nowMs)) {
+    final newMutationIdsByOld = <String, String>{};
+    for (final (i, entry) in inFlight.indexed) {
+      final superseded = inFlight.skip(i + 1).any(
+            (later) =>
+                later.entityType == entry.entityType &&
+                later.entityId == entry.entityId &&
+                later.mutationId != entry.mutationId,
+          );
+      if (entry.isExpiredAt(nowMs) && !superseded) {
+        final mappedNewId = newMutationIdsByOld[entry.mutationId];
         final hasNewerPending = outbox.any(
           (queued) =>
               queued.entityType == entry.entityType &&
-              queued.entityId == entry.entityId,
+              queued.entityId == entry.entityId &&
+              (mappedNewId == null || queued.mutationId != mappedNewId),
         );
         if (!hasNewerPending) {
           final old = entry.envelope;
+          final nextMutationId = old.chunk != null
+              ? newMutationIdsByOld.putIfAbsent(old.mutationId, uuidGenerator)
+              : uuidGenerator();
           final resent = SyncEnvelope(
             contractVersion: old.contractVersion,
-            mutationId: uuidGenerator(),
+            mutationId: nextMutationId,
             deviceId: old.deviceId,
             originRole: old.originRole,
             entityType: old.entityType,
             entityId: old.entityId,
             baseVersion: old.baseVersion,
             newVersion: old.newVersion,
-            updatedAt: nowIso,
+            updatedAt: old.updatedAt,
             payload: old.payload,
+            chunk: old.chunk == null
+                ? null
+                : Map<String, dynamic>.from(old.chunk!),
           );
           upsertOutbox(resent, queuedAtMs: nowMs);
           requeued++;
@@ -312,9 +371,7 @@ class SyncV11State {
       }
       // Confirmed (age < 30d) or handled above: remove from inFlight.
     }
-    inFlight
-      ..clear()
-      ..addAll(kept);
+    inFlight.clear();
     return requeued;
   }
 

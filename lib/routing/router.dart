@@ -18,6 +18,8 @@ import 'package:memex/ui/connections/widgets/connections_screen.dart';
 import 'package:memex/ui/memory/view_models/memory_viewmodel.dart';
 import 'package:memex/ui/media_library/view_models/media_library_viewmodel.dart';
 import 'package:memex/ui/media_library/widgets/media_library_screen.dart';
+import 'package:memex/ui/lumen_notes/view_models/lumen_notes_viewmodel.dart';
+import 'package:memex/ui/lumen_notes/widgets/lumen_notes_screen.dart';
 import 'package:memex/ui/thread_document/view_models/thread_document_viewmodel.dart';
 import 'package:memex/ui/thread_document/widgets/thread_document_screen.dart';
 import 'package:memex/ui/todo/widgets/todo_screen.dart';
@@ -221,6 +223,15 @@ GoRouter createAppRouter(
             router: context.read<MemexRouter>(),
           );
           return MediaLibraryScreen(viewModel: vm);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.lumenNotes,
+        builder: (context, state) {
+          final vm = LumenNotesViewModel(
+            router: context.read<MemexRouter>(),
+          );
+          return LumenNotesScreen(viewModel: vm);
         },
       ),
       GoRoute(

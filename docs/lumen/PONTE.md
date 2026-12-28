@@ -29,12 +29,12 @@ Aberta em 2026-12-24. [Plano](../fases/F12-06-personas-comentarios-preferencias.
 | # | Lado | Passo | Fatia | Estado |
 |---|---|---|---|---|
 | 10 | SM | Campos finais da v1.1, `peer_info`, partes e exemplos no contrato, com teste Dart | F12-06a | Feito em 2026-12-24 (`test/domain/models/sync_contract_v11_test.dart`) |
-| 11 | Lumen | Teste Rust dos mesmos exemplos | F12-06a | Feito em 2026-12-24 na branch `feat/contrato-sync-v11` do Lumen (`sync_contract.rs`), sem merge |
-| 12 | Dono | Aceitar o contrato v1.1 (fecha também o passo 1) | F12-06a | A fazer |
-| 13 | SM + Lumen | Motor comum, sem tipo novo ligado | F12-06b | A fazer |
-| 14 | SM + Lumen | Preferências nos dois sentidos | F12-06c | A fazer |
-| 15 | SM + Lumen | Personas: o celular envia, o Lumen aplica e devolve só `enabled` | F12-06d | A fazer |
-| 16 | SM | Receber, juntar, guardar e mostrar notas | F12-06e | A fazer |
-| 17 | Lumen | Enviar notas prontas, em partes e em ritmo | F12-06e | A fazer |
-| 18 | SM + Lumen | Comentários e respostas | F12-06f | A fazer |
-| 19 | SM + Lumen + dono | Caos e checkpoint no S25 e no notebook | F12-06g / F12-07 | A fazer |
+| 11 | Lumen | Teste Rust dos mesmos exemplos | F12-06a | Feito em 2026-12-24 na branch `feat/contrato-sync-v11` do Lumen (`sync_contract.rs`), integrado na `main` |
+| 12 | Dono | Aceitar o contrato v1.1 (fecha também o passo 1) | F12-06a | Feito em 2026-12-25 (D-098) |
+| 13 | SM + Lumen | Motor comum, sem tipo novo ligado | F12-06b | Feito em 2026-12-25; ligado nos dois apps em 2026-12-27 (F12-06h) |
+| 14 | SM + Lumen | Preferências nos dois sentidos | F12-06c | Feito em 2026-12-25; ligado nos dois apps em 2026-12-27 (F12-06h) |
+| 15 | SM + Lumen | Personas: o celular envia, o Lumen aplica e devolve só `enabled` | F12-06d | Feito em 2026-12-25; ligado nos dois apps em 2026-12-27 (F12-06h) |
+| 16 | SM | Receber, juntar, guardar e mostrar notas | F12-06e | Feito em 2026-12-25; ligado nos dois apps em 2026-12-27 (F12-06h) |
+| 17 | Lumen | Enviar notas prontas, em partes e em ritmo | F12-06e | Feito em 2026-12-25; ligado nos dois apps em 2026-12-27 (F12-06h) |
+| 18 | SM + Lumen | Comentários e respostas | F12-06f | Feito em 2026-12-25; ligado nos dois apps em 2026-12-27 (F12-06h) |
+| 19 | SM + Lumen + dono | Caos e checkpoint no S25 e no notebook | F12-06g / F12-07 | Caos automatizado feito; S25 e notebook `NOT_RUN` |

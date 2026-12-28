@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:logging/logging.dart';
 import 'package:memex/data/services/backup_service.dart';
+import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/onboarding_service.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/main.dart'
@@ -43,6 +44,50 @@ void main() {
     SharedPreferences.setMockInitialValues({'language': 'en'});
     await UserStorage.initL10n();
   });
+
+  // Must stay first: the hooks are wired once per process.
+  testWidgets(
+    'finishing the setup wires persona edits to the Lumen sync right away',
+    (tester) async {
+      final shareHandler = _FakeShareHandlerPlatform();
+      final characters = CharacterService.instance;
+      addTearDown(shareHandler.close);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.amoledTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RootShell(
+            backupIntentHandlerBuilder: (onBackupFileShared) =>
+                BackupIntentHandler(
+              logger: Logger('RootShellTest'),
+              scaffoldMessengerKey: rootScaffoldMessengerKey,
+              onBackupFileShared: onBackupFileShared,
+              consumeInitialBackupPath: () async => null,
+              backupPathStream: const Stream.empty(),
+              shareHandler: shareHandler,
+            ),
+            mainScreenBuilder: (_) => const Scaffold(
+              body: Center(child: Text('Main Timeline')),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(() => GoogleFonts.pendingFonts());
+      await _pumpFrames(tester);
+      expect(characters.onCharacterChanged, isNull);
+
+      tester
+          .widget<UserSetupScreen>(find.byType(UserSetupScreen))
+          .onUserCreated();
+      await _pumpFrames(tester);
+
+      expect(find.text('Main Timeline'), findsOneWidget);
+      expect(characters.onCharacterChanged, isNotNull);
+      expect(characters.onCharacterDeleted, isNotNull);
+    },
+  );
 
   testWidgets(
     'RootShell handles initial .memex intent on fresh install, restores, marks onboarding complete, and opens MainScreen',

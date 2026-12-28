@@ -199,12 +199,16 @@ class NoteChunkBuffer {
 /// Persisted state in `sync_notes_state.json`.
 class NoteSyncState {
   int schemaVersion;
+
+  /// Digest of the pairing room the known versions belong to.
+  String? pairedRoom;
   final Map<String, NoteSyncRecord> records;
   final Map<String, NoteTombstoneRecord> tombstones;
   final Map<String, NoteChunkBuffer> pendingChunks;
 
   NoteSyncState({
     this.schemaVersion = noteSyncStateSchemaVersion,
+    this.pairedRoom,
     Map<String, NoteSyncRecord>? records,
     Map<String, NoteTombstoneRecord>? tombstones,
     Map<String, NoteChunkBuffer>? pendingChunks,
@@ -236,6 +240,7 @@ class NoteSyncState {
 
   Map<String, dynamic> toJson() => {
         'schema_version': schemaVersion,
+        'paired_room': pairedRoom,
         'records': {
           for (final entry in records.entries) entry.key: entry.value.toJson(),
         },
@@ -289,6 +294,7 @@ class NoteSyncState {
     return NoteSyncState(
       schemaVersion: (json['schema_version'] as num?)?.toInt() ??
           noteSyncStateSchemaVersion,
+      pairedRoom: json['paired_room'] as String?,
       records: records,
       tombstones: tombstones,
       pendingChunks: pendingChunks,
@@ -323,7 +329,7 @@ class NoteSyncStateStore extends JsonSyncStateStore<NoteSyncState> {
 class NoteSyncHandler implements SyncEntityHandler {
   static final Logger _logger = getLogger('NoteSyncHandler');
 
-  final FileSystemService _fileService;
+  final FileSystemService? _fileServiceOverride;
   final NoteSyncStateStore _stateStore;
 
   /// Optional callback invoked after a live note is stored on disk
@@ -334,13 +340,25 @@ class NoteSyncHandler implements SyncEntityHandler {
   /// (used by F12-06f to cascade-delete comments without per-comment mutations).
   final FutureOr<void> Function(String noteId)? onNoteDeleted;
 
+  /// Optional user-scoped variants invoked alongside [onNoteStored] /
+  /// [onNoteDeleted] for production wiring across arbitrary user IDs.
+  final FutureOr<void> Function(String userId, String noteId)?
+      onNoteStoredWithUser;
+  final FutureOr<void> Function(String userId, String noteId)?
+      onNoteDeletedWithUser;
+
   NoteSyncHandler({
-    required FileSystemService fileService,
+    FileSystemService? fileService,
     NoteSyncStateStore? stateStore,
     this.onNoteStored,
     this.onNoteDeleted,
-  })  : _fileService = fileService,
+    this.onNoteStoredWithUser,
+    this.onNoteDeletedWithUser,
+  })  : _fileServiceOverride = fileService,
         _stateStore = stateStore ?? const NoteSyncStateStore();
+
+  FileSystemService get _fileService =>
+      _fileServiceOverride ?? FileSystemService.instance;
 
   @override
   String get entityType => 'note';
@@ -403,9 +421,11 @@ class NoteSyncHandler implements SyncEntityHandler {
 
     if (storedNoteId != null) {
       await onNoteStored?.call(storedNoteId!);
+      await onNoteStoredWithUser?.call(context.userId, storedNoteId!);
     }
     if (deletedNoteId != null) {
       await onNoteDeleted?.call(deletedNoteId!);
+      await onNoteDeletedWithUser?.call(context.userId, deletedNoteId!);
     }
     return outcome;
   }
@@ -564,9 +584,11 @@ class NoteSyncHandler implements SyncEntityHandler {
 
     if (storedNoteId != null) {
       await onNoteStored?.call(storedNoteId!);
+      await onNoteStoredWithUser?.call(context.userId, storedNoteId!);
     }
     if (deletedNoteId != null) {
       await onNoteDeleted?.call(deletedNoteId!);
+      await onNoteDeletedWithUser?.call(context.userId, deletedNoteId!);
     }
     return outcome;
   }
@@ -672,6 +694,25 @@ class NoteSyncHandler implements SyncEntityHandler {
         File('$targetPath.tmp-${DateTime.now().microsecondsSinceEpoch}');
     await tmp.writeAsString(jsonEncode(note.toPayload()), flush: true);
     await tmp.rename(targetPath);
+  }
+
+  /// Forgets known versions and partial chunks when the pairing room changes.
+  ///
+  /// Lumen restarts note versions at 1 after each pairing, so stale versions
+  /// would make every edit look old (§9.3). Notes and tombstones stay.
+  Future<void> resetForNewRoom({
+    required String userId,
+    required String roomDigest,
+  }) async {
+    final statePath = _stateFilePath(userId);
+    await _stateStore.withLock(statePath, () async {
+      final state = await _stateStore.readOrInit(statePath);
+      if (state.pairedRoom == roomDigest) return;
+      state.pairedRoom = roomDigest;
+      state.records.clear();
+      state.pendingChunks.clear();
+      await _stateStore.writeAtomic(statePath, state);
+    });
   }
 
   /// Reads all complete, non-deleted Lumen notes sorted by `start` descending.

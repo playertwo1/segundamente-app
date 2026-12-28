@@ -31,6 +31,7 @@ class _TodoShortcutSettingsPageState extends State<TodoShortcutSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: HorizonteTokens.bg,
       appBar: AppBar(
@@ -101,6 +102,37 @@ class _TodoShortcutSettingsPageState extends State<TodoShortcutSettingsPage> {
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: viewModel.saving ? null : () => _editTime(index),
+                ),
+              if (viewModel.showLumenShortcutWarning)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 8),
+                  child: Container(
+                    key: const ValueKey('todo_shortcut_lumen_warning'),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: colorScheme.errorContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          size: 18,
+                          color: colorScheme.onErrorContainer,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l10n.todoShortcutsLumenUniqueTimesWarning,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onErrorContainer,
+                                    ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               const Divider(color: AppColors.divider),
               ListTile(

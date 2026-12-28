@@ -126,6 +126,22 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 20),
                           child: _buildParaGrid(context, vm),
                         ),
+                        if (vm.showLumenNotesEntry)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: _KnowledgeListRow(
+                              key: const ValueKey('knowledge_lumen_notes_row'),
+                              icon: Icons.notes_outlined,
+                              title: UserStorage.l10n.lumenNotesTitle,
+                              count: vm.lumenNotesCount,
+                              onTap: () async {
+                                await context.push(AppRoutes.lumenNotes);
+                                if (mounted) {
+                                  await vm.fetchData();
+                                }
+                              },
+                            ),
+                          ),
                         if (vm.additionalRootFolders.isNotEmpty ||
                             vm.rootLevelFiles.isNotEmpty) ...[
                           const SizedBox(height: 16),
@@ -336,7 +352,8 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
     }
 
     return Column(
-      children: recentFiles.map((file) => KnowledgeFileCard(item: file)).toList(),
+      children:
+          recentFiles.map((file) => KnowledgeFileCard(item: file)).toList(),
     );
   }
 
@@ -353,6 +370,7 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
 /// One editorial row: outline icon, label, optional subtitle, count, chevron.
 class _KnowledgeListRow extends StatelessWidget {
   const _KnowledgeListRow({
+    super.key,
     required this.icon,
     required this.title,
     required this.count,
@@ -388,8 +406,8 @@ class _KnowledgeListRow extends StatelessWidget {
             ? null
             : Text(
                 subtitle!,
-                style: const TextStyle(
-                    fontSize: 12, color: HorizonteTokens.muted),
+                style:
+                    const TextStyle(fontSize: 12, color: HorizonteTokens.muted),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

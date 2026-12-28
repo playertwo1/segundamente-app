@@ -646,3 +646,11 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 - **Comentários:** só o PC gera comentário de persona; o usuário pode responder e apagar nos dois lados.
 - **Preferências:** vale a última alteração (no primeiro encontro, vale o celular); atalhos de horário só sincronizam com exatamente 3 horários diferentes.
 - **Backup:** restaurar backup em qualquer lado pede novo pareamento para evitar que edições posteriores sejam ignoradas pelo outro aparelho.
+
+## D-099 — Onde ficam as notas do Lumen e o que muda ao restaurar (2026-12-27)
+
+**ACCEPTED.** O dono deixou a escolha do lugar com o agente ("coloque onde achar melhor").
+- **Lugar:** aba Conhecimento, linha "Notas do Lumen" logo abaixo das pastas. Só aparece com o Lumen pareado ou com notas já guardadas.
+- **Puxar a lista** troca dados com o Lumen na hora, em vez de só reler o que está no aparelho.
+- **Parear de novo** reenvia as respostas do dono e as marcas de exclusão; as notas já recebidas ficam.
+- **Atalhos de horário:** a tela avisa quando os três horários não são diferentes, porque nesse caso eles não sincronizam.

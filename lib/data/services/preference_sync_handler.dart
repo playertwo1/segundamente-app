@@ -82,6 +82,14 @@ class PreferenceSyncState {
     records.clear();
   }
 
+  /// Clears room-scoped sync metadata (e.g. after backup restore) while
+  /// keeping local preference values untouched (§9.3).
+  void clearPairingState() {
+    pairedRoom = null;
+    initialSyncSent = false;
+    records.clear();
+  }
+
   Map<String, dynamic> toJson() => {
         'schema_version': schemaVersion,
         'paired_room': pairedRoom,
@@ -223,15 +231,16 @@ class PreferenceSyncHandler implements SyncEntityHandler {
     return null;
   }
 
-  /// Compares two `(updatedAt, deviceId)` pairs using §6.3 tie-breaking:
-  /// later UTC timestamp wins; ties break by lexicographically greater
-  /// `deviceId`.
+  /// Compares two `(updatedAt, deviceId, version)` tuples using §6.3
+  /// tie-breaking: later UTC timestamp wins; ties break by lexicographically
+  /// greater `deviceId`, then greater `version`.
   ///
   /// Returns `true` if `incoming` strictly beats `current`.
   static bool incomingWinsLww({
     required String incomingUpdatedAt,
     required String incomingDeviceId,
     required PreferenceSyncRecord current,
+    int? incomingVersion,
   }) {
     final incomingTime = DateTime.tryParse(incomingUpdatedAt)?.toUtc();
     final currentTime = DateTime.tryParse(current.updatedAt)?.toUtc();
@@ -240,7 +249,10 @@ class PreferenceSyncHandler implements SyncEntityHandler {
 
     final timeCmp = incomingTime.compareTo(currentTime);
     if (timeCmp != 0) return timeCmp > 0;
-    return incomingDeviceId.compareTo(current.deviceId) > 0;
+    final devCmp = incomingDeviceId.compareTo(current.deviceId);
+    if (devCmp != 0) return devCmp > 0;
+    if (incomingVersion == null) return false;
+    return incomingVersion > current.version;
   }
 
   /// Reads the current metadata state for [userId].
@@ -251,6 +263,18 @@ class PreferenceSyncHandler implements SyncEntityHandler {
       statePath,
       () => _stateStore.readOrInit(statePath),
     );
+  }
+
+  /// Clears pairing-scoped metadata (e.g. after backup restore) while keeping
+  /// actual local preference values untouched (§9.3).
+  Future<void> clearPairingState(String userId) async {
+    final todoDir = await _resolveTodoDir(userId);
+    final statePath = _stateStore.filePathForTodoDir(todoDir);
+    await _stateStore.withLock(statePath, () async {
+      final state = await _stateStore.readOrInit(statePath);
+      state.clearPairingState();
+      await _stateStore.writeAtomic(statePath, state);
+    });
   }
 
   /// Resets preference sync metadata for a new pairing room while keeping
@@ -346,6 +370,7 @@ class PreferenceSyncHandler implements SyncEntityHandler {
             incomingUpdatedAt: envelope.updatedAt,
             incomingDeviceId: envelope.deviceId,
             current: existing,
+            incomingVersion: decoded.version,
           )) {
         return SyncDispatchOutcome.ignored;
       }
@@ -501,13 +526,17 @@ class PreferenceSyncHandler implements SyncEntityHandler {
   /// First encounter (§9.3): phone is the source after each pairing.
   ///
   /// Enqueues the current state of `todo.shortcuts` (if valid) and
-  /// `comment.settings`, then marks `initial_sync_done: true` in
-  /// `sync_v11_state.json` and queues an updated `peer_info` envelope.
+  /// `comment.settings`. When [markInitialSyncDone] is `true` (default), also
+  /// marks `initial_sync_done: true` in `sync_v11_state.json` and queues an
+  /// updated `peer_info` envelope. Coordinated multi-handler initial sync
+  /// passes `markInitialSyncDone: false` so the flag is only set after both
+  /// `preference` and `persona` succeed.
   Future<PreferenceInitialSyncResult> queueInitialSync({
     required String userId,
     required String deviceId,
     required String roomDigest,
     required SyncEntityRouter entityRouter,
+    bool markInitialSyncDone = true,
   }) async {
     final todoDir = await _resolveTodoDir(userId);
     final statePath = _stateStore.filePathForTodoDir(todoDir);
@@ -583,10 +612,11 @@ class PreferenceSyncHandler implements SyncEntityHandler {
         }
 
         final advertised = entityRouter.advertisedEntityTypes();
-        final allInitialSyncDone = v11State.markInitialSyncCompletedFor(
-          entityType,
-          advertisedEntityTypes: advertised,
-        );
+        final allInitialSyncDone = markInitialSyncDone &&
+            v11State.markInitialSyncCompletedFor(
+              entityType,
+              advertisedEntityTypes: advertised,
+            );
 
         if (allInitialSyncDone) {
           final chunks = entityRouter.chunksSupported;
