@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/db/app_database.dart';
 import 'package:memex/data/services/card_attachment_service.dart';
@@ -24,8 +25,11 @@ class ActionCenterSheet extends StatefulWidget {
 
 class _ActionCenterSheetState extends State<ActionCenterSheet>
     with SingleTickerProviderStateMixin {
+  static final _logger = getLogger('ActionCenterSheet');
+
   List<CardAttachmentData>? _items;
   bool _isLoading = true;
+  bool _hasLoadError = false;
   bool _isDismissing = false;
 
   late final AnimationController _fadeController;
@@ -78,15 +82,36 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
   Future<void> _load() async {
     final loadAttachments = widget.loadPendingAttachments ??
         CardAttachmentService.instance.getPendingAttachments;
-    final items = await loadAttachments();
+    try {
+      final items = await loadAttachments();
+      if (!mounted) return;
+      setState(() {
+        _items = items;
+        _isLoading = false;
+        _hasLoadError = false;
+      });
+      if (items.isEmpty) {
+        _fadeController.forward();
+      } else {
+        _fadeController.reset();
+      }
+    } catch (e, st) {
+      _logger.warning('Failed to load pending attachments', e, st);
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _hasLoadError = true;
+      });
+    }
+  }
+
+  Future<void> _retryLoad() async {
     if (!mounted) return;
     setState(() {
-      _items = items;
-      _isLoading = false;
+      _isLoading = true;
+      _hasLoadError = false;
     });
-    if ((_items ?? const []).isNotEmpty) {
-      _fadeController.forward();
-    }
+    await _load();
   }
 
   /// Count items by type.
@@ -175,14 +200,16 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Drag handle
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(top: 12),
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.25),
-                borderRadius: BorderRadius.circular(2),
+          ExcludeSemantics(
+            child: Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 12),
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
           ),
@@ -208,10 +235,10 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
 
   Widget _buildHeader(ColorScheme colorScheme) {
     final l10n = UserStorage.l10n;
-    final attachmentCount = _items?.length ?? 0;
+    final attachmentCount = _hasLoadError ? 0 : (_items?.length ?? 0);
     final hasItems = attachmentCount > 0;
     final itemCount = attachmentCount;
-    final hasMultipleTypes = _countByType().length > 1;
+    final hasMultipleTypes = !_hasLoadError && _countByType().length > 1;
     final hasDismissibleItems = attachmentCount > 0;
 
     return Padding(
@@ -223,15 +250,18 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
             child: Row(
               children: [
                 Flexible(
-                  child: Text(
-                    l10n.actionCenterTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                      letterSpacing: -0.3,
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.actionCenterTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
                     ),
                   ),
                 ),
@@ -294,6 +324,43 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
   Widget _buildContent(ColorScheme colorScheme) {
     if (_isLoading) {
       return const Center(child: AgentLogoLoading());
+    }
+
+    if (_hasLoadError) {
+      final l10n = UserStorage.l10n;
+      return Semantics(
+        liveRegion: true,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 40,
+                  color: colorScheme.error,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.dataLoadFailedRetry,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: _retryLoad,
+                  child: Text(l10n.retry),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
     }
 
     final items = _items ?? const [];
@@ -371,66 +438,83 @@ class _ClearButtonGroup extends StatelessWidget {
     final l10n = UserStorage.l10n;
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 156),
+      constraints: const BoxConstraints(maxWidth: 200),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           // Main clear text button
           Flexible(
-            child: GestureDetector(
+            child: Semantics(
+              container: true,
+              button: true,
+              enabled: !isDismissing,
+              label: l10n.dismissAllNotifications,
+              excludeSemantics: true,
               onTap: isDismissing ? null : onClearAll,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (isDismissing)
-                    const SizedBox(
-                      width: 13,
-                      height: 13,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 1.5,
-                        color: AppColors.textTertiary,
-                      ),
-                    )
-                  else
-                    const Icon(
-                      Icons.clear_all_rounded,
-                      size: 16,
-                      color: AppColors.textSecondary,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: isDismissing ? null : onClearAll,
+                  borderRadius: BorderRadius.circular(8),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: kMinInteractiveDimension,
+                      minHeight: kMinInteractiveDimension,
                     ),
-                  const SizedBox(width: 3),
-                  Flexible(
-                    child: Text(
-                      l10n.dismissAllNotifications,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isDismissing)
+                            const SizedBox(
+                              width: 13,
+                              height: 13,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.5,
+                                color: AppColors.textTertiary,
+                              ),
+                            )
+                          else
+                            const Icon(
+                              Icons.clear_all_rounded,
+                              size: 16,
+                              color: AppColors.textSecondary,
+                            ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              l10n.dismissAllNotifications,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
 
           // Dropdown arrow (only if multiple types)
-          if (hasMultipleTypes) ...[
-            const SizedBox(width: 4),
-            GestureDetector(
+          if (hasMultipleTypes)
+            AppIconActionButton(
+              semanticLabel: l10n.dismissByType,
+              tooltip: l10n.dismissByType,
               onTap: isDismissing ? null : onShowTypeMenu,
-              behavior: HitTestBehavior.opaque,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                child: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 20,
-                  color: AppColors.textTertiary,
-                ),
+              child: const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 20,
+                color: AppColors.textTertiary,
               ),
             ),
-          ],
         ],
       ),
     );
@@ -500,13 +584,7 @@ class _DismissOptionsSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: AppColors.divider),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
