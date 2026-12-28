@@ -302,6 +302,7 @@ class LocalTaskExecutor {
 
   // Waiting-for-network handlers registry
   final Map<String, TaskFailureHandler> _waitingForNetworkHandlers = {};
+  final Set<String> _waitingForNetworkTaskTypes = <String>{};
 
   /// Status for tasks paused because the device has no network connectivity.
   static const String statusWaitingForNetwork = 'waiting_for_network';
@@ -609,6 +610,7 @@ class LocalTaskExecutor {
     TaskHandler handler, {
     TaskConcurrencyPolicy? concurrencyPolicy,
     bool legacyDependenciesRequireSuccess = false,
+    bool pauseOnNetworkError = false,
   }) {
     _handlers[taskType] = handler;
     if (concurrencyPolicy == null) {
@@ -621,6 +623,11 @@ class LocalTaskExecutor {
     } else {
       _legacyHardDependencyTaskTypes.remove(taskType);
     }
+    if (pauseOnNetworkError) {
+      _waitingForNetworkTaskTypes.add(taskType);
+    } else {
+      _waitingForNetworkTaskTypes.remove(taskType);
+    }
   }
 
   /// Register a failure handler for a task type
@@ -628,6 +635,10 @@ class LocalTaskExecutor {
   void registerFailureHandler(String taskType, TaskFailureHandler handler) {
     _failureHandlers[taskType] = handler;
   }
+
+  bool _supportsWaitingForNetwork(String taskType) =>
+      _waitingForNetworkTaskTypes.contains(taskType) ||
+      _waitingForNetworkHandlers.containsKey(taskType);
 
   /// Register a callback invoked when a task is paused in
   /// [statusWaitingForNetwork] due to a connectivity error.
@@ -1634,7 +1645,8 @@ class LocalTaskExecutor {
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       final nextRetry = task.retryCount + 1;
 
-      if (isNetworkConnectivityError(e)) {
+      if (isNetworkConnectivityError(e) &&
+          _supportsWaitingForNetwork(task.type)) {
         await (_db.update(_db.tasks)..where((t) => t.id.equals(task.id))).write(
           TasksCompanion(
             status: const Value(statusWaitingForNetwork),
