@@ -1965,6 +1965,162 @@ class FileSystemService {
     return path.join(getWorkspacePath(userId), 'PKM');
   }
 
+  /// Per-account JSON file storing pinned PKM document relative paths.
+  String getPinnedPkmFilesPath(String userId) {
+    return path.join(getUserSettingsPath(userId), 'pinned_pkm_files.json');
+  }
+
+  /// Normalize a relative PKM path to POSIX separators and reject traversal.
+  String? _normalizePkmRelativePath(String raw) {
+    final trimmed = raw.trim().replaceAll('\\', '/');
+    if (trimmed.isEmpty) return null;
+    if (trimmed.startsWith('/')) return null;
+    if (RegExp(r'^[a-zA-Z]:/').hasMatch(trimmed)) return null;
+
+    var normalized = path.posix.normalize(trimmed);
+    while (normalized.startsWith('./')) {
+      normalized = normalized.substring(2);
+    }
+    if (normalized.isEmpty ||
+        normalized == '.' ||
+        normalized == '..' ||
+        normalized.startsWith('../') ||
+        normalized.startsWith('/')) {
+      return null;
+    }
+    return normalized;
+  }
+
+  /// Read pinned PKM relative paths for [userId], pruning moved/removed entries.
+  Future<List<String>> readPinnedPkmFilePaths(String userId) async {
+    final configPath = getPinnedPkmFilesPath(userId);
+    if (!await _baseService.exists(configPath)) {
+      return [];
+    }
+
+    List<dynamic> decoded;
+    try {
+      final raw = await _baseService.readFile(configPath);
+      final parsed = jsonDecode(raw);
+      if (parsed is! List) {
+        _logger.warning('Invalid pinned_pkm_files.json format for $userId');
+        return [];
+      }
+      decoded = parsed;
+    } catch (e) {
+      _logger.warning('Failed to read pinned PKM files for $userId: $e');
+      return [];
+    }
+
+    final pkmRoot = path.normalize(getPkmPath(userId));
+    final seen = <String>{};
+    final valid = <String>[];
+    var changed = false;
+
+    for (final entry in decoded) {
+      if (entry is! String) {
+        changed = true;
+        continue;
+      }
+      final normalized = _normalizePkmRelativePath(entry);
+      if (normalized == null || !seen.add(normalized)) {
+        changed = true;
+        continue;
+      }
+      final resolved = path.normalize(
+        path.join(pkmRoot, path.joinAll(normalized.split('/'))),
+      );
+      if (!path.isWithin(pkmRoot, resolved)) {
+        changed = true;
+        continue;
+      }
+      final isFile =
+          FileSystemEntity.typeSync(resolved) == FileSystemEntityType.file;
+      if (!isFile) {
+        changed = true;
+        continue;
+      }
+      valid.add(normalized);
+    }
+
+    if (changed) {
+      await _writePinnedPkmFilePaths(userId, valid);
+    }
+    return valid;
+  }
+
+  Future<void> _writePinnedPkmFilePaths(
+    String userId,
+    List<String> paths,
+  ) async {
+    final settingsPath = getUserSettingsPath(userId);
+    await ensureDirectory(settingsPath);
+    final configPath = getPinnedPkmFilesPath(userId);
+    const encoder = JsonEncoder.withIndent('  ');
+    await _baseService.writeFile(configPath, encoder.convert(paths));
+  }
+
+  /// Return pinned PKM documents metadata for [userId], ordered as pinned.
+  Future<List<Map<String, dynamic>>> getPinnedPkmFiles(String userId) async {
+    final pinnedPaths = await readPinnedPkmFilePaths(userId);
+    final pkmRoot = path.normalize(getPkmPath(userId));
+    final results = <Map<String, dynamic>>[];
+
+    for (final relPath in pinnedPaths) {
+      final resolved = path.normalize(
+        path.join(pkmRoot, path.joinAll(relPath.split('/'))),
+      );
+      try {
+        final stat = await File(resolved).stat();
+        if (stat.type != FileSystemEntityType.file) continue;
+        results.add({
+          'name': path.posix.basename(relPath),
+          'path': relPath,
+          'modified': stat.modified.millisecondsSinceEpoch,
+          'size': stat.size,
+          'is_directory': false,
+          'is_ai_generated': false,
+        });
+      } catch (_) {
+        // Ignore files removed concurrently during listing.
+      }
+    }
+    return results;
+  }
+
+  /// Pin or unpin a PKM document relative path for [userId].
+  Future<List<String>> setPkmFilePinned(
+    String userId,
+    String relativePath, {
+    required bool pinned,
+  }) async {
+    final normalized = _normalizePkmRelativePath(relativePath);
+    final current = await readPinnedPkmFilePaths(userId);
+    if (normalized == null) {
+      return current;
+    }
+
+    final updated = List<String>.from(current);
+    if (pinned) {
+      final pkmRoot = path.normalize(getPkmPath(userId));
+      final resolved = path.normalize(
+        path.join(pkmRoot, path.joinAll(normalized.split('/'))),
+      );
+      final exists = path.isWithin(pkmRoot, resolved) &&
+          FileSystemEntity.typeSync(resolved) == FileSystemEntityType.file;
+      if (!exists) {
+        return updated;
+      }
+      updated.remove(normalized);
+      updated.insert(0, normalized);
+    } else {
+      updated.remove(normalized);
+    }
+
+    await _writePinnedPkmFilePaths(userId, updated);
+    return updated;
+  }
+
   /// GetChatSessionsdirectory path
   String getChatSessionsPath(String userId) {
     return path.join(getWorkspacePath(userId), 'ChatSessions');

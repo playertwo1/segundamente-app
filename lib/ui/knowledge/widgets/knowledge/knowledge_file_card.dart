@@ -7,10 +7,14 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 
 class KnowledgeFileCard extends StatelessWidget {
   final Map<String, dynamic> item;
+  final bool isPinned;
+  final VoidCallback? onTogglePin;
 
   const KnowledgeFileCard({
     super.key,
     required this.item,
+    this.isPinned = false,
+    this.onTogglePin,
   });
 
   @override
@@ -100,6 +104,22 @@ class KnowledgeFileCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (onTogglePin != null)
+              IconButton(
+                onPressed: onTogglePin,
+                tooltip: isPinned
+                    ? UserStorage.l10n.unpinDocument
+                    : UserStorage.l10n.pinDocument,
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
+                icon: Icon(
+                  isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                  size: 20,
+                  color: isPinned ? AppColors.primary : AppColors.textSecondary,
+                ),
+              ),
           ],
         ),
       ),

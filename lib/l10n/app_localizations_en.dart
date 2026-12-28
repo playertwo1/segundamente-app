@@ -1168,6 +1168,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pinnedStyle => 'Style pinned';
 
   @override
+  String get pinnedDocuments => 'Pinned';
+
+  @override
+  String get pinDocument => 'Pin document';
+
+  @override
+  String get unpinDocument => 'Unpin document';
+
+  @override
   String operationFailed(Object error) {
     return 'Operation failed: $error';
   }

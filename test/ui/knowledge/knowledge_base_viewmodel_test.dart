@@ -40,19 +40,53 @@ void main() {
     expect(router.countLumenNotesCalls, 1);
     expect(viewModel.lumenNotesCount, 0);
   });
+
+  test('loads pinned files and toggles pin state', () async {
+    final router = _FakeRouter(
+      initialPinned: [
+        {
+          'name': 'Pinned.md',
+          'path': 'Projects/Pinned.md',
+          'is_directory': false,
+        },
+      ],
+    );
+    final viewModel = KnowledgeBaseViewModel(router: router);
+    addTearDown(viewModel.dispose);
+
+    await viewModel.fetchData();
+    expect(viewModel.isPinned('Projects/Pinned.md'), isTrue);
+    expect(viewModel.isPinned(r'Projects\Pinned.md'), isTrue);
+
+    final target = {
+      'name': 'Note.md',
+      'path': 'Resources/Note.md',
+      'is_directory': false,
+    };
+    await viewModel.togglePin(target);
+    expect(viewModel.isPinned('Resources/Note.md'), isTrue);
+    expect(viewModel.pinnedFiles.first['path'], 'Resources/Note.md');
+
+    await viewModel.togglePin(target);
+    expect(viewModel.isPinned('Resources/Note.md'), isFalse);
+    expect(viewModel.pinnedFiles.map((f) => f['path']), ['Projects/Pinned.md']);
+  });
 }
 
 class _FakeRouter implements MemexRouter {
-  _FakeRouter({this.lumenCountResult = const Ok(0)});
+  _FakeRouter({
+    this.lumenCountResult = const Ok(0),
+    List<Map<String, dynamic>>? initialPinned,
+  }) : pinned = List<Map<String, dynamic>>.from(initialPinned ?? const []);
 
   final Result<int> lumenCountResult;
   int countLumenNotesCalls = 0;
   int fetchLumenNotesCalls = 0;
+  final List<Map<String, dynamic>> pinned;
+  final listedPaths = <String?>[];
 
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
-
-  final listedPaths = <String?>[];
 
   @override
   Future<Result<Map<String, dynamic>>> listPkmDirectory({String? path}) async {
@@ -81,6 +115,28 @@ class _FakeRouter implements MemexRouter {
     int limit = 10,
   }) async =>
       const Ok([]);
+
+  @override
+  Future<Result<List<Map<String, dynamic>>>> getPinnedPkmFiles() async =>
+      Ok(List<Map<String, dynamic>>.from(pinned));
+
+  @override
+  Future<Result<List<String>>> setPkmFilePinned(
+    String relativePath, {
+    required bool pinned,
+  }) async {
+    if (pinned) {
+      this.pinned.removeWhere((item) => item['path'] == relativePath);
+      this.pinned.insert(0, {
+        'name': relativePath.split('/').last,
+        'path': relativePath,
+        'is_directory': false,
+      });
+    } else {
+      this.pinned.removeWhere((item) => item['path'] == relativePath);
+    }
+    return Ok(this.pinned.map((item) => item['path'] as String).toList());
+  }
 
   @override
   Future<Result<int>> countLumenNotes() async {

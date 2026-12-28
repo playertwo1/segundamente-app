@@ -556,6 +556,9 @@
   "noRecentChangesInThreeDays": "No changes in the last 3 days",
   "unpinned": "Unpinned",
   "pinnedStyle": "Style pinned",
+  "pinnedDocuments": "Pinned",
+  "pinDocument": "Pin document",
+  "unpinDocument": "Unpin document",
   "@operationFailed": {
     "placeholders": {
       "error": {}

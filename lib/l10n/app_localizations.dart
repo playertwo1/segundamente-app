@@ -2115,6 +2115,24 @@ abstract class AppLocalizations {
   /// **'Style pinned'**
   String get pinnedStyle;
 
+  /// No description provided for @pinnedDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get pinnedDocuments;
+
+  /// No description provided for @pinDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin document'**
+  String get pinDocument;
+
+  /// No description provided for @unpinDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin document'**
+  String get unpinDocument;
+
   /// No description provided for @operationFailed.
   ///
   /// In en, this message translates to:

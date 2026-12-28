@@ -75,6 +75,7 @@ class KnowledgeBaseViewModel extends ChangeNotifier {
   bool _hasLoaded = false;
   bool isLumenPaired = false;
   int lumenNotesCount = 0;
+  List<Map<String, dynamic>> pinnedFiles = [];
   List<Map<String, dynamic>> recentFiles = [];
   List<Map<String, dynamic>> additionalRootFolders = [];
   List<Map<String, dynamic>> rootLevelFiles = [];
@@ -84,6 +85,53 @@ class KnowledgeBaseViewModel extends ChangeNotifier {
   bool get showLumenNotesEntry => isLumenPaired || lumenNotesCount > 0;
 
   int countItems(String category) => categoryCounts[category] ?? 0;
+
+  String _normalizeKey(String raw) {
+    var normalized = raw.trim().replaceAll('\\', '/');
+    while (normalized.startsWith('./')) {
+      normalized = normalized.substring(2);
+    }
+    return normalized;
+  }
+
+  bool isPinned(String? filePath) {
+    if (filePath == null || filePath.trim().isEmpty) return false;
+    final key = _normalizeKey(filePath);
+    return pinnedFiles.any(
+      (file) => _normalizeKey(file['path']?.toString() ?? '') == key,
+    );
+  }
+
+  Future<void> togglePin(Map<String, dynamic> file) async {
+    final rawPath = file['path']?.toString() ?? '';
+    if (rawPath.trim().isEmpty) return;
+    final key = _normalizeKey(rawPath);
+    final nextPinned = !isPinned(key);
+
+    final result = await _router.setPkmFilePinned(key, pinned: nextPinned);
+    result.when(
+      onOk: (_) {
+        if (nextPinned) {
+          pinnedFiles = [
+            {
+              ...file,
+              'path': key,
+              'is_directory': false,
+            },
+            ...pinnedFiles.where(
+              (f) => _normalizeKey(f['path']?.toString() ?? '') != key,
+            ),
+          ];
+        } else {
+          pinnedFiles = pinnedFiles
+              .where((f) => _normalizeKey(f['path']?.toString() ?? '') != key)
+              .toList();
+        }
+        notifyListeners();
+      },
+      onError: (_, __) {},
+    );
+  }
 
   Future<void> ensureLoaded() async {
     if (_hasLoaded || isLoading) return;
@@ -124,6 +172,11 @@ class KnowledgeBaseViewModel extends ChangeNotifier {
     final recentResult = await _router.getRecentPkmFiles();
     recentFiles = recentResult.when(
       onOk: (r) => r,
+      onError: (_, __) => <Map<String, dynamic>>[],
+    );
+    final pinnedResult = await _router.getPinnedPkmFiles();
+    pinnedFiles = pinnedResult.when(
+      onOk: (p) => p,
       onError: (_, __) => <Map<String, dynamic>>[],
     );
     try {
