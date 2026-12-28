@@ -88,7 +88,7 @@ class ConversationTurnSyncHandler implements SyncEntityHandler {
   static final Logger _logger = getLogger('ConversationTurnSyncHandler');
   static const Uuid _uuid = Uuid();
 
-  final FileSystemService _fileService;
+  final FileSystemService? _fileServiceOverride;
   final FutureOr<void> Function(SyncEnvelope envelope)? onEnqueueEnvelope;
   final FutureOr<void> Function(SyncedConversationTurn turn)? onTurnReceived;
 
@@ -96,7 +96,10 @@ class ConversationTurnSyncHandler implements SyncEntityHandler {
     FileSystemService? fileService,
     this.onEnqueueEnvelope,
     this.onTurnReceived,
-  }) : _fileService = fileService ?? FileSystemService.instance;
+  }) : _fileServiceOverride = fileService;
+
+  FileSystemService get _fileService =>
+      _fileServiceOverride ?? FileSystemService.instance;
 
   @override
   String get entityType => 'conversation_turn';
