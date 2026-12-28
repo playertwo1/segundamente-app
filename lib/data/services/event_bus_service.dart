@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:logging/logging.dart';
 import 'package:memex/domain/models/event_bus_message.dart';
 import 'package:memex/utils/logger.dart';
@@ -25,6 +26,7 @@ class EventBusService {
 
   final _messageController = StreamController<EventBusMessage>.broadcast();
   final _connectionStateController = StreamController<bool>.broadcast();
+  final _networkStateController = StreamController<bool>.broadcast();
 
   final Map<EventBusMessageType, List<EventBusMessageHandler>> _handlers = {};
 
@@ -33,7 +35,24 @@ class EventBusService {
   bool get isConnected => _isConnected;
   bool _isConnected = false;
 
+  bool get isNetworkOnline => _isNetworkOnline;
+  bool _isNetworkOnline = true;
+
   Stream<bool> get connectionState => _connectionStateController.stream;
+
+  /// Emits when device network availability changes (`true` = online).
+  Stream<bool> get networkState => _networkStateController.stream;
+
+  /// Records a network connectivity change without conflating it with the
+  /// in-app event bus connection state ([isConnected]).
+  void notifyNetworkStateChanged(bool isOnline) {
+    if (_isNetworkOnline == isOnline) return;
+    _isNetworkOnline = isOnline;
+    if (!_networkStateController.isClosed) {
+      _networkStateController.add(isOnline);
+    }
+    _logger.info('Network state changed: online=$isOnline');
+  }
 
   /// Connect (called from main when app is ready)
   Future<void> connect() async {
@@ -103,6 +122,7 @@ class EventBusService {
     _msgSub?.cancel();
     _messageController.close();
     _connectionStateController.close();
+    _networkStateController.close();
     _handlers.clear();
   }
 }

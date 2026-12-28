@@ -1,5 +1,7 @@
 import 'package:memex/ui/core/cards/card_values.dart';
+
 import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/style/timeline_theme.dart';
@@ -20,11 +22,7 @@ class ClassicCard extends StatefulWidget {
   final Map<String, dynamic> data;
   final VoidCallback? onTap;
 
-  const ClassicCard({
-    super.key,
-    required this.data,
-    this.onTap,
-  });
+  const ClassicCard({super.key, required this.data, this.onTap});
 
   @override
   State<ClassicCard> createState() => _ClassicCardState();
@@ -57,8 +55,9 @@ class _ClassicCardState extends State<ClassicCard> {
   }
 
   void _initAudioPlayer() {
-    _playerStateSubscription =
-        _audioPlayer.onPlayerStateChanged.listen((state) {
+    _playerStateSubscription = _audioPlayer.onPlayerStateChanged.listen((
+      state,
+    ) {
       if (mounted) {
         setState(() {
           _playerState = state;
@@ -66,8 +65,9 @@ class _ClassicCardState extends State<ClassicCard> {
       }
     });
 
-    _durationSubscription =
-        _audioPlayer.onDurationChanged.listen((newDuration) {
+    _durationSubscription = _audioPlayer.onDurationChanged.listen((
+      newDuration,
+    ) {
       if (mounted) {
         setState(() {
           _duration = newDuration;
@@ -75,8 +75,9 @@ class _ClassicCardState extends State<ClassicCard> {
       }
     });
 
-    _positionSubscription =
-        _audioPlayer.onPositionChanged.listen((newPosition) {
+    _positionSubscription = _audioPlayer.onPositionChanged.listen((
+      newPosition,
+    ) {
       if (mounted) {
         setState(() {
           _position = newPosition;
@@ -133,8 +134,9 @@ class _ClassicCardState extends State<ClassicCard> {
   @override
   Widget build(BuildContext context) {
     final isProcessing = status == 'processing';
+    final isWaitingForNetwork = status == 'waiting_for_network';
     final isFailed = status == 'failed';
-    final showStatusHeader = isProcessing || isFailed;
+    final showStatusHeader = isProcessing || isWaitingForNetwork || isFailed;
 
     return TimelineCard(
       variant: TimelineCardVariant.glass,
@@ -189,6 +191,37 @@ class _ClassicCardState extends State<ClassicCard> {
 
   Widget _buildStatusHeader() {
     final isProcessing = status == 'processing';
+    final isWaitingForNetwork = status == 'waiting_for_network';
+
+    if (isWaitingForNetwork) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.warningSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.warningBorder, width: 0.5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.wifi_off_rounded,
+              size: 14,
+              color: AppColors.warning,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              UserStorage.l10n.waitingForConnectionStatus,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppColors.warning,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     if (isProcessing) {
       return Container(
@@ -196,10 +229,7 @@ class _ClassicCardState extends State<ClassicCard> {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: AppColors.divider,
-            width: 0.5,
-          ),
+          border: Border.all(color: AppColors.divider, width: 0.5),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -257,8 +287,11 @@ class _ClassicCardState extends State<ClassicCard> {
               ),
             ),
             const SizedBox(width: 6),
-            Icon(Icons.chevron_right,
-                size: 14, color: AppColors.danger.withValues(alpha: 0.5)),
+            Icon(
+              Icons.chevron_right,
+              size: 14,
+              color: AppColors.danger.withValues(alpha: 0.5),
+            ),
           ],
         ),
       ),
@@ -288,10 +321,7 @@ class _ClassicCardState extends State<ClassicCard> {
             ),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             border: const Border(
-              top: BorderSide(
-                color: AppColors.divider,
-                width: 0.5,
-              ),
+              top: BorderSide(color: AppColors.divider, width: 0.5),
             ),
           ),
           child: Column(
@@ -332,8 +362,11 @@ class _ClassicCardState extends State<ClassicCard> {
                           width: 0.5,
                         ),
                       ),
-                      child: const Icon(Icons.warning_amber_rounded,
-                          size: 20, color: AppColors.danger),
+                      child: const Icon(
+                        Icons.warning_amber_rounded,
+                        size: 20,
+                        color: AppColors.danger,
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -356,10 +389,11 @@ class _ClassicCardState extends State<ClassicCard> {
                           color: AppColors.textTertiary.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.close_rounded,
-                            size: 16,
-                            color:
-                                AppColors.textSecondary.withValues(alpha: 0.8)),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: AppColors.textSecondary.withValues(alpha: 0.8),
+                        ),
                       ),
                     ),
                   ],
@@ -504,8 +538,9 @@ class _ClassicCardState extends State<ClassicCard> {
         for (int i = 0; i < imageUrls.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
           ClipRRect(
-            borderRadius:
-                BorderRadius.circular(16), // Adjusted to 16 for new design
+            borderRadius: BorderRadius.circular(
+              16,
+            ), // Adjusted to 16 for new design
             child: _buildImageItem(i, fit: BoxFit.fitWidth),
           ),
         ],
@@ -525,9 +560,11 @@ class _ClassicCardState extends State<ClassicCard> {
         errorBuilder: (_, __, ___) => SizedBox(
           height: 100,
           child: Center(
-              child: Icon(Icons.broken_image,
-                  color: TimelineTheme.colors.textTertiary
-                      .withValues(alpha: 0.5))),
+            child: Icon(
+              Icons.broken_image,
+              color: TimelineTheme.colors.textTertiary.withValues(alpha: 0.5),
+            ),
+          ),
         ),
       ),
     );
@@ -575,11 +612,7 @@ class AudioWaveformPainter extends CustomPainter {
         paint.color = color;
       }
 
-      canvas.drawLine(
-        Offset(x, yStart),
-        Offset(x, yEnd),
-        paint,
-      );
+      canvas.drawLine(Offset(x, yStart), Offset(x, yEnd), paint);
     }
   }
 
