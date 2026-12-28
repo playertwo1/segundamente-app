@@ -5,9 +5,11 @@ import 'package:crypto/crypto.dart';
 import 'package:logging/logging.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/comment_settings_service.dart';
+import 'package:memex/data/services/conversation_turn_sync_handler.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/lumen_mailbox_client.dart';
 import 'package:memex/data/services/lumen_pairing_service.dart';
+import 'package:memex/data/services/memory_entry_sync_handler.dart';
 import 'package:memex/data/services/note_comment_sync_handler.dart';
 import 'package:memex/data/services/note_sync_handler.dart';
 import 'package:memex/data/services/persona_sync_handler.dart';
@@ -30,9 +32,11 @@ const Set<String> lumenV11EnabledEntityTypes = {
   'persona',
   'note',
   'note_comment',
+  'conversation_turn',
+  'memory_entry',
 };
 
-/// Wired sync v1.1 runtime holding the shared router, all 4 entity handlers,
+/// Wired sync v1.1 runtime holding the shared router, all 6 entity handlers,
 /// and the backing [TodoSyncService].
 class LumenSyncBundle {
   static final Logger _logger = getLogger('LumenSyncBundle');
@@ -43,6 +47,8 @@ class LumenSyncBundle {
   final PersonaSyncHandler personaHandler;
   final NoteSyncHandler noteHandler;
   final NoteCommentSyncHandler noteCommentHandler;
+  final ConversationTurnSyncHandler conversationTurnHandler;
+  final MemoryEntrySyncHandler memoryEntryHandler;
   final LumenPairingService pairingService;
   final SyncV11StateStore v11StateStore;
   final FileSystemService? fileService;
@@ -54,6 +60,8 @@ class LumenSyncBundle {
     required this.personaHandler,
     required this.noteHandler,
     required this.noteCommentHandler,
+    required this.conversationTurnHandler,
+    required this.memoryEntryHandler,
     required this.pairingService,
     required this.v11StateStore,
     this.fileService,
@@ -175,6 +183,101 @@ class LumenSyncBundle {
     }
   }
 
+  /// Enqueues a local `conversation_turn` when paired and triggers sync.
+  /// Never throws so local persistence cannot be blocked by sync errors.
+  Future<void> handleLocalConversationTurn({
+    required String userId,
+    required String characterId,
+    required String sender,
+    String messageType = 'chat',
+    required String content,
+    String? id,
+    String? createdAtIso,
+  }) async {
+    try {
+      final status = await _safeLoadPairing();
+      final pairing = status?.pairing;
+      if (pairing == null) return;
+      final env = await conversationTurnHandler.enqueueLocalTurn(
+        userId: userId,
+        deviceId: status!.deviceId,
+        characterId: characterId,
+        sender: sender,
+        messageType: messageType,
+        content: content,
+        id: id,
+        createdAtIso: createdAtIso,
+      );
+      if (env != null) {
+        _triggerAutoSync(userId, 'local_conversation_turn');
+      }
+    } catch (e) {
+      _logger.warning(
+        'Skipping conversation turn sync enqueue (${e.runtimeType})',
+      );
+    }
+  }
+
+  /// Enqueues a local `memory_entry` upsert when paired and triggers sync.
+  /// Never throws so local persistence cannot be blocked by sync errors.
+  Future<void> handleLocalMemoryEntry({
+    required String userId,
+    String? characterId,
+    required String label,
+    required String content,
+    double salience = 1.0,
+    String? createdAtIso,
+    String? updatedAtIso,
+  }) async {
+    try {
+      final status = await _safeLoadPairing();
+      final pairing = status?.pairing;
+      if (pairing == null) return;
+      final env = await memoryEntryHandler.enqueueMemoryEntry(
+        userId: userId,
+        deviceId: status!.deviceId,
+        characterId: characterId,
+        label: label,
+        content: content,
+        salience: salience,
+        createdAtIso: createdAtIso,
+        updatedAtIso: updatedAtIso,
+      );
+      if (env != null) {
+        _triggerAutoSync(userId, 'local_memory_entry');
+      }
+    } catch (e) {
+      _logger.warning('Skipping memory entry sync enqueue (${e.runtimeType})');
+    }
+  }
+
+  /// Enqueues a local `memory_entry` delete tombstone when paired and triggers
+  /// sync. Never throws so local deletion cannot be blocked by sync errors.
+  Future<void> handleLocalMemoryDelete({
+    required String userId,
+    String? characterId,
+    required String label,
+    String? deletedAtIso,
+  }) async {
+    try {
+      final status = await _safeLoadPairing();
+      final pairing = status?.pairing;
+      if (pairing == null) return;
+      final env = await memoryEntryHandler.enqueueMemoryDelete(
+        userId: userId,
+        deviceId: status!.deviceId,
+        characterId: characterId,
+        label: label,
+        deletedAtIso: deletedAtIso,
+      );
+      if (env != null) {
+        _triggerAutoSync(userId, 'local_memory_delete');
+      }
+    } catch (e) {
+      _logger.warning('Skipping memory delete sync enqueue (${e.runtimeType})');
+    }
+  }
+
   /// Lists all locally stored Lumen notes (sorted by `start` descending).
   Future<List<SyncNote>> listNotes(String userId) =>
       noteHandler.listNotes(userId);
@@ -284,7 +387,7 @@ Future<String> resolveLumenAppVersion() async {
   return 'unknown';
 }
 
-/// Single production factory assembling the v1.1 [SyncEntityRouter], all 4
+/// Single production factory assembling the v1.1 [SyncEntityRouter], all 6
 /// entity handlers, and [TodoSyncService] (§9.1–§9.7).
 LumenSyncBundle createLumenSyncBundle({
   LumenPairingService? pairingService,
@@ -301,6 +404,8 @@ LumenSyncBundle createLumenSyncBundle({
   NoteSyncStateStore noteStateStore = const NoteSyncStateStore(),
   NoteCommentSyncStateStore noteCommentStateStore =
       const NoteCommentSyncStateStore(),
+  FutureOr<void> Function(SyncedConversationTurn turn)?
+      onConversationTurnReceived,
   Future<TodoShortcutSettings> Function()? loadTodoShortcuts,
   Future<void> Function(TodoShortcutSettings settings)? saveTodoShortcuts,
   Future<CommentSettings> Function(String userId)? loadCommentSettings,
@@ -382,6 +487,29 @@ LumenSyncBundle createLumenSyncBundle({
     },
   );
 
+  final resolveUserId = userIdResolver ?? UserStorage.getUserId;
+
+  Future<void> enqueueForCurrentUser(SyncEnvelope envelope) async {
+    final userId = await resolveUserId();
+    if (userId == null || userId.isEmpty) return;
+    await syncService.enqueueV11Envelope(
+      userId: userId,
+      envelope: envelope,
+      files: fileService,
+    );
+  }
+
+  final conversationTurnHandler = ConversationTurnSyncHandler(
+    fileService: fileService,
+    onEnqueueEnvelope: enqueueForCurrentUser,
+    onTurnReceived: onConversationTurnReceived,
+  );
+
+  final memoryEntryHandler = MemoryEntrySyncHandler(
+    fileService: fileService,
+    onEnqueueEnvelope: enqueueForCurrentUser,
+  );
+
   final entityRouter = SyncEntityRouter(
     enabledEntityTypes: lumenV11EnabledEntityTypes,
     chunksSupported: true,
@@ -392,6 +520,8 @@ LumenSyncBundle createLumenSyncBundle({
       personaHandler,
       noteHandler,
       noteCommentHandler,
+      conversationTurnHandler,
+      memoryEntryHandler,
     ],
   );
 
@@ -459,6 +589,8 @@ LumenSyncBundle createLumenSyncBundle({
     personaHandler: personaHandler,
     noteHandler: noteHandler,
     noteCommentHandler: noteCommentHandler,
+    conversationTurnHandler: conversationTurnHandler,
+    memoryEntryHandler: memoryEntryHandler,
     pairingService: resolvedPairingService,
     v11StateStore: v11StateStore,
     fileService: fileService,
