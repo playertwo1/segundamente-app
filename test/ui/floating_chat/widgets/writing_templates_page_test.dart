@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -14,12 +16,17 @@ class _ControllableWritingTemplateService extends WritingTemplateService {
   bool failCreate = false;
   bool failUpdate = false;
   bool failDelete = false;
+  Completer<void>? createCompleter;
+  Completer<void>? updateCompleter;
 
   @override
   Future<WritingTemplate> createTemplate({
     required String title,
     required String body,
   }) async {
+    if (createCompleter != null) {
+      await createCompleter!.future;
+    }
     if (failCreate) {
       throw StateError('create storage error');
     }
@@ -28,6 +35,9 @@ class _ControllableWritingTemplateService extends WritingTemplateService {
 
   @override
   Future<WritingTemplate> updateTemplate(WritingTemplate template) async {
+    if (updateCompleter != null) {
+      await updateCompleter!.future;
+    }
     if (failUpdate) {
       throw StateError('update storage error');
     }
@@ -156,7 +166,7 @@ void main() {
   });
 
   testWidgets(
-      'surfaces live-region error feedback when create, update, or delete fails and clears on dismiss or retry',
+      'preserves draft with live-region inline error on create/update failure, allows one-tap retry, and shows banner on delete failure',
       (tester) async {
     final semantics = tester.ensureSemantics();
     try {
@@ -166,76 +176,83 @@ void main() {
       )..failCreate = true;
       await pumpPage(tester, service);
 
-      // Failed create
-      await tester
-          .tap(find.byKey(const ValueKey('writing_templates_new_button')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('writing_template_title_field')),
-        'Daily Note',
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('writing_template_body_field')),
-        '## Plan\n- ',
-      );
-      await tester
-          .tap(find.byKey(const ValueKey('writing_template_save_button')));
-      await tester.pumpAndSettle();
-
+      final titleFieldFinder =
+          find.byKey(const ValueKey('writing_template_title_field'));
+      final bodyFieldFinder =
+          find.byKey(const ValueKey('writing_template_body_field'));
+      final saveButtonFinder =
+          find.byKey(const ValueKey('writing_template_save_button'));
+      final inlineSaveErrorFinder =
+          find.byKey(const ValueKey('writing_template_save_error'));
       final errorBannerFinder =
           find.byKey(const ValueKey('writing_templates_error_banner'));
-      expect(errorBannerFinder, findsOneWidget);
-      expect(find.textContaining('create storage error'), findsOneWidget);
-      expect(
-        tester.getSemantics(errorBannerFinder),
-        matchesSemantics(isLiveRegion: true),
-      );
 
-      // Retry create succeeds and clears stale error banner
-      service.failCreate = false;
+      // Failed create keeps dialog open with draft intact and shows inline error
       await tester
           .tap(find.byKey(const ValueKey('writing_templates_new_button')));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('writing_template_title_field')),
-        'Daily Note',
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('writing_template_body_field')),
-        '## Plan\n- ',
-      );
-      await tester
-          .tap(find.byKey(const ValueKey('writing_template_save_button')));
+      await tester.enterText(titleFieldFinder, 'Daily Note');
+      await tester.enterText(bodyFieldFinder, '## Plan\n- ');
+      await tester.tap(saveButtonFinder);
       await tester.pumpAndSettle();
 
+      expect(find.byType(AlertDialog), findsOneWidget);
       expect(errorBannerFinder, findsNothing);
+      expect(inlineSaveErrorFinder, findsOneWidget);
+      expect(find.textContaining('create storage error'), findsOneWidget);
+      expect(
+        tester.getSemantics(inlineSaveErrorFinder),
+        matchesSemantics(isLiveRegion: true),
+      );
+      expect(
+        tester.widget<TextField>(titleFieldFinder).controller!.text,
+        'Daily Note',
+      );
+      expect(
+        tester.widget<TextField>(bodyFieldFinder).controller!.text,
+        '## Plan\n- ',
+      );
+
+      // One-tap retry create succeeds without retyping and closes dialog
+      service.failCreate = false;
+      await tester.tap(saveButtonFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(inlineSaveErrorFinder, findsNothing);
       expect(find.text('Daily Note'), findsOneWidget);
 
-      // Failed update
+      // Failed update keeps dialog open with edited draft intact and shows inline error
       service.failUpdate = true;
       await tester.tap(
         find.byKey(const ValueKey('writing_template_edit_custom_1')),
       );
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('writing_template_title_field')),
+      await tester.enterText(titleFieldFinder, 'Updated Note');
+      await tester.tap(saveButtonFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(inlineSaveErrorFinder, findsOneWidget);
+      expect(find.textContaining('update storage error'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(titleFieldFinder).controller!.text,
         'Updated Note',
       );
-      await tester
-          .tap(find.byKey(const ValueKey('writing_template_save_button')));
+
+      // Editing clears the inline error and retry succeeds
+      service.failUpdate = false;
+      await tester.enterText(titleFieldFinder, 'Updated Note v2');
+      await tester.pumpAndSettle();
+      expect(inlineSaveErrorFinder, findsNothing);
+
+      await tester.tap(saveButtonFinder);
       await tester.pumpAndSettle();
 
-      expect(errorBannerFinder, findsOneWidget);
-      expect(find.textContaining('update storage error'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Updated Note v2'), findsOneWidget);
 
-      // Dismiss clears banner
-      await tester.tap(
-        find.byKey(const ValueKey('writing_templates_error_dismiss')),
-      );
-      await tester.pumpAndSettle();
-      expect(errorBannerFinder, findsNothing);
-
-      // Failed delete
+      // Failed delete still surfaces live-region page banner and clears on dismiss
       service.failDelete = true;
       await tester.tap(
         find.byKey(const ValueKey('writing_template_delete_custom_1')),
@@ -252,9 +269,203 @@ void main() {
         tester.getSemantics(errorBannerFinder),
         matchesSemantics(isLiveRegion: true),
       );
+
+      await tester.tap(
+        find.byKey(const ValueKey('writing_templates_error_dismiss')),
+      );
+      await tester.pumpAndSettle();
+      expect(errorBannerFinder, findsNothing);
     } finally {
       semantics.dispose();
     }
+  });
+
+  testWidgets(
+      'disables controls, shows loading indicator, and blocks dismissal while save is in progress',
+      (tester) async {
+    var nextId = 1;
+    final completer = Completer<void>();
+    final service = _ControllableWritingTemplateService(
+      idGenerator: () => '${nextId++}',
+    )..createCompleter = completer;
+    await pumpPage(tester, service);
+
+    await tester
+        .tap(find.byKey(const ValueKey('writing_templates_new_button')));
+    await tester.pumpAndSettle();
+
+    final titleFieldFinder =
+        find.byKey(const ValueKey('writing_template_title_field'));
+    final bodyFieldFinder =
+        find.byKey(const ValueKey('writing_template_body_field'));
+    final cancelButtonFinder =
+        find.byKey(const ValueKey('writing_template_cancel_button'));
+    final saveButtonFinder =
+        find.byKey(const ValueKey('writing_template_save_button'));
+    final progressFinder =
+        find.byKey(const ValueKey('writing_template_save_progress'));
+
+    await tester.enterText(titleFieldFinder, 'Slow Template');
+    await tester.enterText(bodyFieldFinder, 'Body line');
+    await tester.tap(saveButtonFinder);
+    await tester.pump();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(progressFinder, findsOneWidget);
+    expect(tester.widget<TextField>(titleFieldFinder).enabled, isFalse);
+    expect(tester.widget<TextField>(bodyFieldFinder).enabled, isFalse);
+    expect(tester.widget<TextButton>(cancelButtonFinder).onPressed, isNull);
+    expect(tester.widget<FilledButton>(saveButtonFinder).onPressed, isNull);
+
+    // Backdrop tap and system back do not dismiss or open discard dialog while saving
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(
+      find.text(UserStorage.l10n.writingTemplateDiscardConfirmTitle),
+      findsNothing,
+    );
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(
+      find.text(UserStorage.l10n.writingTemplateDiscardConfirmTitle),
+      findsNothing,
+    );
+
+    // Completing save closes dialog and updates list
+    completer.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Slow Template'), findsOneWidget);
+  });
+
+  testWidgets(
+      'dismissing unmodified editor closes immediately on Cancel, backdrop tap, and system back',
+      (tester) async {
+    var nextId = 1;
+    final service = WritingTemplateService(idGenerator: () => '${nextId++}');
+    await service.createTemplate(title: 'Saved Template', body: 'Saved body');
+    await pumpPage(tester, service);
+
+    final l10n = UserStorage.l10n;
+
+    // 1. Cancel on unmodified new template
+    await tester
+        .tap(find.byKey(const ValueKey('writing_templates_new_button')));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.byKey(const ValueKey('writing_template_cancel_button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text(l10n.writingTemplateDiscardConfirmTitle), findsNothing);
+
+    // 2. Backdrop tap on unmodified new template
+    await tester
+        .tap(find.byKey(const ValueKey('writing_templates_new_button')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text(l10n.writingTemplateDiscardConfirmTitle), findsNothing);
+
+    // 3. System back on unmodified existing template
+    await tester.tap(
+      find.byKey(const ValueKey('writing_template_edit_custom_1')),
+    );
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text(l10n.writingTemplateDiscardConfirmTitle), findsNothing);
+
+    // 4. Editing then reverting back to initial value closes immediately
+    await tester.tap(
+      find.byKey(const ValueKey('writing_template_edit_custom_1')),
+    );
+    await tester.pumpAndSettle();
+    final titleFieldFinder =
+        find.byKey(const ValueKey('writing_template_title_field'));
+    await tester.enterText(titleFieldFinder, 'Changed');
+    await tester.pumpAndSettle();
+    await tester.enterText(titleFieldFinder, 'Saved Template');
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.byKey(const ValueKey('writing_template_cancel_button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text(l10n.writingTemplateDiscardConfirmTitle), findsNothing);
+  });
+
+  testWidgets(
+      'prompts discard confirmation on Cancel, backdrop tap, and system back when editor has unsaved edits',
+      (tester) async {
+    final service = WritingTemplateService();
+    await pumpPage(tester, service);
+
+    final l10n = UserStorage.l10n;
+    final titleFieldFinder =
+        find.byKey(const ValueKey('writing_template_title_field'));
+    final bodyFieldFinder =
+        find.byKey(const ValueKey('writing_template_body_field'));
+    final keepButtonFinder =
+        find.byKey(const ValueKey('writing_template_discard_keep'));
+    final discardButtonFinder =
+        find.byKey(const ValueKey('writing_template_discard_confirm'));
+
+    await tester
+        .tap(find.byKey(const ValueKey('writing_templates_new_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(titleFieldFinder, 'Unsaved Title');
+    await tester.enterText(bodyFieldFinder, 'Unsaved Body');
+    await tester.pumpAndSettle();
+
+    // 1. Cancel prompts discard confirmation; choosing Cancel keeps draft
+    await tester
+        .tap(find.byKey(const ValueKey('writing_template_cancel_button')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.writingTemplateDiscardConfirmTitle), findsOneWidget);
+    expect(
+      find.text(l10n.writingTemplateDiscardConfirmMessage),
+      findsOneWidget,
+    );
+
+    await tester.tap(keepButtonFinder);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.writingTemplateDiscardConfirmTitle), findsNothing);
+    expect(
+      tester.widget<TextField>(titleFieldFinder).controller!.text,
+      'Unsaved Title',
+    );
+    expect(
+      tester.widget<TextField>(bodyFieldFinder).controller!.text,
+      'Unsaved Body',
+    );
+
+    // 2. Backdrop tap prompts discard confirmation; choosing Cancel keeps draft
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.writingTemplateDiscardConfirmTitle), findsOneWidget);
+
+    await tester.tap(keepButtonFinder);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.writingTemplateDiscardConfirmTitle), findsNothing);
+    expect(
+      tester.widget<TextField>(titleFieldFinder).controller!.text,
+      'Unsaved Title',
+    );
+
+    // 3. System back prompts discard confirmation; choosing Discard closes editor
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.writingTemplateDiscardConfirmTitle), findsOneWidget);
+
+    await tester.tap(discardButtonFinder);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(await service.loadCustomTemplates(), isEmpty);
   });
 
   testWidgets(

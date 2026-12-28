@@ -2745,6 +2745,8 @@
   "writingTemplateValidationEmpty": "Enter both a template name and content.",
   "writingTemplateDeleteConfirmTitle": "Delete template?",
   "writingTemplateDeleteConfirmMessage": "This custom template will be permanently removed.",
+  "writingTemplateDiscardConfirmTitle": "Discard changes?",
+  "writingTemplateDiscardConfirmMessage": "You have unsaved edits to this template. Discard them?",
   "writingTemplateApplyTitle": "Apply template?",
   "writingTemplateApplyMessage": "You already have text in this note. Append the template below your draft or replace it?",
   "writingTemplateAppend": "Append",

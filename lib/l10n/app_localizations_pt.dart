@@ -6701,6 +6701,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Este modelo personalizado será removido permanentemente.';
 
   @override
+  String get writingTemplateDiscardConfirmTitle => 'Descartar alterações?';
+
+  @override
+  String get writingTemplateDiscardConfirmMessage =>
+      'Você tem alterações não salvas neste modelo. Deseja descartá-las?';
+
+  @override
   String get writingTemplateApplyTitle => 'Aplicar modelo?';
 
   @override
