@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:logging/logging.dart';
 import 'package:memex/data/services/persona_chat_conversation_storage.dart';
 import 'package:memex/data/services/persona_chat_legacy_migration_service.dart';
 import 'package:memex/db/app_database.dart';
 import 'package:memex/domain/models/character_message.dart';
+import 'package:memex/utils/logger.dart';
 
 abstract final class PersonaChatMessageOrigin {
   static const conversation = 'conversation';
@@ -39,6 +43,19 @@ class PersonaChatService {
         _sessionUserId = userId;
 
   static final PersonaChatService instance = PersonaChatService._();
+  static final Logger _logger = getLogger('PersonaChatService');
+
+  /// Optional non-blocking hook fired after a message is persisted locally
+  /// (wired by `LumenSyncBootstrap` to `handleLocalConversationTurn`).
+  Future<void> Function({
+    required String userId,
+    required String characterId,
+    required String sender,
+    String messageType,
+    required String content,
+    String? id,
+    String? createdAtIso,
+  })? onConversationTurnSaved;
 
   final PersonaChatConversationStorage _storage;
   final PersonaChatLegacyMigrationService? _migration;
@@ -122,17 +139,27 @@ class PersonaChatService {
     String? userId,
   }) async {
     final normalized = content.trim();
+    final resolvedUserId = _resolveUserId(userId);
+    final createdAt = timestamp ?? DateTime.now();
     final record = await _storage.appendMessage(
-      userId: _resolveUserId(userId),
+      userId: resolvedUserId,
       characterId: characterId,
       isFromCharacter: false,
       content: normalized,
-      timestamp: timestamp ?? DateTime.now(),
+      timestamp: createdAt,
       messageType: isEmojiOnlyMessage(normalized)
           ? PersonaChatMessageTypes.emoji
           : PersonaChatMessageTypes.text,
       origin: PersonaChatMessageOrigin.conversation,
       isRead: true,
+    );
+    _notifyTurnSaved(
+      userId: resolvedUserId,
+      characterId: characterId,
+      sender: 'user',
+      messageType: record.messageType,
+      content: record.content,
+      createdAt: record.timestamp,
     );
     return record.id;
   }
@@ -144,10 +171,7 @@ class PersonaChatService {
     );
   }
 
-  Future<int> getConversationGeneration(
-    String characterId, {
-    String? userId,
-  }) {
+  Future<int> getConversationGeneration(String characterId, {String? userId}) {
     return _storage.conversationGeneration(
       userId: _resolveUserId(userId),
       characterId: characterId,
@@ -232,6 +256,16 @@ class PersonaChatService {
           turnId: contactEpisodeId,
         ),
       );
+      for (final record in records) {
+        _notifyTurnSaved(
+          userId: resolvedUserId,
+          characterId: characterId,
+          sender: 'persona',
+          messageType: record.messageType,
+          content: record.content,
+          createdAt: record.timestamp,
+        );
+      }
       return records.map((record) => record.id).toList(growable: false);
     }
 
@@ -247,6 +281,14 @@ class PersonaChatService {
         timestamp: createdAt,
         messageType: message.storageType,
         origin: origin,
+      );
+      _notifyTurnSaved(
+        userId: resolvedUserId,
+        characterId: characterId,
+        sender: 'persona',
+        messageType: record.messageType,
+        content: record.content,
+        createdAt: record.timestamp,
       );
       ids.add(record.id);
     }
@@ -287,9 +329,10 @@ class PersonaChatService {
     String? userId,
   }) async {
     _requireMessages(messages);
+    final resolvedUserId = _resolveUserId(userId);
     final createdAt = timestamp ?? DateTime.now();
     final records = await _storage.tryAppendInitiativeTurnRecords(
-      userId: _resolveUserId(userId),
+      userId: resolvedUserId,
       characterId: characterId,
       turnId: contactEpisodeId,
       expectedRecordCount: messages.length,
@@ -305,6 +348,18 @@ class PersonaChatService {
         turnId: contactEpisodeId,
       ),
     );
+    if (records != null) {
+      for (final record in records) {
+        _notifyTurnSaved(
+          userId: resolvedUserId,
+          characterId: characterId,
+          sender: 'persona',
+          messageType: record.messageType,
+          content: record.content,
+          createdAt: record.timestamp,
+        );
+      }
+    }
     return records?.map((record) => record.id).toList(growable: false);
   }
 
@@ -325,8 +380,9 @@ class PersonaChatService {
       );
     }
     _requireMessages(characterMessages);
+    final resolvedUserId = _resolveUserId(userId);
     final records = await _storage.appendTurn(
-      userId: _resolveUserId(userId),
+      userId: resolvedUserId,
       characterId: characterId,
       turnId: episodeId,
       expectedRecordCount: characterMessages.length,
@@ -342,6 +398,16 @@ class PersonaChatService {
         turnId: episodeId,
       ),
     );
+    for (final record in records) {
+      _notifyTurnSaved(
+        userId: resolvedUserId,
+        characterId: characterId,
+        sender: 'persona',
+        messageType: record.messageType,
+        content: record.content,
+        createdAt: record.timestamp,
+      );
+    }
     return records.map((record) => record.id).toList(growable: false);
   }
 
@@ -353,8 +419,9 @@ class PersonaChatService {
     DateTime? timestamp,
     String? userId,
   }) async {
+    final resolvedUserId = _resolveUserId(userId);
     final record = await _storage.appendMessage(
-      userId: _resolveUserId(userId),
+      userId: resolvedUserId,
       characterId: characterId,
       isFromCharacter: true,
       content: content,
@@ -363,6 +430,14 @@ class PersonaChatService {
       timestamp: timestamp ?? DateTime.now(),
       messageType: PersonaChatMessageTypes.action,
       origin: PersonaChatMessageOrigin.conversation,
+    );
+    _notifyTurnSaved(
+      userId: resolvedUserId,
+      characterId: characterId,
+      sender: 'persona',
+      messageType: record.messageType,
+      content: record.content,
+      createdAt: record.timestamp,
     );
     return record.id;
   }
@@ -464,6 +539,34 @@ class PersonaChatService {
       messageType: record.messageType,
       origin: record.origin,
       contactEpisodeId: record.turnId,
+    );
+  }
+
+  void _notifyTurnSaved({
+    required String userId,
+    required String characterId,
+    required String sender,
+    required String messageType,
+    required String content,
+    required DateTime createdAt,
+  }) {
+    final callback = onConversationTurnSaved;
+    if (callback == null || content.trim().isEmpty) return;
+    unawaited(
+      Future<void>.sync(
+        () => callback(
+          userId: userId,
+          characterId: characterId,
+          sender: sender,
+          messageType: messageType,
+          content: content,
+          createdAtIso: createdAt.toUtc().toIso8601String(),
+        ),
+      ).catchError((Object e) {
+        _logger.warning(
+          'onConversationTurnSaved failed for $characterId (${e.runtimeType})',
+        );
+      }),
     );
   }
 

@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:logging/logging.dart';
+import 'package:memex/agent/memory/memory_management.dart';
 import 'package:memex/data/services/character_service.dart';
+import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/data/services/comment_settings_service.dart';
 import 'package:memex/data/services/conversation_turn_sync_handler.dart';
 import 'package:memex/data/services/file_system_service.dart';
@@ -12,6 +14,7 @@ import 'package:memex/data/services/lumen_pairing_service.dart';
 import 'package:memex/data/services/memory_entry_sync_handler.dart';
 import 'package:memex/data/services/note_comment_sync_handler.dart';
 import 'package:memex/data/services/note_sync_handler.dart';
+import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/persona_sync_handler.dart';
 import 'package:memex/data/services/preference_sync_handler.dart';
 import 'package:memex/data/services/sync_entity_router.dart';
@@ -82,11 +85,7 @@ class LumenSyncBundle {
     if (!syncService.autoSyncEnabled) return;
     unawaited(
       syncService
-          .syncNow(
-            userId: userId,
-            reason: reason,
-            files: fileService,
-          )
+          .syncNow(userId: userId, reason: reason, files: fileService)
           .then((_) {}, onError: (_) {}),
     );
   }
@@ -419,6 +418,7 @@ LumenSyncBundle createLumenSyncBundle({
   Future<String> Function()? appVersionResolver,
   bool autoSyncEnabled = true,
   bool wireCharacterServiceHooks = false,
+  bool wireConversationAndMemoryHooks = false,
   Future<void> Function(String userId, String deviceId, String roomDigest)?
       beforePersonaInitialSyncForTesting,
 }) {
@@ -544,10 +544,7 @@ LumenSyncBundle createLumenSyncBundle({
         userId: userId,
         roomDigest: roomDigest,
       );
-      await noteHandler.resetForNewRoom(
-        userId: userId,
-        roomDigest: roomDigest,
-      );
+      await noteHandler.resetForNewRoom(userId: userId, roomDigest: roomDigest);
     },
     onInitialV11Sync: (userId, deviceId, roomDigest) async {
       await preferenceHandler.queueInitialSync(
@@ -568,10 +565,7 @@ LumenSyncBundle createLumenSyncBundle({
         markInitialSyncDone: false,
       );
       // Repeated here because the app may have died before `onNewRoom` ran.
-      await noteHandler.resetForNewRoom(
-        userId: userId,
-        roomDigest: roomDigest,
-      );
+      await noteHandler.resetForNewRoom(userId: userId, roomDigest: roomDigest);
       await noteCommentHandler.queueInitialSync(
         userId: userId,
         deviceId: deviceId,
@@ -602,6 +596,17 @@ LumenSyncBundle createLumenSyncBundle({
         bundle.personaHandler.loadTombstonedIds;
   }
 
+  if (wireConversationAndMemoryHooks) {
+    PersonaChatService.instance.onConversationTurnSaved =
+        bundle.handleLocalConversationTurn;
+    MemoryManagement.onMemoryEntrySaved = bundle.handleLocalMemoryEntry;
+    MemoryManagement.onMemoryEntryDeleted = bundle.handleLocalMemoryDelete;
+    CharacterWorkspaceService.instance.onMemoryEntrySaved =
+        bundle.handleLocalMemoryEntry;
+    CharacterWorkspaceService.instance.onMemoryEntryDeleted =
+        bundle.handleLocalMemoryDelete;
+  }
+
   return bundle;
 }
 
@@ -614,6 +619,7 @@ class LumenSyncBootstrap {
   static LumenSyncBundle get instance => _instance ??= createLumenSyncBundle(
         appVersionResolver: resolveLumenAppVersion,
         wireCharacterServiceHooks: true,
+        wireConversationAndMemoryHooks: true,
       );
 
   /// Ensures the shared bundle and [CharacterService] hooks are initialized.

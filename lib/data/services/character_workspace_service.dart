@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,6 +19,27 @@ class CharacterWorkspaceService {
 
   static final CharacterWorkspaceService instance = CharacterWorkspaceService();
 
+  /// Optional non-blocking hook fired after user-provided persona memory
+  /// entries are updated locally.
+  Future<void> Function({
+    required String userId,
+    String? characterId,
+    required String label,
+    required String content,
+    double salience,
+    String? createdAtIso,
+    String? updatedAtIso,
+  })? onMemoryEntrySaved;
+
+  /// Optional non-blocking hook fired after user-provided persona memory
+  /// entries are removed locally.
+  Future<void> Function({
+    required String userId,
+    String? characterId,
+    required String label,
+    String? deletedAtIso,
+  })? onMemoryEntryDeleted;
+
   final FileSystemService? _injectedFileSystem;
   final _logger = getLogger('CharacterWorkspaceService');
   final Map<String, Lock> _workspaceLocks = {};
@@ -26,20 +48,15 @@ class CharacterWorkspaceService {
       _injectedFileSystem ?? FileSystemService.instance;
 
   Lock _lockFor(String userId, String characterId) {
-    return _workspaceLocks.putIfAbsent(
-      '$userId:$characterId',
-      Lock.new,
-    );
+    return _workspaceLocks.putIfAbsent('$userId:$characterId', Lock.new);
   }
 
-  Future<void> ensureInitialized(
-    String userId,
-    CharacterModel character,
-  ) {
+  Future<void> ensureInitialized(String userId, CharacterModel character) {
     _validateCharacterId(character.id);
-    return _lockFor(userId, character.id).synchronized(
-      () => _ensureInitializedUnlocked(userId, character),
-    );
+    return _lockFor(
+      userId,
+      character.id,
+    ).synchronized(() => _ensureInitializedUnlocked(userId, character));
   }
 
   /// Rewrites the generated `AGENTS.md` and `Identity.md` after a default
@@ -128,8 +145,9 @@ class CharacterWorkspaceService {
     _validateCharacterId(character.id);
     return _lockFor(userId, character.id).synchronized(() async {
       await _ensureInitializedUnlocked(userId, character);
-      final agentsFile =
-          File(_fileSystem.getCharacterAgentsMdPath(userId, character.id));
+      final agentsFile = File(
+        _fileSystem.getCharacterAgentsMdPath(userId, character.id),
+      );
       final rawAgents = await agentsFile.exists()
           ? (await agentsFile.readAsString()).trim()
           : '';
@@ -137,8 +155,9 @@ class CharacterWorkspaceService {
           ? renderPersonaAgentsMd(character).trim()
           : rawAgents;
 
-      final memoryFile =
-          File(_fileSystem.getCharacterMemoryMdPath(userId, character.id));
+      final memoryFile = File(
+        _fileSystem.getCharacterMemoryMdPath(userId, character.id),
+      );
       String? livingMemory;
       if (await memoryFile.exists()) {
         final rawMemory = await memoryFile.readAsString();
@@ -168,8 +187,10 @@ class CharacterWorkspaceService {
     _validateCharacterId(character.id);
     return _lockFor(userId, character.id).synchronized(() async {
       await _ensureInitializedUnlocked(userId, character);
-      final workspace =
-          _fileSystem.getCharacterWorkspacePath(userId, character.id);
+      final workspace = _fileSystem.getCharacterWorkspacePath(
+        userId,
+        character.id,
+      );
       final sections = <String>[];
       var left = maxChars;
 
@@ -288,8 +309,9 @@ class CharacterWorkspaceService {
     if (cleaned.isEmpty) return Future.value();
 
     return _lockFor(userId, characterId).synchronized(() async {
-      final memoryFile =
-          File(_fileSystem.getCharacterMemoryMdPath(userId, characterId));
+      final memoryFile = File(
+        _fileSystem.getCharacterMemoryMdPath(userId, characterId),
+      );
       final existing =
           await memoryFile.exists() ? await memoryFile.readAsString() : '';
       final entries = existing
@@ -338,15 +360,12 @@ class CharacterWorkspaceService {
     return _lockFor(userId, characterId).synchronized(
       () => _writeText(
         File(
-          _fileSystem.getCharacterHistoryAcquaintancePath(
-            userId,
-            characterId,
-          ),
+          _fileSystem.getCharacterHistoryAcquaintancePath(userId, characterId),
         ),
         '${const JsonEncoder.withIndent('  ').convert({
               'version': 1,
               'completed': true,
-              'completed_at': completedAt.toIso8601String(),
+              'completed_at': completedAt.toIso8601String()
             })}\n',
       ),
     );
@@ -445,12 +464,108 @@ class CharacterWorkspaceService {
     List<Map<String, dynamic>> entries,
   ) {
     _validateCharacterId(characterId);
-    return _lockFor(userId, characterId).synchronized(
-      () => _writeJsonLines(
-        _fileSystem.getCharacterUserMemoryEntriesPath(userId, characterId),
-        entries,
-      ),
+    final filePath = _fileSystem.getCharacterUserMemoryEntriesPath(
+      userId,
+      characterId,
     );
+    return _lockFor(userId, characterId).synchronized(() async {
+      final hasHooks =
+          onMemoryEntrySaved != null || onMemoryEntryDeleted != null;
+      final previous = hasHooks
+          ? await _readJsonLines(filePath)
+          : const <Map<String, dynamic>>[];
+      await _writeJsonLines(filePath, entries);
+      if (hasHooks) {
+        _notifyMemoryEntriesDiff(
+          userId: userId,
+          characterId: characterId,
+          previous: previous,
+          next: entries,
+        );
+      }
+    });
+  }
+
+  static String? _extractMemoryLabel(Map<String, dynamic> entry) {
+    for (final key in const ['label', 'key', 'id']) {
+      final value = entry[key]?.toString().trim() ?? '';
+      if (value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
+  static String? _extractMemoryContent(Map<String, dynamic> entry) {
+    for (final key in const ['content', 'value']) {
+      final value = entry[key]?.toString().trim() ?? '';
+      if (value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
+  void _notifyMemoryEntriesDiff({
+    required String userId,
+    required String characterId,
+    required List<Map<String, dynamic>> previous,
+    required List<Map<String, dynamic>> next,
+  }) {
+    final prevByLabel = <String, String>{};
+    for (final entry in previous) {
+      final label = _extractMemoryLabel(entry);
+      if (label == null) continue;
+      prevByLabel[label] = _extractMemoryContent(entry) ?? '';
+    }
+
+    final nextLabels = <String>{};
+    final saveCallback = onMemoryEntrySaved;
+    final deleteCallback = onMemoryEntryDeleted;
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+
+    for (final entry in next) {
+      final label = _extractMemoryLabel(entry);
+      final content = _extractMemoryContent(entry);
+      if (label == null || content == null) continue;
+      nextLabels.add(label);
+      if (saveCallback != null && prevByLabel[label] != content) {
+        final rawSalience = entry['salience'];
+        final salience = rawSalience is num ? rawSalience.toDouble() : 1.0;
+        unawaited(
+          Future<void>.sync(
+            () => saveCallback(
+              userId: userId,
+              characterId: characterId,
+              label: label,
+              content: content,
+              salience: salience,
+              updatedAtIso: nowIso,
+            ),
+          ).catchError((Object e) {
+            _logger.warning(
+              'onMemoryEntrySaved failed for $characterId:$label (${e.runtimeType})',
+            );
+          }),
+        );
+      }
+    }
+
+    if (deleteCallback != null) {
+      for (final label in prevByLabel.keys) {
+        if (nextLabels.contains(label)) continue;
+        unawaited(
+          Future<void>.sync(
+            () => deleteCallback(
+              userId: userId,
+              characterId: characterId,
+              label: label,
+              deletedAtIso: nowIso,
+            ),
+          ).catchError((Object e) {
+            _logger.warning(
+              'onMemoryEntryDeleted failed for $characterId:$label (${e.runtimeType})',
+            );
+          }),
+        );
+      }
+    }
   }
 
   Future<List<Map<String, dynamic>>> loadUserProvidedWorldEntries(
@@ -576,8 +691,10 @@ class CharacterWorkspaceService {
   ) {
     _validateCharacterId(characterId);
     return _lockFor(userId, characterId).synchronized(() async {
-      final path =
-          _fileSystem.getCharacterPendingThoughtsPath(userId, characterId);
+      final path = _fileSystem.getCharacterPendingThoughtsPath(
+        userId,
+        characterId,
+      );
       final rows = await _readJsonLines(path);
       rows.removeWhere((row) => row['id'] == thoughtId);
       await _writeJsonLines(path, rows);
@@ -603,10 +720,12 @@ class CharacterWorkspaceService {
     return _lockFor(userId, characterId).synchronized(() async {
       final pending = await _readInbox(userId, characterId);
       final index = await _readInteractionIndex(userId, characterId);
-      final pendingPosition =
-          pending.indexWhere((item) => item.id == observationId);
-      final indexedPosition =
-          index.indexWhere((item) => item['observation_id'] == observationId);
+      final pendingPosition = pending.indexWhere(
+        (item) => item.id == observationId,
+      );
+      final indexedPosition = index.indexWhere(
+        (item) => item['observation_id'] == observationId,
+      );
 
       if (pendingPosition < 0 && indexedPosition >= 0) return;
       if (pendingPosition < 0) {
@@ -624,10 +743,7 @@ class CharacterWorkspaceService {
           'digested_at': DateTime.now().toIso8601String(),
         });
         await _writeJsonLines(
-          _fileSystem.getCharacterInteractionIndexPath(
-            userId,
-            characterId,
-          ),
+          _fileSystem.getCharacterInteractionIndexPath(userId, characterId),
           index,
         );
       }
@@ -682,8 +798,10 @@ class CharacterWorkspaceService {
     }
     return _lockFor(userId, characterId).synchronized(() async {
       final localTime = observation.observedAt.toLocal();
-      final journalRoot =
-          _fileSystem.getCharacterJournalPath(userId, characterId);
+      final journalRoot = _fileSystem.getCharacterJournalPath(
+        userId,
+        characterId,
+      );
       final journalPath = p.join(
         journalRoot,
         localTime.year.toString().padLeft(4, '0'),
@@ -722,8 +840,10 @@ class CharacterWorkspaceService {
     String userId,
     CharacterModel character,
   ) async {
-    final workspace =
-        _fileSystem.getCharacterWorkspacePath(userId, character.id);
+    final workspace = _fileSystem.getCharacterWorkspacePath(
+      userId,
+      character.id,
+    );
     await Directory(workspace).create(recursive: true);
     await Directory(_fileSystem.getCharacterWorldPath(userId, character.id))
         .create(recursive: true);
@@ -737,22 +857,22 @@ class CharacterWorkspaceService {
 
     await _migrateLegacyConfiguredMemoryUnlocked(userId, character.id);
 
-    final identity =
-        File(_fileSystem.getCharacterIdentityPath(userId, character.id));
+    final identity = File(
+      _fileSystem.getCharacterIdentityPath(userId, character.id),
+    );
     if (!await identity.exists()) {
       await _writeText(identity, _buildInitialIdentity(character));
     }
 
-    final agentsMd =
-        File(_fileSystem.getCharacterAgentsMdPath(userId, character.id));
+    final agentsMd = File(
+      _fileSystem.getCharacterAgentsMdPath(userId, character.id),
+    );
     if (!await agentsMd.exists() ||
         (await agentsMd.readAsString()).trim().isEmpty) {
       await _writeText(agentsMd, renderPersonaAgentsMd(character));
     }
 
-    final inbox = File(
-      _fileSystem.getCharacterInboxPath(userId, character.id),
-    );
+    final inbox = File(_fileSystem.getCharacterInboxPath(userId, character.id));
     if (!await inbox.exists()) await inbox.writeAsString('');
 
     final index = File(
@@ -766,9 +886,7 @@ class CharacterWorkspaceService {
     if (!await runtime.exists()) {
       await _writeText(
         runtime,
-        '${const JsonEncoder.withIndent('  ').convert(
-          const CharacterWorkspaceRuntime.initial().toJson(),
-        )}\n',
+        '${const JsonEncoder.withIndent('  ').convert(const CharacterWorkspaceRuntime.initial().toJson())}\n',
       );
     }
 
@@ -785,18 +903,26 @@ class CharacterWorkspaceService {
     String characterId,
   ) async {
     await _importLegacyJsonLinesIfNeeded(
-      legacyPath:
-          _fileSystem.getLegacyCharacterMemoryEntriesPath(userId, characterId),
-      targetPath:
-          _fileSystem.getCharacterUserMemoryEntriesPath(userId, characterId),
+      legacyPath: _fileSystem.getLegacyCharacterMemoryEntriesPath(
+        userId,
+        characterId,
+      ),
+      targetPath: _fileSystem.getCharacterUserMemoryEntriesPath(
+        userId,
+        characterId,
+      ),
       characterId: characterId,
       kind: 'memory',
     );
     await _importLegacyJsonLinesIfNeeded(
-      legacyPath:
-          _fileSystem.getLegacyCharacterWorldEntriesPath(userId, characterId),
-      targetPath:
-          _fileSystem.getCharacterUserWorldEntriesPath(userId, characterId),
+      legacyPath: _fileSystem.getLegacyCharacterWorldEntriesPath(
+        userId,
+        characterId,
+      ),
+      targetPath: _fileSystem.getCharacterUserWorldEntriesPath(
+        userId,
+        characterId,
+      ),
       characterId: characterId,
       kind: 'world',
     );
@@ -812,8 +938,10 @@ class CharacterWorkspaceService {
     );
     if (await target.exists()) return;
 
-    final currentPath =
-        _fileSystem.getLegacyCharacterRelationshipPath(userId, characterId);
+    final currentPath = _fileSystem.getLegacyCharacterRelationshipPath(
+      userId,
+      characterId,
+    );
     final directory = Directory(_fileSystem.getLegacyCharactersPath(userId));
     final current = File(currentPath);
     File? source;
@@ -835,10 +963,7 @@ class CharacterWorkspaceService {
 
     final content = (await source.readAsString()).trim();
     if (content.isEmpty) return;
-    await _writeText(
-      target,
-      '# Imported Relationship Memory\n\n$content\n',
-    );
+    await _writeText(target, '# Imported Relationship Memory\n\n$content\n');
     _logger.info('Imported legacy relationship memory for $characterId');
   }
 
@@ -866,7 +991,8 @@ class CharacterWorkspaceService {
       ..writeln('# ${character.name}')
       ..writeln()
       ..writeln(
-          'This is the character\'s starting point, not a live state model.')
+        'This is the character\'s starting point, not a live state model.',
+      )
       ..writeln('Durable understanding should grow in PKM/ and Journal/.')
       ..writeln()
       ..writeln('## Initial Persona')
@@ -922,9 +1048,7 @@ class CharacterWorkspaceService {
     String userId,
     String characterId,
   ) async {
-    final file = File(
-      _fileSystem.getCharacterRuntimePath(userId, characterId),
-    );
+    final file = File(_fileSystem.getCharacterRuntimePath(userId, characterId));
     if (!await file.exists()) return const CharacterWorkspaceRuntime.initial();
     try {
       final value = jsonDecode(await file.readAsString());
