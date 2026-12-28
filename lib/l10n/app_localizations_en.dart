@@ -6631,6 +6631,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'This custom template will be permanently removed.';
 
   @override
+  String get writingTemplateDiscardConfirmTitle => 'Discard changes?';
+
+  @override
+  String get writingTemplateDiscardConfirmMessage =>
+      'You have unsaved edits to this template. Discard them?';
+
+  @override
   String get writingTemplateApplyTitle => 'Apply template?';
 
   @override

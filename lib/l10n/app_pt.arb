@@ -2736,6 +2736,8 @@
   "writingTemplateValidationEmpty": "Preencha o nome e o conteúdo do modelo.",
   "writingTemplateDeleteConfirmTitle": "Excluir modelo?",
   "writingTemplateDeleteConfirmMessage": "Este modelo personalizado será removido permanentemente.",
+  "writingTemplateDiscardConfirmTitle": "Descartar alterações?",
+  "writingTemplateDiscardConfirmMessage": "Você tem alterações não salvas neste modelo. Deseja descartá-las?",
   "writingTemplateApplyTitle": "Aplicar modelo?",
   "writingTemplateApplyMessage": "Você já tem texto nesta nota. Deseja anexar o modelo abaixo do rascunho ou substituí-lo?",
   "writingTemplateAppend": "Anexar",
