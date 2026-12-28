@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:memex/data/services/native_photo_picker_service.dart';
 import 'package:memex/data/services/journal_map_service.dart';
 import 'package:memex/data/services/media_library_service.dart';
@@ -156,14 +157,17 @@ class MemexRouter {
   int _initGeneration = 0;
 
   Future<Result<PreparedPhotoAttachment>> preparePhotoAttachment(
-          String assetId) =>
+    String assetId,
+  ) =>
       PhotoAttachmentService.prepare(assetId);
 
-  Future<Result<List<NativePhotoSelection>>> pickNativePhotos(
-          {int maxAssets = 9}) =>
+  Future<Result<List<NativePhotoSelection>>> pickNativePhotos({
+    int maxAssets = 9,
+  }) =>
       NativePhotoPickerService.pick(maxAssets: maxAssets);
   Future<Result<PreparedPhotoAttachment>> prepareNativePhotoAttachment(
-          String id) =>
+    String id,
+  ) =>
       NativePhotoPickerService.prepare(id);
   Future<Result<Uint8List?>> nativePhotoThumbnail(String id) =>
       NativePhotoPickerService.thumbnail(id);
@@ -526,6 +530,49 @@ class MemexRouter {
       CharacterConversationService.taskType,
       handleCharacterConversationFailure,
     );
+    executor.registerWaitingForNetworkHandler('super_agent_chat_turn_task', (
+      userId,
+      payload,
+      context,
+      error,
+      _,
+    ) async {
+      final cardId = payload['card_id']?.toString() ??
+          (context.bizId != null && !context.bizId!.startsWith('chat_turn:')
+              ? context.bizId
+              : null);
+      if (cardId != null && cardId.isNotEmpty) {
+        await markCardWaitingForNetwork(
+          userId: userId,
+          cardId: cardId,
+          reason: error.toString(),
+        );
+      }
+    });
+  }
+
+  /// Marks a saved timeline card as waiting for network connectivity without
+  /// discarding its local text or attachments.
+  static Future<void> markCardWaitingForNetwork({
+    required String userId,
+    required String cardId,
+    String? reason,
+  }) async {
+    final updatedCard = await FileSystemService.instance.updateCardFile(
+      userId,
+      cardId,
+      (card) => card.copyWith(
+        status: LocalTaskExecutor.statusWaitingForNetwork,
+        failureReason: reason,
+      ),
+    );
+    if (updatedCard == null) return;
+    HydratedCardCache.instance.clearUser(userId);
+    await emitTimelineCardUpdated(
+      userId: userId,
+      cardId: cardId,
+      cardData: updatedCard,
+    );
   }
 
   /// Apply latest per-user workspace storage configuration immediately.
@@ -555,10 +602,8 @@ class MemexRouter {
 
   void scheduleAutoBackupCheck({required String trigger}) {
     unawaited(
-      maybeRunAutoBackup(trigger: trigger).catchError((
-        Object e,
-        StackTrace st,
-      ) {
+      maybeRunAutoBackup(trigger: trigger)
+          .catchError((Object e, StackTrace st) {
         _logger.warning('Automatic backup check failed: $e', e, st);
         return null;
       }),
@@ -695,14 +740,16 @@ class MemexRouter {
     } catch (e, st) {
       _logger.warning('Closing a partially initialized workspace', e, st);
     }
-    await LocalTaskExecutor.instance
-        .stopAndWaitForActiveTasks(timeout: taskTimeout);
+    await LocalTaskExecutor.instance.stopAndWaitForActiveTasks(
+      timeout: taskTimeout,
+    );
 
     _isClosingWorkspace = true;
     try {
       await AgentBackgroundCoordinator.instance.stop();
-      await AgentBackgroundTaskService.instance
-          .stopMonitoring(reason: stopMonitoringReason);
+      await AgentBackgroundTaskService.instance.stopMonitoring(
+        reason: stopMonitoringReason,
+      );
       TableChangeNotifier.instance.dispose();
       await AppDatabase.closeCurrent();
       return await apply();
@@ -860,10 +907,7 @@ class MemexRouter {
       _logger.info(
         'LocalMode: fetchUserStatsSnapshot called: start=${range.start.toIso8601String()}, end=${range.end.toIso8601String()}',
       );
-      return UserStatsService().fetchSnapshot(
-        userId: userId,
-        range: range,
-      );
+      return UserStatsService().fetchSnapshot(userId: userId, range: range);
     });
   }
 
@@ -920,8 +964,10 @@ class MemexRouter {
     if (userId == null) return;
     await CommentSettingsService.save(userId, settings);
     try {
-      await LumenSyncBootstrap.instance
-          .handleLocalCommentSettingsChanged(userId, settings);
+      await LumenSyncBootstrap.instance.handleLocalCommentSettingsChanged(
+        userId,
+        settings,
+      );
     } catch (_) {
       // Sync enqueue failure must never prevent saving locally.
     }
@@ -966,10 +1012,7 @@ class MemexRouter {
       final updatedCard = await fileSystemService.updateCardFile(
         userId,
         cardId,
-        (card) => card.copyWith(
-          status: 'processing',
-          clearFailureReason: true,
-        ),
+        (card) => card.copyWith(status: 'processing', clearFailureReason: true),
       );
       if (updatedCard == null) {
         throw StateError('Card not found: $cardId');
@@ -1259,7 +1302,9 @@ class MemexRouter {
       }
       final cardFileName = '$id.yaml';
       final title = (await fileSystemService.readKnowledgeInsightCard(
-          userId, cardFileName))?['title'];
+        userId,
+        cardFileName,
+      ))?['title'];
       final success = await fileSystemService.deleteKnowledgeInsightCard(
         userId,
         cardFileName,
@@ -1267,7 +1312,10 @@ class MemexRouter {
       if (success) {
         try {
           await fileSystemService.addRejectedInsight(
-              userId, id, '${title ?? ''}');
+            userId,
+            id,
+            '${title ?? ''}',
+          );
         } catch (e) {
           _logger.warning('Failed to remember the deleted insight: $e');
         }
@@ -1325,12 +1373,44 @@ class MemexRouter {
     });
   }
 
+  /// Resumes any captures paused in [LocalTaskExecutor.statusWaitingForNetwork]
+  /// for the active user and notifies the event bus that connectivity is back.
+  Future<int> resumeOfflineCaptures() async {
+    await _ensureInitialized();
+    final userId = await UserStorage.getUserId();
+    if (userId == null) return 0;
+    EventBusService.instance.notifyNetworkStateChanged(true);
+    return LocalTaskExecutor.instance.resumeWaitingForNetworkTasks(
+      userId: userId,
+    );
+  }
+
+  /// Cancels any pending or waiting-for-network tasks associated with [bizId]
+  /// for the active user.
+  Future<int> cancelPendingCapture(String bizId) async {
+    await _ensureInitialized();
+    final userId = await UserStorage.getUserId();
+    if (userId == null) return 0;
+    return LocalTaskExecutor.instance.cancelPendingTasksForBizId(
+      bizId,
+      userId: userId,
+    );
+  }
+
   Future<bool> deleteCard(String id) async {
     await _ensureInitialized();
     _logger.info('LocalMode: deleteCard called: id=$id');
 
     try {
-      return await deleteCardEndpoint(id);
+      final userId = await UserStorage.getUserId();
+      final deleted = await deleteCardEndpoint(id);
+      if (deleted && userId != null) {
+        await LocalTaskExecutor.instance.cancelPendingTasksForBizId(
+          id,
+          userId: userId,
+        );
+      }
+      return deleted;
     } catch (e) {
       _logger.severe('Failed to delete card $id: $e');
       return false;
@@ -1637,8 +1717,10 @@ class MemexRouter {
   }) {
     return runResult(() async {
       final userId = await _reportUserId();
-      final card =
-          await FileSystemService.instance.readCardFile(userId, cardId);
+      final card = await FileSystemService.instance.readCardFile(
+        userId,
+        cardId,
+      );
       if (card == null) throw StateError('record missing');
       final requestId = const Uuid().v4();
       await LocalTaskExecutor.instance.enqueueTask(
@@ -1660,13 +1742,16 @@ class MemexRouter {
   }
 
   Future<Result<List<ThreadDocument>>> listThreadDocuments(String cardId) {
-    return runResult(() async =>
-        ThreadDocumentService().listForCard(await _reportUserId(), cardId));
+    return runResult(
+      () async =>
+          ThreadDocumentService().listForCard(await _reportUserId(), cardId),
+    );
   }
 
   Future<Result<ThreadDocument?>> loadThreadDocument(String id) {
     return runResult(
-        () async => ThreadDocumentService().load(await _reportUserId(), id));
+      () async => ThreadDocumentService().load(await _reportUserId(), id),
+    );
   }
 
   /// Manual edit: saved as a new version by the user; refused when the
@@ -1676,13 +1761,15 @@ class MemexRouter {
     required int expectedLatest,
     required String content,
   }) {
-    return runResult(() async => ThreadDocumentService().addUserEdit(
-          userId: await _reportUserId(),
-          id: id,
-          expectedLatest: expectedLatest,
-          content: content,
-          now: DateTime.now(),
-        ));
+    return runResult(
+      () async => ThreadDocumentService().addUserEdit(
+        userId: await _reportUserId(),
+        id: id,
+        expectedLatest: expectedLatest,
+        content: content,
+        now: DateTime.now(),
+      ),
+    );
   }
 
   Future<Result<String>> exportThreadDocument({
@@ -1728,8 +1815,11 @@ class MemexRouter {
     required bool keep,
   }) {
     return runResult(() async {
-      await ThreadDocumentService()
-          .resolveOrigin(await _reportUserId(), cardId, keep: keep);
+      await ThreadDocumentService().resolveOrigin(
+        await _reportUserId(),
+        cardId,
+        keep: keep,
+      );
     });
   }
 
@@ -1738,8 +1828,10 @@ class MemexRouter {
   ) {
     return runResult(() async {
       final userId = await _reportUserId();
-      final card =
-          await FileSystemService.instance.readCardFile(userId, cardId);
+      final card = await FileSystemService.instance.readCardFile(
+        userId,
+        cardId,
+      );
       if (card == null) return [];
       return CardPdfService().largeAwaitingConfirmation(userId, card);
     });
@@ -1756,8 +1848,13 @@ class MemexRouter {
     String markdown, {
     String? cardId,
   }) {
-    return runResult(() async => ThreadDocumentService()
-        .render(await _reportUserId(), markdown, cardId: cardId));
+    return runResult(
+      () async => ThreadDocumentService().render(
+        await _reportUserId(),
+        markdown,
+        cardId: cardId,
+      ),
+    );
   }
 
   Future<Result<void>> deleteThreadDocument(String id) {
@@ -1969,18 +2066,21 @@ class MemexRouter {
       });
 
   Future<Result<List<String>>> storeTodoPhotos(List<String> sourcePaths) =>
-      runResult(() async => (await _todoRepository.storePhotos(
-            userId: await _reportUserId(),
-            sourcePaths: sourcePaths,
-          ))
-              .valueOrThrow);
+      runResult(
+        () async => (await _todoRepository.storePhotos(
+          userId: await _reportUserId(),
+          sourcePaths: sourcePaths,
+        ))
+            .valueOrThrow,
+      );
 
-  Future<Result<String?>> todoAttachmentPath(String reference) =>
-      runResult(() async => (await _todoRepository.attachmentPath(
-            userId: await _reportUserId(),
-            reference: reference,
-          ))
-              .valueOrThrow);
+  Future<Result<String?>> todoAttachmentPath(String reference) => runResult(
+        () async => (await _todoRepository.attachmentPath(
+          userId: await _reportUserId(),
+          reference: reference,
+        ))
+            .valueOrThrow,
+      );
 
   Future<Result<void>> setTodoDone({required String id, required bool done}) {
     return runResult(() async {
@@ -2725,8 +2825,9 @@ class MemexRouter {
   /// exchange is an error even though [TodoSyncService.syncNow] does not throw.
   Future<Result<void>> syncLumenNow() => runResultVoid(() async {
         await _ensureInitialized();
-        final status = await LumenSyncBootstrap.instance.syncService
-            .syncNow(reason: 'lumen_notes_refresh');
+        final status = await LumenSyncBootstrap.instance.syncService.syncNow(
+          reason: 'lumen_notes_refresh',
+        );
         switch (status.state) {
           case TodoSyncBadgeState.error:
           case TodoSyncBadgeState.offline:
@@ -2736,9 +2837,7 @@ class MemexRouter {
         }
       });
 
-  Future<Result<List<SyncNoteComment>>> fetchLumenNoteComments(
-    String noteId,
-  ) =>
+  Future<Result<List<SyncNoteComment>>> fetchLumenNoteComments(String noteId) =>
       runResult(() async {
         await _ensureInitialized();
         final userId = await UserStorage.getUserId();

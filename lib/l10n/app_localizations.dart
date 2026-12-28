@@ -3375,6 +3375,12 @@ abstract class AppLocalizations {
   /// **'Processing'**
   String get processingStatus;
 
+  /// No description provided for @waitingForConnectionStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for connection'**
+  String get waitingForConnectionStatus;
+
   /// No description provided for @failedStatus.
   ///
   /// In en, this message translates to:

@@ -860,6 +860,7 @@
   "configureNow": "Configure Now",
   "modelNotConfiguredBanner": "AI model not configured yet. Set it up to unlock all features.",
   "processingStatus": "Processing",
+  "waitingForConnectionStatus": "Waiting for connection",
   "failedStatus": "Failed",
   "failureReason": "Failure Reason",
   "unknownError": "Unknown error occurred",

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException;
 import 'dart:math' show min;
 
 import 'package:crypto/crypto.dart';
@@ -40,17 +41,38 @@ class ActiveTasksTimeoutException implements Exception {
       'ActiveTasksTimeoutException(timeout: $timeout, activeTaskCount: $activeTaskCount)';
 }
 
+/// Returns true when [error] looks like a transient network or connectivity
+/// failure that should pause the task in [LocalTaskExecutor.statusWaitingForNetwork]
+/// until connectivity returns instead of burning retries or failing permanently.
+bool isNetworkConnectivityError(Object error) {
+  if (error is NonRetryableTaskException) return false;
+  if (error is SocketException || error is TimeoutException) return true;
+  final message = error.toString().toLowerCase();
+  return message.contains('socketexception') ||
+      message.contains('timeoutexception') ||
+      message.contains('failed host lookup') ||
+      message.contains('network is unreachable') ||
+      message.contains('connection refused') ||
+      message.contains('connection reset') ||
+      message.contains('connection closed') ||
+      message.contains('software caused connection abort') ||
+      message.contains('no address associated with hostname') ||
+      message.contains('handshakeexception');
+}
+
 /// Lightweight snapshot of active background task pressure.
 class TaskActivitySnapshot {
   final int pending;
   final int processing;
   final int retrying;
+  final int waitingForNetwork;
   final Set<String> activeTaskIds;
 
   const TaskActivitySnapshot({
     required this.pending,
     required this.processing,
     required this.retrying,
+    this.waitingForNetwork = 0,
     this.activeTaskIds = const <String>{},
   });
 
@@ -58,11 +80,14 @@ class TaskActivitySnapshot {
       : pending = 0,
         processing = 0,
         retrying = 0,
+        waitingForNetwork = 0,
         activeTaskIds = const <String>{};
 
-  int get total => pending + processing + retrying;
+  int get total => pending + processing + retrying + waitingForNetwork;
 
-  bool get hasActiveTasks => total > 0;
+  bool get hasActiveTasks => (pending + processing + retrying) > 0;
+
+  bool get hasWaitingForNetwork => waitingForNetwork > 0;
 
   @override
   bool operator ==(Object other) {
@@ -70,6 +95,7 @@ class TaskActivitySnapshot {
         other.pending == pending &&
         other.processing == processing &&
         other.retrying == retrying &&
+        other.waitingForNetwork == waitingForNetwork &&
         setEquals(other.activeTaskIds, activeTaskIds);
   }
 
@@ -78,6 +104,7 @@ class TaskActivitySnapshot {
         pending,
         processing,
         retrying,
+        waitingForNetwork,
         Object.hashAllUnordered(activeTaskIds),
       );
 }
@@ -115,9 +142,8 @@ enum TaskDependencyCondition {
   static TaskDependencyCondition fromWireName(String value) {
     return TaskDependencyCondition.values.firstWhere(
       (condition) => condition.wireName == value,
-      orElse: () => throw FormatException(
-        'Unknown task dependency condition: $value',
-      ),
+      orElse: () =>
+          throw FormatException('Unknown task dependency condition: $value'),
     );
   }
 }
@@ -274,6 +300,12 @@ class LocalTaskExecutor {
   // Failure handlers registry
   final Map<String, TaskFailureHandler> _failureHandlers = {};
 
+  // Waiting-for-network handlers registry
+  final Map<String, TaskFailureHandler> _waitingForNetworkHandlers = {};
+
+  /// Status for tasks paused because the device has no network connectivity.
+  static const String statusWaitingForNetwork = 'waiting_for_network';
+
   // Worker state
   bool _isRunning = false;
   Timer? _pollTimer;
@@ -319,11 +351,18 @@ class LocalTaskExecutor {
     return '$prefix-${DateTime.now().microsecondsSinceEpoch}';
   }
 
-  /// Stream that emits true if there are any active (pending, processing, retrying) tasks in the DB.
+  /// Stream that emits true if there are any active (pending, processing, retrying, waiting_for_network) tasks in the DB.
   /// Useful for global UI loading indicators.
   Stream<TaskActivitySnapshot> get taskActivitySnapshotStream {
     final query = _db.select(_db.tasks)
-      ..where((t) => t.status.isIn(['pending', 'processing', 'retrying']));
+      ..where(
+        (t) => t.status.isIn([
+          'pending',
+          'processing',
+          'retrying',
+          statusWaitingForNetwork,
+        ]),
+      );
     return query.watch().map(_snapshotFromTasks).distinct();
   }
 
@@ -357,7 +396,14 @@ class LocalTaskExecutor {
       return const TaskActivitySnapshot.empty();
     }
     final query = _db.select(_db.tasks)
-      ..where((t) => t.status.isIn(['pending', 'processing', 'retrying']));
+      ..where(
+        (t) => t.status.isIn([
+          'pending',
+          'processing',
+          'retrying',
+          statusWaitingForNetwork,
+        ]),
+      );
     if (taskTypes != null && taskTypes.isNotEmpty) {
       query.where((t) => t.type.isIn(taskTypes));
     }
@@ -408,8 +454,9 @@ class LocalTaskExecutor {
     required String taskType,
     required String factId,
   }) async {
-    final tasks = await (_db.select(_db.tasks)
-          ..where((t) => t.type.equals(taskType)))
+    final tasks = await (_db.select(
+      _db.tasks,
+    )..where((t) => t.type.equals(taskType)))
         .get();
     for (final task in tasks) {
       try {
@@ -445,9 +492,7 @@ class LocalTaskExecutor {
       ..addColumns([_db.tasks.id.count()])
       ..where(_db.tasks.type.equals(taskType))
       ..where(_db.tasks.bizId.equals(bizId))
-      ..where(
-        _db.tasks.status.isIn(['pending', 'processing', 'retrying']),
-      );
+      ..where(_db.tasks.status.isIn(['pending', 'processing', 'retrying']));
     final row = await query.getSingle();
     return (row.read(_db.tasks.id.count()) ?? 0) > 0;
   }
@@ -533,6 +578,7 @@ class LocalTaskExecutor {
     var pending = 0;
     var processing = 0;
     var retrying = 0;
+    var waitingForNetwork = 0;
     for (final task in tasks) {
       switch (task.status) {
         case 'pending':
@@ -544,12 +590,16 @@ class LocalTaskExecutor {
         case 'retrying':
           retrying++;
           break;
+        case statusWaitingForNetwork:
+          waitingForNetwork++;
+          break;
       }
     }
     return TaskActivitySnapshot(
       pending: pending,
       processing: processing,
       retrying: retrying,
+      waitingForNetwork: waitingForNetwork,
       activeTaskIds: tasks.map((task) => task.id).toSet(),
     );
   }
@@ -577,6 +627,83 @@ class LocalTaskExecutor {
   /// This handler will be called when all retries are exhausted and the task is permanently failed
   void registerFailureHandler(String taskType, TaskFailureHandler handler) {
     _failureHandlers[taskType] = handler;
+  }
+
+  /// Register a callback invoked when a task is paused in
+  /// [statusWaitingForNetwork] due to a connectivity error.
+  void registerWaitingForNetworkHandler(
+    String taskType,
+    TaskFailureHandler handler,
+  ) {
+    _waitingForNetworkHandlers[taskType] = handler;
+  }
+
+  /// Moves tasks paused in [statusWaitingForNetwork] back to `pending` so they
+  /// are processed once connectivity is restored.
+  ///
+  /// Account isolation: when [userId] is provided and does not match the
+  /// executor's active user, returns 0 without touching the queue.
+  Future<int> resumeWaitingForNetworkTasks({
+    String? userId,
+    Set<String>? taskTypes,
+  }) async {
+    if (userId != null && _currentUserId != null && userId != _currentUserId) {
+      return 0;
+    }
+    if (taskTypes != null && taskTypes.isEmpty) {
+      return 0;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final query = _db.update(_db.tasks)
+      ..where((t) => t.status.equals(statusWaitingForNetwork));
+    if (taskTypes != null && taskTypes.isNotEmpty) {
+      query.where((t) => t.type.isIn(taskTypes));
+    }
+    final resumed = await query.write(
+      TasksCompanion(
+        status: const Value('pending'),
+        scheduledAt: const Value(null),
+        updatedAt: Value(now),
+      ),
+    );
+    if (resumed > 0) {
+      _logger.info(
+        'Resumed $resumed task(s) from $statusWaitingForNetwork to pending',
+      );
+      if (_isRunning) {
+        _scheduleNextPoll(immediate: true);
+      }
+    }
+    return resumed;
+  }
+
+  /// Deletes waiting (`pending`, `retrying`, or `waiting_for_network`) tasks
+  /// matching [bizId] so a deleted capture is never processed later.
+  ///
+  /// Account isolation: when [userId] is provided and does not match the
+  /// executor's active user, returns 0 without touching the queue.
+  Future<int> cancelPendingTasksForBizId(
+    String bizId, {
+    String? userId,
+    String? taskType,
+  }) async {
+    if (bizId.isEmpty) return 0;
+    if (userId != null && _currentUserId != null && userId != _currentUserId) {
+      return 0;
+    }
+    final query = _db.delete(_db.tasks)
+      ..where((t) => t.bizId.equals(bizId))
+      ..where(
+        (t) => t.status.isIn(['pending', 'retrying', statusWaitingForNetwork]),
+      );
+    if (taskType != null && taskType.isNotEmpty) {
+      query.where((t) => t.type.equals(taskType));
+    }
+    final deleted = await query.go();
+    if (deleted > 0) {
+      _logger.info('Cancelled $deleted pending task(s) for bizId=$bizId');
+    }
+    return deleted;
   }
 
   /// Start the worker loop
@@ -761,10 +888,8 @@ class LocalTaskExecutor {
       final userId = _currentUserId;
       if (userId == null || !_ownsQueue) return;
       unawaited(
-        _refreshQueueOwnership(userId).catchError((
-          Object error,
-          StackTrace stackTrace,
-        ) {
+        _refreshQueueOwnership(userId)
+            .catchError((Object error, StackTrace stackTrace) {
           _logger.warning(
             'Failed to refresh agent queue ownership heartbeat',
             error,
@@ -999,13 +1124,17 @@ class LocalTaskExecutor {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final result = await _db.transaction(() async {
       final existing = await (_db.select(_db.tasks)
-            ..where((t) =>
-                t.type.equals(taskType) &
-                t.bizId.equals(bizId) &
-                t.status.isIn(const ['pending', 'retrying']))
-            ..orderBy([
-              (t) => OrderingTerm.asc(t.createdAt),
-            ])
+            ..where(
+              (t) =>
+                  t.type.equals(taskType) &
+                  t.bizId.equals(bizId) &
+                  t.status.isIn(const [
+                    'pending',
+                    'retrying',
+                    statusWaitingForNetwork,
+                  ]),
+            )
+            ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
             ..limit(1))
           .getSingleOrNull();
       final payloadJson = jsonEncode(
@@ -1014,7 +1143,9 @@ class LocalTaskExecutor {
             : mergePayload(existing == null ? null : _decodePayload(existing)),
       );
       if (existing != null) {
-        await (_db.update(_db.tasks)..where((t) => t.id.equals(existing.id)))
+        await (_db.update(
+          _db.tasks,
+        )..where((t) => t.id.equals(existing.id)))
             .write(
           TasksCompanion(
             payload: Value(payloadJson),
@@ -1503,7 +1634,21 @@ class LocalTaskExecutor {
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       final nextRetry = task.retryCount + 1;
 
-      if (e is! NonRetryableTaskException && nextRetry <= task.maxRetries) {
+      if (isNetworkConnectivityError(e)) {
+        await (_db.update(_db.tasks)..where((t) => t.id.equals(task.id))).write(
+          TasksCompanion(
+            status: const Value(statusWaitingForNetwork),
+            scheduledAt: const Value(null),
+            updatedAt: Value(now),
+            error: Value(e.toString()),
+          ),
+        );
+        await _notifyWaitingForNetwork(task, e, stack);
+        _logger.info(
+          'Task ${task.id} paused in $statusWaitingForNetwork until connection returns',
+        );
+      } else if (e is! NonRetryableTaskException &&
+          nextRetry <= task.maxRetries) {
         final backoff = retryBackoffSeconds(task.retryCount);
         final nextRun = now + backoff;
 
@@ -1901,6 +2046,28 @@ class LocalTaskExecutor {
     );
 
     await _tracker?.markTaskFailed(task.id, error);
+  }
+
+  Future<void> _notifyWaitingForNetwork(
+    Task task,
+    Object error, [
+    StackTrace? stackTrace,
+  ]) async {
+    final handler = _waitingForNetworkHandlers[task.type];
+    final currentUserId = _currentUserId;
+    if (handler == null || currentUserId == null) return;
+
+    try {
+      await handler(
+        currentUserId,
+        _safeDecodePayload(task),
+        TaskContext(taskId: task.id, taskType: task.type, bizId: task.bizId),
+        error,
+        stackTrace,
+      );
+    } catch (cbError, cbStack) {
+      _logger.warning('Waiting-for-network handler error', cbError, cbStack);
+    }
   }
 
   Map<String, dynamic> _safeDecodePayload(Task task) {

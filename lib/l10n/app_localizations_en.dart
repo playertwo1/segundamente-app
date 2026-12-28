@@ -1865,6 +1865,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get processingStatus => 'Processing';
 
   @override
+  String get waitingForConnectionStatus => 'Waiting for connection';
+
+  @override
   String get failedStatus => 'Failed';
 
   @override

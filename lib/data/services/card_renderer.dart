@@ -1,9 +1,12 @@
 import 'package:memex/l10n/app_localizations_ext.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
+
 import 'file_system_service.dart';
+
 import 'package:memex/domain/models/card_detail_model.dart';
 import 'package:memex/domain/models/card_model.dart';
+
 import 'asset_reference_service.dart';
 import 'html_templates.dart';
 
@@ -78,11 +81,7 @@ class CardRenderResult {
   final List<UiConfig> uiConfigs;
   final String status;
 
-  CardRenderResult({
-    this.html,
-    required this.uiConfigs,
-    required this.status,
-  });
+  CardRenderResult({this.html, required this.uiConfigs, required this.status});
 }
 
 /// Check if a template ID is a native card
@@ -118,7 +117,9 @@ Future<dynamic> _replaceFsValue(dynamic value, String userId) async {
 
 /// Replace canonical local asset references in data recursively.
 Future<Map<String, dynamic>> replaceFsInData(
-    Map<String, dynamic> data, String userId) async {
+  Map<String, dynamic> data,
+  String userId,
+) async {
   final result = <String, dynamic>{};
   for (final entry in data.entries) {
     result[entry.key] = await _replaceFsValue(entry.value, userId);
@@ -138,8 +139,10 @@ Future<CardRenderResult> renderCard({
 
   final List<UiConfig> uiConfigs = cardData.uiConfigs;
 
-  // Handle processing or failed status
-  if (cardStatus == 'processing' || cardStatus == 'failed') {
+  // Handle processing, waiting_for_network, or failed status
+  if (cardStatus == 'processing' ||
+      cardStatus == 'waiting_for_network' ||
+      cardStatus == 'failed') {
     // For native cards, return data with status
     if (uiConfigs.isNotEmpty &&
         uiConfigs.every((c) => isNativeCard(c.templateId))) {
@@ -147,30 +150,33 @@ Future<CardRenderResult> renderCard({
       final processedConfigs = <UiConfig>[];
       for (var config in uiConfigs) {
         final processedData = await replaceFsInData(config.data, userId);
-        processedConfigs
-            .add(UiConfig(templateId: config.templateId, data: processedData));
+        processedConfigs.add(
+          UiConfig(templateId: config.templateId, data: processedData),
+        );
       }
 
-      return CardRenderResult(
-        uiConfigs: processedConfigs,
-        status: cardStatus,
-      );
+      return CardRenderResult(uiConfigs: processedConfigs, status: cardStatus);
     }
 
     // For HTML cards, return HTML
     final l10n = _tryL10n();
     String contentToDisplay = cardStatus == 'processing'
         ? (l10n?.parsingYourRecord ?? 'Parsing your record...')
-        : (l10n?.processingFailed ?? 'Processing failed');
+        : cardStatus == 'waiting_for_network'
+            ? (l10n?.waitingForConnectionStatus ?? 'Waiting for connection')
+            : (l10n?.processingFailed ?? 'Processing failed');
     if (factContent != null && factContent.isNotEmpty) {
       contentToDisplay = factContent;
     }
 
-    final htmlContent = cardStatus == 'processing'
-        ? getProcessingCardHtml(contentToDisplay)
-        : getFallbackCardHtml(contentToDisplay);
-    final finalHtml =
-        await fileSystemService.replaceFsInHtml(htmlContent, userId);
+    final htmlContent =
+        (cardStatus == 'processing' || cardStatus == 'waiting_for_network')
+            ? getProcessingCardHtml(contentToDisplay)
+            : getFallbackCardHtml(contentToDisplay);
+    final finalHtml = await fileSystemService.replaceFsInHtml(
+      htmlContent,
+      userId,
+    );
     return CardRenderResult(
       html: finalHtml,
       status: cardStatus,
@@ -188,8 +194,10 @@ Future<CardRenderResult> renderCard({
       contentToDisplay = factContent;
     }
     final htmlContent = getFallbackCardHtml(contentToDisplay);
-    final finalHtml =
-        await fileSystemService.replaceFsInHtml(htmlContent, userId);
+    final finalHtml = await fileSystemService.replaceFsInHtml(
+      htmlContent,
+      userId,
+    );
     return CardRenderResult(
       html: finalHtml,
       status: 'completed',
@@ -202,30 +210,40 @@ Future<CardRenderResult> renderCard({
   final processedConfigs = <UiConfig>[];
 
   for (var config in uiConfigs) {
-    final htmlTemplate =
-        await fileSystemService.readTemplateHtml(userId, config.templateId);
+    final htmlTemplate = await fileSystemService.readTemplateHtml(
+      userId,
+      config.templateId,
+    );
     if (htmlTemplate != null) {
       try {
-        var htmlContent =
-            fileSystemService.renderHtmlTemplate(htmlTemplate, config.data);
-        htmlContent =
-            await fileSystemService.replaceFsInHtml(htmlContent, userId);
+        var htmlContent = fileSystemService.renderHtmlTemplate(
+          htmlTemplate,
+          config.data,
+        );
+        htmlContent = await fileSystemService.replaceFsInHtml(
+          htmlContent,
+          userId,
+        );
 
         // Convert to legacy_html config so UI knows to render as WebView.
         processedConfigs.add(
-            UiConfig(templateId: 'legacy_html', data: {'html': htmlContent}));
+          UiConfig(templateId: 'legacy_html', data: {'html': htmlContent}),
+        );
       } catch (e) {
-        _logger
-            .warning('Failed to render HTML template ${config.templateId}: $e');
+        _logger.warning(
+          'Failed to render HTML template ${config.templateId}: $e',
+        );
         final processedData = await replaceFsInData(config.data, userId);
-        processedConfigs
-            .add(UiConfig(templateId: config.templateId, data: processedData));
+        processedConfigs.add(
+          UiConfig(templateId: config.templateId, data: processedData),
+        );
       }
     } else if (isNativeCard(config.templateId)) {
       // Native or already processed HTML (though usually not expected in input)
       final processedData = await replaceFsInData(config.data, userId);
-      processedConfigs
-          .add(UiConfig(templateId: config.templateId, data: processedData));
+      processedConfigs.add(
+        UiConfig(templateId: config.templateId, data: processedData),
+      );
     } else {
       final validTemplateId = config.templateId;
 
@@ -238,24 +256,21 @@ Future<CardRenderResult> renderCard({
       if (validTemplateId == 'legacy_html') {
         final htmlContent = processedData['html'];
         if (htmlContent is String) {
-          final replacedHtml =
-              await fileSystemService.replaceFsInHtml(htmlContent, userId);
-          updatedData = {
-            ...processedData,
-            'html': replacedHtml,
-          };
+          final replacedHtml = await fileSystemService.replaceFsInHtml(
+            htmlContent,
+            userId,
+          );
+          updatedData = {...processedData, 'html': replacedHtml};
         }
       }
 
-      processedConfigs
-          .add(UiConfig(templateId: validTemplateId, data: updatedData));
+      processedConfigs.add(
+        UiConfig(templateId: validTemplateId, data: updatedData),
+      );
     }
   }
 
-  return CardRenderResult(
-    uiConfigs: processedConfigs,
-    status: 'completed',
-  );
+  return CardRenderResult(uiConfigs: processedConfigs, status: 'completed');
 }
 
 /// Extract display assets and raw text from a card's own fields.
@@ -265,7 +280,9 @@ Future<CardRenderResult> renderCard({
 /// [CardData.fact]. Returns a map with 'assets' (List<AssetData>) and
 /// 'rawText' (String?).
 Future<Map<String, dynamic>> extractAssetsAndRawText(
-    String userId, CardData card) async {
+  String userId,
+  CardData card,
+) async {
   final assets = <AssetData>[];
 
   // Each entry is a full markdown reference. Images use the `![...](fs://…)`
@@ -278,12 +295,16 @@ Future<Map<String, dynamic>> extractAssetsAndRawText(
     // A PDF is discussed through its page text, not shown as media.
     if (asset == null || asset.type == AssetReferenceType.pdf) continue;
 
-    final url =
-        await FileSystemService.convertFsToLocalHttp(asset.fsUri, userId);
-    assets.add(AssetData(
-      type: asset.type == AssetReferenceType.image ? 'image' : 'audio',
-      url: url,
-    ));
+    final url = await FileSystemService.convertFsToLocalHttp(
+      asset.fsUri,
+      userId,
+    );
+    assets.add(
+      AssetData(
+        type: asset.type == AssetReferenceType.image ? 'image' : 'audio',
+        url: url,
+      ),
+    );
   }
 
   final rawText = card.fact?.trim();
