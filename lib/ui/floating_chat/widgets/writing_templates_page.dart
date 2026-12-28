@@ -76,27 +76,21 @@ class _WritingTemplatesPageState extends State<WritingTemplatesPage> {
 
   Future<void> _openEditor({WritingTemplate? existing}) async {
     _clearErrorMessage();
-    final saved = await showDialog<({String title, String body})>(
+    await showDialog<bool>(
       context: context,
-      builder: (_) => _WritingTemplateEditorDialog(existing: existing),
+      builder: (_) => _WritingTemplateEditorDialog(
+        existing: existing,
+        onSave: (title, body) async {
+          if (existing == null) {
+            await _service.createTemplate(title: title, body: body);
+          } else {
+            await _service.updateTemplate(
+              existing.copyWith(title: title, body: body),
+            );
+          }
+        },
+      ),
     );
-
-    if (saved == null || !mounted) return;
-    try {
-      if (existing == null) {
-        await _service.createTemplate(title: saved.title, body: saved.body);
-      } else {
-        await _service.updateTemplate(
-          existing.copyWith(title: saved.title, body: saved.body),
-        );
-      }
-    } catch (error, stackTrace) {
-      _logger.warning('Failed to save writing template', error, stackTrace);
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = UserStorage.l10n.saveFailed(error.toString());
-      });
-    }
   }
 
   Future<void> _confirmDelete(WritingTemplate template) async {
@@ -397,9 +391,13 @@ class _WritingTemplatesPageState extends State<WritingTemplatesPage> {
 }
 
 class _WritingTemplateEditorDialog extends StatefulWidget {
-  const _WritingTemplateEditorDialog({this.existing});
+  const _WritingTemplateEditorDialog({
+    required this.onSave,
+    this.existing,
+  });
 
   final WritingTemplate? existing;
+  final Future<void> Function(String title, String body) onSave;
 
   @override
   State<_WritingTemplateEditorDialog> createState() =>
@@ -408,11 +406,20 @@ class _WritingTemplateEditorDialog extends StatefulWidget {
 
 class _WritingTemplateEditorDialogState
     extends State<_WritingTemplateEditorDialog> {
+  static final _logger = getLogger('WritingTemplatesPage');
+
   late final TextEditingController _titleController =
       TextEditingController(text: widget.existing?.title ?? '');
   late final TextEditingController _bodyController =
       TextEditingController(text: widget.existing?.body ?? '');
-  String? _errorText;
+  String? _validationError;
+  String? _saveError;
+  bool _isSaving = false;
+  bool _hasUnsavedChanges = false;
+  bool _confirmingDiscard = false;
+
+  String get _initialTitle => (widget.existing?.title ?? '').trim();
+  String get _initialBody => (widget.existing?.body ?? '').trim();
 
   @override
   void dispose() {
@@ -421,95 +428,237 @@ class _WritingTemplateEditorDialogState
     super.dispose();
   }
 
-  void _clearError() {
-    if (_errorText == null) return;
-    setState(() {
-      _errorText = null;
-    });
+  bool _computeHasUnsavedChanges() {
+    return _titleController.text.trim() != _initialTitle ||
+        _bodyController.text.trim() != _initialBody;
   }
 
-  void _submit() {
+  void _onFieldChanged() {
+    final isDirty = _computeHasUnsavedChanges();
+    if (isDirty != _hasUnsavedChanges ||
+        _validationError != null ||
+        _saveError != null) {
+      setState(() {
+        _hasUnsavedChanges = isDirty;
+        _validationError = null;
+        _saveError = null;
+      });
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_isSaving) return;
     final title = _titleController.text.trim();
     final body = _bodyController.text.trim();
     if (title.isEmpty || body.isEmpty) {
       setState(() {
-        _errorText = UserStorage.l10n.writingTemplateValidationEmpty;
+        _validationError = UserStorage.l10n.writingTemplateValidationEmpty;
+        _saveError = null;
       });
       return;
     }
-    Navigator.of(context).pop((title: title, body: body));
+
+    setState(() {
+      _isSaving = true;
+      _validationError = null;
+      _saveError = null;
+    });
+
+    try {
+      await widget.onSave(title, body);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (error, stackTrace) {
+      _logger.warning('Failed to save writing template', error, stackTrace);
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _saveError = UserStorage.l10n.saveFailed(error.toString());
+      });
+    }
+  }
+
+  Future<void> _confirmDiscardAndPop() async {
+    if (_isSaving || _confirmingDiscard) return;
+    if (!_hasUnsavedChanges) {
+      Navigator.of(context).pop(false);
+      return;
+    }
+    _confirmingDiscard = true;
+    try {
+      final l10n = UserStorage.l10n;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: Text(
+            l10n.writingTemplateDiscardConfirmTitle,
+            style: const TextStyle(color: AppColors.textPrimary),
+          ),
+          content: Text(
+            l10n.writingTemplateDiscardConfirmMessage,
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('writing_template_discard_keep'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              key: const ValueKey('writing_template_discard_confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              child: Text(l10n.discardButton),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true && mounted) {
+        Navigator.of(context).pop(false);
+      }
+    } finally {
+      _confirmingDiscard = false;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
-    return AlertDialog(
-      backgroundColor: AppColors.surface,
-      title: Text(
-        widget.existing == null
-            ? l10n.writingTemplatesNew
-            : l10n.writingTemplatesEdit,
-        style: const TextStyle(color: AppColors.textPrimary),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              key: const ValueKey('writing_template_title_field'),
-              controller: _titleController,
-              autofocus: true,
-              textInputAction: TextInputAction.next,
-              onChanged: (_) => _clearError(),
-              style: const TextStyle(color: AppColors.textPrimary),
-              decoration: InputDecoration(
-                labelText: l10n.writingTemplateTitleLabel,
-                hintText: l10n.writingTemplateTitleHint,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const ValueKey('writing_template_body_field'),
-              controller: _bodyController,
-              minLines: 4,
-              maxLines: 8,
-              onChanged: (_) => _clearError(),
-              style: const TextStyle(color: AppColors.textPrimary),
-              decoration: InputDecoration(
-                labelText: l10n.writingTemplateBodyLabel,
-                hintText: l10n.writingTemplateBodyHint,
-                alignLabelWithHint: true,
-              ),
-            ),
-            if (_errorText != null) ...[
-              const SizedBox(height: 8),
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  _errorText!,
-                  key: const ValueKey('writing_template_validation_error'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.danger,
-                  ),
+    return PopScope<bool>(
+      canPop: !_isSaving && !_hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        unawaited(_confirmDiscardAndPop());
+      },
+      child: AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text(
+          widget.existing == null
+              ? l10n.writingTemplatesNew
+              : l10n.writingTemplatesEdit,
+          style: const TextStyle(color: AppColors.textPrimary),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const ValueKey('writing_template_title_field'),
+                controller: _titleController,
+                enabled: !_isSaving,
+                autofocus: true,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => _onFieldChanged(),
+                style: const TextStyle(color: AppColors.textPrimary),
+                decoration: InputDecoration(
+                  labelText: l10n.writingTemplateTitleLabel,
+                  hintText: l10n.writingTemplateTitleHint,
                 ),
               ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('writing_template_body_field'),
+                controller: _bodyController,
+                enabled: !_isSaving,
+                minLines: 4,
+                maxLines: 8,
+                onChanged: (_) => _onFieldChanged(),
+                style: const TextStyle(color: AppColors.textPrimary),
+                decoration: InputDecoration(
+                  labelText: l10n.writingTemplateBodyLabel,
+                  hintText: l10n.writingTemplateBodyHint,
+                  alignLabelWithHint: true,
+                ),
+              ),
+              if (_validationError != null) ...[
+                const SizedBox(height: 8),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _validationError!,
+                    key: const ValueKey('writing_template_validation_error'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.danger,
+                    ),
+                  ),
+                ),
+              ],
+              if (_saveError != null) ...[
+                const SizedBox(height: 10),
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    key: const ValueKey('writing_template_save_error'),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.dangerSurface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.dangerBorder),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.error_outline,
+                            size: 16,
+                            color: AppColors.danger,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _saveError!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.danger,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
+        actions: [
+          TextButton(
+            key: const ValueKey('writing_template_cancel_button'),
+            onPressed:
+                _isSaving ? null : () => unawaited(_confirmDiscardAndPop()),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('writing_template_save_button'),
+            onPressed: _isSaving ? null : () => unawaited(_submit()),
+            child: _isSaving
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          key: ValueKey('writing_template_save_progress'),
+                          strokeWidth: 2,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(l10n.floatingCaptureSave),
+                    ],
+                  )
+                : Text(l10n.floatingCaptureSave),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          key: const ValueKey('writing_template_save_button'),
-          onPressed: _submit,
-          child: Text(l10n.floatingCaptureSave),
-        ),
-      ],
     );
   }
 }

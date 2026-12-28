@@ -11510,6 +11510,18 @@ abstract class AppLocalizations {
   /// **'This custom template will be permanently removed.'**
   String get writingTemplateDeleteConfirmMessage;
 
+  /// No description provided for @writingTemplateDiscardConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get writingTemplateDiscardConfirmTitle;
+
+  /// No description provided for @writingTemplateDiscardConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You have unsaved edits to this template. Discard them?'**
+  String get writingTemplateDiscardConfirmMessage;
+
   /// No description provided for @writingTemplateApplyTitle.
   ///
   /// In en, this message translates to:
