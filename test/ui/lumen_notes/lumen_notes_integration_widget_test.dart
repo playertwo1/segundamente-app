@@ -104,10 +104,12 @@ class _FakeRouter implements MemexRouter {
 
   int syncCalls = 0;
   bool failReplies = false;
+  bool failSync = false;
 
   @override
   Future<Result<void>> syncLumenNow() async {
     syncCalls++;
+    if (failSync) return Error(StateError('synthetic offline'));
     return const Ok.v();
   }
 
@@ -277,6 +279,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(router.fetchNotesCalls, greaterThanOrEqualTo(2));
         expect(router.syncCalls, 1, reason: 'pull must exchange with Lumen');
+        final syncFailed = AppLocalizations.of(
+          tester.element(find.byType(LumenNotesScreen)),
+        )!
+            .lumenNotesSyncFailed;
+        expect(find.text(syncFailed), findsNothing);
+
+        // A failed exchange says so and keeps the saved notes on screen.
+        router.failSync = true;
+        await tester.drag(find.byType(ListView), const Offset(0, 300));
+        await tester.pumpAndSettle();
+        expect(find.text(syncFailed), findsOneWidget);
+        expect(find.text('Planning call'), findsOneWidget);
+        ScaffoldMessenger.of(tester.element(find.byType(LumenNotesScreen)))
+            .removeCurrentSnackBar();
+        await tester.pumpAndSettle();
 
         // Open detail.
         await tester.tap(find.text('Planning call'));

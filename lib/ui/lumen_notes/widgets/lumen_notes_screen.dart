@@ -73,6 +73,14 @@ class _LumenNotesScreenState extends State<LumenNotesScreen> {
     }
   }
 
+  Future<void> _refresh(LumenNotesViewModel vm) async {
+    final synced = await vm.refresh();
+    if (synced || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(_l10n(context).lumenNotesSyncFailed)),
+    );
+  }
+
   List<SyncNote> _sorted(List<SyncNote> raw) {
     final copy = [...raw];
     copy.sort((a, b) {
@@ -149,9 +157,13 @@ class _LumenNotesScreenState extends State<LumenNotesScreen> {
         builder: (context, _) {
           if (vm.isLoading && vm.notes.isEmpty) return _buildLoading(context);
           if (vm.errorMessage != null && vm.notes.isEmpty) {
-            return _buildError(context, vm.refresh);
+            return _buildError(context, () => _refresh(vm));
           }
-          return _buildList(context, vm.notes, onRefresh: vm.refresh);
+          return _buildList(
+            context,
+            vm.notes,
+            onRefresh: () => _refresh(vm),
+          );
         },
       );
     }

@@ -2775,6 +2775,7 @@
   "lumenNoteReplyFailed": "Could not send the reply. Try again.",
   "lumenNoteDeleteFailed": "Could not delete the comment. Try again.",
   "lumenNotesLoading": "Loading Lumen notes",
+  "lumenNotesSyncFailed": "Could not sync with Lumen. Showing the notes saved on this phone.",
   "lumenNoteTodoDone": "Done",
   "lumenNoteTodoOpen": "Pending",
   "lumenNoteDeleteConfirmTitle": "Delete comment?",

@@ -14,6 +14,7 @@ import 'package:memex/l10n/app_localizations_ext_en.dart';
 import 'package:memex/l10n/app_localizations_ext_pt.dart';
 import 'package:memex/data/services/event_bus_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
+import 'package:memex/data/services/persona_sync_handler.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -193,6 +194,30 @@ void main() {
           .writeAsString('6');
       await CharacterService.instance.getAllCharacters(userId);
       expect(await snapshot(), after);
+    });
+
+    test('seeding does not deadlock with a persona sync in progress', () async {
+      final (userId, charsPath) = await install({
+        'escuta_atenta': _profile(_oldPt['escuta_atenta']!),
+      });
+      await File(p.join(charsPath, '.characters_seed_version'))
+          .writeAsString('0');
+      const store = PersonaSyncStateStore();
+      final statePath = store.filePathForTodoDir(
+        fileSystem().getTodoPath(userId),
+      );
+      await store.writeAtomic(statePath, store.createEmpty());
+
+      // PersonaSyncHandler.apply loads the character while holding this lock.
+      final loaded = await store
+          .withLock(statePath, () => load(userId, 'escuta_atenta'))
+          .timeout(const Duration(seconds: 20));
+      expect(loaded, isNotNull);
+      expect(
+        await File(p.join(charsPath, 'curador.yaml')).exists(),
+        isTrue,
+        reason: 'the migration really seeded a missing default',
+      );
     });
 
     test('regenerates workspace docs only while they are untouched', () async {

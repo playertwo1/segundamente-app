@@ -6722,6 +6722,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lumenNotesLoading => 'Loading Lumen notes';
 
   @override
+  String get lumenNotesSyncFailed =>
+      'Could not sync with Lumen. Showing the notes saved on this phone.';
+
+  @override
   String get lumenNoteTodoDone => 'Done';
 
   @override

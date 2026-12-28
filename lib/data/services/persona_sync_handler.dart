@@ -401,7 +401,11 @@ class PersonaSyncHandler implements SyncEntityHandler {
 
   /// Reads tombstoned persona IDs (pruning expired entries > 90 days).
   Future<Set<String>> loadTombstonedIds(String userId) async {
-    final state = await loadState(userId);
+    // No file lock: [CharacterService] calls this under its migration lock while
+    // [apply] holds the file lock and waits for it. Writes are atomic.
+    final todoDir = await _resolveTodoDir(userId);
+    final state =
+        await _stateStore.readOrInit(_stateStore.filePathForTodoDir(todoDir));
     final nowMs = _now().toUtc().millisecondsSinceEpoch;
     return {
       for (final entry in state.tombstones.entries)

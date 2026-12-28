@@ -123,6 +123,8 @@ import 'package:memex/agent/skills/knowledge_insight/native_widgets.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:memex/data/services/lumen_pairing_service.dart';
 import 'package:memex/data/services/lumen_sync_bootstrap.dart';
+import 'package:memex/data/services/todo_sync_service.dart'
+    show TodoSyncBadgeState;
 import 'package:memex/domain/models/sync_contract_v11.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/domain/models/insight_trigger.dart';
@@ -2719,11 +2721,19 @@ class MemexRouter {
         return LumenSyncBootstrap.instance.listNotes(userId);
       });
 
-  /// Exchanges pending changes with Lumen; does nothing when unpaired.
+  /// Exchanges pending changes with Lumen; does nothing when unpaired. A failed
+  /// exchange is an error even though [TodoSyncService.syncNow] does not throw.
   Future<Result<void>> syncLumenNow() => runResultVoid(() async {
         await _ensureInitialized();
-        await LumenSyncBootstrap.instance.syncService
+        final status = await LumenSyncBootstrap.instance.syncService
             .syncNow(reason: 'lumen_notes_refresh');
+        switch (status.state) {
+          case TodoSyncBadgeState.error:
+          case TodoSyncBadgeState.offline:
+          case TodoSyncBadgeState.revoked:
+            throw StateError('Lumen sync failed: ${status.state.name}');
+          default:
+        }
       });
 
   Future<Result<List<SyncNoteComment>>> fetchLumenNoteComments(

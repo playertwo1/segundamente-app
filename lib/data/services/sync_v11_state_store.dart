@@ -322,15 +322,22 @@ class SyncV11State {
   /// read, so they are re-queued into [outbox] with a fresh `mutation_id` (§9.3).
   /// Chunked sets preserve their `chunk` metadata and share one new
   /// `mutation_id` across all parts of the same original set (§9.2).
+  /// The original `updated_at` is kept and an entry followed by a newer mutation
+  /// of the same entity is dropped: a resend must never beat a newer edit.
   int reconcileDeliveredOnZeroPending({
     required int nowMs,
-    required String nowIso,
     required String Function() uuidGenerator,
   }) {
     var requeued = 0;
     final newMutationIdsByOld = <String, String>{};
-    for (final entry in inFlight) {
-      if (entry.isExpiredAt(nowMs)) {
+    for (final (i, entry) in inFlight.indexed) {
+      final superseded = inFlight.skip(i + 1).any(
+            (later) =>
+                later.entityType == entry.entityType &&
+                later.entityId == entry.entityId &&
+                later.mutationId != entry.mutationId,
+          );
+      if (entry.isExpiredAt(nowMs) && !superseded) {
         final mappedNewId = newMutationIdsByOld[entry.mutationId];
         final hasNewerPending = outbox.any(
           (queued) =>
@@ -352,7 +359,7 @@ class SyncV11State {
             entityId: old.entityId,
             baseVersion: old.baseVersion,
             newVersion: old.newVersion,
-            updatedAt: nowIso,
+            updatedAt: old.updatedAt,
             payload: old.payload,
             chunk: old.chunk == null
                 ? null

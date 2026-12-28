@@ -113,10 +113,9 @@ class CharacterService {
       final statePath = _personaSyncStateStore.filePathForTodoDir(todoDir);
       final file = File(statePath);
       if (!await file.exists()) return const {};
-      final state = await _personaSyncStateStore.withLock(
-        statePath,
-        () => _personaSyncStateStore.readOrInit(statePath),
-      );
+      // No file lock: this runs under [_migrationLock] while the persona sync
+      // holds the file lock and waits for [_migrationLock]. Writes are atomic.
+      final state = await _personaSyncStateStore.readOrInit(statePath);
       final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
       return {
         for (final entry in state.tombstones.entries)

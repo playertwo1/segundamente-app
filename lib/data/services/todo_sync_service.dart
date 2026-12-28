@@ -1773,7 +1773,16 @@ class TodoSyncService {
         );
       } on LumenMailboxCipherException catch (e) {
         await _recordError(filePath, 'cipher:${e.reason}');
-        return (proceed: false);
+        if (e.reason != 'bad_length') return (proceed: false);
+        // Over 64 KiB it can never be sent: drop it instead of blocking the
+        // entries queued behind it.
+        await _v11StateStore.withLock(v11FilePath, () async {
+          final v11State = await _v11StateStore.readOrInit(v11FilePath);
+          v11State.outbox
+              .removeWhere((entry) => entry.mutationId == env.mutationId);
+          await _v11StateStore.writeAtomic(v11FilePath, v11State);
+        });
+        continue;
       }
 
       try {
@@ -2446,7 +2455,6 @@ class TodoSyncService {
           if (v11State.inFlight.isNotEmpty) {
             v11State.reconcileDeliveredOnZeroPending(
               nowMs: nowUtc.millisecondsSinceEpoch,
-              nowIso: nowUtc.toIso8601String(),
               uuidGenerator: _uuidGenerator,
             );
             await _v11StateStore.writeAtomic(v11FilePath, v11State);

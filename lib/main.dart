@@ -486,6 +486,8 @@ class RootShellState extends State<RootShell> {
     }
 
     await OnboardingService.markOnboardingComplete();
+    // Wires persona edits to the Lumen sync already in this first session.
+    LumenSyncBootstrap.ensureInitialized();
 
     if (isICloud && mounted) {
       setState(() => _isLoadingFromICloud = true);

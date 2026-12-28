@@ -6793,6 +6793,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get lumenNotesLoading => 'Carregando notas do Lumen';
 
   @override
+  String get lumenNotesSyncFailed =>
+      'Não foi possível sincronizar com o Lumen. Mostrando as notas salvas neste celular.';
+
+  @override
   String get lumenNoteTodoDone => 'Concluída';
 
   @override

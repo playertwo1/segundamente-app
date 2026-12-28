@@ -2766,6 +2766,7 @@
   "lumenNoteReplyFailed": "Não foi possível enviar a resposta. Tente novamente.",
   "lumenNoteDeleteFailed": "Não foi possível apagar o comentário. Tente novamente.",
   "lumenNotesLoading": "Carregando notas do Lumen",
+  "lumenNotesSyncFailed": "Não foi possível sincronizar com o Lumen. Mostrando as notas salvas neste celular.",
   "lumenNoteTodoDone": "Concluída",
   "lumenNoteTodoOpen": "Pendente",
   "lumenNoteDeleteConfirmTitle": "Apagar comentário?",

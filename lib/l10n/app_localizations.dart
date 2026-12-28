@@ -11684,6 +11684,12 @@ abstract class AppLocalizations {
   /// **'Loading Lumen notes'**
   String get lumenNotesLoading;
 
+  /// No description provided for @lumenNotesSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sync with Lumen. Showing the notes saved on this phone.'**
+  String get lumenNotesSyncFailed;
+
   /// No description provided for @lumenNoteTodoDone.
   ///
   /// In en, this message translates to:

@@ -47,10 +47,12 @@ class LumenNotesViewModel extends ChangeNotifier {
   }
 
   /// Pull-to-refresh: exchanges with Lumen, then reloads what is stored. A sync
-  /// failure still shows the notes already on this device.
-  Future<void> refresh() async {
-    await _router.syncLumenNow();
+  /// failure still shows the notes already on this device. Returns whether the
+  /// exchange worked.
+  Future<bool> refresh() async {
+    final result = await _router.syncLumenNow();
     await loadNotes();
+    return result.isOk;
   }
 
   Future<void> loadComments(String noteId) async {

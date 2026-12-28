@@ -643,6 +643,89 @@ void main() {
     expect(relay.toPhoneQueue, isEmpty);
   });
 
+  SyncEnvelope phoneEnv(
+    String entityType,
+    String entityId, {
+    int version = 1,
+    Map<String, dynamic> payload = const {},
+  }) =>
+      SyncEnvelope(
+        contractVersion: 1,
+        mutationId: 'mut-$entityType-$entityId-$version',
+        deviceId: 'dev-syn-phone-01',
+        originRole: 'phone',
+        entityType: entityType,
+        entityId: entityId,
+        baseVersion: version - 1,
+        newVersion: version,
+        updatedAt: clock.toIso8601String(),
+        payload: {'id': entityId, 'version': version, ...payload},
+      );
+
+  test('reenvio de 30 dias não ressuscita edição antiga já superada', () {
+    SyncV11State stateWith(List<int> postedDaysAgo) => SyncV11State(
+          inFlight: [
+            for (final (i, days) in postedDaysAgo.indexed)
+              SyncV11InFlightEntry(
+                envelope: phoneEnv(
+                  'preference',
+                  'comment.settings',
+                  version: i + 1,
+                ),
+                postedAtMs:
+                    clock.subtract(Duration(days: days)).millisecondsSinceEpoch,
+                estimatedBytes: 100,
+              ),
+          ],
+        );
+    List<int> requeuedVersions(SyncV11State state) {
+      state.reconcileDeliveredOnZeroPending(
+        nowMs: clock.millisecondsSinceEpoch,
+        uuidGenerator: nextUuid,
+      );
+      expect(state.inFlight, isEmpty);
+      return [for (final e in state.outbox) e.envelope.newVersion];
+    }
+
+    expect(requeuedVersions(stateWith([31, 1])), isEmpty);
+    expect(requeuedVersions(stateWith([45, 31])), [2]);
+  });
+
+  test('envelope acima de 64 KiB não prende os que vêm atrás', () async {
+    final pairing = _makePairing(seed: 'room-oversized');
+    await savePairing(pairing);
+    final relay = _FakeRelay(pairing);
+    final sync = createSync(
+      relay: relay,
+      router: SyncEntityRouter(
+        enabledEntityTypes: const {'task', 'preference'},
+        handlers: [_RecordingHandler('preference')],
+      ),
+    );
+    relay.enqueueFromPcMap(
+      _pcEnv(
+        mutationId: 'mut-peer-oversized',
+        entityType: 'peer_info',
+        entityId: 'dev-syn-pc-01',
+        payload: _peerInfoPayload(version: 1),
+      ),
+    );
+    await sync.syncNow(userId: userId);
+    relay.postedOrder.clear();
+
+    await sync.enqueueV11Envelope(
+      userId: userId,
+      envelope: phoneEnv('preference', 'grande', payload: {'x': 'a' * 70000}),
+    );
+    await sync.enqueueV11Envelope(
+      userId: userId,
+      envelope: phoneEnv('preference', 'normal'),
+    );
+    await sync.syncNow(userId: userId);
+    expect(relay.postedOrder.map((e) => e['entity_id']), ['normal']);
+    expect((await sync.loadV11State(userId: userId)).outbox, isEmpty);
+  });
+
   test('(e) prioridade de task, HTTP 507, limite 200/8MiB e prazo de 30 dias',
       () async {
     final pairing = _makePairing(seed: 'room-priority');
@@ -721,6 +804,11 @@ void main() {
     final prefRequeued =
         afterExpiry.outbox.singleWhere((e) => e.entityType == 'preference');
     expect(prefRequeued.mutationId, isNot(originalMutationId));
+    expect(
+      prefRequeued.envelope.updatedAt,
+      prefInFlight.envelope.updatedAt,
+      reason: 'a resend must not look newer than the edit itself',
+    );
 
     // Verify 200 pending messages / 8 MiB cap checks directly.
     final capState = SyncV11State();
@@ -792,7 +880,6 @@ void main() {
     );
     final requeued = deliveredState.reconcileDeliveredOnZeroPending(
       nowMs: clock.add(const Duration(days: 29)).millisecondsSinceEpoch,
-      nowIso: clock.add(const Duration(days: 29)).toIso8601String(),
       uuidGenerator: nextUuid,
     );
     expect(requeued, 0);
