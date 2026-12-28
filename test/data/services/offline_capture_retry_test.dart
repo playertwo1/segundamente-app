@@ -155,7 +155,11 @@ void main() {
         receivedPayloads.add(payload);
       }
 
-      executor.registerHandler('super_agent_chat_turn_task', handler);
+      executor.registerHandler(
+        'super_agent_chat_turn_task',
+        handler,
+        pauseOnNetworkError: true,
+      );
       final taskId = await executor.enqueueTask(
         userId: 'user-a',
         taskType: 'super_agent_chat_turn_task',
@@ -181,7 +185,11 @@ void main() {
       await executor.stop();
       final reopenedExecutor = LocalTaskExecutor.forTesting(db: db);
       addTearDown(reopenedExecutor.stop);
-      reopenedExecutor.registerHandler('super_agent_chat_turn_task', handler);
+      reopenedExecutor.registerHandler(
+        'super_agent_chat_turn_task',
+        handler,
+        pauseOnNetworkError: true,
+      );
       await reopenedExecutor.start(userId: 'user-a');
 
       // Still offline: task stays waiting and is not re-executed.
@@ -273,7 +281,7 @@ void main() {
       ) async {
         executed = true;
         throw const SocketException('Network is unreachable');
-      });
+      }, pauseOnNetworkError: true);
 
       final taskId = await executor.enqueueTask(
         userId: 'user-a',
@@ -320,7 +328,7 @@ void main() {
           ___,
         ) async {
           throw const SocketException('Network is unreachable');
-        });
+        }, pauseOnNetworkError: true);
 
         final taskA = await executor.enqueueTask(
           userId: 'user-a',
@@ -373,7 +381,7 @@ void main() {
         ___,
       ) async {
         throw const SocketException('Connection refused');
-      });
+      }, pauseOnNetworkError: true);
 
       final firstId = await executor.enqueueOrRescheduleTask(
         userId: 'user-a',
