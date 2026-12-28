@@ -69,13 +69,16 @@ class MemoryEntrySyncHandler implements SyncEntityHandler {
   static final Logger _logger = getLogger('MemoryEntrySyncHandler');
   static const Uuid _uuid = Uuid();
 
-  final FileSystemService _fileService;
+  final FileSystemService? _fileServiceOverride;
   final FutureOr<void> Function(SyncEnvelope envelope)? onEnqueueEnvelope;
 
   MemoryEntrySyncHandler({
     FileSystemService? fileService,
     this.onEnqueueEnvelope,
-  }) : _fileService = fileService ?? FileSystemService.instance;
+  }) : _fileServiceOverride = fileService;
+
+  FileSystemService get _fileService =>
+      _fileServiceOverride ?? FileSystemService.instance;
 
   @override
   String get entityType => 'memory_entry';
