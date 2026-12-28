@@ -50,6 +50,27 @@ class MemoryManagement {
     );
   }
 
+  /// Optional non-blocking hook fired after a user memory entry or summary
+  /// is persisted locally (wired by `LumenSyncBootstrap` to `handleLocalMemoryEntry`).
+  static Future<void> Function({
+    required String userId,
+    String? characterId,
+    required String label,
+    required String content,
+    double salience,
+    String? createdAtIso,
+    String? updatedAtIso,
+  })? onMemoryEntrySaved;
+
+  /// Optional non-blocking hook fired after a user memory entry is deleted
+  /// locally (wired by `LumenSyncBootstrap` to `handleLocalMemoryDelete`).
+  static Future<void> Function({
+    required String userId,
+    String? characterId,
+    required String label,
+    String? deletedAtIso,
+  })? onMemoryEntryDeleted;
+
   // Static lock map to handle concurrency across different MemoryManagement instances
   static final Map<String, Future<void>> _locks = {};
 
@@ -100,8 +121,11 @@ class MemoryManagement {
       return jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
     } catch (e, st) {
       final kept = '$path.corrupt-${DateTime.now().microsecondsSinceEpoch}';
-      _logger.severe('Unreadable memory.json kept as ${p.basename(kept)}',
-          e.runtimeType, st);
+      _logger.severe(
+        'Unreadable memory.json kept as ${p.basename(kept)}',
+        e.runtimeType,
+        st,
+      );
       await file.rename(kept);
       return _emptyMemory();
     }
@@ -118,8 +142,9 @@ class MemoryManagement {
     memory['last_updated'] = DateTime.now().toIso8601String();
 
     const encoder = JsonEncoder.withIndent('  ');
-    final temporary =
-        File('$path.${DateTime.now().microsecondsSinceEpoch}.tmp');
+    final temporary = File(
+      '$path.${DateTime.now().microsecondsSinceEpoch}.tmp',
+    );
     try {
       await temporary.writeAsString(encoder.convert(memory), flush: true);
       await temporary.rename(path);
@@ -138,6 +163,8 @@ class MemoryManagement {
 
       int nextId = (mem['next_mem_id'] as int?) ?? 101;
       final addedIds = <String>[];
+      final addedEntries = <Map<String, dynamic>>[];
+      final previousArchived = mem['archived_memory'] as String? ?? '';
 
       for (final memory in memories) {
         final m = memory.trim();
@@ -155,6 +182,7 @@ class MemoryManagement {
 
         buffer.add(newEntry);
         addedIds.add(memoryId);
+        addedEntries.add(newEntry);
       }
 
       mem['next_mem_id'] = nextId;
@@ -173,6 +201,27 @@ class MemoryManagement {
       }
 
       await _writeMemory(mem);
+      final updatedAtIso = mem['last_updated'] as String? ??
+          DateTime.now().toUtc().toIso8601String();
+      for (final entry in addedEntries) {
+        final createdAt = entry['created_at'] as String?;
+        _notifyMemoryEntrySaved(
+          userId: userId,
+          label: entry['memory_id'] as String,
+          content: entry['content'] as String,
+          createdAtIso: createdAt,
+          updatedAtIso: createdAt ?? updatedAtIso,
+        );
+      }
+      final newArchived = mem['archived_memory'] as String? ?? '';
+      if (newArchived.trim().isNotEmpty && newArchived != previousArchived) {
+        _notifyMemoryEntrySaved(
+          userId: userId,
+          label: 'archived_memory',
+          content: newArchived,
+          updatedAtIso: updatedAtIso,
+        );
+      }
       return resultMsg;
     });
   }
@@ -190,9 +239,7 @@ class MemoryManagement {
               'type': 'array',
               'description':
                   'List of memory strings to add. Each string should be an atomic fact using 3rd person perspective. AVOID "User said". BAD: "User said he likes Python". GOOD: "Preferred programming language is Python".',
-              'items': {
-                'type': 'string',
-              },
+              'items': {'type': 'string'},
             },
           },
           'required': ['memories'],
@@ -205,7 +252,8 @@ class MemoryManagement {
   }
 
   Future<Map<String, dynamic>> _summarizeMemory(
-      Map<String, dynamic> memory) async {
+    Map<String, dynamic> memory,
+  ) async {
     final archived = memory['archived_memory'] as String? ?? '';
     final buffer = (memory['recent_buffer'] as List?)
             ?.map((e) => Map<String, dynamic>.from(e))
@@ -271,12 +319,9 @@ ${itemsBuffer.toString()}
 ''';
 
     try {
-      final response = await client.generate(
-        [
-          UserMessage([TextPart(prompt)])
-        ],
-        modelConfig: modelConfig,
-      );
+      final response = await client.generate([
+        UserMessage([TextPart(prompt)]),
+      ], modelConfig: modelConfig);
 
       var rawOutput = response.textOutput?.trim() ?? '';
       if (rawOutput.startsWith('```')) {
@@ -287,7 +332,8 @@ ${itemsBuffer.toString()}
       // Auto-condense if output is too long (approx 1000 words -> 3000~4000 chars mixed context)
       if (rawOutput.length > 4000) {
         _logger.info(
-            'Profile too long (${rawOutput.length} chars). Requesting condensation.');
+          'Profile too long (${rawOutput.length} chars). Requesting condensation.',
+        );
 
         final condensePrompt = '''
 You are an expert editor.
@@ -304,12 +350,9 @@ Output ONLY the condensed Markdown.
 ''';
 
         try {
-          final condenseResponse = await client.generate(
-            [
-              UserMessage([TextPart(condensePrompt)])
-            ],
-            modelConfig: modelConfig,
-          );
+          final condenseResponse = await client.generate([
+            UserMessage([TextPart(condensePrompt)]),
+          ], modelConfig: modelConfig);
 
           final condensedOutput = condenseResponse.textOutput?.trim() ?? '';
           if (condensedOutput.isNotEmpty) {
@@ -464,7 +507,8 @@ You have access to the user's long-term memory context as **reference material o
 
       sb.writeln('<user_memory_context>');
       sb.writeln(
-          'The following is the user\'s long-term profile and recent context.');
+        'The following is the user\'s long-term profile and recent context.',
+      );
       sb.writeln('');
 
       if (archived.isNotEmpty) {
@@ -490,10 +534,39 @@ You have access to the user's long-term memory context as **reference material o
 
       if (archived.isNotEmpty || buffer.isNotEmpty) {
         sb.writeln(
-            '**Context Instruction**: The above information defines the user\'s preferences, active projects, and constraints. You must adapt your response to align with this profile.');
+          '**Context Instruction**: The above information defines the user\'s preferences, active projects, and constraints. You must adapt your response to align with this profile.',
+        );
       }
 
       return sb.toString();
     });
+  }
+
+  static void _notifyMemoryEntrySaved({
+    required String userId,
+    required String label,
+    required String content,
+    String? createdAtIso,
+    String? updatedAtIso,
+  }) {
+    final callback = onMemoryEntrySaved;
+    if (callback == null || label.trim().isEmpty || content.trim().isEmpty) {
+      return;
+    }
+    unawaited(
+      Future<void>.sync(
+        () => callback(
+          userId: userId,
+          label: label,
+          content: content,
+          createdAtIso: createdAtIso,
+          updatedAtIso: updatedAtIso,
+        ),
+      ).catchError((Object e) {
+        _logger.warning(
+          'onMemoryEntrySaved failed for $label (${e.runtimeType})',
+        );
+      }),
+    );
   }
 }
