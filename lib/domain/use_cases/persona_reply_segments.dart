@@ -42,19 +42,22 @@ List<PersonaReplySegment> splitPersonaReply(
   return segments;
 }
 
-/// Removes from [text] the paragraphs of personas other than [invited], who
-/// is the only one speaking in this turn. Models copy labels from earlier
-/// replies. If nothing else would remain, the first paragraph stays without its
-/// label, so the answer is never lost.
-String keepOnlyInvitedPersona(
+/// Removes from [text] the paragraphs of personas other than [invited]. Models
+/// copy labels from earlier replies. If nothing else would remain, the first
+/// paragraph stays without its label, so the answer is never lost.
+String keepOnlyInvitedPersonas(
   String text, {
-  required String invited,
+  required Iterable<String> invited,
   required Iterable<String> personaNames,
 }) {
-  final key = foldPtAscii(invited.trim());
-  final segments = splitPersonaReply(text, [...personaNames, invited]);
+  final invitedList = [
+    for (final name in invited)
+      if (name.trim().isNotEmpty) name.trim(),
+  ];
+  final invitedKeys = {for (final name in invitedList) foldPtAscii(name)};
+  final segments = splitPersonaReply(text, [...personaNames, ...invitedList]);
   bool isInvited(PersonaReplySegment s) =>
-      s.persona != null && foldPtAscii(s.persona!) == key;
+      s.persona != null && invitedKeys.contains(foldPtAscii(s.persona!));
   if (segments.every((s) => s.persona == null || isInvited(s))) return text;
 
   final kept = [
@@ -66,3 +69,16 @@ String keepOnlyInvitedPersona(
   ];
   return kept.isEmpty ? segments.first.text : kept.join('\n\n');
 }
+
+/// Removes from [text] the paragraphs of personas other than [invited], who
+/// is the only one speaking in this turn.
+String keepOnlyInvitedPersona(
+  String text, {
+  required String invited,
+  required Iterable<String> personaNames,
+}) =>
+    keepOnlyInvitedPersonas(
+      text,
+      invited: [invited],
+      personaNames: personaNames,
+    );

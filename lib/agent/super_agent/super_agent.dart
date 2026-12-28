@@ -4,6 +4,7 @@ import 'package:memex/agent/agent_system_prompt_helper.dart';
 import 'package:memex/agent/agent_controller.util.dart';
 import 'package:memex/agent/built_in_tools/file_tools.dart';
 import 'package:memex/agent/built_in_tools/related_sessions_tool.dart';
+import 'package:memex/agent/character_agent/character_news_tool.dart';
 import 'package:memex/agent/memory/memory_management.dart';
 import 'package:memex/agent/memory/super_agent_context_compressor.dart';
 import 'package:memex/agent/skills/manage_pkm/pkm_skill.dart';
@@ -111,6 +112,7 @@ class SuperAgent {
       List<AgentHook> extraHooks = const [],
       List<String>? forceActiveSkills,
       bool quickQuery = false,
+      bool hasAnsweringPersona = false,
       String? additionalSystemPrompt,
       int compressionTokenThreshold = 64000}) async {
     final fileService = FileSystemService.instance;
@@ -137,6 +139,7 @@ class SuperAgent {
     );
 
     final allTools = [
+      if (hasAnsweringPersona && !quickQuery) buildCharacterNewsTool(),
       fileToolFactory.buildLSTool(),
       fileToolFactory.buildGlobTool(),
       fileToolFactory.buildGrepTool(),

@@ -57,11 +57,32 @@ class CharacterSelectionService {
     required String userId,
     required String inputContent,
   }) async {
+    final selected = await selectAnsweringCharacters(
+      userId: userId,
+      inputContent: inputContent,
+      maxCharacters: 1,
+    );
+    return selected.firstOrNull;
+  }
+
+  /// Picks up to [maxCharacters] enabled personas for a main-chat turn.
+  ///
+  /// - Explicit `@mentions` or written names take priority and keep the turn
+  ///   focused on the persona(s) the user actually called.
+  /// - For open messages, the top-scoring persona (or primary companion /
+  ///   attentive listener / first enabled) answers first. When [maxCharacters]
+  ///   allows, a second enabled persona with positive affinity joins so it can
+  ///   react naturally to the first in the same turn, with no extra LLM call.
+  static Future<List<CharacterModel>> selectAnsweringCharacters({
+    required String userId,
+    required String inputContent,
+    int maxCharacters = 2,
+  }) async {
     final content = inputContent.trim();
-    if (content.isEmpty) return null;
+    if (content.isEmpty || maxCharacters <= 0) return const [];
     final characters = await CharacterService.instance.getAllCharacters(userId);
     final enabled = characters.where((c) => c.enabled).toList();
-    if (enabled.isEmpty) return null;
+    if (enabled.isEmpty) return const [];
 
     final mentioned = extractAllMentions<CharacterModel>(
       content,
@@ -69,31 +90,53 @@ class CharacterSelectionService {
       idOf: (c) => c.id,
       nameOf: (c) => c.name,
     );
-    if (mentioned.isNotEmpty) return mentioned.first;
+    if (mentioned.isNotEmpty) {
+      return mentioned.take(maxCharacters).toList(growable: false);
+    }
 
-    final called = firstCalledByName<CharacterModel>(
+    final firstCalled = firstCalledByName<CharacterModel>(
       content,
       enabled,
       nameOf: (c) => c.name,
     );
-    if (called != null) return called;
+    if (firstCalled != null) {
+      final called = [
+        firstCalled,
+        for (final character in enabled)
+          if (character.id != firstCalled.id && isCalled(character, content))
+            character,
+      ];
+      return called.take(maxCharacters).toList(growable: false);
+    }
 
     final primary = _primaryCompanion(enabled);
-    var topScore = 0.0;
-    final top = <CharacterModel>[];
-    for (final character in enabled) {
-      final score = scoreAffinity(character, content);
-      if (score <= 0 || score < topScore) continue;
-      if (score > topScore) top.clear();
-      topScore = score;
-      top.add(character);
+    final ranked = [
+      for (final character in enabled)
+        (character: character, score: scoreAffinity(character, content)),
+    ]..sort((a, b) {
+        final byScore = b.score.compareTo(a.score);
+        if (byScore != 0) return byScore;
+        final aPrimary = primary != null && a.character.id == primary.id;
+        final bPrimary = primary != null && b.character.id == primary.id;
+        if (aPrimary != bPrimary) return aPrimary ? -1 : 1;
+        return 0;
+      });
+
+    final first = ranked.first.score > 0
+        ? ranked.first.character
+        : (primary ??
+            enabled.where((c) => c.id == 'escuta_atenta').firstOrNull ??
+            enabled.first);
+    if (maxCharacters == 1) return [first];
+
+    final result = <CharacterModel>[first];
+    for (final entry in ranked) {
+      if (result.length >= maxCharacters) break;
+      if (entry.character.id == first.id) continue;
+      if (entry.score <= 0) break;
+      result.add(entry.character);
     }
-    if (top.isNotEmpty) {
-      return primary != null && top.contains(primary) ? primary : top.first;
-    }
-    return primary ??
-        enabled.where((c) => c.id == 'escuta_atenta').firstOrNull ??
-        enabled.first;
+    return result;
   }
 
   /// Whether the user called [character] in [content], by `@name` or by name.

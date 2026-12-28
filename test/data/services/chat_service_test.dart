@@ -156,8 +156,59 @@ void main() {
       expect(await paragraph('Ok.'), '\n\n**Curador:** Isso lembra maio.');
       expect(client.calls, 1);
 
+      // When an invited secondary persona already spoke, do not spend an extra
+      // LLM call to force the primary persona.
+      expect(
+        await ChatService.missingPersonaParagraph(
+          client: client,
+          modelConfig: ModelConfig(model: 'test'),
+          persona: curador,
+          message: 'Tive uma ideia',
+          reply: 'Ok.\n\n**Guardião de Energia:** Descansa antes.',
+          allowedPersonaNames: const ['Curador', 'Guardião de Energia'],
+        ),
+        isNull,
+      );
+      expect(client.calls, 1);
+
       client.fail = true;
       expect(await paragraph('Ok.'), isNull, reason: 'main reply survives');
+    });
+
+    test('answeringPersonasForChat allows a second relevant persona only when open',
+        () async {
+      final greeting = await ChatService.answeringPersonasForChat(
+        userId: userId,
+        scene: 'super_agent_home',
+        isQuickQuery: false,
+        message: 'oi, bom dia',
+      );
+      expect(greeting, hasLength(1));
+
+      final quick = await ChatService.answeringPersonasForChat(
+        userId: userId,
+        scene: 'super_agent_home',
+        isQuickQuery: true,
+        message: 'estou exausto e frustrado',
+      );
+      expect(quick, isEmpty);
+
+      final openMulti = await ChatService.answeringPersonasForChat(
+        userId: userId,
+        scene: 'super_agent_home',
+        isQuickQuery: false,
+        message: 'estou exausto e com raiva dessa decisão',
+      );
+      expect(openMulti.length, 2);
+      expect(openMulti.map((c) => c.id).toSet(), hasLength(2));
+
+      final singleCall = await ChatService.answeringPersonasForChat(
+        userId: userId,
+        scene: 'super_agent_home',
+        isQuickQuery: false,
+        message: '@curador estou exausto e com raiva',
+      );
+      expect(singleCall.map((c) => c.id), ['curador']);
     });
 
     group('extra persona call recent conversation', () {
