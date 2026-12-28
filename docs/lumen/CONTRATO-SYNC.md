@@ -1,6 +1,6 @@
 # Contrato de Sync — Segunda Mente ↔ Lumen (`F12-01`)
 
-**Estado:** v1 aprovada pelo dono em 2026-11-14 (D-066): envelope, cifra da caixa de correio e entidade `task`. A seção 9 (v1.1, F12-06) tem o texto final proposto em 2026-12-24 e espera o aceite do dono; a 9.9 continua rascunho.
+**Estado:** v1 aprovada pelo dono em 2026-11-14 (D-066): envelope, cifra da caixa de correio e entidade `task`. A seção 9 (v1.1, F12-06) foi aceita em 2026-12-25 (D-098); a 9.9 continua rascunho.
 **Origem:** D-054, D-066 e o questionário `docs/questionario/2026-11-14-sync-contrato-e-roadmaps.md`. Ordem de trabalho: [PONTE.md](PONTE.md).
 **Lido pelos dois repositórios:** este arquivo é o canônico. O Lumen (`playertwo1/coucou`, L6) aponta para cá e não mantém cópia.
 **Regra de ouro:** só exemplos sintéticos. Segredos, dados pessoais ou de clientes nunca entram em código, logs, vetores ou payloads.
@@ -308,7 +308,7 @@ Todos os identificadores e textos são fictícios. Os três exemplos formam uma 
 
 ## 9. v1.1 — preferências, personas, notas e comentários (F12-06)
 
-**Estado:** texto final proposto em 2026-12-24 (F12-06a), à espera do aceite do dono. Base: D7 a D12 do questionário de 2026-11-14, D18 do questionário de 2026-11-13 e D-097. Exemplos canônicos: [contrato-sync-v1.1.json](contrato-sync-v1.1.json), lidos por teste nos dois repositórios. O Lumen guarda uma cópia idêntica do arquivo de exemplos para o teste.
+**Estado:** aceita pelo dono em 2026-12-25 (D-098, F12-06a). Base: D7 a D12 do questionário de 2026-11-14, D18 do questionário de 2026-11-13 e D-097. Exemplos canônicos: [contrato-sync-v1.1.json](contrato-sync-v1.1.json), lidos por teste nos dois repositórios. O Lumen guarda uma cópia idêntica do arquivo de exemplos para o teste.
 
 Valem as seções 2 a 6. `contract_version` continua `1`: cada tipo novo só trafega depois do anúncio (9.1), e um app antigo guarda na quarentena o que não conhece. Tudo em `snake_case`; datas `*_at` em ISO-8601 UTC com `Z`.
 
