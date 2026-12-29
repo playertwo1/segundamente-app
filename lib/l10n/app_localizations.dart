@@ -11738,6 +11738,102 @@ abstract class AppLocalizations {
   /// **'Delete comment'**
   String get lumenNoteDeleteComment;
 
+  /// No description provided for @lumenNotesSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search Lumen notes...'**
+  String get lumenNotesSearchHint;
+
+  /// No description provided for @lumenNotesSearchClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get lumenNotesSearchClear;
+
+  /// No description provided for @lumenNotesFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get lumenNotesFilterAll;
+
+  /// No description provided for @lumenNotesSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No Lumen notes match your search.'**
+  String get lumenNotesSearchEmpty;
+
+  /// No description provided for @lumenNotesClearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get lumenNotesClearFilters;
+
+  /// No description provided for @lumenNoteCopyMarkdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy note'**
+  String get lumenNoteCopyMarkdown;
+
+  /// No description provided for @lumenNoteCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Note copied to clipboard.'**
+  String get lumenNoteCopied;
+
+  /// No description provided for @lumenNoteCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not copy the note.'**
+  String get lumenNoteCopyFailed;
+
+  /// No description provided for @lumenNoteShareMarkdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Share note'**
+  String get lumenNoteShareMarkdown;
+
+  /// No description provided for @lumenNoteShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not share the note.'**
+  String get lumenNoteShareFailed;
+
+  /// No description provided for @lumenNoteCommentsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading comments...'**
+  String get lumenNoteCommentsLoading;
+
+  /// No description provided for @lumenNoteCommentsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load comments.'**
+  String get lumenNoteCommentsLoadFailed;
+
+  /// No description provided for @lumenNoteDiscardReplyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard reply?'**
+  String get lumenNoteDiscardReplyTitle;
+
+  /// No description provided for @lumenNoteDiscardReplyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your unsaved reply will be lost.'**
+  String get lumenNoteDiscardReplyBody;
+
+  /// No description provided for @lumenNoteDiscardReplyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get lumenNoteDiscardReplyAction;
+
+  /// No description provided for @lumenNoteKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get lumenNoteKeepEditing;
+
   /// No description provided for @todoShortcutsLumenUniqueTimesWarning.
   ///
   /// In en, this message translates to:

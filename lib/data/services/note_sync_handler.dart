@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:logging/logging.dart';
@@ -715,11 +716,47 @@ class NoteSyncHandler implements SyncEntityHandler {
     });
   }
 
+  /// Returns the count of complete, non-deleted Lumen notes without decoding
+  /// full note payloads when `sync_notes_state.json` tracks live records.
+  ///
+  /// Falls back to scanning `LumenNotes/` in a background isolate when
+  /// `state.records` is empty (for example right after [resetForNewRoom]).
+  Future<int> countNotes(String userId) async {
+    final notesDirPath = _notesDir(userId);
+    final notesDir = Directory(notesDirPath);
+    if (!await notesDir.exists()) {
+      return 0;
+    }
+
+    final statePath = _stateFilePath(userId);
+    final snapshot = await _stateStore.withLock(statePath, () async {
+      final state = await _stateStore.readOrInit(statePath);
+      final tombstonedIds = state.tombstones.keys.toSet();
+      final liveRecordCount =
+          state.records.keys.where((id) => !tombstonedIds.contains(id)).length;
+      return (
+        hasRecords: state.records.isNotEmpty,
+        liveRecordCount: liveRecordCount,
+        tombstonedIds: tombstonedIds,
+      );
+    });
+
+    if (snapshot.hasRecords) {
+      return snapshot.liveRecordCount;
+    }
+
+    final loaded = await Isolate.run(
+      () => _loadNotesInIsolate(notesDirPath, snapshot.tombstonedIds),
+    );
+    return loaded.length;
+  }
+
   /// Reads all complete, non-deleted Lumen notes sorted by `start` descending.
   ///
   /// Incomplete chunk sets live only in `pending_chunks` and never appear here.
   Future<List<SyncNote>> listNotes(String userId) async {
-    final notesDir = Directory(_notesDir(userId));
+    final notesDirPath = _notesDir(userId);
+    final notesDir = Directory(notesDirPath);
     if (!await notesDir.exists()) {
       return const [];
     }
@@ -730,34 +767,7 @@ class NoteSyncHandler implements SyncEntityHandler {
       return state.tombstones.keys.toSet();
     });
 
-    final notes = <SyncNote>[];
-    await for (final entity in notesDir.list(followLinks: false)) {
-      if (entity is! File) continue;
-      final name = p.basename(entity.path);
-      if (name == noteSyncStateFileName ||
-          !name.endsWith('.json') ||
-          name.contains('.tmp-') ||
-          name.contains('.corrupt-')) {
-        continue;
-      }
-      try {
-        final raw = await entity.readAsString();
-        final decoded = jsonDecode(raw);
-        if (decoded is! Map<String, dynamic>) continue;
-        final note = SyncNote.fromPayload(decoded);
-        if (tombstonedIds.contains(note.id)) continue;
-        notes.add(note);
-      } catch (_) {
-        // Ignore corrupt or non-note files without leaking contents.
-      }
-    }
-
-    notes.sort((a, b) {
-      final cmp = b.start.compareTo(a.start);
-      if (cmp != 0) return cmp;
-      return a.id.compareTo(b.id);
-    });
-    return notes;
+    return Isolate.run(() => _loadNotesInIsolate(notesDirPath, tombstonedIds));
   }
 
   /// Reads a single complete Lumen note by [noteId], or null if missing/deleted.
@@ -801,4 +811,61 @@ class NoteSyncHandler implements SyncEntityHandler {
       }
     });
   }
+}
+
+Future<List<SyncNote>> _loadNotesInIsolate(
+  String notesDirPath,
+  Set<String> tombstonedIds,
+) async {
+  final notesDir = Directory(notesDirPath);
+  if (!await notesDir.exists()) {
+    return const [];
+  }
+
+  final files = <File>[];
+  await for (final entity in notesDir.list(followLinks: false)) {
+    if (entity is! File) continue;
+    final name = p.basename(entity.path);
+    if (name == noteSyncStateFileName ||
+        !name.endsWith('.json') ||
+        name.contains('.tmp-') ||
+        name.contains('.corrupt-')) {
+      continue;
+    }
+    files.add(entity);
+  }
+
+  const batchSize = 16;
+  final notes = <SyncNote>[];
+  for (var i = 0; i < files.length; i += batchSize) {
+    final end = (i + batchSize < files.length) ? i + batchSize : files.length;
+    final batch = files.sublist(i, end);
+    final decodedBatch = await Future.wait(
+      batch.map((file) async {
+        try {
+          final raw = await file.readAsString();
+          final decoded = jsonDecode(raw);
+          if (decoded is! Map<String, dynamic>) return null;
+          final note = SyncNote.fromPayload(decoded);
+          if (tombstonedIds.contains(note.id)) return null;
+          return note;
+        } catch (_) {
+          // Ignore corrupt or non-note files without leaking contents.
+          return null;
+        }
+      }),
+    );
+    for (final note in decodedBatch) {
+      if (note != null) {
+        notes.add(note);
+      }
+    }
+  }
+
+  notes.sort((a, b) {
+    final cmp = b.start.compareTo(a.start);
+    if (cmp != 0) return cmp;
+    return a.id.compareTo(b.id);
+  });
+  return notes;
 }

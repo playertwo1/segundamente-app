@@ -6752,6 +6752,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lumenNoteDeleteComment => 'Delete comment';
 
   @override
+  String get lumenNotesSearchHint => 'Search Lumen notes...';
+
+  @override
+  String get lumenNotesSearchClear => 'Clear search';
+
+  @override
+  String get lumenNotesFilterAll => 'All';
+
+  @override
+  String get lumenNotesSearchEmpty => 'No Lumen notes match your search.';
+
+  @override
+  String get lumenNotesClearFilters => 'Clear filters';
+
+  @override
+  String get lumenNoteCopyMarkdown => 'Copy note';
+
+  @override
+  String get lumenNoteCopied => 'Note copied to clipboard.';
+
+  @override
+  String get lumenNoteCopyFailed => 'Could not copy the note.';
+
+  @override
+  String get lumenNoteShareMarkdown => 'Share note';
+
+  @override
+  String get lumenNoteShareFailed => 'Could not share the note.';
+
+  @override
+  String get lumenNoteCommentsLoading => 'Loading comments...';
+
+  @override
+  String get lumenNoteCommentsLoadFailed => 'Could not load comments.';
+
+  @override
+  String get lumenNoteDiscardReplyTitle => 'Discard reply?';
+
+  @override
+  String get lumenNoteDiscardReplyBody => 'Your unsaved reply will be lost.';
+
+  @override
+  String get lumenNoteDiscardReplyAction => 'Discard';
+
+  @override
+  String get lumenNoteKeepEditing => 'Keep editing';
+
+  @override
   String get todoShortcutsLumenUniqueTimesWarning =>
       'Shortcuts only sync with Lumen with 3 different times';
 }

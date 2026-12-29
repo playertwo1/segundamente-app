@@ -120,6 +120,9 @@ class _FakeRouter implements MemexRouter {
   }
 
   @override
+  Future<Result<int>> countLumenNotes() async => Ok(notes.length);
+
+  @override
   Future<Result<List<SyncNoteComment>>> fetchLumenNoteComments(
     String noteId,
   ) async =>
@@ -244,7 +247,7 @@ void main() {
       });
 
       testWidgets(
-          'LumenNotesScreen opens detail, sends reply, deletes comment after confirming, refreshes on pull and return',
+          'LumenNotesScreen opens detail, sends reply, deletes comment after confirming, refreshes on pull without redundant reload on return',
           (tester) async {
         final note = _makeNote(id: 'note-1', title: 'Planning call');
         final initialComment = _makeComment(
@@ -348,11 +351,11 @@ void main() {
         expect(router.deleteCalls, 1);
         expect(find.text('Initial persona comment'), findsNothing);
 
-        // Navigate back and confirm list reloads.
+        // Navigate back and confirm no redundant list reload is triggered.
         final callsBeforeBack = router.fetchNotesCalls;
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
-        expect(router.fetchNotesCalls, greaterThan(callsBeforeBack));
+        expect(router.fetchNotesCalls, equals(callsBeforeBack));
       });
 
       testWidgets(

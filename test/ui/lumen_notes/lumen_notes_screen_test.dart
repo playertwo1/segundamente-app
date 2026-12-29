@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/sync_contract_v11.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/themes/app_theme.dart';
+import 'package:memex/ui/lumen_notes/view_models/lumen_notes_viewmodel.dart';
 import 'package:memex/ui/lumen_notes/widgets/lumen_notes_screen.dart';
+import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -554,4 +557,493 @@ void main() {
       findsOneWidget,
     );
   });
+
+  group('formatLumenNoteAsMarkdown', () {
+    test('formats full note with all sections and omits unknown speaker prefix',
+        () {
+      final note = makeNote(
+        id: 'note-md-1',
+        title: 'Revisão Trimestral',
+        start: 1735100000000,
+        startLocal: '2026-12-25 14:30',
+        app: 'Teams',
+        summary: 'Resumo objetivo.',
+        keyPoints: ['Ponto 1', 'Ponto 2'],
+        todos: [
+          {
+            'id': 't1',
+            'text': 'Enviar relatório',
+            'owner': 'Ana',
+            'due': 'sexta',
+            'done': false,
+          },
+          {
+            'id': 't2',
+            'text': 'Publicar ata',
+            'owner': null,
+            'due': null,
+            'done': true,
+          },
+        ],
+        speakers: [
+          {'id': 'spk-1', 'name': 'Ana', 'color': 0, 'is_me': true},
+        ],
+        lines: [
+          {
+            'id': 'l1',
+            'speaker': 'spk-1',
+            'start': 5.0,
+            'end': 8.0,
+            'text': 'Olá pessoal.',
+          },
+          {
+            'id': 'l2',
+            'speaker': 'spk-unknown',
+            'start': 65.0,
+            'end': 70.0,
+            'text': 'Sem speaker.',
+          },
+        ],
+      );
+
+      final md = formatLumenNoteAsMarkdown(note, UserStorage.l10n);
+      expect(md, contains('# Revisão Trimestral\n2026-12-25 14:30 · Teams'));
+      expect(md, contains('## Resumo\n\nResumo objetivo.'));
+      expect(md, contains('## Pontos-chave\n\n- Ponto 1\n- Ponto 2'));
+      expect(
+        md,
+        contains(
+          '## Ações (só leitura)\n\n- [ ] Enviar relatório (Ana · sexta)\n- [x] Publicar ata',
+        ),
+      );
+      expect(
+        md,
+        contains(
+          '## Transcrição\n\n- **Ana** (00:05): Olá pessoal.\n- (01:05) Sem speaker.',
+        ),
+      );
+      expect(md, isNot(contains('spk-unknown')));
+    });
+
+    test('uses untitled fallback and omits empty sections for partial note',
+        () {
+      final note = makeNote(
+        id: 'note-md-2',
+        title: '   ',
+        start: 1735100000000,
+        startLocal: '',
+      );
+
+      final md = formatLumenNoteAsMarkdown(note, UserStorage.l10n);
+      expect(md, equals('# Sem título'));
+      expect(md, isNot(contains('## Resumo')));
+      expect(md, isNot(contains('## Pontos-chave')));
+      expect(md, isNot(contains('## Ações')));
+      expect(md, isNot(contains('## Transcrição')));
+    });
+  });
+
+  testWidgets(
+      'LumenNotesScreen searches with accent folding across fields, filters by app, and clears filters',
+      (tester) async {
+    final teamsNote = makeNote(
+      id: 'n-teams',
+      title: 'Reunião de Arquitetura',
+      start: 1735200000000,
+      startLocal: '2026-12-26 10:00',
+      app: 'Teams',
+      summary: 'Decisão sobre cache local.',
+      keyPoints: ['Reduzir latência'],
+      todos: [
+        {
+          'id': 't1',
+          'text': 'Medir benchmark',
+          'owner': 'João',
+          'due': 'segunda',
+          'done': false,
+        },
+      ],
+      speakers: [
+        {'id': 's1', 'name': 'André', 'color': 0, 'is_me': false},
+      ],
+      lines: [
+        {
+          'id': 'l1',
+          'speaker': 's1',
+          'start': 10.0,
+          'end': 15.0,
+          'text': 'Precisamos isolar o parse JSON.',
+        },
+      ],
+    );
+    final zoomNote = makeNote(
+      id: 'n-zoom',
+      title: 'Design Critique',
+      start: 1735100000000,
+      startLocal: '2026-12-25 16:00',
+      app: 'Zoom',
+      summary: 'Ajustes de contraste AMOLED.',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LumenNotesScreen(notes: [zoomNote, teamsNote]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // App filter chips shown because there are 2 distinct non-empty apps.
+    expect(
+        find.byKey(const ValueKey('lumen_notes_app_filters')), findsOneWidget);
+    expect(find.text('Todos'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Teams'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Zoom'), findsOneWidget);
+
+    // Accent-folded search matching title ("reuniao" -> "Reunião").
+    await tester.enterText(
+      find.byKey(const ValueKey('lumen_notes_search_field')),
+      'reuniao',
+    );
+    await tester.pump();
+    expect(find.text('Reunião de Arquitetura'), findsOneWidget);
+    expect(find.text('Design Critique'), findsNothing);
+
+    // Matches speaker name ("andre" -> "André").
+    await tester.enterText(
+      find.byKey(const ValueKey('lumen_notes_search_field')),
+      'andre',
+    );
+    await tester.pump();
+    expect(find.text('Reunião de Arquitetura'), findsOneWidget);
+
+    // Matches transcript line text.
+    await tester.enterText(
+      find.byKey(const ValueKey('lumen_notes_search_field')),
+      'parse json',
+    );
+    await tester.pump();
+    expect(find.text('Reunião de Arquitetura'), findsOneWidget);
+
+    // Non-matching query shows empty-search state with clear button.
+    await tester.enterText(
+      find.byKey(const ValueKey('lumen_notes_search_field')),
+      'inexistente-xyz',
+    );
+    await tester.pump();
+    expect(
+      find.text('Nenhuma nota do Lumen corresponde à busca.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Nenhuma nota do Lumen sincronizada ainda.'),
+      findsNothing,
+    );
+
+    // Clear button restores full chronologically sorted list.
+    await tester.tap(
+      find.byKey(const ValueKey('lumen_notes_clear_filters_button')),
+    );
+    await tester.pump();
+    expect(find.text('Reunião de Arquitetura'), findsOneWidget);
+    expect(find.text('Design Critique'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Reunião de Arquitetura')).dy,
+      lessThan(tester.getTopLeft(find.text('Design Critique')).dy),
+    );
+
+    // Filter by source app chip.
+    await tester.tap(find.widgetWithText(FilterChip, 'Zoom'));
+    await tester.pump();
+    expect(find.text('Design Critique'), findsOneWidget);
+    expect(find.text('Reunião de Arquitetura'), findsNothing);
+
+    // Clear via search bar suffix icon.
+    await tester.tap(find.byKey(const ValueKey('lumen_notes_search_clear')));
+    await tester.pump();
+    expect(find.text('Reunião de Arquitetura'), findsOneWidget);
+    expect(find.text('Design Critique'), findsOneWidget);
+  });
+
+  testWidgets('hides app filter chips when notes span only one source app',
+      (tester) async {
+    final n1 = makeNote(
+      id: 'n1',
+      title: 'Nota 1',
+      start: 1735200000000,
+      startLocal: '2026-12-26 10:00',
+      app: 'Teams',
+    );
+    final n2 = makeNote(
+      id: 'n2',
+      title: 'Nota 2',
+      start: 1735100000000,
+      startLocal: '2026-12-25 10:00',
+      app: 'Teams',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: LumenNotesScreen(notes: [n1, n2])),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('lumen_notes_app_filters')), findsNothing);
+  });
+
+  testWidgets(
+      'LumenNoteDetailScreen exposes SelectionArea, copies Markdown, shares Markdown, and handles errors',
+      (tester) async {
+    final note = makeNote(
+      id: 'note-export',
+      title: 'Sync de Produto',
+      start: 1735100000000,
+      startLocal: '2026-12-25 14:30',
+      summary: 'Resumo para exportar.',
+    );
+
+    String? copiedText;
+    String? sharedText;
+    String? sharedSubject;
+    var failShare = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LumenNoteDetailScreen(
+          note: note,
+          onCopyMarkdown: (md) async {
+            copiedText = md;
+          },
+          onShareMarkdown: (md, {subject}) async {
+            if (failShare) throw StateError('share unavailable');
+            sharedText = md;
+            sharedSubject = subject;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SelectionArea), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('lumen_note_copy_action')));
+    await tester.pumpAndSettle();
+    expect(copiedText, contains('# Sync de Produto'));
+    expect(copiedText, contains('Resumo para exportar.'));
+    expect(
+      find.text('Nota copiada para a área de transferência.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('lumen_note_share_action')));
+    await tester.pumpAndSettle();
+    expect(sharedText, contains('# Sync de Produto'));
+    expect(sharedSubject, 'Sync de Produto');
+
+    // Share failure shows non-crashing SnackBar.
+    failShare = true;
+    await tester.tap(find.byKey(const ValueKey('lumen_note_share_action')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Não foi possível compartilhar a nota.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'LumenNoteDetailScreen shows comment loading indicator, accessible error card with >= 48dp Retry, and empty state only when loaded',
+      (tester) async {
+    final note = makeNote(
+      id: 'note-cmt-state',
+      title: 'Nota de comentários',
+      start: 1735100000000,
+      startLocal: '2026-12-25 14:30',
+    );
+
+    // 1. Loading state: spinner shown, no empty-comments text.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LumenNoteDetailScreen(
+          note: note,
+          comments: const [],
+          isLoadingComments: true,
+        ),
+      ),
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Carregando comentários...'), findsOneWidget);
+    expect(find.text('Nenhum comentário ainda.'), findsNothing);
+
+    // 2. Error state: error card + >= 48x48dp Retry button, no empty-comments text.
+    var retryCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LumenNoteDetailScreen(
+          note: note,
+          comments: const [],
+          commentsError: 'timeout',
+          onRetryLoadComments: () => retryCalls++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('lumen_note_comments_error_card')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Não foi possível carregar os comentários.'),
+      findsOneWidget,
+    );
+    expect(find.text('Nenhum comentário ainda.'), findsNothing);
+
+    final retryFinder = find.byKey(const ValueKey('lumen_note_comments_retry'));
+    final retrySize = tester.getSize(retryFinder);
+    expect(retrySize.width, greaterThanOrEqualTo(48));
+    expect(retrySize.height, greaterThanOrEqualTo(48));
+
+    await tester.tap(retryFinder);
+    await tester.pump();
+    expect(retryCalls, 1);
+
+    // 3. Loaded with no comments and no error: shows empty message.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LumenNoteDetailScreen(
+          note: note,
+          comments: const [],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Nenhum comentário ainda.'), findsOneWidget);
+  });
+
+  testWidgets(
+      'LumenNotesScreen displays non-blocking error banner with Retry above cached notes',
+      (tester) async {
+    final cachedNote = makeNote(
+      id: 'note-cached',
+      title: 'Nota em cache',
+      start: 1735100000000,
+      startLocal: '2026-12-25 14:30',
+    );
+    final router = _TestLumenRouter(notes: [cachedNote]);
+    final vm = LumenNotesViewModel(router: router);
+    addTearDown(vm.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: LumenNotesScreen(viewModel: vm)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Nota em cache'), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('lumen_notes_error_banner')), findsNothing);
+
+    // Trigger a failed reload while cached notes remain visible.
+    router.failFetchNotes = true;
+    await vm.loadNotes();
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('lumen_notes_error_banner')),
+      findsOneWidget,
+    );
+    expect(find.text('Nota em cache'), findsOneWidget);
+
+    final retryFinder =
+        find.byKey(const ValueKey('lumen_notes_error_banner_retry'));
+    final retrySize = tester.getSize(retryFinder);
+    expect(retrySize.width, greaterThanOrEqualTo(48));
+    expect(retrySize.height, greaterThanOrEqualTo(48));
+
+    // Tap Retry after fixing error clears the banner.
+    router.failFetchNotes = false;
+    await tester.tap(retryFinder);
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const ValueKey('lumen_notes_error_banner')), findsNothing);
+    expect(find.text('Nota em cache'), findsOneWidget);
+  });
+
+  testWidgets(
+      'LumenNoteDetailScreen PopScope guards unsaved reply draft and pops immediately when empty',
+      (tester) async {
+    final note = makeNote(
+      id: 'note-pop',
+      title: 'Nota com rascunho',
+      start: 1735100000000,
+      startLocal: '2026-12-25 14:30',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => LumenNoteDetailScreen(
+                    note: note,
+                    comments: const [],
+                    onSendReply: (_, {replyToId}) {},
+                  ),
+                ),
+              ),
+              child: const Text('Abrir nota'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // 1. Open and pop immediately with empty reply field -> no dialog.
+    await tester.tap(find.text('Abrir nota'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Abrir nota'), findsOneWidget);
+
+    // 2. Open, type draft, tap back -> shows discard confirmation dialog.
+    await tester.tap(find.text('Abrir nota'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Rascunho não enviado');
+    await tester.pump();
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Descartar resposta?'), findsOneWidget);
+
+    // Choose "Continuar editando" -> stays on detail with draft preserved.
+    await tester.tap(find.text('Continuar editando'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nota com rascunho'), findsOneWidget);
+    expect(find.text('Rascunho não enviado'), findsOneWidget);
+
+    // Tap back again and choose "Descartar" -> pops to previous route.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Descartar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Abrir nota'), findsOneWidget);
+  });
+}
+
+class _TestLumenRouter implements MemexRouter {
+  _TestLumenRouter({required this.notes});
+
+  final List<SyncNote> notes;
+  bool failFetchNotes = false;
+
+  @override
+  Future<Result<List<SyncNote>>> fetchLumenNotes() async {
+    if (failFetchNotes) {
+      return Error(StateError('disk failure'));
+    }
+    return Ok(notes);
+  }
+
+  @override
+  Future<Result<void>> syncLumenNow() async => const Ok.v();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

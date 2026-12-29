@@ -6823,6 +6823,57 @@ class AppLocalizationsPt extends AppLocalizations {
   String get lumenNoteDeleteComment => 'Apagar comentário';
 
   @override
+  String get lumenNotesSearchHint => 'Buscar nas notas do Lumen...';
+
+  @override
+  String get lumenNotesSearchClear => 'Limpar busca';
+
+  @override
+  String get lumenNotesFilterAll => 'Todos';
+
+  @override
+  String get lumenNotesSearchEmpty =>
+      'Nenhuma nota do Lumen corresponde à busca.';
+
+  @override
+  String get lumenNotesClearFilters => 'Limpar filtros';
+
+  @override
+  String get lumenNoteCopyMarkdown => 'Copiar nota';
+
+  @override
+  String get lumenNoteCopied => 'Nota copiada para a área de transferência.';
+
+  @override
+  String get lumenNoteCopyFailed => 'Não foi possível copiar a nota.';
+
+  @override
+  String get lumenNoteShareMarkdown => 'Compartilhar nota';
+
+  @override
+  String get lumenNoteShareFailed => 'Não foi possível compartilhar a nota.';
+
+  @override
+  String get lumenNoteCommentsLoading => 'Carregando comentários...';
+
+  @override
+  String get lumenNoteCommentsLoadFailed =>
+      'Não foi possível carregar os comentários.';
+
+  @override
+  String get lumenNoteDiscardReplyTitle => 'Descartar resposta?';
+
+  @override
+  String get lumenNoteDiscardReplyBody =>
+      'Sua resposta não enviada será perdida.';
+
+  @override
+  String get lumenNoteDiscardReplyAction => 'Descartar';
+
+  @override
+  String get lumenNoteKeepEditing => 'Continuar editando';
+
+  @override
   String get todoShortcutsLumenUniqueTimesWarning =>
       'Os atalhos só sincronizam com o Lumen com 3 horários diferentes';
 }
