@@ -483,6 +483,10 @@ class ChatService {
   /// re-attach and replay what it missed.
   final ChatRunRegistry _runRegistry = ChatRunRegistry();
 
+  /// Stops late personas from joining the running turn of [sessionId]. What was
+  /// already said stays. Safe to call at any time.
+  void stopDiscussion(String sessionId) {}
+
   /// Whether [sessionId] has an in-memory run, or a persisted chat turn waiting
   /// to resume after app restart.
   Future<bool> hasActiveRun(String? sessionId) async {

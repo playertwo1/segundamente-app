@@ -67,9 +67,10 @@ void main() {
         names,
       ),
       [
-        (persona: null, text: 'Registrei seu cansaço.'),
+        (persona: null, replyTo: null, text: 'Registrei seu cansaço.'),
         (
           persona: 'Guardião de Energia',
+          replyTo: null,
           text: 'Hoje pega leve.\n\nDorme cedo.',
         ),
       ],
@@ -79,26 +80,34 @@ void main() {
   test('accepts missing accents and the colon outside the bold', () {
     expect(
       splitPersonaReply('Ok.\n**guardiao de energia**: Descansa.', names).last,
-      (persona: 'Guardião de Energia', text: 'Descansa.'),
+      (persona: 'Guardião de Energia', replyTo: null, text: 'Descansa.'),
     );
   });
 
   test('accepts a known name without bold, but not other plain labels', () {
     expect(
       splitPersonaReply('Curador: Isso lembra maio.\nPrazo: sexta.', names),
-      [(persona: 'Curador', text: 'Isso lembra maio.\nPrazo: sexta.')],
+      [
+        (
+          persona: 'Curador',
+          replyTo: null,
+          text: 'Isso lembra maio.\nPrazo: sexta.'
+        )
+      ],
     );
     const text = 'Pergunte ao Curador: ele sabe.';
-    expect(splitPersonaReply(text, names), [(persona: null, text: text)]);
+    expect(splitPersonaReply(text, names),
+        [(persona: null, replyTo: null, text: text)]);
   });
 
   test('unknown bold labels, mid-line names and empty paragraphs do not split',
       () {
     const text = '**Resumo:** tudo certo. Pergunte ao **Curador:** depois.';
-    expect(splitPersonaReply(text, names), [(persona: null, text: text)]);
+    expect(splitPersonaReply(text, names),
+        [(persona: null, replyTo: null, text: text)]);
     expect(
       splitPersonaReply('Ok.\n\n**Curador:** ', names),
-      [(persona: null, text: 'Ok.')],
+      [(persona: null, replyTo: null, text: 'Ok.')],
     );
   });
 }

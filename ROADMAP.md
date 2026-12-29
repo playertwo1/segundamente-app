@@ -4,15 +4,16 @@
 
 **Leia também:** [STATE.md](STATE.md) (estado e próxima ação) · [docs/DECISIONS.md](docs/DECISIONS.md) (decisões) · [docs/WATCHDOG.md](docs/WATCHDOG.md) (regras, estados e prioridades) · [PROJECT.md](PROJECT.md) (escopo)
 
-**Atualizado:** 2026-12-23. Se este resumo divergir do arquivo da fase ou de uma evidência posterior em STATE.md, valem o arquivo da fase e a evidência.
+**Atualizado:** 2026-12-29. Se este resumo divergir do arquivo da fase ou de uma evidência posterior em STATE.md, valem o arquivo da fase e a evidência.
 
 ## Ordem de trabalho
 
 1. **F14 e F15:** executar a fila `F14-04` a `F14-09` (priorizada e autorizada pelo dono em 2026-12-20, em ordem sequencial `04 → 05 → 06 → 07 → 08 → 09`) e validar no Galaxy S25 Ultra o que já tem código (assistente ativo, chat flutuante, widgets, painel rápido, bolha).
 2. **F19:** conversa natural, em REVIEW. O dono mandou fechar com os comentários empatados (D-094). Falta conferir no S25 a mensagem diária das 9h de 2026-12-24 (F19-05).
-3. **F12:** sync com o Lumen. Depois do checkpoint da ponte, segue a tabela da fase.
-4. **F13:** Google, quando o dono criar o projeto Google Cloud.
-5. **Pausadas por D-050:** F5V, F9 e F10, sem perda; retomar exige nova decisão. F8 segue BLOCKED.
+3. **F20:** conversa coletiva entre personas, pedida e aprovada pelo dono em 2026-12-29 (D-101).
+4. **F12:** sync com o Lumen. Depois do checkpoint da ponte, segue a tabela da fase.
+5. **F13:** Google, quando o dono criar o projeto Google Cloud.
+6. **Pausadas por D-050:** F5V, F9 e F10, sem perda; retomar exige nova decisão. F8 segue BLOCKED.
 
 O lado desktop (Lumen) tem [roadmap próprio](https://github.com/playertwo1/lumen/blob/main/docs/ROADMAP-FORK.md).
 
@@ -34,6 +35,7 @@ O lado desktop (Lumen) tem [roadmap próprio](https://github.com/playertwo1/lume
 | [F15 — Widget e atalhos Android](docs/roadmap/F15-widget-e-atalhos-android.md) | Widget redimensionável, chat flutuante, painel rápido e minicápsula | F15-01 DONE; F15-02 a F15-08 com código; fluxos principais dos widgets e do painel rápido PASS no S25 em 2026-12-23, com itens NOT_RUN |
 | [F16 — Ponte Bluetooth LE com a placa ESP32-S3 AMOLED](docs/roadmap/F16-ponte-placa-esp32.md) | Pareamento PIN, sync de tarefas, notificações e config da placa via BLE GATT | CANCELLED (D-082): a placa saiu do BLE; a F17, que a substituiu, foi removida em 2026-12-23 (D-092) |
 | [F19 — Conversa natural](docs/roadmap/F19-conversa-natural.md) | Assistente e personas escrevem sem vícios de texto de IA, com regras adaptadas do Humanizer | REVIEW (D-094): só falta a F19-05, que depende da mensagem diária no S25 |
+| [F20 — Conversa coletiva](docs/roadmap/F20-conversa-coletiva.md) | Quantas personas o assunto pedir falam, respondem umas às outras e param sozinhas | IN_PROGRESS (D-101) |
 
 ## Backlog planejado
 
