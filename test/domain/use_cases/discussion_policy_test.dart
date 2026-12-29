@@ -1,0 +1,431 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/domain/models/discussion_segment.dart';
+import 'package:memex/domain/use_cases/discussion_policy.dart';
+import 'package:memex/l10n/app_localizations_ext_en.dart';
+import 'package:memex/l10n/app_localizations_ext_pt.dart';
+
+void main() {
+  final ptCatalog = _buildCatalog(AppLocalizationsExtPt().defaultCharacters);
+  final enCatalog = _buildCatalog(AppLocalizationsExtEn().defaultCharacters);
+
+  List<CharacterModel> catalogFor(String key) =>
+      key == 'en' ? enCatalog : ptCatalog;
+
+  final fixture = jsonDecode(
+    File('test/fixtures/persona_discussion_cases.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
+
+  group('persona_discussion_cases.json fixture', () {
+    test('open cases satisfy expected participants, exclusions and gaps', () {
+      final cases =
+          (fixture['open_cases'] as List<dynamic>).cast<Map<String, dynamic>>();
+      expect(cases, isNotEmpty);
+
+      for (final c in cases) {
+        final id = c['id'] as String;
+        final catalog = catalogFor(c['catalog'] as String);
+        final message = c['message'] as String;
+        final recentUserMessages = (c['recent_user_messages'] as List<dynamic>?)
+                ?.map((e) => e as String)
+                .toList() ??
+            const <String>[];
+        final recentSpeakerIds = (c['recent_speaker_ids'] as List<dynamic>?)
+                ?.map((e) => e as String)
+                .toList() ??
+            const <String>[];
+
+        final plan = DiscussionPolicy.open(
+          message: message,
+          enabled: catalog,
+          recentUserMessages: recentUserMessages,
+          recentSpeakerIds: recentSpeakerIds,
+        );
+        final ids = [for (final i in plan.invites) i.character.id];
+
+        if (c.containsKey('expected_exclusive')) {
+          expect(plan.exclusive, c['expected_exclusive'], reason: id);
+        }
+        if (c.containsKey('expected_count')) {
+          expect(ids.length, c['expected_count'], reason: '$id -> $ids');
+        }
+        if (c.containsKey('expected_min_count')) {
+          expect(
+            ids.length,
+            greaterThanOrEqualTo(c['expected_min_count'] as int),
+            reason: '$id -> $ids',
+          );
+        }
+        if (c.containsKey('expected_ids')) {
+          expect(ids, c['expected_ids'], reason: id);
+        }
+        if (c.containsKey('expected_ids_all')) {
+          expect(
+            ids,
+            containsAll(c['expected_ids_all'] as List<dynamic>),
+            reason: '$id -> $ids',
+          );
+        }
+        if (c.containsKey('expected_reasons')) {
+          expect(
+            [for (final i in plan.invites) i.reason.name],
+            c['expected_reasons'],
+            reason: id,
+          );
+        }
+        if (c.containsKey('excluded_ids')) {
+          for (final excluded in c['excluded_ids'] as List<dynamic>) {
+            expect(ids, isNot(contains(excluded)), reason: id);
+          }
+        }
+      }
+    });
+
+    test('next cases satisfy questioned, newTopic, exclusivity and stop rules',
+        () {
+      final cases =
+          (fixture['next_cases'] as List<dynamic>).cast<Map<String, dynamic>>();
+      expect(cases, isNotEmpty);
+
+      for (final c in cases) {
+        final id = c['id'] as String;
+        final catalog = catalogFor(c['catalog'] as String);
+        final byId = {for (final ch in catalog) ch.id: ch};
+        final message = c['message'] as String;
+        final planInvites = [
+          for (final pid in c['plan_invites'] as List<dynamic>)
+            (
+              character: byId[pid as String]!,
+              reason: InviteReason.coverage,
+            ),
+        ];
+        final plan = (
+          invites: planInvites,
+          exclusive: c['plan_exclusive'] as bool,
+        );
+        final segments = [
+          for (final raw in c['segments'] as List<dynamic>)
+            DiscussionSegment(
+              id: (raw as Map<String, dynamic>)['id'] as String,
+              authorId: raw['author_id'] as String?,
+              authorName: raw['author_name'] as String?,
+              replyTo: raw['reply_to'] as String?,
+              text: raw['text'] as String,
+            ),
+        ];
+
+        final nextInvite = DiscussionPolicy.next(
+          message: message,
+          plan: plan,
+          segments: segments,
+          enabled: catalog,
+          attempted: <String>{},
+        );
+
+        final expectedNextId = c['expected_next_id'] as String?;
+        expect(nextInvite?.character.id, expectedNextId, reason: id);
+        if (expectedNextId != null && c.containsKey('expected_next_reason')) {
+          expect(
+            nextInvite!.reason.name,
+            c['expected_next_reason'],
+            reason: id,
+          );
+        }
+      }
+    });
+
+    test(
+        'redundancy cases detect repetition while preserving new numbers/negations/exceptions',
+        () {
+      final cases = (fixture['redundancy_cases'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      expect(cases, isNotEmpty);
+
+      for (final c in cases) {
+        final id = c['id'] as String;
+        final earlier = [
+          for (final raw in c['earlier'] as List<dynamic>)
+            DiscussionSegment(
+              id: (raw as Map<String, dynamic>)['id'] as String,
+              text: raw['text'] as String,
+            ),
+        ];
+        expect(
+          DiscussionPolicy.isRedundant(c['text'] as String, earlier),
+          c['expected'],
+          reason: id,
+        );
+      }
+    });
+  });
+
+  group('DiscussionPolicy invariants', () {
+    test('same 10+ PT catalog yields 1, 2, and 5+ voices depending on message',
+        () {
+      expect(ptCatalog.length, greaterThanOrEqualTo(10));
+
+      final one = DiscussionPolicy.open(
+        message: 'Como digo “bom dia” em inglês?',
+        enabled: ptCatalog,
+      );
+      final two = DiscussionPolicy.open(
+        message: 'Estou com cansaço e preciso de revisão de teste.',
+        enabled: ptCatalog,
+      );
+      final fivePlus = DiscussionPolicy.open(
+        message:
+            'Estou com cansaço, preciso tomar uma decisão de arquitetura com prazo apertado, risco alto, gasto elevado e revisão de teste.',
+        enabled: ptCatalog,
+      );
+
+      expect(one.invites, hasLength(1));
+      expect(two.invites, hasLength(2));
+      expect(fivePlus.invites.length, greaterThanOrEqualTo(5));
+    });
+
+    test('shuffling enabled never changes open or next result', () {
+      final messages = [
+        'Oi, bom dia',
+        'xyzzy qwvz',
+        'Estou com cansaço, preciso tomar uma decisão de arquitetura com prazo apertado, risco e gasto.',
+        'Advogado do diabo e @curador, opinem',
+        'O que vocês acham disso?',
+        'Só quero falar com a Escuta atenta',
+      ];
+      final rng = Random(42);
+
+      for (final msg in messages) {
+        final baseline = DiscussionPolicy.open(
+          message: msg,
+          enabled: ptCatalog,
+        );
+        final baselineIds = [
+          for (final i in baseline.invites)
+            '${i.character.id}:${i.reason.name}',
+        ];
+
+        for (var trial = 0; trial < 10; trial++) {
+          final shuffled = [...ptCatalog]..shuffle(rng);
+          final actual = DiscussionPolicy.open(
+            message: msg,
+            enabled: shuffled,
+          );
+          final actualIds = [
+            for (final i in actual.invites)
+              '${i.character.id}:${i.reason.name}',
+          ];
+          expect(actual.exclusive, baseline.exclusive, reason: msg);
+          expect(actualIds, baselineIds, reason: '$msg (trial $trial)');
+        }
+      }
+
+      // Same stability check for next().
+      final segs = [
+        const DiscussionSegment(
+          id: 's0',
+          authorId: 'socio_tecnico',
+          authorName: 'Sócio técnico',
+          text: 'Fico no aparelho.',
+        ),
+        const DiscussionSegment(
+          id: 's1',
+          authorId: 'revisor_chato',
+          authorName: 'Revisor chato',
+          replyTo: 's0',
+          text: 'E o teste de falha? E se houver perda de dados e incidente?',
+        ),
+      ];
+      final basePlan = DiscussionPolicy.open(
+        message: 'Decisão de arquitetura.',
+        enabled: ptCatalog,
+      );
+      final baseNext = DiscussionPolicy.next(
+        message: 'Decisão de arquitetura.',
+        plan: basePlan,
+        segments: segs,
+        enabled: ptCatalog,
+        attempted: <String>{},
+      );
+      for (var trial = 0; trial < 10; trial++) {
+        final shuffled = [...ptCatalog]..shuffle(rng);
+        final actualNext = DiscussionPolicy.next(
+          message: 'Decisão de arquitetura.',
+          plan: basePlan,
+          segments: segs,
+          enabled: shuffled,
+          attempted: <String>{},
+        );
+        expect(actualNext?.character.id, baseNext?.character.id);
+        expect(actualNext?.reason, baseNext?.reason);
+      }
+    });
+
+    test('a next() loop recording attempted keys always terminates', () {
+      final plan = DiscussionPolicy.open(
+        message: 'Decisão de arquitetura.',
+        enabled: ptCatalog,
+      );
+      final segments = <DiscussionSegment>[
+        const DiscussionSegment(
+          id: 's0',
+          authorId: 'socio_tecnico',
+          authorName: 'Sócio técnico',
+          text: 'Sugiro revisar o prazo e o gasto de risco com dados.',
+        ),
+        const DiscussionSegment(
+          id: 's1',
+          authorId: 'revisor_chato',
+          authorName: 'Revisor chato',
+          replyTo: 's0',
+          text:
+              '@socio_tecnico, @advogado_diabo, @curador, vocês conferiram a leitura e o sono?',
+        ),
+      ];
+      final attempted = <String>{};
+      var steps = 0;
+      final maxPossible = ptCatalog.length * InviteReason.values.length + 1;
+
+      while (steps < maxPossible) {
+        final invite = DiscussionPolicy.next(
+          message: 'Decisão de arquitetura.',
+          plan: plan,
+          segments: segments,
+          enabled: ptCatalog,
+          attempted: attempted,
+        );
+        if (invite == null) break;
+
+        final key = '${invite.character.id}|${invite.reason.name}';
+        expect(attempted.add(key), isTrue, reason: 'Repeated key: $key');
+        expect(
+          invite.character.id,
+          isNot(segments.last.authorId),
+          reason: 'Never returns last speaker',
+        );
+        steps++;
+      }
+
+      expect(steps, lessThan(maxPossible));
+      expect(
+        DiscussionPolicy.next(
+          message: 'Decisão de arquitetura.',
+          plan: plan,
+          segments: segments,
+          enabled: ptCatalog,
+          attempted: attempted,
+        ),
+        isNull,
+      );
+    });
+
+    test('next() never returns an excluded persona or the last speaker', () {
+      final plan = DiscussionPolicy.open(
+        message: 'Sem o Curador, decisão de arquitetura.',
+        enabled: ptCatalog,
+      );
+      final segs = [
+        const DiscussionSegment(
+          id: 's0',
+          authorId: 'socio_tecnico',
+          authorName: 'Sócio técnico',
+          text: 'Isso liga com leitura, link e referência.',
+        ),
+        const DiscussionSegment(
+          id: 's1',
+          authorId: 'revisor_chato',
+          authorName: 'Revisor chato',
+          replyTo: 's0',
+          text: '@curador, faz sentido essa referência?',
+        ),
+      ];
+      final nextInvite = DiscussionPolicy.next(
+        message: 'Sem o Curador, decisão de arquitetura.',
+        plan: plan,
+        segments: segs,
+        enabled: ptCatalog,
+        attempted: <String>{},
+      );
+      expect(nextInvite?.character.id, isNot('curador'));
+      expect(nextInvite?.character.id, isNot('revisor_chato'));
+      expect(nextInvite?.character.id, 'socio_tecnico');
+      expect(nextInvite?.reason, InviteReason.questioned);
+    });
+
+    test('openFloor invites all positive affinities and completes up to two',
+        () {
+      final plan = DiscussionPolicy.open(
+        message: 'Todos podem opinar sobre xyzzy qwvz?',
+        enabled: ptCatalog,
+      );
+      expect(plan.exclusive, isFalse);
+      expect(plan.invites, hasLength(2));
+      expect(
+        plan.invites.every((i) => i.reason == InviteReason.openFloor),
+        isTrue,
+      );
+    });
+
+    test(
+        'citing Ana idea with a custom Ana persona keeps floor open and lets Ana participate',
+        () {
+      final customCatalog = [
+        ...ptCatalog,
+        CharacterModel(
+          id: 'ana',
+          name: 'Ana',
+          tags: const ['estrategia'],
+          persona: 'Analisa estratégias.',
+          enabled: true,
+        ),
+      ];
+      final plan = DiscussionPolicy.open(
+        message: 'O que acham da ideia da Ana?',
+        enabled: customCatalog,
+      );
+      expect(plan.exclusive, isFalse);
+      expect(plan.invites.length, greaterThanOrEqualTo(2));
+      expect(plan.invites.map((i) => i.character.id), contains('ana'));
+    });
+
+    test('named exclusivity with Ana and only Ana closes the group', () {
+      final customCatalog = [
+        ...ptCatalog,
+        CharacterModel(
+          id: 'ana',
+          name: 'Ana',
+          tags: const ['estrategia'],
+          persona: 'Analisa estratégias.',
+          enabled: true,
+        ),
+      ];
+      for (final msg in ['Só a Ana, estou exausto', 'Only Ana, I am tired']) {
+        final plan = DiscussionPolicy.open(
+          message: msg,
+          enabled: customCatalog,
+        );
+        expect(plan.exclusive, isTrue, reason: msg);
+        expect(plan.invites.map((i) => i.character.id), ['ana'], reason: msg);
+      }
+    });
+  });
+}
+
+List<CharacterModel> _buildCatalog(List<Map<String, dynamic>> rawList) => [
+      for (final raw in rawList)
+        CharacterModel(
+          id: raw['id'] as String,
+          name: raw['name'] as String,
+          tags: (raw['tags'] as List<dynamic>).cast<String>(),
+          persona: raw['persona'] as String,
+          enabled: true,
+          avatar: raw['avatar'] as String?,
+          interestFilter: raw['pkm_interest_filter'] as String?,
+          firstMessage: raw['first_message'] as String?,
+          postHistoryInstructions: raw['post_history_instructions'] as String?,
+          mesExample: raw['example_dialogue'] as String?,
+        ),
+    ];
