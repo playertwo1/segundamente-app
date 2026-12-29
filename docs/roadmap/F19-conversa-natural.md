@@ -2,6 +2,10 @@
 
 ## F19 — Conversa natural
 
+**D-100 · Conversa entre personas (REVIEW).** Até duas personas habilitadas por afinidade ou chamada nominal. Verificar no S25 a segunda reação, a ordem das falas após reabrir o chat e a ausência de repetições. Chat privado continua individual.
+
+**Complemento de 28/12/2026 · Pesquisa de notícias (REVIEW).** Chat privado e persona convidada podem consultar manchetes antes da resposta. Conferir no S25 com “O que saiu hoje sobre a NASA?”, uma continuação sobre o mesmo assunto e “Como foi seu dia?”. Verificar fonte, data, voz e ausência de busca na saudação. Evidência local em [STATE.md](../../STATE.md). F19-05 permanece independente.
+
 **Estado:** REVIEW. O dono mandou fechar com os comentários empatados ([D-094](../DECISIONS.md)). F19-01 a F19-04 e F19-06 a F19-09 DONE. Falta só a F19-05: conferir no S25 o texto da mensagem diária das 9h de 2026-12-24. Auditoria em [F19.md](../reviews/F19.md).
 
 **Objetivo:** o assistente central e as personas escrevem como uma pessoa numa conversa, sem os vícios de texto de IA.

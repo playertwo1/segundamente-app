@@ -27,6 +27,38 @@ void main() {
     });
   });
 
+  group('keepOnlyInvitedPersonas', () {
+    const allNames = ['Guardião de Energia', 'Curador', 'Amigo de bar'];
+
+    test('keeps both invited personas and drops an uninvited third one', () {
+      const reply = 'Ok.\n\n**Curador:** Lembra maio.\n\n'
+          '**Guardião de Energia:** Hoje pega leve.\n\n'
+          '**Amigo de bar:** Bora beber.';
+      expect(
+        keepOnlyInvitedPersonas(
+          reply,
+          invited: ['Curador', 'Guardião de Energia'],
+          personaNames: allNames,
+        ),
+        'Ok.\n\n**Curador:** Lembra maio.\n\n'
+        '**Guardião de Energia:** Hoje pega leve.',
+      );
+    });
+
+    test('leaves a reply with only invited personas untouched', () {
+      const reply = 'Ok.\n\n**Curador:** Ideia boa.\n\n'
+          '**Guardião de Energia:** Mas dorme antes.';
+      expect(
+        keepOnlyInvitedPersonas(
+          reply,
+          invited: ['Curador', 'Guardião de Energia'],
+          personaNames: allNames,
+        ),
+        reply,
+      );
+    });
+  });
+
   test('separates the central answer from the persona paragraph', () {
     expect(
       splitPersonaReply(

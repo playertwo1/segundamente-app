@@ -654,3 +654,7 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 - **Puxar a lista** troca dados com o Lumen na hora, em vez de só reler o que está no aparelho.
 - **Parear de novo** reenvia as respostas do dono e as marcas de exclusão; as notas já recebidas ficam.
 - **Atalhos de horário:** a tela avisa quando os três horários não são diferentes, porque nesse caso eles não sincronizam.
+
+## D-100 — Conversa entre personas no chat principal (2026-12-28)
+
+**ACCEPTED.** O dono pediu que os personagens conversem entre si e desenvolvam respostas quando o assunto pedir. No chat principal, uma segunda persona habilitada pode reagir ao que a primeira disse. A participação depende do assunto e de quem foi chamado. Saudações podem continuar breves. O chat privado mantém um interlocutor. A troca deve caber na resposta do turno, sem iniciar um ciclo de mensagens autônomas.

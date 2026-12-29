@@ -310,12 +310,31 @@ class ChatService {
     required bool isQuickQuery,
     required String message,
   }) async {
+    final personas = await answeringPersonasForChat(
+      userId: userId,
+      scene: scene,
+      isQuickQuery: isQuickQuery,
+      message: message,
+      maxCharacters: 1,
+    );
+    return personas.firstOrNull;
+  }
+
+  @visibleForTesting
+  static Future<List<CharacterModel>> answeringPersonasForChat({
+    required String userId,
+    required String scene,
+    required bool isQuickQuery,
+    required String message,
+    int maxCharacters = 2,
+  }) async {
     if (scene != 'super_agent_home' || isQuickQuery || message.trim().isEmpty) {
-      return null;
+      return const [];
     }
-    return CharacterSelectionService.selectAnsweringCharacter(
+    return CharacterSelectionService.selectAnsweringCharacters(
       userId: userId,
       inputContent: message,
+      maxCharacters: maxCharacters,
     );
   }
 
@@ -411,13 +430,15 @@ class ChatService {
     required CharacterModel persona,
     required String message,
     required String reply,
+    Iterable<String> allowedPersonaNames = const [],
     List<LLMMessage> history = const [],
     String userName = '',
     Duration timeout = const Duration(seconds: 30),
   }) async {
     final name = persona.name.trim();
     final names = [name];
-    if (splitPersonaReply(reply, names).any((s) => s.persona != null)) {
+    final knownNames = {...names, ...allowedPersonaNames};
+    if (splitPersonaReply(reply, knownNames).any((s) => s.persona != null)) {
       return null;
     }
     try {
@@ -832,7 +853,7 @@ class ChatService {
     AgentController? controller;
     SkillSyncResult? skillSync;
     SuperAgentPreMintedRecordHook? preMintedRecordHook;
-    CharacterModel? answeringPersona;
+    List<CharacterModel> answeringPersonas = const [];
 
     try {
       // Check if this session belongs to a custom agent by reading session metadata,
@@ -933,19 +954,25 @@ class ChatService {
         // and the answering persona's guidance are appended per turn.
         var additionalSystemPrompt =
             """## Language\n${UserStorage.l10n.chatLanguageInstruction}""";
-        answeringPersona = await answeringPersonaForChat(
+        answeringPersonas = await answeringPersonasForChat(
           userId: userId,
           scene: scene,
           isQuickQuery: isQuickQuery,
           message: message,
         );
-        if (answeringPersona != null) {
+        if (answeringPersonas.isNotEmpty) {
+          final primaryPersona = answeringPersonas.first;
+          final additionalPersonas = answeringPersonas.length > 1
+              ? answeringPersonas.sublist(1)
+              : const <CharacterModel>[];
           final personaPrompt =
               CharacterConversationSkill.buildMainChatParticipationPrompt(
-            answeringPersona,
+            primaryPersona,
             userName: (await UserStorage.getUserId()) ?? userId,
-            calledByUser:
-                CharacterSelectionService.isCalled(answeringPersona, message),
+            calledByUser: answeringPersonas.any(
+              (persona) => CharacterSelectionService.isCalled(persona, message),
+            ),
+            additionalPersonas: additionalPersonas,
           );
           additionalSystemPrompt = '$additionalSystemPrompt\n\n$personaPrompt';
         }
@@ -970,6 +997,7 @@ class ChatService {
           ],
           forceActiveSkills: forceActiveSkills,
           quickQuery: isQuickQuery,
+          hasAnsweringPersona: answeringPersonas.isNotEmpty,
           additionalSystemPrompt: additionalSystemPrompt,
         );
       }
@@ -1055,7 +1083,7 @@ class ChatService {
       artifactCollector,
       persistAndEmitArtifacts,
       waitForArtifactWrites,
-      answeringPersona,
+      answeringPersonas,
       message,
       replySaved,
     );
@@ -1388,7 +1416,7 @@ class ChatService {
     ChatTurnArtifactCollector artifactCollector,
     void Function(List<ChatArtifact> artifacts) onArtifactsProduced,
     Future<void> Function() waitForArtifactWrites,
-    CharacterModel? answeringPersona,
+    List<CharacterModel> answeringPersonas,
     String userMessage,
     Completer<void> replySaved,
   ) {
@@ -1473,12 +1501,13 @@ class ChatService {
         }
       }
 
-      if (answeringPersona != null) {
+      if (answeringPersonas.isNotEmpty) {
         final characters =
             await CharacterService.instance.getAllCharacters(userId);
-        final corrected = keepOnlyInvitedPersona(
+        final invitedNames = answeringPersonas.map((c) => c.name).toList();
+        final corrected = keepOnlyInvitedPersonas(
           response,
-          invited: answeringPersona.name,
+          invited: invitedNames,
           personaNames: characters.map((c) => c.name),
         );
         if (corrected != response) {
@@ -1488,9 +1517,10 @@ class ChatService {
         final paragraph = await missingPersonaParagraph(
           client: event.agent.client,
           modelConfig: event.agent.modelConfig,
-          persona: answeringPersona,
+          persona: answeringPersonas.first,
           message: userMessage,
           reply: response,
+          allowedPersonaNames: invitedNames,
           history: event.agent.state.history.messages,
           userName: (await UserStorage.getUserId()) ?? userId,
         );
