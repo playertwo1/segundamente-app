@@ -304,7 +304,8 @@ class PersonaDiscussionService {
         if (!cancelToken.isCancelled) {
           cancelToken.cancel('discussion_stopped');
         }
-        finish(null);
+        // A reply that already came back still counts its tokens.
+        Timer.run(() => finish(null));
       });
     }
 

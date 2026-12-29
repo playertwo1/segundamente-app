@@ -85,6 +85,8 @@ abstract final class DiscussionPolicy {
     final seenCalledIds = <String>{};
 
     for (final occ in occurrences) {
+      // "sem memória de contexto" uses the words, it does not call anyone.
+      if (_withoutPrefix.hasMatch(folded.substring(0, occ.start))) continue;
       if (_isCitationContext(folded, occ.start, occ.end)) {
         citedIds.add(occ.candidate.id);
       } else if (seenCalledIds.add(occ.candidate.id)) {
@@ -348,6 +350,11 @@ abstract final class DiscussionPolicy {
   // Exclusions & Exclusivity
   // ---------------------------------------------------------------------------
 
+  static final _withoutPrefix = RegExp(
+    r'(?<![\p{L}\p{N}_])(?:sem|without)\s+$',
+    unicode: true,
+  );
+
   static Set<String> _extractExcludedIds(
     String message,
     List<CharacterModel> catalog,
@@ -355,7 +362,12 @@ abstract final class DiscussionPolicy {
     final folded = foldPtAscii(message);
     final excluded = <String>{};
     for (final c in catalog) {
-      for (final needle in _candidateNamePatterns(c, catalog, strict: true)) {
+      for (final needle in _candidateNamePatterns(
+        c,
+        catalog,
+        strict: true,
+        writtenIn: message,
+      )) {
         final pattern = RegExp(
           '(?<![\\p{L}\\p{N}_])(?:'
           'sem\\s+(?:a\\s+|o\\s+|participacao\\s+d[ao]\\s+)?|'
@@ -395,7 +407,12 @@ abstract final class DiscussionPolicy {
     var hasNamedExclusiveCue = false;
 
     for (final c in catalog) {
-      for (final needle in _candidateNamePatterns(c, catalog, strict: true)) {
+      for (final needle in _candidateNamePatterns(
+        c,
+        catalog,
+        strict: true,
+        writtenIn: message,
+      )) {
         final pattern = RegExp(
           '(?<![\\p{L}\\p{N}_])(?:'
           '(?:so|somente|apenas)\\s+(?:quero\\s+falar\\s+com\\s+)?(?:a\\s+|o\\s+)?|'
@@ -530,17 +547,26 @@ abstract final class DiscussionPolicy {
       ).hasMatch(folded);
 
   /// Regex sources that name [c]. With [strict], used to close the group or to
-  /// leave someone out, a lone first word counts only with article and pause.
+  /// leave someone out, a lone first word counts only with article and pause,
+  /// and a name made of common words needs an article or its capital letter in
+  /// [writtenIn]. Strict sources carry no apostrophes.
   static List<String> _candidateNamePatterns(
     CharacterModel c,
     List<CharacterModel> catalog, {
     bool strict = false,
+    String writtenIn = '',
   }) {
     final foldedId = foldPtAscii(c.id).trim();
-    final foldedName = foldPtAscii(c.name).trim();
+    final plainName = foldPtAscii(c.name).trim();
+    final foldedName = strict ? _stripApostrophes(plainName) : plainName;
+    final needsArticle = strict &&
+        foldedName.contains(' ') &&
+        !_stripApostrophes(writtenIn)
+            .contains(_stripApostrophes(c.name.trim()));
     final patterns = <String>[
       if (foldedName.isNotEmpty)
-        foldedName.split(RegExp(r'\s+')).map(RegExp.escape).join(r'\s+'),
+        '${needsArticle ? _afterArticle : ''}'
+            '${foldedName.split(RegExp(r'\s+')).map(RegExp.escape).join(r'\s+')}',
       if (foldedId.isNotEmpty) '@${RegExp.escape(foldedId)}',
       if (foldedName.isNotEmpty)
         '@${foldedName.split(RegExp(r'\s+')).map(RegExp.escape).join(r'\s+')}',
@@ -548,13 +574,15 @@ abstract final class DiscussionPolicy {
 
     final firstWord = _uniqueFirstWord(c, catalog);
     if (firstWord != null) {
-      final word = RegExp.escape(firstWord);
+      final word = RegExp.escape(
+        strict ? _stripApostrophes(firstWord) : firstWord,
+      );
       patterns.add('@$word');
       if (strict && foldedName.contains(' ')) {
         // "sem memória de contexto" is not about the persona "Memória de
         // contexto"; "sem a memória." is.
         patterns.add(
-          '(?<=(?<![\\p{L}\\p{N}_])(?:a|o|the)\\s)$word(?=\\s*(?:\$|[,.;:!?]))',
+          '$_afterArticle$word(?=\\s*(?:\$|[,.;:!?]))',
         );
       } else {
         patterns.add(word);
@@ -562,6 +590,8 @@ abstract final class DiscussionPolicy {
     }
     return patterns;
   }
+
+  static const _afterArticle = '(?<=(?<![\\p{L}\\p{N}_])(?:a|o|the)\\s)';
 
   static String? _uniqueFirstWord(
     CharacterModel target,
@@ -707,7 +737,10 @@ abstract final class DiscussionPolicy {
   static bool _isTranslationRequest(String folded) => RegExp(
         r'(?<![\p{L}\p{N}_])(?:'
         r'como (?:digo|se diz|falo|escrevo)\b.*\bem\s+\p{L}+|'
-        r'(?<!se )(?:traduza|traduzir|traduz)\b(?!\s+(?:em|bem|mal)\b)|'
+        r'(?<!se )(?:traduza|traduzir)\b(?!-se|\s+(?:em|bem|mal)\b)|'
+        // In the middle of a sentence "traduz" describes, it does not ask.
+        r'(?<=(?:^|[.!?,:;])\s*(?:(?:por favor|agora|ei|pode|voce|me|e|entao)[,\s]+)*)'
+        r'traduz\b(?!-se|\s+(?:em|bem|mal)\b)|'
         r'how do (?:i|you) say\b.*\bin\s+\p{L}+|'
         r'(?<=^(?:(?:please|can you|could you|hey|now)[,\s]+)*)translate\b'
         r')',

@@ -1361,6 +1361,8 @@ class ChatService {
       // The agent does not wait for its event listeners, so the task does: the
       // reply (and any late persona replies) must be stored before it completes.
       final replySaved = Completer<void>();
+      // The agent run may fail first, and then nobody awaits this one.
+      replySaved.future.ignore();
 
       // Forward events from agent controller to the run channel
       _setupControllerListeners(
@@ -1433,9 +1435,50 @@ class ChatService {
           'SuperAgent resume, chatSessionId:$sessionId, '
           'stateSessionId:${activeAgent.state.sessionId}, turnId:$turnId',
         );
-      } else {
-        activeAgent.state.metadata[_runningChatTurnIdKey] = turnId;
-        await saveAgentState(activeAgent.state);
+      } else if (runningTurnId == turnId) {
+        // The agent finished this turn and the app closed, or the disk failed,
+        // before the reply was stored. Store it now: another run would repeat
+        // the actions already done.
+        final reply = activeAgent.state.history.messages
+            .whereType<ModelMessage>()
+            .lastOrNull;
+        final text = reply?.textOutput ?? '';
+        if (reply != null && text.isNotEmpty) {
+          _logger.info('Storing the finished reply of turn $turnId');
+          run.add(ChatAgentStartedEvent(turnId));
+          run.add(ChatResponseChunkEvent(turnId, text));
+          try {
+            await finalizeAssistantTurn(
+              stream: run,
+              userId: userId,
+              sessionId: sessionId,
+              turnId: turnId,
+              taskId: taskId,
+              client: activeAgent.client,
+              modelConfig: activeAgent.modelConfig,
+              agentState: activeAgent.state,
+              agentModelMessages: [reply],
+              initialResponse: text,
+              discussionPlan: discussionPlan,
+              userMessage: message,
+              waitForArtifactWrites: waitForArtifactWrites,
+              discussionGeneration: discussionHandle.generation,
+              cancelCompleter: discussionHandle.cancelCompleter,
+            );
+          } catch (e) {
+            _logger.severe('Failed to store the finished reply', e);
+            if (!run.isClosed) {
+              run.add(buildChatErrorEvent(turnId, e));
+              if (await _shouldCloseRunAfterTask(taskId)) {
+                run.close();
+              }
+            }
+            rethrow;
+          }
+          activeAgent.state.metadata.remove(_runningChatTurnIdKey);
+          await saveAgentState(activeAgent.state);
+          return;
+        }
       }
 
       List<LLMMessage> userMessages = const [];
@@ -1563,6 +1606,18 @@ class ChatService {
       await DelegateProgressContext.run(progressSink, () async {
         try {
           final cancelToken = CancelToken();
+          // Not saved here on purpose: the agent saves it with its own state.
+          // On disk, this ID with a stopped agent means the turn finished and
+          // only its reply may be missing.
+          activeAgent.state.metadata[_runningChatTurnIdKey] = turnId;
+          Future<void> forgetRunningTurn() async {
+            if (!activeAgent.state.isRunning &&
+                activeAgent.state.metadata[_runningChatTurnIdKey] == turnId) {
+              activeAgent.state.metadata.remove(_runningChatTurnIdKey);
+              await saveAgentState(activeAgent.state);
+            }
+          }
+
           final agentFuture = resumeExistingRun
               ? activeAgent.resume(
                   cancelToken: cancelToken,
@@ -1571,12 +1626,12 @@ class ChatService {
                   userMessages,
                   cancelToken: cancelToken,
                 );
-          await agentFuture.whenComplete(() async {
-            if (!activeAgent.state.isRunning &&
-                activeAgent.state.metadata[_runningChatTurnIdKey] == turnId) {
-              activeAgent.state.metadata.remove(_runningChatTurnIdKey);
-              await saveAgentState(activeAgent.state);
-            }
+          try {
+            await agentFuture;
+          } catch (_) {
+            await forgetRunningTurn();
+            rethrow;
+          } finally {
             // Sync skill changes back to the original directory if we made a copy.
             if (skillSync != null) {
               try {
@@ -1585,12 +1640,15 @@ class ChatService {
                 _logger.warning('Failed to sync skills back: $e');
               }
             }
-          });
+          }
+          // If the reply could not be stored, this throws, the ID stays, and
+          // the next attempt only stores it.
           await replySaved.future.timeout(
             const Duration(seconds: 150),
             onTimeout: () =>
                 _logger.warning('Reply still being saved: $turnId'),
           );
+          await forgetRunningTurn();
         } catch (e) {
           _logger.severe('Agent run failed', e);
           if (!run.isClosed) {
@@ -1777,15 +1835,8 @@ class ChatService {
       try {
         await handleStopped(event);
       } catch (e, st) {
-        // Never retried here: running the turn again would repeat its actions.
         _logger.severe('Failed to save the reply of turn $turnId', e, st);
-        if (!stream.isClosed) {
-          stream.add(ChatAgentStoppedEvent(turnId));
-          stream.add(buildChatErrorEvent(turnId, e));
-          if (await _shouldCloseRunAfterTask(taskId)) {
-            stream.close();
-          }
-        }
+        if (!replySaved.isCompleted) replySaved.completeError(e, st);
       } finally {
         if (!replySaved.isCompleted) replySaved.complete();
       }

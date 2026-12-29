@@ -867,6 +867,61 @@ void main() {
   });
 
   testWidgets(
+      'reopening with a newer message keeps the replayed reply above it, with its artifact in the same bubble',
+      (tester) async {
+    final router = _DiscussionStubRouter();
+    final events = StreamController<ChatEvent>();
+    addTearDown(events.close);
+    final items = <ChatDisplayItem>[
+      UserMessageItem('Primeira pergunta.'),
+      AIMessageItem(
+        'Resposta salva.',
+        turnId: 't1',
+        artifacts: [
+          ArtifactItem(
+            ChatArtifact.schedule(
+              title: 'Agenda salva',
+              summary: '1 compromisso',
+              updated: true,
+            ),
+          ),
+        ],
+      ),
+      UserMessageItem('Segunda pergunta.'),
+    ];
+
+    await pumpDialog(
+      tester,
+      router: router,
+      chatEvents: events.stream,
+      viewportSize: const Size(390, 1200),
+      initialItems: items,
+    );
+
+    double top(String text) =>
+        tester.getTopLeft(find.text(text, findRichText: true)).dy;
+
+    events.add(ChatAgentStartedEvent('t1'));
+    events.add(ChatResponseChunkEvent('t1', 'Resposta '));
+    events.add(ChatResponseChunkEvent('t1', 'salva.', isDone: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Resposta salva.', findRichText: true), findsOneWidget);
+    expect(find.text('Agenda salva'), findsOneWidget);
+    expect(top('Primeira pergunta.'), lessThan(top('Resposta salva.')));
+    expect(top('Resposta salva.'), lessThan(top('Segunda pergunta.')));
+    expect(top('Agenda salva'), lessThan(top('Segunda pergunta.')));
+
+    events.add(ChatAgentStartedEvent('t2'));
+    events.add(ChatResponseChunkEvent('t2', 'Outra resposta.', isDone: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(top('Segunda pergunta.'), lessThan(top('Outra resposta.')));
+  });
+
+  testWidgets(
       'loading persona authorId during streaming keeps the same ChatMessageEntrance State',
       (tester) async {
     await tester.pumpWidget(

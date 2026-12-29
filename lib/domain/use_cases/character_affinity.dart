@@ -32,7 +32,8 @@ double scoreCharacterAffinity(CharacterModel char, String content) {
 /// [char] in [content]. Used for marginal coverage checks so two personas do
 /// not enter only to cover the exact same topic signal.
 Set<String> matchedAffinityUnits(CharacterModel char, String content) {
-  final lower = normalizeAffinityText(content);
+  final lower =
+      normalizeAffinityText(content).replaceAll(_idiomsWithoutSubject, ' ');
   if (lower.isEmpty) return const {};
 
   final units = <String>{};
@@ -69,6 +70,14 @@ Set<String> matchedAffinityUnits(CharacterModel char, String content) {
 
   return units;
 }
+
+/// Everyday uses of words that are also tags ("conta", "dia") and say nothing
+/// about the subject: "me conta o prazo", "é no dia 12".
+final RegExp _idiomsWithoutSubject = RegExp(
+  r'(?<![\p{L}\p{N}])(?:me conta|conta (?:aí|ai|mais|pra mim|para mim|como)|'
+  r'(?:no|bom|todo|cada|outro) dia|dia \d+)(?![\p{L}\p{N}])',
+  unicode: true,
+);
 
 /// Normalizes [text] for word-boundary affinity matching while preserving
 /// Portuguese diacritics (to keep affinity scoring behavior exact).

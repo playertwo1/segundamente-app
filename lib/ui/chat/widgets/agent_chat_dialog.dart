@@ -634,6 +634,10 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   bool _isQuickQuerySession = false;
   bool _isRefreshingAgentState = false;
   bool _nextResponseStartsNewMessage = true;
+
+  /// The item that follows a turn being replayed, so the turn is rebuilt in
+  /// its place; null when the turn is the last one.
+  ChatDisplayItem? _streamAnchor;
   ChatTokenUsageEvent? _lastTokenUsage;
   bool _isFullScreen = false;
   AgentRunMode _runMode = AgentRunMode.auto;
@@ -1567,15 +1571,16 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       _isStreaming = false;
       _isLoadingAgent = false;
       _isDiscussionActive = false;
-      // Ensure the last AI message is marked as done
-      if (_items.isNotEmpty && _items.last is AIMessageItem) {
-        (_items.last as AIMessageItem).isStreaming = false;
+      // Ensure no AI message is left marked as streaming
+      for (final item in _items.whereType<AIMessageItem>()) {
+        item.isStreaming = false;
       }
-      final primary = _lastPrimaryItem();
+      final primary = _streamPrimaryItem();
       if (primary is ProcessItem) {
         primary.isFinished = true;
         primary.isExpanded = false;
       }
+      _streamAnchor = null;
     });
   }
 
@@ -1905,15 +1910,23 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       _discardPendingReplyArtifactsExcept(event.turnId);
       // A reopened dialog loads what is already saved of a turn that is still
       // running and then replays the turn from its start.
-      for (final item in _items.whereType<AIMessageItem>().toList()) {
-        if (event.turnId.isEmpty || item.turnId != event.turnId) continue;
-        if (item.artifacts.isEmpty) {
-          _items.remove(item);
-        } else {
-          item
-            ..text = ''
-            ..segments = null;
+      _streamAnchor = null;
+      if (event.turnId.isEmpty) return;
+      for (var i = _items.length - 1; i >= 0; i--) {
+        final item = _items[i];
+        if (item is! AIMessageItem || item.turnId != event.turnId) continue;
+        if (item.text.isEmpty && item.segments == null) continue;
+        if (item.artifacts.isNotEmpty) {
+          mergeArtifactItems(
+            _pendingReplyArtifactsByTurn.putIfAbsent(
+              event.turnId,
+              () => <ArtifactItem>[],
+            ),
+            item.artifacts,
+          );
         }
+        _items.removeAt(i);
+        _streamAnchor = i < _items.length ? _items[i] : null;
       }
       return;
     }
@@ -2009,13 +2022,13 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         reply.segments = List<DiscussionSegment>.from(event.segments);
       } else {
         _confirmAcceptedSendDraftClear();
-        final primary = _lastPrimaryItem();
+        final primary = _streamPrimaryItem();
         if (primary is ProcessItem) {
           primary.isFinished = true;
           primary.needsAttention = false;
           primary.isExpanded = false;
         }
-        _items.add(
+        _addStreamItem(
           AIMessageItem(
             plainTextFromDiscussionSegments(event.segments),
             turnId: event.turnId,
@@ -2033,7 +2046,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     // Handle Response (Finish Progress)
     if (event is ChatResponseChunkEvent) {
       _confirmAcceptedSendDraftClear();
-      final primary = _lastPrimaryItem();
+      final primary = _streamPrimaryItem();
       if (primary is ProcessItem) {
         primary.isFinished = true;
         primary.needsAttention = false;
@@ -2053,7 +2066,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             isDone: event.isDone,
           ) ||
           _hasPendingReplyArtifacts(event.turnId)) {
-        _items.add(
+        _addStreamItem(
           AIMessageItem(
             event.text,
             turnId: event.turnId,
@@ -2078,7 +2091,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   void _applyChatErrorEvent(ChatErrorEvent event, {String? fallbackTurnId}) {
     _isDiscussionActive = false;
-    final primary = _lastPrimaryItem();
+    final primary = _streamPrimaryItem();
     if (primary is ProcessItem) {
       primary.isFinished = true;
       primary.needsAttention = true;
@@ -2096,7 +2109,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         (item) => item is ErrorItem && item.turnId == resolvedTurnId,
       );
     }
-    _items.add(
+    _addStreamItem(
       ErrorItem(
         event.error,
         turnId: resolvedTurnId,
@@ -2175,7 +2188,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     List<ArtifactItem> artifacts,
   ) {
     if (artifacts.isEmpty) return;
-    final primary = _lastPrimaryItem();
+    final primary = _streamPrimaryItem();
     if (shouldAttachArtifactsToAssistantReply(
       turnId: turnId,
       primaryItem: primary,
@@ -2212,8 +2225,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   bool _isAuxiliaryItem(ChatDisplayItem item) =>
       item is ArtifactItem || item is ApprovalRequestItem;
 
-  ChatDisplayItem? _lastPrimaryItem() {
-    for (var i = _items.length - 1; i >= 0; i--) {
+  ChatDisplayItem? _lastPrimaryItem({int? end}) {
+    for (var i = (end ?? _items.length) - 1; i >= 0; i--) {
       final item = _items[i];
       if (_isAuxiliaryItem(item)) continue;
       return item;
@@ -2222,12 +2235,23 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   }
 
   ProcessItem _ensureProcessItem() {
-    final primary = _lastPrimaryItem();
+    final primary = _streamPrimaryItem();
     if (primary is ProcessItem) return primary;
     final processItem = ProcessItem();
-    _items.add(processItem);
+    _addStreamItem(processItem);
     return processItem;
   }
+
+  int get _streamEnd {
+    final anchor = _streamAnchor;
+    final index = anchor == null ? -1 : _items.indexOf(anchor);
+    return index < 0 ? _items.length : index;
+  }
+
+  void _addStreamItem(ChatDisplayItem item) => _items.insert(_streamEnd, item);
+
+  /// The item the running turn is writing to.
+  ChatDisplayItem? _streamPrimaryItem() => _lastPrimaryItem(end: _streamEnd);
 
   // Only stream flushes opt into throttling. Explicit user actions and
   // approval requests must still reveal the latest content immediately.

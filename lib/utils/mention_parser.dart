@@ -54,6 +54,10 @@ String foldPtAscii(String input) {
         buffer.write('c');
       case 'ñ':
         buffer.write('n');
+      case '’':
+      case '‘':
+        // Phone keyboards curl it; names in the catalog use the plain one.
+        buffer.write("'");
       default:
         buffer.writeCharCode(codeUnit);
     }

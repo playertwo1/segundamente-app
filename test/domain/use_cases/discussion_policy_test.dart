@@ -453,7 +453,102 @@ void main() {
       );
     });
 
+    test('real multi-word names are left out only when named as such', () {
+      Set<String> idsOf(String message, List<CharacterModel> catalog) => {
+            for (final i
+                in DiscussionPolicy.open(message: message, enabled: catalog)
+                    .invites)
+              i.character.id,
+          };
+      final memory = ptCatalog.firstWhere(
+        (c) => c.name == 'Memória de contexto',
+      );
+      final pair = [memory, ptCatalog.firstWhere((c) => c.id != memory.id)];
+      const ask = 'o que vocês acham?';
+      expect(
+        idsOf('Sem memória de contexto para decidir, $ask', pair),
+        contains(memory.id),
+      );
+      expect(
+        idsOf('Sem memória de contexto para esta decisão.', ptCatalog),
+        isNot({memory.id}),
+      );
+      for (final out in [
+        'Sem a memória de contexto',
+        'Sem Memória de contexto'
+      ]) {
+        expect(idsOf('$out, $ask', pair), {pair.last.id}, reason: out);
+      }
+
+      final devil = enCatalog.firstWhere((c) => c.name == "Devil's advocate");
+      for (final mark in ["'", '’']) {
+        expect(
+          idsOf('without Devil${mark}s advocate, what is the deadline?',
+              enCatalog),
+          isNot(contains(devil.id)),
+          reason: mark,
+        );
+        expect(
+          idsOf('Devil${mark}s advocate, what is the deadline?', enCatalog),
+          {devil.id},
+          reason: mark,
+        );
+        final only = DiscussionPolicy.open(
+          message: 'Only Devil${mark}s advocate, what is the deadline?',
+          enabled: enCatalog,
+        );
+        expect(only.exclusive, isTrue, reason: mark);
+        expect(only.invites.single.character.id, devil.id, reason: mark);
+      }
+    });
+
+    test('everyday words that are also tags bring nobody by themselves', () {
+      Set<String> idsOf(String message) => {
+            for (final i
+                in DiscussionPolicy.open(message: message, enabled: ptCatalog)
+                    .invites)
+              i.character.id,
+          };
+      final deadline = idsOf('Qual é o prazo?');
+      expect(idsOf('Me conta o prazo.'), deadline);
+      expect(idsOf('O prazo é no dia 12.'), deadline);
+      expect(
+        idsOf('A conta de luz venceu.').difference(deadline),
+        isNotEmpty,
+      );
+    });
+
     test('a figure of speech is not a translation or venting request', () {
+      for (final prose in [
+        'O atraso traduz-se em custo e prazo.',
+        'Esse gráfico traduz o risco do prazo.',
+      ]) {
+        expect(
+          [
+            for (final i
+                in DiscussionPolicy.open(message: prose, enabled: ptCatalog)
+                    .invites)
+              i.character.id,
+          ],
+          isNot(['tradutor']),
+          reason: prose,
+        );
+      }
+      for (final request in [
+        'Traduz essa frase para o inglês',
+        'Por favor, traduz isso',
+        'Você traduz esse e-mail?',
+      ]) {
+        expect(
+          DiscussionPolicy.open(message: request, enabled: ptCatalog)
+              .invites
+              .single
+              .character
+              .id,
+          'tradutor',
+          reason: request,
+        );
+      }
       final plan = DiscussionPolicy.open(
         message: 'Essa decisão se traduz em prazo e risco.',
         enabled: ptCatalog,

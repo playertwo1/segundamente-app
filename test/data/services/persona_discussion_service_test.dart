@@ -555,6 +555,64 @@ void main() {
       expect(result.finalText, isNot(contains('Fala atrasada')));
     });
 
+    test('a reply that lands together with the cancellation counts its tokens',
+        () async {
+      final started = Completer<void>();
+      final response = Completer<ModelMessage>();
+      final client = _ScriptedLLMClient([
+        (_) {
+          started.complete();
+          return response.future;
+        },
+      ]);
+      var cancelled = false;
+      final cancelCompleter = Completer<void>();
+      final chunks = <String>[];
+      final service = PersonaDiscussionService(
+        nextPolicy: ({
+          required message,
+          required plan,
+          required segments,
+          required enabled,
+          required attempted,
+        }) =>
+            attempted.isEmpty
+                ? (character: bia, reason: InviteReason.newTopic)
+                : null,
+        isRedundant: (_, __) => false,
+      );
+
+      final future = service.continueDiscussion(
+        client: client,
+        modelConfig: modelConfig,
+        userMessage: 'Alugo?',
+        plan: basePlan,
+        initialReply: '**Ana:** Espera.',
+        allCharacters: allCharacters,
+        maxExtraTurns: 1,
+        languageInstruction: 'Reply in Portuguese.',
+        isCancelled: () => cancelled,
+        cancelFuture: cancelCompleter.future,
+        onAcceptedChunk: chunks.add,
+      );
+
+      await started.future;
+      cancelled = true;
+      cancelCompleter.complete();
+      response.complete(
+        ModelMessage(
+          model: 'gpt-4o',
+          textOutput: 'Tarde demais.',
+          usage: ModelUsage(promptTokens: 30, completionTokens: 10),
+        ),
+      );
+
+      final result = await future;
+      expect(result.cancelled, isTrue);
+      expect(chunks, isEmpty);
+      expect(result.modelMessages.single.usage?.promptTokens, 30);
+    });
+
     test(
         'discards speech when isCancelled flips during client response but keeps modelMessage for usage',
         () async {
