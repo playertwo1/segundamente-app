@@ -428,20 +428,14 @@ class _ClassicCardState extends State<ClassicCard> {
                 child: Container(
                   width: 56,
                   height: 56,
-                  decoration: const BoxDecoration(
-                    color: Colors.black,
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black26,
-                        blurRadius: 10,
-                        offset: Offset(0, 4),
-                      ),
-                    ],
+                    border: Border.all(color: AppColors.divider),
                   ),
                   child: Icon(
                     isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     size: 32,
                   ),
                 ),
@@ -456,8 +450,8 @@ class _ClassicCardState extends State<ClassicCard> {
                     size: Size.infinite,
                     painter: AudioWaveformPainter(
                       progress: progress,
-                      color: const Color(0xFFD8B4FE), // Purple-300
-                      activeColor: const Color(0xFFA855F7), // Purple-500
+                      color: AppColors.divider,
+                      activeColor: AppColors.primary,
                     ),
                   ),
                 ),

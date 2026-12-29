@@ -2461,7 +2461,9 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 label: UserStorage.l10n.close,
                 child: GestureDetector(
                   onTap: _dismiss,
-                  child: Container(color: Colors.black.withValues(alpha: 0.2)),
+                  child: Container(
+                    color: AppColors.background.withValues(alpha: 0.2),
+                  ),
                 ),
               ),
             ),
@@ -3646,10 +3648,14 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               width: 22,
               height: 22,
               decoration: const BoxDecoration(
-                color: Colors.black54,
+                color: AppColors.overlayScrim,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.close, size: 14, color: Colors.white),
+              child: const Icon(
+                Icons.close,
+                size: 14,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
         ),
@@ -4462,15 +4468,15 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   Color _artifactAccentColor(ChatArtifact artifact) {
     switch (artifact.kind) {
       case ChatArtifact.kindKnowledgeInsight:
-        return const Color(0xFFA78BFA);
+        return AppColors.accentViolet;
       case ChatArtifact.kindKnowledgeFile:
       case ChatArtifact.kindWorkspaceFile:
       case ChatArtifact.kindUiTemplate:
-        return const Color(0xFF2DD4BF);
+        return AppColors.accentTeal;
       case ChatArtifact.kindSchedule:
-        return const Color(0xFFEA580C);
+        return AppColors.accentOrange;
       case ChatArtifact.kindSystemAction:
-        return const Color(0xFF60A5FA);
+        return AppColors.priorityLow;
       case ChatArtifact.kindTodoProposal:
         return AppColors.primary;
       case ChatArtifact.kindTimelineCard:

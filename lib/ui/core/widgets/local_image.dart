@@ -364,15 +364,22 @@ class _LocalImageState extends State<LocalImage> {
 
   /// Build skeleton placeholder
   Widget _buildSkeleton() {
-    Widget skeleton = Shimmer.fromColors(
-      baseColor: AppColors.divider,
-      highlightColor: AppColors.surface,
-      child: Container(
-        width: widget.width ?? double.infinity,
-        height: widget.height ?? double.infinity,
-        color: AppColors.cardBackground,
-      ),
-    );
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final Widget skeleton = disableAnimations
+        ? Container(
+            width: widget.width ?? double.infinity,
+            height: widget.height ?? double.infinity,
+            color: AppColors.surface,
+          )
+        : Shimmer.fromColors(
+            baseColor: AppColors.divider,
+            highlightColor: AppColors.surface,
+            child: Container(
+              width: widget.width ?? double.infinity,
+              height: widget.height ?? double.infinity,
+              color: AppColors.cardBackground,
+            ),
+          );
 
     // if width/height specified, return as-is (externally constrained)
     if (widget.width != null && widget.height != null) {
@@ -441,7 +448,9 @@ class _LocalImageState extends State<LocalImage> {
           StackTrace.current,
         );
       }
-      return const Center(child: Icon(Icons.broken_image, color: Colors.grey));
+      return const Center(
+        child: Icon(Icons.broken_image, color: AppColors.textTertiary),
+      );
     }
 
     if (_isLoading) {
@@ -478,7 +487,7 @@ class _LocalImageState extends State<LocalImage> {
             return widget.errorBuilder!(context, error, stackTrace);
           }
           return const Center(
-            child: Icon(Icons.broken_image, color: Colors.grey),
+            child: Icon(Icons.broken_image, color: AppColors.textTertiary),
           );
         },
         frameBuilder: _getFrameBuilder(),

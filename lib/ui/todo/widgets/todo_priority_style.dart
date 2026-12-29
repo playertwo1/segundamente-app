@@ -41,21 +41,21 @@ class TodoPriorityStyle {
         TodoPriority.urgent => const TodoPriorityStyle._(
             color: AppColors.danger,
             ring: AppColors.danger,
-            pillText: Color(0xFFFDA4AF),
+            pillText: AppColors.priorityUrgentText,
             gradientStart: 0.40,
             gradientMid: 0.14,
           ),
         TodoPriority.high => const TodoPriorityStyle._(
             color: AppColors.warning,
             ring: AppColors.warning,
-            pillText: Color(0xFFFCD34D),
+            pillText: AppColors.priorityHighText,
             gradientStart: 0.34,
             gradientMid: 0.12,
           ),
         TodoPriority.low => const TodoPriorityStyle._(
             color: AppColors.priorityLow,
             ring: AppColors.priorityLow,
-            pillText: Color(0xFF93C5FD),
+            pillText: AppColors.priorityLowText,
             gradientStart: 0.34,
             gradientMid: 0.12,
           ),
@@ -68,7 +68,8 @@ class TodoPriorityStyle {
     final start = gradientStart;
     final mid = gradientMid;
     if (start == null || mid == null || fade >= 1) {
-      return const BoxDecoration(color: AppColors.surface, borderRadius: _radius);
+      return const BoxDecoration(
+          color: AppColors.surface, borderRadius: _radius);
     }
     Color blend(double alpha) =>
         Color.lerp(color.withValues(alpha: alpha), AppColors.surface, fade)!;

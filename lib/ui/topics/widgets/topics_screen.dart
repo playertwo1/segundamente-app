@@ -245,7 +245,7 @@ class _TopicDetail extends StatelessWidget {
                           key: ValueKey('topic_session_${session.id}'),
                           value: topic.sessionIds.contains(session.id),
                           activeColor: AppColors.primary,
-                          checkColor: Colors.black,
+                          checkColor: AppColors.onPrimary,
                           title: Text(
                             session.title,
                             maxLines: 2,
@@ -338,7 +338,7 @@ Future<({String name, bool isProject})?> _askName(
                 contentPadding: EdgeInsets.zero,
                 value: isProject,
                 activeColor: AppColors.primary,
-                checkColor: Colors.black,
+                checkColor: AppColors.onPrimary,
                 title: Text(l10n.topicIsProject),
                 onChanged: (v) => setState(() => isProject = v ?? false),
               ),

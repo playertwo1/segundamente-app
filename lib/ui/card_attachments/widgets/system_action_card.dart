@@ -216,13 +216,6 @@ class _SystemActionCardState extends State<SystemActionCard> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
         border: Border.all(
           color: colorScheme.outlineVariant.withValues(alpha: 0.3),
         ),

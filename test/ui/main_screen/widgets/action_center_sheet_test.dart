@@ -78,4 +78,37 @@ void main() {
       handle.dispose();
     },
   );
+
+  testWidgets(
+    'ActionCenterSheet empty state fades in to full opacity and respects disableAnimations',
+    (tester) async {
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      AppDatabase.setTestInstance(database);
+      addTearDown(database.close);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: MaterialApp(
+            theme: AppTheme.amoledTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ActionCenterSheet(loadPendingAttachments: () async => []),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final fade = tester.widget<FadeTransition>(
+        find.descendant(
+          of: find.byType(ActionCenterSheet),
+          matching: find.byType(FadeTransition),
+        ),
+      );
+      expect(fade.opacity.value, 1.0);
+    },
+  );
 }

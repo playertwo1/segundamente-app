@@ -49,6 +49,16 @@ class CompareFlutterAnalyzeTest(unittest.TestCase):
         self.assertEqual(new_issues[0].severity, "error")
         self.assertEqual(new_issues[0].path, "lib/data/new.dart")
 
+    def test_normalizes_windows_absolute_paths(self):
+        issues = parse_report(
+            "[warning] Dead code "
+            r"(C:\Users\dev\repo\lib\agent\cache.dart:44:5)"
+            "\n"
+        )
+
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0].path, "lib/agent/cache.dart")
+
 
 if __name__ == "__main__":
     unittest.main()

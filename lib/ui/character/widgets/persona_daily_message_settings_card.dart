@@ -454,7 +454,7 @@ class _PersonaDailyMessageSettingsCardState
                             onChanged: enabledCharacters.isEmpty || _saving
                                 ? null
                                 : _toggleEnabled,
-                            activeThumbColor: Colors.white,
+                            activeThumbColor: AppColors.onPrimary,
                             activeTrackColor: AppColors.primary,
                           ),
                         ),

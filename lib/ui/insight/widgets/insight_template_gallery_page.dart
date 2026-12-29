@@ -101,8 +101,11 @@ class InsightTemplateGalleryPage extends StatelessWidget {
         NativeWidgetFactory.build(templateId, data) ??
             Container(
               padding: const EdgeInsets.all(20),
-              color: Colors.red.shade50,
-              child: Text(insightTemplateBuildError(templateId)),
+              color: AppColors.dangerSurface,
+              child: Text(
+                insightTemplateBuildError(templateId),
+                style: const TextStyle(color: AppColors.danger),
+              ),
             ),
       ],
     );
