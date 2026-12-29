@@ -856,6 +856,7 @@
   "configureNow": "Configurar agora",
   "modelNotConfiguredBanner": "Modelo AI ainda não configurado. Configure para liberar todos os recursos.",
   "processingStatus": "Processando",
+  "waitingForConnectionStatus": "Aguardando conexão",
   "failedStatus": "Falhou",
   "failureReason": "Motivo da falha",
   "unknownError": "Ocorreu um erro desconhecido",
