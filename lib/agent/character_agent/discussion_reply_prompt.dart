@@ -1,5 +1,5 @@
 import 'package:memex/agent/character_agent/character_conversation_skill.dart';
-import 'package:memex/agent/conversation_voice.dart';
+import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/discussion_segment.dart';
 import 'package:memex/domain/use_cases/discussion_policy.dart';
@@ -23,8 +23,27 @@ String buildDiscussionReplySystemPrompt({
   required String languageInstruction,
   required InviteReason reason,
   String userName = '',
+  bool? pilotVoiceEnabled,
+  String? languageCode,
 }) {
-  final name = CharacterConversationSkill.promptName(character.name);
+  final effectiveCharacter = VoiceComposer.resolveCharacter(
+    character,
+    enabled: pilotVoiceEnabled,
+    languageCode: languageCode,
+  );
+  final name = CharacterConversationSkill.promptName(effectiveCharacter.name);
+  final voiceRules = VoiceComposer.voiceRulesFor(
+    characterId: effectiveCharacter.id,
+    channel: VoiceChannel.mainChat,
+    enabled: pilotVoiceEnabled,
+    languageCode: languageCode,
+  );
+  final pilotPosture = VoiceComposer.compose(
+    characterId: effectiveCharacter.id,
+    channel: VoiceChannel.mainChat,
+    enabled: pilotVoiceEnabled,
+    languageCode: languageCode,
+  );
   final reasonLine = switch (reason) {
     InviteReason.questioned =>
       'Another persona addressed you or challenged a point in your domain.',
@@ -67,9 +86,9 @@ Decide first whether you truly have something new to add:
 
 $languageInstruction
 
-$conversationVoiceRules
+$voiceRules${pilotPosture.isEmpty ? '' : '\n$pilotPosture\n'}
 
-${CharacterConversationSkill.formatCharacterProfileBlock(character, userName: userName)}
+${CharacterConversationSkill.formatCharacterProfileBlock(effectiveCharacter, userName: userName)}
 ''';
 }
 

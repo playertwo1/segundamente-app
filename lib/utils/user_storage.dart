@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:logging/logging.dart';
+import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/secret_storage.dart';
 import 'package:memex/domain/models/llm_config.dart';
@@ -183,6 +184,7 @@ class UserStorage {
   static Future<void> initL10n() async {
     final locale = await getLocale();
     _applyResolvedLocale(resolveToSupportedLocale(locale));
+    await isPersonaVoicePilotEnabled();
   }
 
   /// Get stored userId
@@ -234,6 +236,7 @@ class UserStorage {
   /// app from explaining the permission on the new device.
   static bool isDeviceLocalPreferenceKey(String key) {
     return key == _keySemanticSearchEnabled ||
+        key == _keyPersonaVoicePilotEnabled ||
         key.startsWith(_keyMemexAgentNotificationPermissionPromptedPrefix);
   }
 
@@ -933,6 +936,8 @@ class UserStorage {
   static const String _keyLinkPreview = 'link_preview_enabled';
   static const String _keyPersonaExtraTurns = 'persona_extra_turns';
   static const String _keySemanticSearchEnabled = 'semantic_search_enabled';
+  static const String _keyPersonaVoicePilotEnabled =
+      'persona_voice_pilot_enabled';
   static const String _keyTodoShortcutSettings = 'todo_shortcut_settings';
   static const String _keyActiveAssistantSettings = 'active_assistant_settings';
   static const String _keyActiveAssistantDismissedBriefing =
@@ -1313,6 +1318,26 @@ class UserStorage {
   static Future<void> setSemanticSearchEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keySemanticSearchEnabled, enabled);
+  }
+
+  /// Whether the F21 reversible persona voice pilot (D-103) is enabled.
+  /// Off by default; device-local and excluded from backup/sync.
+  static Future<bool> isPersonaVoicePilotEnabled() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final value = prefs.getBool(_keyPersonaVoicePilotEnabled) ?? false;
+      VoiceComposer.enabled = value;
+      return value;
+    } catch (_) {
+      VoiceComposer.enabled = false;
+      return false;
+    }
+  }
+
+  static Future<void> setPersonaVoicePilotEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyPersonaVoicePilotEnabled, enabled);
+    VoiceComposer.enabled = enabled;
   }
 
   /// Whether automatic model fallback is enabled.

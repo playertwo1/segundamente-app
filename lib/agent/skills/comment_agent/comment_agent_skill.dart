@@ -1,6 +1,7 @@
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:memex/agent/character_agent/character_workspace_tools.dart';
 import 'package:memex/agent/prompts.dart';
+import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/agent/skills/character_tools_factory.dart';
 import 'package:memex/agent/skills/comment_agent/tools/comment_tools.dart';
 import 'package:memex/domain/models/character_model.dart';
@@ -24,6 +25,8 @@ class CommentAgentSkill extends Skill {
     String? agentsMd,
     String? livingMemory,
     List<CharacterModel> activeParticipants = const [],
+    bool? pilotVoiceEnabled,
+    String? languageCode,
     super.forceActivate,
   }) : super(
           name: "persona_comment",
@@ -35,6 +38,8 @@ class CommentAgentSkill extends Skill {
             agentsMd: agentsMd,
             livingMemory: livingMemory,
             activeParticipants: activeParticipants,
+            pilotVoiceEnabled: pilotVoiceEnabled,
+            languageCode: languageCode,
           ),
           tools: _buildTools(
             userId: userId,
@@ -55,40 +60,64 @@ class CommentAgentSkill extends Skill {
     String? agentsMd,
     String? livingMemory,
     List<CharacterModel> activeParticipants = const [],
+    bool? pilotVoiceEnabled,
+    String? languageCode,
   }) {
+    final effectiveCharacter = character == null
+        ? null
+        : VoiceComposer.resolveCharacter(
+            character,
+            enabled: pilotVoiceEnabled,
+            languageCode: languageCode,
+          );
+    final pilotActive = effectiveCharacter != null &&
+        VoiceComposer.isActiveFor(
+          characterId: effectiveCharacter.id,
+          enabled: pilotVoiceEnabled,
+          languageCode: languageCode,
+        );
     final personaBuffer = StringBuffer();
-    if (character != null) {
-      final charName = character.name;
+    if (effectiveCharacter != null) {
+      final charName = effectiveCharacter.name;
       String m(String text) =>
           TavernMacro.resolve(text, userName: userName, charName: charName);
-      personaBuffer.writeln("Name: $charName (@${character.id})");
-      personaBuffer.writeln("Tags: ${character.tags.join(', ')}");
+      personaBuffer.writeln("Name: $charName (@${effectiveCharacter.id})");
+      personaBuffer.writeln("Tags: ${effectiveCharacter.tags.join(', ')}");
       // AGENTS.md usually carries the same profile; sending it twice only
       // costs tokens on every comment.
       personaBuffer.writeln(
-        _alreadyIn(agentsMd, character.persona)
+        _alreadyIn(agentsMd, effectiveCharacter.persona)
             ? '### Persona: described in `<persona_agents_md>` below.'
-            : '### Persona: \n${m(character.persona)}',
+            : '### Persona: \n${m(effectiveCharacter.persona)}',
       );
     }
     final persona = personaBuffer.toString();
 
+    final voiceRules = effectiveCharacter == null
+        ? null
+        : VoiceComposer.voiceRulesFor(
+            characterId: effectiveCharacter.id,
+            channel: VoiceChannel.comment,
+            enabled: pilotVoiceEnabled,
+            languageCode: languageCode,
+          );
     final systemPrompt = Prompts.commentSkillSystemPrompt(
       persona,
       UserStorage.l10n.commentLanguageInstruction,
       forceReply: forceReply,
+      voiceRules: voiceRules,
     );
 
     final b = StringBuffer();
 
     // systemPromptOverride takes highest priority — prepend before skill prompt.
-    if (character != null &&
-        character.systemPromptOverride != null &&
-        character.systemPromptOverride!.trim().isNotEmpty) {
-      final charName = character.name;
+    if (effectiveCharacter != null &&
+        effectiveCharacter.systemPromptOverride != null &&
+        effectiveCharacter.systemPromptOverride!.trim().isNotEmpty) {
+      final charName = effectiveCharacter.name;
       b.writeln(
         TavernMacro.resolve(
-          character.systemPromptOverride!,
+          effectiveCharacter.systemPromptOverride!,
           userName: userName,
           charName: charName,
         ),
@@ -97,6 +126,18 @@ class CommentAgentSkill extends Skill {
     }
 
     b.write(systemPrompt);
+    if (pilotActive) {
+      final posture = VoiceComposer.compose(
+        characterId: effectiveCharacter.id,
+        channel: VoiceChannel.comment,
+        enabled: pilotVoiceEnabled,
+        languageCode: languageCode,
+      );
+      if (posture.isNotEmpty) {
+        b.writeln('');
+        b.writeln(posture);
+      }
+    }
     b.writeln('');
     b.writeln('## Todo proposals');
     b.writeln(
@@ -172,31 +213,33 @@ class CommentAgentSkill extends Skill {
       );
     }
 
-    if (character != null &&
-        character.mesExample != null &&
-        character.mesExample!.trim().isNotEmpty &&
-        !_alreadyIn(agentsMd, character.mesExample!)) {
-      final charName = character.name;
+    if (effectiveCharacter != null &&
+        effectiveCharacter.mesExample != null &&
+        effectiveCharacter.mesExample!.trim().isNotEmpty &&
+        !_alreadyIn(agentsMd, effectiveCharacter.mesExample!)) {
+      final charName = effectiveCharacter.name;
       b.writeln('');
       b.writeln('## Style Examples');
       b.writeln(
         TavernMacro.resolve(
-          character.mesExample!,
+          effectiveCharacter.mesExample!,
           userName: userName,
           charName: charName,
         ),
       );
     }
 
-    final postHistoryInstructions = character?.postHistoryInstructions?.trim();
-    if (character != null && postHistoryInstructions?.isNotEmpty == true) {
+    final postHistoryInstructions =
+        effectiveCharacter?.postHistoryInstructions?.trim();
+    if (effectiveCharacter != null &&
+        postHistoryInstructions?.isNotEmpty == true) {
       b.writeln('');
       b.writeln('<character_post_history_instructions>');
       b.writeln(
         TavernMacro.resolve(
           postHistoryInstructions!,
           userName: userName,
-          charName: character.name,
+          charName: effectiveCharacter.name,
         ),
       );
       b.writeln('</character_post_history_instructions>');

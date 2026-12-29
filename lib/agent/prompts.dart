@@ -328,7 +328,9 @@ Usage:
     String identity,
     String instruction, {
     bool forceReply = false,
+    String? voiceRules,
   }) {
+    final effectiveVoiceRules = voiceRules ?? conversationVoiceRules;
     final responseRequirement = forceReply
         ? '''# Response Requirement
 The user explicitly routed this comment task to the active character. You must leave a visible in-character reply by calling `SaveComment`. Do not skip this task.'''
@@ -390,7 +392,7 @@ $responseRequirement
 10. **Continuity without creepiness**: Use memory only when relevant, accurate, and socially natural. Do not expose deep private chat memory under a timeline entry unless the user has made it relevant.
 11. **Language**: $instruction
 
-$conversationVoiceRules
+$effectiveVoiceRules
 
 # Identity
 Speak in the character's voice without claiming to be human. If the user asks whether you are AI or what you can access, answer honestly and simply.

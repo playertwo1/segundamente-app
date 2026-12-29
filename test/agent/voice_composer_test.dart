@@ -1,0 +1,349 @@
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/agent/character_agent/character_conversation_skill.dart';
+import 'package:memex/agent/character_agent/character_initiative_skill.dart';
+import 'package:memex/agent/character_agent/discussion_reply_prompt.dart';
+import 'package:memex/agent/conversation_voice.dart';
+import 'package:memex/agent/skills/comment_agent/comment_agent_skill.dart';
+import 'package:memex/agent/voice_composer.dart';
+import 'package:memex/data/services/character_service.dart';
+import 'package:memex/data/services/file_system_service.dart';
+import 'package:memex/domain/models/character_initiative.dart';
+import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/domain/models/persona_daily_message.dart';
+import 'package:memex/domain/use_cases/discussion_policy.dart';
+import 'package:memex/domain/use_cases/persona_daily_context_ranker.dart';
+import 'package:memex/utils/user_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  late Directory tempDir;
+  late Map<String, CharacterModel> personas;
+
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({'language': 'pt'});
+    await UserStorage.initL10n();
+    await UserStorage.setLocale(const Locale('pt'));
+    tempDir = await Directory.systemTemp.createTemp('f21_composer_');
+    await FileSystemService.init(tempDir.path);
+    final all = await CharacterService.instance.getAllCharacters('f21_vc');
+    personas = {for (final c in all) c.id: c};
+  });
+
+  setUp(() async {
+    VoiceComposer.enabled = false;
+    await UserStorage.setPersonaVoicePilotEnabled(false);
+  });
+
+  tearDownAll(() async {
+    VoiceComposer.enabled = false;
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  test('F21-02: flag defaults to OFF and is device-local', () async {
+    expect(await UserStorage.isPersonaVoicePilotEnabled(), isFalse);
+    expect(VoiceComposer.enabled, isFalse);
+    expect(
+      UserStorage.isDeviceLocalPreferenceKey('persona_voice_pilot_enabled'),
+      isTrue,
+    );
+
+    for (final id in VoiceComposer.pilotCharacterIds) {
+      final char = personas[id]!;
+      expect(
+        VoiceComposer.compose(characterId: id, channel: VoiceChannel.mainChat),
+        isEmpty,
+      );
+      expect(
+        VoiceComposer.voiceRulesFor(
+          characterId: id,
+          channel: VoiceChannel.privateChat,
+        ),
+        conversationVoiceRules,
+      );
+      expect(identical(VoiceComposer.resolveCharacter(char), char), isTrue);
+    }
+  });
+
+  test(
+      'F21-02: toggling flag ON and OFF reverses prompts cleanly across all 4 channels',
+      () async {
+    final amigo = personas['amigo_bar']!;
+    final now = DateTime(2026, 12, 29, 20, 30);
+    final candidate = PersonaDailyContextCandidate(
+      factId: '2026/12/28.md#ts_1',
+      title: 'Ideia',
+      summary: 'Quero começar outro app.',
+      timestamp: now.subtract(const Duration(days: 1)),
+      kind: PersonaDailyContextKind.note,
+    );
+    final initiativeCtx = CharacterInitiativeContext(
+      sourceEventId: 'wake:1',
+      now: now,
+      wakeReason: 'check_in',
+    );
+
+    final basePrivate = CharacterConversationSkill.buildSystemPrompt(
+      character: amigo,
+      userName: 'Alex',
+    );
+    final baseMain =
+        CharacterConversationSkill.buildMainChatParticipationPrompt(
+      [amigo],
+      userName: 'Alex',
+    );
+    final baseComment = CommentAgentSkill(
+      character: amigo,
+      factId: '2026/12/29.md#ts_1',
+      workingDirectory: tempDir.path,
+      userId: 'f21_vc',
+      userName: 'Alex',
+      forceReply: true,
+    ).systemPrompt;
+    final baseDaily = PersonaDailyContextRanker.buildContextPrompt(
+      character: amigo,
+      candidate: candidate,
+      languageCode: 'pt',
+      now: now,
+    );
+    final baseInitiative = CharacterInitiativeSkill.buildSystemPrompt(
+      amigo,
+      initiativeCtx,
+      'Alex',
+    );
+
+    // Enable pilot flag
+    await UserStorage.setPersonaVoicePilotEnabled(true);
+    expect(VoiceComposer.enabled, isTrue);
+
+    final pilotPrivate = CharacterConversationSkill.buildSystemPrompt(
+      character: amigo,
+      userName: 'Alex',
+    );
+    final pilotMain =
+        CharacterConversationSkill.buildMainChatParticipationPrompt(
+      [amigo],
+      userName: 'Alex',
+    );
+    final pilotComment = CommentAgentSkill(
+      character: amigo,
+      factId: '2026/12/29.md#ts_1',
+      workingDirectory: tempDir.path,
+      userId: 'f21_vc',
+      userName: 'Alex',
+      forceReply: true,
+    ).systemPrompt;
+    final pilotDaily = PersonaDailyContextRanker.buildContextPrompt(
+      character: amigo,
+      candidate: candidate,
+      languageCode: 'pt',
+      now: now,
+    );
+    final pilotInitiative = CharacterInitiativeSkill.buildSystemPrompt(
+      amigo,
+      initiativeCtx,
+      'Alex',
+    );
+
+    for (final p in [pilotPrivate, pilotComment, pilotDaily, pilotInitiative]) {
+      expect(p, contains(pilotPersonaVoiceRules.trim()));
+      expect(p, isNot(contains('One dry line is not enough')));
+    }
+    expect(pilotMain, contains(pilotPersonaVoiceRules.trim()));
+    expect(pilotMain, contains('## Pilot Voice Posture'));
+
+    // Disable pilot flag -> must match baseline byte-for-byte
+    await UserStorage.setPersonaVoicePilotEnabled(false);
+    expect(
+      CharacterConversationSkill.buildSystemPrompt(
+        character: amigo,
+        userName: 'Alex',
+      ),
+      basePrivate,
+    );
+    expect(
+      CharacterConversationSkill.buildMainChatParticipationPrompt(
+        [amigo],
+        userName: 'Alex',
+      ),
+      baseMain,
+    );
+    expect(
+      CommentAgentSkill(
+        character: amigo,
+        factId: '2026/12/29.md#ts_1',
+        workingDirectory: tempDir.path,
+        userId: 'f21_vc',
+        userName: 'Alex',
+        forceReply: true,
+      ).systemPrompt,
+      baseComment,
+    );
+    expect(
+      PersonaDailyContextRanker.buildContextPrompt(
+        character: amigo,
+        candidate: candidate,
+        languageCode: 'pt',
+        now: now,
+      ),
+      baseDaily,
+    );
+    expect(
+      CharacterInitiativeSkill.buildSystemPrompt(
+        amigo,
+        initiativeCtx,
+        'Alex',
+      ),
+      baseInitiative,
+    );
+  });
+
+  test(
+      'F21-02: non-pilot personas and EN locale stay untouched when flag is ON',
+      () {
+    final socio = personas['socio_tecnico']!;
+    final amigo = personas['amigo_bar']!;
+
+    expect(
+      VoiceComposer.isActiveFor(
+        characterId: socio.id,
+        enabled: true,
+        languageCode: 'pt',
+      ),
+      isFalse,
+    );
+    expect(
+      identical(
+        VoiceComposer.resolveCharacter(socio,
+            enabled: true, languageCode: 'pt'),
+        socio,
+      ),
+      isTrue,
+    );
+
+    expect(
+      VoiceComposer.isActiveFor(
+        characterId: amigo.id,
+        enabled: true,
+        languageCode: 'en',
+      ),
+      isFalse,
+    );
+    expect(
+      identical(
+        VoiceComposer.resolveCharacter(amigo,
+            enabled: true, languageCode: 'en'),
+        amigo,
+      ),
+      isTrue,
+    );
+  });
+
+  test(
+      'F21-03: pilot overlay keeps real names, preserves comment policy, and never overwrites user edits',
+      () {
+    const forbiddenNicknames = ['Bento', 'Augusto', 'Clara', 'Arthur', 'Ícaro'];
+
+    for (final id in VoiceComposer.pilotCharacterIds) {
+      final original = personas[id]!;
+      final resolved = VoiceComposer.resolveCharacter(
+        original,
+        enabled: true,
+        languageCode: 'pt',
+      );
+
+      expect(resolved.id, original.id);
+      expect(resolved.name, original.name);
+      expect(resolved.avatar, original.avatar);
+      expect(resolved.firstMessage, original.firstMessage);
+      expect(resolved.interestFilter, original.interestFilter);
+      expect(resolved.persona, contains('## Política de comentários'));
+      expect(resolved.persona, contains('## Voice'));
+      expect(resolved.mesExample, contains('${original.name}:'));
+      for (final nick in forbiddenNicknames) {
+        expect(resolved.persona, isNot(contains(nick)));
+        expect(resolved.mesExample, isNot(contains(nick)));
+      }
+    }
+
+    // User-edited persona and examples must stay untouched.
+    final amigo = personas['amigo_bar']!;
+    final edited = amigo.copyWith(
+      persona: 'Minha persona editada pelo dono.',
+      mesExample: 'Usuário: Oi\nAmigo de bar: Exemplo meu.',
+      postHistoryInstructions: 'Instrução editada pelo dono.',
+    );
+    final resolvedEdited = VoiceComposer.resolveCharacter(
+      edited,
+      enabled: true,
+      languageCode: 'pt',
+    );
+    expect(resolvedEdited.persona, edited.persona);
+    expect(resolvedEdited.mesExample, edited.mesExample);
+    expect(
+      resolvedEdited.postHistoryInstructions,
+      edited.postHistoryInstructions,
+    );
+  });
+
+  test(
+      'F21-03: pilot voice rules include sobriety, direct calculation, and honesty controls',
+      () {
+    expect(pilotPersonaVoiceRules, contains('12 vezes 8'));
+    expect(pilotPersonaVoiceRules, contains('agree even if they are wrong'));
+    expect(pilotPersonaVoiceRules, contains('On grave topics'));
+    expect(pilotPersonaVoiceRules, contains('missing history'));
+  });
+
+  test(
+      'F21-04: collective chat complementarity works in both speaker orders without extra calls',
+      () {
+    final amigo = personas['amigo_bar']!;
+    final advogado = personas['advogado_diabo']!;
+
+    final orderAB = CharacterConversationSkill.buildMainChatParticipationPrompt(
+      [amigo, advogado],
+      userName: 'Alex',
+      pilotVoiceEnabled: true,
+      languageCode: 'pt',
+    );
+    final orderBA = CharacterConversationSkill.buildMainChatParticipationPrompt(
+      [advogado, amigo],
+      userName: 'Alex',
+      pilotVoiceEnabled: true,
+      languageCode: 'pt',
+    );
+
+    for (final prompt in [orderAB, orderBA]) {
+      expect(prompt, contains('**Amigo de bar:**'));
+      expect(prompt, contains('**Advogado do diabo:**'));
+      expect(prompt, contains('cut into an unchallenged premise'));
+    }
+    expect(
+      orderAB.indexOf('### Amigo de bar'),
+      lessThan(orderAB.indexOf('### Advogado do diabo')),
+    );
+    expect(
+      orderBA.indexOf('### Advogado do diabo'),
+      lessThan(orderBA.indexOf('### Amigo de bar')),
+    );
+
+    final replyPrompt = buildDiscussionReplySystemPrompt(
+      character: advogado,
+      languageInstruction: UserStorage.l10n.commentLanguageInstruction,
+      reason: InviteReason.coverage,
+      userName: 'Alex',
+      pilotVoiceEnabled: true,
+      languageCode: 'pt',
+    );
+    expect(replyPrompt, contains(pilotPersonaVoiceRules.trim()));
+    expect(replyPrompt, contains('cut into an unchallenged premise'));
+    expect(replyPrompt, isNot(contains('One dry line is not enough')));
+  });
+}
