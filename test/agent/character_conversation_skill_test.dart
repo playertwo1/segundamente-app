@@ -68,6 +68,10 @@ void main() {
       );
 
       expect(blocks(direct), 1, reason: tag);
+      for (final prompt in [direct, mainChat]) {
+        expect(prompt, contains('call SearchNews'));
+        expect(prompt, contains('Skip it for greetings'));
+      }
       expect(blocks(missing), 1, reason: tag);
       expect(blocks(mainChat), 0, reason: tag);
       expect(mainChat, matches(RegExp(r'also\s+apply to this paragraph')));
@@ -102,6 +106,8 @@ void main() {
     );
 
     expect(prompt, contains('**Curador:**'));
+    expect(prompt, contains('ALWAYS end your final message'));
+    expect(prompt, isNot(contains('start the persona exchange')));
     expect(prompt, contains('separate paragraph'));
     expect(prompt, contains('required on every turn'));
     expect(prompt, contains('neither a target nor a limit'));
@@ -126,6 +132,52 @@ void main() {
     expect(prompt(true), contains('the user called Curador'));
     expect(prompt(true), contains('not finding a note is never the answer'));
     expect(prompt(false), isNot(contains('the user called')));
+  });
+
+  test('main chat prompt supports a second persona reacting without loops', () {
+    final curador = CharacterModel(
+      id: 'curador',
+      name: 'Curador',
+      tags: const [],
+      persona: 'Conecta ideias.',
+      enabled: true,
+    );
+    final guardiao = CharacterModel(
+      id: 'guardiao_energia',
+      name: 'Guardião de Energia',
+      tags: const [],
+      persona: 'Cuida do ritmo e descanso.',
+      enabled: true,
+    );
+
+    final prompt = CharacterConversationSkill.buildMainChatParticipationPrompt(
+      curador,
+      additionalPersonas: [guardiao],
+    );
+
+    expect(prompt, contains('**Curador:**'));
+    expect(prompt, contains('**Guardião de Energia:**'));
+    expect(prompt, contains('Conecta ideias.'));
+    expect(prompt, contains('Cuida do ritmo e descanso.'));
+    expect(prompt, contains('greeting, passing remark, or simple command'));
+    expect(prompt, contains('reacting'));
+    expect(prompt, contains('never repeat, paraphrase, or loop'));
+    expect(prompt.split('call SearchNews').length - 1, 1);
+    expect(prompt, contains('start the persona exchange'));
+    expect(prompt, isNot(contains('ALWAYS end your final message')));
+    expect(prompt, isNot(contains('Only Curador speaks in this turn')));
+
+    final calledPrompt =
+        CharacterConversationSkill.buildMainChatParticipationPrompt(
+      curador,
+      calledByUser: true,
+      additionalPersonas: [guardiao],
+    );
+    expect(
+      calledPrompt,
+      contains('the user called Curador and Guardião de Energia'),
+    );
+    expect(calledPrompt, contains('full distinct answer'));
   });
 
   test('post-history instructions follow conversation evidence', () {
@@ -355,6 +407,7 @@ void main() {
       skill.tools!.map((tool) => tool.name),
       allOf(
         contains('Speak'),
+        contains('SearchNews'),
         isNot(contains('ThinkLater')),
         isNot(contains('StayQuiet')),
       ),

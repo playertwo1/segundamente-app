@@ -2680,7 +2680,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   /// One reply, split by speaker: Segunda Mente's text sits open on the page
   /// and each persona gets its portrait and name.
-  Widget _buildReplySegment(PersonaReplySegment segment) {
+  Widget _buildReplySegment(PersonaReplySegment segment, {int index = 0}) {
     final persona =
         _personas.where((c) => c.name.trim() == segment.persona).firstOrNull;
     final label = Text(
@@ -2707,7 +2707,11 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     );
     if (persona == null) return body;
     return ChatMessageEntrance(
-      key: ValueKey('chat_persona_reply_${persona.id}'),
+      key: ValueKey(
+        index == 0
+            ? 'chat_persona_reply_${persona.id}'
+            : 'chat_persona_reply_${persona.id}_$index',
+      ),
       animate: _isStreaming,
       alignment: Alignment.topLeft,
       duration: HorizonteTokens.actionDuration,
@@ -3684,7 +3688,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               for (final segment in main) _buildReplySegment(segment),
               if (item.artifacts.isNotEmpty)
                 _buildAssistantArtifactSection(item.artifacts),
-              for (final segment in personas) _buildReplySegment(segment),
+              for (final (index, segment) in personas.indexed)
+                _buildReplySegment(segment, index: index),
               if (!item.isStreaming && item.text.trim().isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),

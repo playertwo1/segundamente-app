@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:memex/domain/models/character_conversation.dart';
 import 'package:memex/agent/character_agent/character_agent.dart';
 import 'package:memex/data/services/agent_activity_service.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
@@ -175,6 +178,94 @@ void main() {
     expect(client.lastPrompt, contains('contacts_without_answer'));
     expect(client.lastPrompt, contains('origin'));
   });
+
+  test('private chat passes news to Speak and skips HTTP for a greeting',
+      () async {
+    final root = await Directory.systemTemp.createTemp('character_news_');
+    addTearDown(() => root.delete(recursive: true));
+    await FileSystemService.init(root.path);
+    AgentActivityService.setInstance(LocalAgentActivityService.instance);
+    final character = CharacterModel(
+        id: 'luna',
+        name: 'Luna',
+        tags: const [],
+        persona: 'Fala com leveza.',
+        enabled: true);
+    var requests = 0;
+    final now = DateTime.utc(2026, 12, 28, 18);
+    Future<String> reply(String question) async {
+      final decision = await http.runWithClient(
+          () => CharacterAgent.considerConversation(
+              userId: 'news-test',
+              character: character,
+              client: _ConversationClient(),
+              modelConfig: ModelConfig(model: 'test'),
+              context: CharacterConversationContext(
+                  sourceEventId: 'turn-$requests',
+                  now: now,
+                  incomingMessages: [
+                    CharacterConversationTurn(
+                        content: question,
+                        isFromCharacter: false,
+                        timestamp: now)
+                  ])),
+          () => MockClient((request) async {
+                requests++;
+                expect(request.url.queryParameters['q'], 'NASA');
+                return http.Response(
+                    '<rss><channel><item><title>Nova sonda</title>'
+                    '<pubDate>Mon, 28 Dec 2026 14:00:00 GMT</pubDate><source>Jornal</source>'
+                    '<link>https://news.google.com/rss/articles/a</link></item></channel></rss>',
+                    200);
+              }));
+      return decision.messages.single.content;
+    }
+
+    expect(await reply('O que saiu hoje sobre a NASA?'), 'Jornal: Nova sonda');
+    expect(requests, 1);
+    expect(await reply('Oi!'), 'Oi, que bom te ver!');
+    expect(requests, 1);
+  });
+}
+
+class _ConversationClient extends _ScriptedInitiativeClient {
+  @override
+  Future<ModelMessage> generate(
+    List<LLMMessage> messages, {
+    List<Tool>? tools,
+    ToolChoice? toolChoice,
+    required ModelConfig modelConfig,
+    bool? jsonOutput,
+    CancelToken? cancelToken,
+  }) async {
+    final results = messages.whereType<FunctionExecutionResultMessage>();
+    final current = messages.whereType<UserMessage>().any((message) => message
+        .contents
+        .whereType<TextPart>()
+        .any((part) => part.text.contains('NASA')));
+    final search = current && results.isEmpty;
+    var text = 'Oi, que bom te ver!';
+    if (results.isNotEmpty) {
+      final result = results.last.results.single;
+      expect(result.name, 'SearchNews');
+      final article = jsonDecode(
+          result.content.whereType<TextPart>().single.text)['headlines'][0];
+      text = "${article['publisher']}: ${article['headline']}";
+    }
+    return ModelMessage(
+        model: modelConfig.model,
+        stopReason: 'tool_calls',
+        functionCalls: [
+          FunctionCall(
+              id: 'call-${results.length}',
+              name: search ? 'SearchNews' : 'Speak',
+              arguments: jsonEncode(search
+                  ? {'query': 'NASA'}
+                  : {
+                      'messages': [text]
+                    }))
+        ]);
+  }
 }
 
 class _ScriptedCharacterClient extends LLMClient {

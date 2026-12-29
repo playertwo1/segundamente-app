@@ -650,11 +650,18 @@ enabled: true
   });
 
   test('a mention chooses who answers', () async {
+    final userId = 'mention_user_${DateTime.now().microsecondsSinceEpoch}';
     final selected = await CharacterSelectionService.selectAnsweringCharacter(
-      userId: 'mention_user_${DateTime.now().microsecondsSinceEpoch}',
+      userId: userId,
       inputContent: '@curador estou cansado, o que acha?',
     );
     expect(selected?.id, 'curador');
+
+    final both = await CharacterSelectionService.selectAnsweringCharacters(
+      userId: userId,
+      inputContent: '@curador e @advogado_diabo, o que acham?',
+    );
+    expect(both.map((c) => c.id), ['curador', 'advogado_diabo']);
   });
 
   test('a persona called by its written name answers without the @', () async {
