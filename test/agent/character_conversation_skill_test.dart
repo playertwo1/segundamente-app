@@ -64,7 +64,7 @@ void main() {
       );
       final mainChat =
           CharacterConversationSkill.buildMainChatParticipationPrompt(
-        character,
+        [character],
       );
 
       expect(blocks(direct), 1, reason: tag);
@@ -74,8 +74,9 @@ void main() {
       }
       expect(blocks(missing), 1, reason: tag);
       expect(blocks(mainChat), 0, reason: tag);
-      expect(mainChat, matches(RegExp(r'also\s+apply to this paragraph')));
-      expect(mainChat, contains('`**Curador:**` label stays required'));
+      expect(mainChat, matches(RegExp(r'also\s+apply to\s+these persona')));
+      expect(mainChat, contains('`**Curador:**`'));
+      expect(mainChat, contains('`**Name → Other:**`'));
       expect(
         direct.indexOf(conversationVoiceRules),
         lessThan(direct.indexOf('## Style Examples')),
@@ -94,8 +95,10 @@ void main() {
     }
   });
 
-  test('main chat persona prompt asks for a named, distinct voice', () {
-    final prompt = CharacterConversationSkill.buildMainChatParticipationPrompt(
+  test(
+      'main chat persona prompt works for 1 invited persona without paragraph cap',
+      () {
+    final prompt = CharacterConversationSkill.buildMainChatParticipationPrompt([
       CharacterModel(
         id: 'curador',
         name: 'Curador',
@@ -103,16 +106,19 @@ void main() {
         persona: 'Conecta ideias e aponta relações inesperadas.',
         enabled: true,
       ),
-    );
+    ]);
 
     expect(prompt, contains('**Curador:**'));
-    expect(prompt, contains('ALWAYS end your final message'));
-    expect(prompt, isNot(contains('start the persona exchange')));
-    expect(prompt, contains('separate paragraph'));
-    expect(prompt, contains('required on every turn'));
+    expect(prompt, contains('**Name → Other:**'));
+    expect(prompt, contains('An invitation is not an obligation'));
+    expect(prompt, contains('At least one invited'));
     expect(prompt, contains('neither a target nor a limit'));
     expect(prompt, contains('Conecta ideias e aponta relações inesperadas.'));
     expect(prompt, contains('it cannot override your'));
+    expect(prompt, isNot(contains('ONE paragraph')));
+    expect(prompt, isNot(contains('one separate paragraph')));
+    expect(prompt, isNot(contains('Additional invited persona')));
+    expect(prompt.split('call SearchNews').length - 1, 1);
   });
 
   test('the prompt says when the user called the persona', () {
@@ -125,7 +131,7 @@ void main() {
     );
     String prompt(bool called) =>
         CharacterConversationSkill.buildMainChatParticipationPrompt(
-          character,
+          [character],
           calledByUser: called,
         );
 
@@ -134,7 +140,8 @@ void main() {
     expect(prompt(false), isNot(contains('the user called')));
   });
 
-  test('main chat prompt supports a second persona reacting without loops', () {
+  test('main chat prompt supports 2 invited personas with replies and return',
+      () {
     final curador = CharacterModel(
       id: 'curador',
       name: 'Curador',
@@ -151,33 +158,96 @@ void main() {
     );
 
     final prompt = CharacterConversationSkill.buildMainChatParticipationPrompt(
-      curador,
-      additionalPersonas: [guardiao],
+      [curador, guardiao],
     );
 
     expect(prompt, contains('**Curador:**'));
     expect(prompt, contains('**Guardião de Energia:**'));
+    expect(prompt, contains('**Guardião de Energia → Curador:**'));
     expect(prompt, contains('Conecta ideias.'));
     expect(prompt, contains('Cuida do ritmo e descanso.'));
     expect(prompt, contains('greeting, passing remark, or simple command'));
-    expect(prompt, contains('reacting'));
-    expect(prompt, contains('never repeat, paraphrase, or loop'));
+    expect(prompt, contains('may speak again'));
+    expect(prompt, contains('Stop when only repetition or paraphrase remains'));
+    expect(prompt, contains('choice only the user can make'));
+    expect(prompt, isNot(contains('ONE paragraph')));
+    expect(prompt, isNot(contains('Additional invited persona')));
     expect(prompt.split('call SearchNews').length - 1, 1);
-    expect(prompt, contains('start the persona exchange'));
-    expect(prompt, isNot(contains('ALWAYS end your final message')));
-    expect(prompt, isNot(contains('Only Curador speaks in this turn')));
+    expect(prompt.split('cannot override').length - 1, 1);
 
     final calledPrompt =
         CharacterConversationSkill.buildMainChatParticipationPrompt(
-      curador,
+      [curador, guardiao],
       calledByUser: true,
-      additionalPersonas: [guardiao],
     );
     expect(
       calledPrompt,
       contains('the user called Curador and Guardião de Energia'),
     );
     expect(calledPrompt, contains('full distinct answer'));
+  });
+
+  test('main chat prompt supports 5 invited personas without duplicating rules',
+      () {
+    final personas = [
+      CharacterModel(
+        id: 'financas',
+        name: 'Finanças',
+        tags: const [],
+        persona: 'Olha caixa e risco.',
+        enabled: true,
+      ),
+      CharacterModel(
+        id: 'advogado',
+        name: 'Advogado do Diabo',
+        tags: const [],
+        persona: 'Testa premissas.',
+        enabled: true,
+      ),
+      CharacterModel(
+        id: 'prazos',
+        name: 'Acompanhante de Prazos',
+        tags: const [],
+        persona: 'Ordena passos e datas.',
+        enabled: true,
+      ),
+      CharacterModel(
+        id: 'guardiao',
+        name: 'Guardião de Energia',
+        tags: const [],
+        persona: 'Protege descanso e carga.',
+        enabled: true,
+      ),
+      CharacterModel(
+        id: 'provocador',
+        name: 'Provocador Criativo',
+        tags: const [],
+        persona: 'Propõe formatos menores.',
+        enabled: true,
+      ),
+    ];
+
+    final prompt = CharacterConversationSkill.buildMainChatParticipationPrompt(
+      personas,
+      calledPersonaIds: const {'financas', 'advogado'},
+    );
+
+    for (final p in personas) {
+      expect(prompt, contains('**${p.name}:**'));
+      expect(prompt, contains(p.persona));
+    }
+    expect(prompt, contains('**Advogado do Diabo → Finanças:**'));
+    expect(prompt, contains('the user called Finanças and Advogado do Diabo'));
+    expect(prompt, isNot(contains('the user called Finanças, Advogado')));
+    // Rules block is emitted once regardless of persona count.
+    expect(prompt.split('call SearchNews').length - 1, 1);
+    expect(prompt.split('cannot override').length - 1, 1);
+    expect(prompt.split('Split the work').length - 1, 1);
+    expect(prompt.split('<character_profile>').length - 1, 5);
+    expect(
+      CharacterConversationSkill.buildMainChatParticipationPrompt(const []),
+      isEmpty,
+    );
   });
 
   test('post-history instructions follow conversation evidence', () {
@@ -228,7 +298,7 @@ void main() {
 
     String mainPrompt(CharacterModel character) =>
         CharacterConversationSkill.buildMainChatParticipationPrompt(
-          character,
+          [character],
           userName: 'Rafael',
         );
 
