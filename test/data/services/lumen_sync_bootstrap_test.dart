@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/conversation_turn_sync_handler.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/lumen_pairing_service.dart';
-import 'package:memex/data/services/lumen_relay_crypto.dart';
 import 'package:memex/data/services/lumen_sync_bootstrap.dart';
 import 'package:memex/data/services/sync_entity_router.dart';
 import 'package:memex/data/services/todo_sync_service.dart';

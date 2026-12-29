@@ -9,7 +9,6 @@ import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/data/services/conversation_turn_sync_handler.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/lumen_pairing_service.dart';
-import 'package:memex/data/services/lumen_relay_crypto.dart';
 import 'package:memex/data/services/lumen_sync_bootstrap.dart';
 import 'package:memex/data/services/persona_chat_service.dart';
 import 'package:memex/data/services/sync_entity_router.dart';
@@ -326,7 +325,7 @@ void main() {
 
     // Receiving a conversation_turn from Lumen only stores locally and notifies callback.
     final outcome = await bundle.conversationTurnHandler.apply(
-      SyncEnvelope(
+      const SyncEnvelope(
         contractVersion: 1,
         mutationId: 'm_incoming_turn_0000001',
         deviceId: '44444444-4444-4444-8444-444444444444',
