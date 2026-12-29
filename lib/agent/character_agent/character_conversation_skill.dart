@@ -26,25 +26,25 @@ class CharacterConversationSkill extends Skill {
     CharacterWorkspaceService? workspaceService,
     super.forceActivate = true,
   }) : super(
-          name: 'character_conversation',
-          description: 'Respond to a natural batch of private-chat messages.',
-          systemPrompt: buildSystemPrompt(
-            character: character,
-            userName: userName,
-          ),
-          tools: [
-            buildCharacterNewsTool(),
-            ...CharacterWorkspaceMemoryTools(
-              userId: userId,
-              characterId: character.id,
-              workspaceService: workspaceService,
-            ).build(),
-            ...CharacterContactActionTools.build(
-              onSpeak: (messages) =>
-                  onDecision(CharacterConversationDecision.speak(messages)),
-            ),
-          ],
-        );
+         name: 'character_conversation',
+         description: 'Respond to a natural batch of private-chat messages.',
+         systemPrompt: buildSystemPrompt(
+           character: character,
+           userName: userName,
+         ),
+         tools: [
+           buildCharacterNewsTool(),
+           ...CharacterWorkspaceMemoryTools(
+             userId: userId,
+             characterId: character.id,
+             workspaceService: workspaceService,
+           ).build(),
+           ...CharacterContactActionTools.build(
+             onSpeak: (messages) =>
+                 onDecision(CharacterConversationDecision.speak(messages)),
+           ),
+         ],
+       );
 
   static String? _resolvePostHistoryInstructions({
     required CharacterModel character,
@@ -63,11 +63,8 @@ class CharacterConversationSkill extends Skill {
     required CharacterModel character,
     required String userName,
   }) {
-    String resolve(String text) => TavernMacro.resolve(
-          text,
-          userName: userName,
-          charName: character.name,
-        );
+    String resolve(String text) =>
+        TavernMacro.resolve(text, userName: userName, charName: character.name);
 
     final override = character.systemPromptOverride?.trim();
     final examples = character.mesExample?.trim();
@@ -157,7 +154,7 @@ ${examples == null || examples.isEmpty ? '' : '\n## Style Examples\n\n${resolve(
     final called = !calledByUser
         ? ''
         : hasExtras
-            ? '''
+        ? '''
 
 **In this message the user called ${[name, ...extraNames].join(' and ')}.** The question is for them: keep your
 own part to one short sentence without answering it, never speak as them there,
@@ -165,7 +162,7 @@ and put the full distinct answer in each called persona's paragraph ($allLabels)
 Each paragraph answers the question itself with an opinion and its reason, even
 when no saved note relates to it; not finding a note is never the answer.
 '''
-            : '''
+        : '''
 
 **In this message the user called $name.** The question is for $name: keep your
 own part to one short sentence without answering it, never speak as $name there,
@@ -236,8 +233,10 @@ ${_characterProfileBlock(character, userName: userName)}$extraProfiles
 
   /// Matches `character_profile` tags in imported text, so the profile cannot
   /// close its own block early.
-  static final RegExp _profileTagPattern =
-      RegExp(r'<(/?\s*character_profile\s*)>', caseSensitive: false);
+  static final RegExp _profileTagPattern = RegExp(
+    r'<(/?\s*character_profile\s*)>',
+    caseSensitive: false,
+  );
 
   /// The persona's identity, style examples and final instruction inside one
   /// `<character_profile>` block. Empty sections are left out.
@@ -246,13 +245,10 @@ ${_characterProfileBlock(character, userName: userName)}$extraProfiles
     required String userName,
   }) {
     String resolve(String text) => TavernMacro.resolve(
-          text,
-          userName: userName,
-          charName: character.name,
-        ).replaceAllMapped(
-          _profileTagPattern,
-          (match) => '&lt;${match[1]}&gt;',
-        );
+      text,
+      userName: userName,
+      charName: character.name,
+    ).replaceAllMapped(_profileTagPattern, (match) => '&lt;${match[1]}&gt;');
 
     final sections = <(String, String?)>[
       ('Identity', character.persona),
@@ -311,13 +307,13 @@ ${_characterProfileBlock(character, userName: userName)}
     required String userName,
   }) {
     Map<String, dynamic> turn(CharacterConversationTurn value) => {
-          if (value.id != null) 'id': value.id,
-          'speaker': value.isFromCharacter ? 'character' : 'user',
-          'content': value.content,
-          'message_type': value.messageType,
-          'timestamp': value.timestamp.toIso8601String(),
-          'origin': value.origin,
-        };
+      if (value.id != null) 'id': value.id,
+      'speaker': value.isFromCharacter ? 'character' : 'user',
+      'content': value.content,
+      'message_type': value.messageType,
+      'timestamp': value.timestamp.toIso8601String(),
+      'origin': value.origin,
+    };
     final evidence = {
       'current_time': context.now.toIso8601String(),
       'recent_private_chat': context.recentPrivateChat.map(turn).toList(),
