@@ -536,6 +536,12 @@ void main() {
       );
       expect(idsOf('Me lembra no dia 12.'), isNot(contains('amigo_bar')));
       expect(idsOf('Como foi meu dia? Só bobagem.'), contains('amigo_bar'));
+      expect(idsOf('Foi um longo dia.'), contains('amigo_bar'));
+      expect(idsOf('I had a long day.', enCatalog), contains('amigo_bar'));
+      expect(
+        idsOf('Tenho uma conta a vencer amanhã.'),
+        contains('financas_burocracia'),
+      );
       expect(
         idsOf('A conta de luz venceu.').difference(deadline),
         isNotEmpty,
