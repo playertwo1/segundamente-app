@@ -35,7 +35,7 @@ O lado desktop (Lumen) tem [roadmap próprio](https://github.com/playertwo1/lume
 | [F15 — Widget e atalhos Android](docs/roadmap/F15-widget-e-atalhos-android.md) | Widget redimensionável, chat flutuante, painel rápido e minicápsula | F15-01 DONE; F15-02 a F15-08 com código; fluxos principais dos widgets e do painel rápido PASS no S25 em 2026-12-23, com itens NOT_RUN |
 | [F16 — Ponte Bluetooth LE com a placa ESP32-S3 AMOLED](docs/roadmap/F16-ponte-placa-esp32.md) | Pareamento PIN, sync de tarefas, notificações e config da placa via BLE GATT | CANCELLED (D-082): a placa saiu do BLE; a F17, que a substituiu, foi removida em 2026-12-23 (D-092) |
 | [F19 — Conversa natural](docs/roadmap/F19-conversa-natural.md) | Assistente e personas escrevem sem vícios de texto de IA, com regras adaptadas do Humanizer | REVIEW (D-094): só falta a F19-05, que depende da mensagem diária no S25 |
-| [F20 — Conversa coletiva](docs/roadmap/F20-conversa-coletiva.md) | Quantas personas o assunto pedir falam, respondem umas às outras e param sozinhas | IN_PROGRESS (D-101) |
+| [F20 — Conversa coletiva](docs/roadmap/F20-conversa-coletiva.md) | Quantas personas o assunto pedir falam, respondem umas às outras e param sozinhas | REVIEW (D-101): F20-01 a F20-06 DONE; falta a F20-07 no S25 |
 
 ## Backlog planejado
 
