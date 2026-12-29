@@ -80,8 +80,8 @@ String dropWordsWithoutSubject(String content) =>
 final RegExp _wordsWithoutSubject = RegExp(
   r'(?<![\p{L}\p{N}])(?:'
   r'me conta|'
-  r'(?<!(?:a|uma|minha|essa|esta|outra|cada) )conta (?:aí|ai|mais|pra|para|como|que|sobre|isso|tudo|o|os|as|a(?! (?:pagar|receber)))|'
-  r'(?<!(?:meu|nosso|seu|teu|dia a|longo|péssimo|pessimo|ótimo|otimo|bom|mau) )dia'
+  r'(?<!(?<![\p{L}\p{N}])(?:a|uma|minha|essa|esta|outra|cada) )conta (?:aí|ai|mais|pra|para|como|que|sobre|isso|tudo|o|os|as|a(?! (?:pagar|receber)))|'
+  r'(?<!(?:meu|nosso|seu|teu|dia a|longo|péssimo|pessimo|ótimo|otimo|um bom|mau) )dia'
   r'(?! (?:a dia|longo|cheio|corrido|cansativo|pesado|puxado|difícil|dificil|'
   r'ruim|péssimo|pessimo|horrível|horrivel|ótimo|otimo|bom|foi|hoje))|'
   r'(?<!(?:my|our|your|long|hard|rough|bad|awful|great|busy) )day'

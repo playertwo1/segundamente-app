@@ -527,6 +527,9 @@ void main() {
         'Conta o prazo pra mim.',
         'O prazo é no dia 12.',
         'Qual é o dia do prazo?',
+        'Bom dia, qual é o prazo?',
+        'Agora conta o prazo.',
+        'Ela conta que o prazo mudou.',
       ]) {
         expect(idsOf(message), deadline, reason: message);
       }
@@ -537,6 +540,7 @@ void main() {
       expect(idsOf('Me lembra no dia 12.'), isNot(contains('amigo_bar')));
       expect(idsOf('Como foi meu dia? Só bobagem.'), contains('amigo_bar'));
       expect(idsOf('Foi um longo dia.'), contains('amigo_bar'));
+      expect(idsOf('Foi um bom dia.'), contains('amigo_bar'));
       expect(idsOf('I had a long day.', enCatalog), contains('amigo_bar'));
       expect(
         idsOf('Tenho uma conta a vencer amanhã.'),
