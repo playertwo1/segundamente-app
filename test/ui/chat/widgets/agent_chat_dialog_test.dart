@@ -1364,6 +1364,40 @@ void main() {
       expect(find.text(UserStorage.l10n.ignore), findsOneWidget);
     });
 
+    testWidgets('two saved results occupy one row and expand on demand',
+        (tester) async {
+      await _pumpDialog(tester,
+          dialog: AgentChatDialog(initialItems: [
+            AIMessageItem('Saved.', artifacts: [
+              ArtifactItem(ChatArtifact.timelineCard(
+                  cardId: 'demo',
+                  title: 'A walk',
+                  summary: 'Park',
+                  updated: false)),
+              ArtifactItem(ChatArtifact.knowledgeFile(
+                  path: 'PKM/Walk.md',
+                  title: 'Walk.md',
+                  summary: 'Route\n<!-- fact_id: internal -->',
+                  updated: true)),
+            ]),
+          ]));
+      final toggle = find.byKey(const ValueKey('chat_saved_results'));
+      expect(find.text('PKM/Walk.md'), findsNothing);
+      expect(find.text('Park'), findsNothing);
+      expect(tester.getSize(toggle).height, inInclusiveRange(48, 56));
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('Park'), findsOneWidget);
+      expect(find.text('PKM/Walk.md'), findsOneWidget);
+      expect(find.textContaining('fact_id'), findsNothing);
+      expect(find.text(UserStorage.l10n.artifactOpen), findsNWidgets(2));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('Park'), findsNothing);
+    });
+
     testWidgets('opens knowledge file artifacts with normalized PKM path', (
       tester,
     ) async {
@@ -1389,11 +1423,12 @@ void main() {
       );
 
       expect(find.text('I updated the knowledge file.'), findsOneWidget);
-      expect(find.text('${UserStorage.l10n.agentChat.result} · 1'),
-          findsOneWidget);
+      expect(find.text('PKM/Projects/memex.md'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('chat_saved_results')));
+      await tester.pumpAndSettle();
       expect(
         find.text(UserStorage.l10n.agentChat.documentUpdated),
-        findsOneWidget,
+        findsNWidgets(2),
       );
       expect(find.text('memex.md'), findsOneWidget);
       expect(find.text('PKM/Projects/memex.md'), findsOneWidget);

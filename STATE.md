@@ -1,5 +1,9 @@
 # STATE — ponto de retomada
 
+**29/12/2026 · Chat principal (D-102, F20 em REVIEW).** Na 1.0.39+175, o S25 mostrou uma persona e dois comprovantes extensos. O log do processo não identificava os convites. Dois testes sintéticos reproduziram a seleção de uma única voz sem assunto reconhecido e a falta de recuperação quando só uma de duas convidadas falava. A abertura agora pede duas vozes disponíveis e recupera as ausentes em até uma chamada sem ferramentas. O atalho de outra perspectiva usa acesso somente de leitura. Cartão e documento ocupam uma faixa recolhível com altura mínima de 48 dp e animações distintas para criação e atualização. A redução de movimento pula as transições.
+
+**Verificações locais.** `flutter test --no-pub -r expanded` passou em 166/166 nas suítes discussion_policy, character_conversation_skill, chat_service, agent_chat_dialog, agent_chat_dialog_discussion, persona_discussion_service, persona_reply_segments e chat_saved_results. `dart analyze` nos dez arquivos Dart alterados retornou `No issues found!`. `dart format --output=none --set-exit-if-changed` (10 arquivos), `python scripts/check_hardcoded_colors.py`, `python scripts/check_arb_key_parity.py` e `git diff --check` passaram. Suíte completa e análise global NOT_RUN.
+
 **28/12/2026 · Diálogo entre personas (D-100, REVIEW).** Implementação em `8af54040`. O subagente registrou 74 testes aprovados com `flutter test --no-pub -r expanded` nas suítes persona_reply_segments, character_conversation_skill, chat_service, character_service_default_seed, character_news_search e character_agent. Após corrigir a ordem das falas, os 11 testes de character_conversation_skill passaram novamente. A busca bloqueia números pessoais formatados e prioriza as cinco manchetes distintas mais recentes. No S25, verificar duas chamadas nominais, reação ao assunto, recarga da conversa e busca com o modelo real (NOT_RUN).
 
 **28/12/2026 · Pesquisa das personas (F19, REVIEW).** SearchNews disponível em conversas privadas e no chat principal com persona. Google Notícias via RSS, sem chave, limitado a manchetes. A decisão de consultar depende do modelo. `flutter test --no-pub -r expanded` em character_news_search_test, character_conversation_skill_test, character_agent_test e character_conversation_pipeline_test passou (18/18), incluindo SearchNews → Speak e saudação sem consulta com modelo e HTTP simulados. Sonda Dart com CharacterNewsSearch retornou notícias de 28/12 para NASA e Brasil futebol. Próxima validação no S25 (NOT_RUN, sem aparelho conectado) é observar SearchNews antes de Speak em pergunta atual, conferir fonte e data e comparar com uma saudação sem busca.
@@ -14,9 +18,11 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 **F18 · 15/12/2026.** [Planejamento aprovado](docs/roadmap/F18-assistente-android/README.md) (D-086–D-089). São 12 entregas e 36 fatias. F18-00 `IN_PROGRESS`: [inventário](docs/fases/F18-00-inventario.md) feito e falhas de proteção corrigidas (anexos, restauração, troca e exclusão de conta). F15 e repouso medidos no S25; faltam F14 e tela bloqueada. Correções publicadas na 1.0.28. As demais seguem em BACKLOG. O protótipo HTML usa dados fictícios. Implementação, chat real entre S25 e Lumen, missões e validação física da Órbita seguem NOT_RUN. As prioridades ativas permanecem.
 
+**S25 Ultra · 29/12/2026.** `flutter build apk --flavor global --release --no-pub --build-name=1.0.39-f20 --build-number=175` passou. APK local, SHA-256 `d9eb757074de0baf7fdc7db09437b3bcdac3a914949c82b60b04510db1916257`. Assinatura conferida com `apksigner verify --print-certs` e instalação por Wi-Fi com `adb install -r` sobre a 1.0.39 confirmada. No chat principal, uma mensagem fictícia sem nomes recebeu Amigo de bar e Escuta atenta no mesmo turno. A segunda retomou um detalhe da primeira. Mesmas falas, ordem e autores após fechar e reabrir. O cartão de teste permaneceu no diário. Um comprovante anterior com dois resultados abriu e recolheu, com dois links e sem marcador interno. Nenhum erro fatal, falha de persistência de persona ou estouro de layout encontrado no log disponível. Não foi possível distinguir geração inicial de recuperação pelo log.
+
 ## Fases em andamento
 
-- **F20 — Conversa coletiva:** `REVIEW` (D-101). F20-01 a F20-06 DONE na branch `feat/conversa-coletiva`, ainda fora da `main`; F20-07 (modelo real no S25) `NOT_RUN`.
+- **F20 — Conversa coletiva:** `REVIEW` (D-101 e D-102). F20-01 a F20-06 DONE na branch `feat/conversa-coletiva`. F20-07 em andamento com modelo real no S25.
 - **F14 — Assistente ativo:** `REVIEW` (D-074). F14-01 a F14-03 com código e testes no celular; S25 `NOT_RUN`. Calendar (F13-04) e Lumen (F12-06) entram depois.
 - **F19 — Conversa natural:** `REVIEW`. O dono mandou fechar com os comentários empatados (D-094). [Só a F19-05](docs/roadmap/F19-conversa-natural.md) espera o S25. Auditoria: [F19.md](docs/reviews/F19.md).
 - **F15 — Widget e atalhos:** F15-02 a F15-08 com código na `main`. Bolha da versão pública em `REVIEW` (D-078). Widgets médio e grande e painel rápido conferidos no S25 em 2026-12-23; itens restantes no arquivo da fase.
@@ -24,7 +30,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Próxima ação
 
-- **F20-07:** com o ok do dono, integrar a branch, gerar o APK e seguir o [roteiro no S25](docs/testes/F20-conversa-coletiva-s25.md).
+- **F20-07:** completar o [roteiro no S25](docs/testes/F20-conversa-coletiva-s25.md), incluindo continuidade curta, atalho de outra perspectiva e interrupção com réplicas habilitadas.
 0. **Conferir a mensagem real da persona no S25 (1.0.35 instalada), às 9h de 2026-12-25:** o aviso da persona chegou às 9:33 de 2026-12-24 (previsto 9h), com texto genérico. Corrigido na D-096. Conferir no histórico qual mensagem foi, o tom do texto e o toque; se passar, marcar a F19-05 como DONE e arquivar a F19.
    Depois, conferir o aviso com a mensagem e o retrato, "Planejar para hoje" (continua após fechar o app), "Só esta ocorrência" e a F14-10 (sem aviso de madrugada, no máximo três por dia, tokens antes e depois).
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.

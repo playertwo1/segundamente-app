@@ -192,6 +192,14 @@ and its reason, even when no saved note relates to it; not finding a note is
 never the answer.
 ''';
 
+    final participation = names.length == 1
+        ? '''At least one invited persona must speak, even after saving a record or
+  finishing tool work.'''
+        : '''At least two distinct invited personas must speak in this response,
+  even for a short follow-up or after saving a record. Have the second pick up
+  a concrete detail from the first and add a different angle. Use $replyExample
+  when answering the first directly. Further voices join only for new points.
+  Include every persona explicitly called by the user.''';
     final profiles = [
       for (final persona in personas)
         '### ${promptName(persona.name)}\n'
@@ -214,12 +222,9 @@ invited personas speak.
 - Only the personas listed below may speak ($allLabels): labels of other
   personas in earlier replies belong to those turns, so never add an utterance
   for anyone else.
-- An invitation is not an obligation: any invited persona with nothing new to
-  add stays quiet, except personas called by the user. At least one invited
-  persona must speak on every turn, including after saving a record or
-  finishing tool work.
+- $participation
 - For a greeting, passing remark, or simple command, keep it brief (one or two
-  sentences) and let a single persona speak. For a substantive message, give
+  sentences per voice). For a substantive message, give
   each voice the room it needs: about three to six sentences is only a
   suggestion, neither a target nor a limit.
 - A persona who already spoke may speak again in a new labeled line if an

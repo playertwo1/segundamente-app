@@ -8,7 +8,7 @@
 
 **Limites**
 - Só no chat principal, com texto e fora da Consulta rápida. Conversa privada e comentários de registros não mudam.
-- Sem teto de participantes, sem sorteio e sem obrigar ninguém a falar.
+- Sem teto de participantes ou sorteio. A D-102 pede duas vozes em comentários comuns quando houver duas disponíveis, mantendo as exceções para pedidos individuais e falas simples.
 - Um turno continua sendo uma única mensagem salva. Mensagens antigas abrem como antes.
 - As personas não executam ferramentas de escrita nem leem a memória privada umas das outras.
 - A troca acaba com o turno. Nada continua sozinho depois.
@@ -21,6 +21,6 @@
 | F20-04 | Turno coletivo gerado, exibido em ordem e recarregado igual (P3) | F20-03 | DONE |
 | F20-05 | Entrada tardia e réplica dentro de um limite de chamadas (P4) | F20-04 | DONE |
 | F20-06 | Parar, ouvir outro ponto de vista e ajuste nas Configurações (P5) | F20-05 | DONE |
-| F20-07 | Comparação com modelo real e conferência no S25 (P6) | F20-06 | NOT_RUN ([roteiro](../testes/F20-conversa-coletiva-s25.md)) |
+| F20-07 | Comparação com modelo real e conferência no S25 (P6) | F20-06 | IN_PROGRESS · duas vozes, recarga e resultados compactos verificados ([roteiro](../testes/F20-conversa-coletiva-s25.md)) |
 
 **Portão F20:** F20-01 a F20-06 com testes e auditoria externa em STATE.md; F20-07 com modelo real no S25, sem autoria trocada, ação repetida nem fala depois de parar. P7 do plano fica fora até haver necessidade comprovada.

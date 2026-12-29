@@ -26,8 +26,8 @@
       "catalog": "pt",
       "message": "Estou sem energia, mas queria terminar a apresentação hoje. Falta revisar e exportar.",
       "expected_exclusive": false,
-      "expected_count": 1,
-      "known_gap": "A frase usa 'sem energia' e 'revisar', fora das listas lexicais de tags/interesses ('cansaço', 'sono', 'revisão', 'teste'). Sem LLM, sinais locais ficam no fallback único."
+      "expected_count": 2,
+      "expected_ids_all": ["escuta_atenta", "amigo_bar"]
     },
     {
       "id": "catalog_10plus_gives_2_voices_pt",
@@ -62,8 +62,8 @@
       "catalog": "pt",
       "message": "Quero gravar uma oficina e mandar o vídeo pra quem faltar. Como simplifico?",
       "expected_exclusive": false,
-      "expected_count": 1,
-      "known_gap": "O pedido inicial não usa palavras das tags locais (escopo, produto, revisão); a entrada tardia por novo tema é testada nos casos de next()."
+      "expected_count": 2,
+      "known_gap": "O pedido não cita os assuntos dos especialistas. Abre com duas vozes de conversa."
     },
     {
       "id": "sec5_5_voices_section_literal_gap",
@@ -71,7 +71,7 @@
       "catalog": "pt",
       "message": "Pensei em abrir um curso no fim de semana. Tenho dez interessados, mas ninguém pagou. Alugo uma sala?",
       "expected_exclusive": false,
-      "expected_count": 1,
+      "expected_count": 2,
       "known_gap": "Risco financeiro, disponibilidade e carga de trabalho estão implícitos sem termos literais de tags/interesses locais (gasto, risco, prazo, cansaço, ideia)."
     },
     {
@@ -172,8 +172,9 @@
       "message": "Mudando de assunto, estou com cansaço e sono.",
       "recent_user_messages": ["Preciso fechar a arquitetura, o risco e o gasto."],
       "expected_exclusive": false,
-      "expected_count": 1,
-      "expected_ids": ["guardiao_energia"]
+      "expected_count": 2,
+      "expected_ids": ["guardiao_energia", "escuta_atenta"],
+      "excluded_ids": ["socio_tecnico", "advogado_diabo", "financas_burocracia"]
     },
     {
       "id": "adverse_another_pov_pt",

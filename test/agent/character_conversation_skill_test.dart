@@ -113,7 +113,7 @@ void main() {
 
     expect(prompt, contains('**Curador:**'));
     expect(prompt, contains('**Name → Other:**'));
-    expect(prompt, contains('An invitation is not an obligation'));
+    expect(prompt, isNot(contains('At least two distinct')));
     expect(prompt, contains('At least one invited'));
     expect(prompt, contains('neither a target nor a limit'));
     expect(prompt, contains('Conecta ideias e aponta relações inesperadas.'));
@@ -167,6 +167,9 @@ void main() {
     expect(prompt, contains('**Curador:**'));
     expect(prompt, contains('**Guardião de Energia:**'));
     expect(prompt, contains('**Guardião de Energia → Curador:**'));
+    expect(
+        prompt, contains('At least two distinct invited personas must speak'));
+    expect(prompt, isNot(contains('let a single persona speak')));
     expect(prompt, contains('Conecta ideias.'));
     expect(prompt, contains('Cuida do ritmo e descanso.'));
     expect(prompt, contains('greeting, passing remark, or simple command'));

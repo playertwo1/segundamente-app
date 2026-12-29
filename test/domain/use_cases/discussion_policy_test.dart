@@ -13,6 +13,34 @@ void main() {
   final ptCatalog = _buildCatalog(AppLocalizationsExtPt().defaultCharacters);
   final enCatalog = _buildCatalog(AppLocalizationsExtEn().defaultCharacters);
 
+  test('ordinary comments and short replies invite two distinct voices', () {
+    for (final message in [
+      'Fui ao parque ontem.',
+      'Não consegui, infelizmente.'
+    ]) {
+      final plan = DiscussionPolicy.open(message: message, enabled: ptCatalog);
+      expect(plan.invites.map((i) => i.character.id).toSet(), hasLength(2),
+          reason: message);
+    }
+    final followup = DiscussionPolicy.open(
+      message: 'Ainda não.',
+      recentUserMessages: ['Estou preocupado com o prazo.'],
+      enabled: ptCatalog,
+    );
+    expect(followup.invites.map((i) => i.character.id),
+        contains('cobrador_prazo'));
+    expect(followup.invites.length, greaterThanOrEqualTo(2));
+    expect(
+        DiscussionPolicy.open(message: 'I went downtown.', enabled: enCatalog)
+            .invites,
+        hasLength(2));
+    expect(
+        DiscussionPolicy.open(
+                message: 'Fui ao parque.', enabled: ptCatalog.take(1).toList())
+            .invites,
+        hasLength(1));
+  });
+
   List<CharacterModel> catalogFor(String key) =>
       key == 'en' ? enCatalog : ptCatalog;
 

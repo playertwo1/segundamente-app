@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:memex/config/app_config.dart';
 import 'package:memex/ui/chat/widgets/chat_message_entrance.dart';
+import 'package:memex/ui/chat/widgets/chat_saved_results.dart';
 import 'package:memex/ui/chat/widgets/duplex_voice_screen.dart';
 import 'package:memex/ui/chat/widgets/transcript_file_import_button.dart';
 import 'dart:async';
@@ -212,6 +213,7 @@ class ErrorItem extends ChatDisplayItem {
 /// Inline preview of something the agent produced (record, card, document).
 class ArtifactItem extends ChatDisplayItem {
   final ChatArtifact artifact;
+  final bool fromLiveTurn;
 
   /// Raw HTML captured from the producing tool call args, for mini previews
   /// of dynamic HTML cards.
@@ -219,7 +221,8 @@ class ArtifactItem extends ChatDisplayItem {
   @override
   final DateTime? timestamp;
 
-  ArtifactItem(this.artifact, {this.html, this.timestamp});
+  ArtifactItem(this.artifact,
+      {this.html, this.timestamp, this.fromLiveTurn = false});
 }
 
 /// Merges append-only artifact revisions into their current UI projection.
@@ -2002,6 +2005,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               (artifact) => ArtifactItem(
                 artifact,
                 timestamp: DateTime.now(),
+                fromLiveTurn: true,
               ),
             )
             .toList(),
@@ -3721,29 +3725,68 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     return '${_agentChat.result} · $count';
   }
 
-  Widget _buildAssistantArtifactSection(List<ArtifactItem> artifacts) {
+  Widget _buildAssistantArtifactSection(AIMessageItem reply) {
+    final artifacts = reply.artifacts;
+    final saved = <ArtifactItem>[];
+    final other = <ArtifactItem>[];
+    for (final item in artifacts) {
+      final kind = item.artifact.kind;
+      if (kind == ChatArtifact.kindTimelineCard ||
+          kind == ChatArtifact.kindKnowledgeFile) {
+        saved.add(item);
+      } else {
+        other.add(item);
+      }
+    }
+    if (saved.isEmpty) return _buildArtifactDetails(other);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ChatSavedResults(
+          key: ObjectKey(reply),
+          animateEntrance: saved.any((item) => item.fromLiveTurn),
+          countLabel: _artifactSectionTitle(saved.length),
+          results: [
+            for (final item in saved)
+              (
+                label: _artifactHeading(item.artifact),
+                icon: _artifactIcon(item.artifact),
+                color: _artifactAccentColor(item.artifact),
+                updated: item.artifact.updated,
+              ),
+          ],
+          details: (_) => _buildArtifactDetails(saved, showHeading: false),
+        ),
+        if (other.isNotEmpty) _buildArtifactDetails(other),
+      ],
+    );
+  }
+
+  Widget _buildArtifactDetails(List<ArtifactItem> artifacts,
+      {bool showHeading = true}) {
     final topPadding = artifacts.length == 1 ? 10.0 : 12.0;
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth: MediaQuery.of(context).size.width * 0.82,
       ),
       child: Padding(
-        padding: EdgeInsets.only(top: topPadding),
+        padding: EdgeInsets.only(top: showHeading ? topPadding : 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 2, bottom: 2),
-              child: Text(
-                _artifactSectionTitle(artifacts.length),
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textTertiary,
-                  letterSpacing: 0,
+            if (showHeading)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 2, bottom: 2),
+                child: Text(
+                  _artifactSectionTitle(artifacts.length),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textTertiary,
+                    letterSpacing: 0,
+                  ),
                 ),
               ),
-            ),
             ...artifacts.map(
               (artifact) => _buildArtifactItem(artifact, embedded: true),
             ),
@@ -3899,7 +3942,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 animateEntrance: item.isStreaming || _isStreaming,
                 markdownStyleSheet: _replyMarkdownStyle,
                 artifactsSection: item.artifacts.isNotEmpty
-                    ? _buildAssistantArtifactSection(item.artifacts)
+                    ? _buildAssistantArtifactSection(item)
                     : null,
               ),
               if (showCopy || canHearAnotherView)
@@ -4709,10 +4752,13 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             const SizedBox(height: 6),
             Text(
               // Notes come as Markdown; the preview shows only their words.
-              artifact.summary!.replaceAll(
-                RegExp(r'^#{1,6}\s+|\n(?=\s*\n)', multiLine: true),
-                '',
-              ),
+              artifact.summary!
+                  .replaceAll(RegExp(r'<!--\s*fact_id:[\s\S]*?-->'), '')
+                  .trim()
+                  .replaceAll(
+                    RegExp(r'^#{1,6}\s+|\n(?=\s*\n)', multiLine: true),
+                    '',
+                  ),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(

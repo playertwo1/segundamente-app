@@ -140,7 +140,7 @@ abstract final class DiscussionPolicy {
         exclusive: false,
       );
     }
-    if (_isVenting(folded, trimmed, eligible)) {
+    if (_onlyWantsToVent(folded)) {
       return (
         invites: [_pickSingleInvite(eligible, effectiveText)],
         exclusive: false,
@@ -195,7 +195,8 @@ abstract final class DiscussionPolicy {
     final coverageInvites = <DiscussionInvite>[];
     for (final entry in ranked) {
       if (entry.score <= 0) break;
-      final units = matchedAffinityUnits(entry.character, effectiveText);
+      final units = matchedAffinityUnits(entry.character,
+          normalizeAffinityText(effectiveText).replaceAll(_answerWords, ' '));
       if (units.any((u) => !covered.contains(u))) {
         coverageInvites.add(
           (character: entry.character, reason: InviteReason.coverage),
@@ -203,17 +204,35 @@ abstract final class DiscussionPolicy {
         covered.addAll(units);
       }
     }
-    if (coverageInvites.isNotEmpty) {
-      return (invites: coverageInvites, exclusive: false);
+    if (coverageInvites.isEmpty) {
+      coverageInvites.add((
+        character: _fallbackCharacter(eligible),
+        reason: InviteReason.fallback,
+      ));
     }
 
-    // Rule 7: fallback -> primary companion, then escuta_atenta, then first ID.
-    return (
-      invites: [
-        (character: _fallbackCharacter(eligible), reason: InviteReason.fallback)
-      ],
-      exclusive: false,
-    );
+    // Ordinary comments often have no keywords. Pair a subject specialist
+    // with a conversational voice, without dropping any wider coverage.
+    if (coverageInvites.length == 1 && eligible.length > 1) {
+      final first = coverageInvites.single.character;
+      final others = ranked.where((e) => e.character.id != first.id);
+      final second = others.where((e) => e.score > 0).firstOrNull?.character ??
+          others
+              .where((e) => e.character.isPrimaryCompanion)
+              .firstOrNull
+              ?.character ??
+          others
+              .where((e) => e.character.id == 'escuta_atenta')
+              .firstOrNull
+              ?.character ??
+          others
+              .where((e) => e.character.id == 'amigo_bar')
+              .firstOrNull
+              ?.character ??
+          others.first.character;
+      coverageInvites.add((character: second, reason: InviteReason.fallback));
+    }
+    return (invites: coverageInvites, exclusive: false);
   }
 
   /// Reassesses the whole catalog after [segments] and returns the one persona
@@ -351,7 +370,12 @@ abstract final class DiscussionPolicy {
   // ---------------------------------------------------------------------------
 
   static double _affinity(CharacterModel c, String text) =>
-      scoreCharacterAffinity(c, dropWordsWithoutSubject(text));
+      scoreCharacterAffinity(
+          c, dropWordsWithoutSubject(text).replaceAll(_answerWords, ' '));
+
+  // A negation in a short answer is not evidence for a debate specialist.
+  static final _answerWords =
+      RegExp(r'\b(?:não|nao|ainda|sim|yes|no|not|yet)\b');
 
   static final _withoutPrefix = RegExp(
     r'(?<![\p{L}\p{N}_])(?:sem|without)\s+'
@@ -696,7 +720,11 @@ abstract final class DiscussionPolicy {
     final hasOwnAffinity = eligible.any(
       (c) => _affinity(c, raw) > 0,
     );
-    return hasAnaphora && !hasOwnAffinity;
+    final shortAnswer = raw.length <= 80 &&
+        RegExp(
+          r'^(?:ainda nao|nao|sim|infelizmente|ja tentei|na verdade|not yet|no|yes|unfortunately|i tried)\b',
+        ).hasMatch(folded.trim());
+    return (hasAnaphora || shortAnswer) && !hasOwnAffinity;
   }
 
   static String _combineWithRecentContext(
@@ -803,65 +831,18 @@ abstract final class DiscussionPolicy {
     return matchedUnitGroups.length <= 1;
   }
 
-  static bool _isVenting(
-    String folded,
-    String raw,
-    List<CharacterModel> eligible,
-  ) {
+  static bool _onlyWantsToVent(String folded) {
     if (_isOpenFloor(folded) || _asksAnotherPointOfView(folded)) return false;
 
     final stripped = _stripApostrophes(folded);
     // Explicit "just venting / no advice" request.
-    if (RegExp(
+    return RegExp(
       r'(?<![\p{L}\p{N}_])(?:'
       r'so quero desabafar|preciso desabafar|so desabafando|nao quero conselho|'
       r'just venting|need to vent|dont want advice|do not want advice'
       r')(?![\p{L}\p{N}_])',
       unicode: true,
-    ).hasMatch(stripped)) {
-      return true;
-    }
-
-    // Implicit emotional/fatigue venting without substantive non-emotional topics.
-    final matchedBuckets = <String>{};
-    var hasNonEmotionalTopicMatch = false;
-    final lower = normalizeAffinityText(raw);
-    for (final c in eligible) {
-      final units = matchedAffinityUnits(c, raw);
-      if (units.isEmpty) continue;
-      for (final u in units) {
-        if (u == 'signal:health' ||
-            u == 'signal:venting' ||
-            u == 'signal:emotional') {
-          matchedBuckets.add(u);
-        } else {
-          // A tag/interest like "decisão", "gasto", "prazo" signals a
-          // substantive topic rather than pure venting.
-          final isEmotionalTag = const {
-            'sono',
-            'cansaço',
-            'ritmo',
-            'emoção',
-            'relações',
-            'apoio',
-            'humor',
-            'sleep',
-            'tiredness',
-            'pace',
-            'emotion',
-            'relationships',
-            'support',
-          }.contains(u);
-          if (!isEmotionalTag) {
-            hasNonEmotionalTopicMatch = true;
-          }
-        }
-      }
-    }
-    return matchedBuckets.length == 1 &&
-        !hasNonEmotionalTopicMatch &&
-        !lower.contains('decisao') &&
-        !raw.contains('?');
+    ).hasMatch(stripped);
   }
 
   static bool _asksAnotherPointOfView(String folded) => RegExp(

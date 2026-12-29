@@ -136,6 +136,47 @@ void main() {
       expect(await persona(scene: 'insight_card_chat'), isNull);
     });
 
+    test(
+        'the perspective shortcut only makes a bare main-chat request read-only',
+        () {
+      final label = UserStorage.l10n.discussionHearAnotherView;
+      bool readOnly(String message,
+              {bool files = false, String scene = 'super_agent_home'}) =>
+          ChatService.isPerspectiveRequest(
+              scene: scene, message: message, hasAttachments: files);
+      expect(readOnly(label), isTrue);
+      expect(readOnly(label, files: true), isFalse);
+      expect(readOnly(label, scene: 'assistant_timeline_card_detail'), isFalse);
+      expect(readOnly('Save this: $label'), isFalse);
+    });
+
+    test(
+        'one recovery can supply both voices and never repeats a complete pair',
+        () async {
+      final a = CharacterModel(
+          id: 'a', name: 'Ada', tags: const [], persona: 'A', enabled: true);
+      final b = CharacterModel(
+          id: 'b', name: 'Bia', tags: const [], persona: 'B', enabled: true);
+      final client = _PersonaTextClient(
+          'Assistant recap.\n**Ada:** A path.\n**Bia → Ada:** Another.\n**Ada:** Repeat.');
+      Future<String?> repair(String reply) =>
+          ChatService.missingPersonaParagraph(
+            client: client,
+            modelConfig: ModelConfig(model: 'test'),
+            persona: a,
+            partner: b,
+            message: 'I went downtown.',
+            reply: reply,
+          );
+      final pair = await repair('Saved.');
+      expect(pair, '\n\n**Ada:** A path.\n\n**Bia → Ada:** Another.');
+      expect(await repair(pair!), isNull);
+      expect(client.calls, 1);
+      client.fail = true;
+      expect(await repair('**Bia:** Another.'), isNull);
+      expect(client.calls, 2);
+    });
+
     test('writes the persona paragraph only when the reply lacks it', () async {
       final client = _PersonaTextClient('**Curador:** Isso lembra maio.');
       final curador = CharacterModel(
@@ -1179,6 +1220,45 @@ void main() {
         expect(usage['prompt_tokens'], 150 + 100 + 50);
         expect(usage['completion_tokens'], 30 + 20 + 5);
         expect(usage['total_tokens'], 180 + 120 + 55);
+      });
+
+      test('recovers a missing second speaker once with extra turns off',
+          () async {
+        await UserStorage.setPersonaExtraTurns(0);
+        final setup = await setupSession('missing_second');
+        final a = setup.enabled.first;
+        final b = setup.enabled[1];
+        final client = _PersonaTextClient('E se reservarmos por hora?');
+        final run = ActiveChatRun(setup.sessionId);
+        await ChatService.instance.finalizeAssistantTurn(
+          stream: run,
+          userId: userId,
+          sessionId: setup.sessionId,
+          turnId: 'turn-missing_second',
+          client: client,
+          modelConfig: ModelConfig(model: 'gpt-4o'),
+          agentState:
+              await loadOrCreateAgentState(setup.sessionId, {'userId': userId}),
+          agentModelMessages: const [],
+          initialResponse: '**${b.name}:** Confira o tamanho da sala.',
+          discussionPlan: (
+            invites: [
+              for (final c in [a, b])
+                (character: c, reason: InviteReason.coverage)
+            ],
+            exclusive: false,
+          ),
+          userMessage: 'Alugo a sala?',
+        );
+        run.close();
+        expect(client.calls, 1);
+        final messages = await ChatSessionStorage.instance
+            .loadMessages(userId, setup.sessionId);
+        final ai = messages.singleWhere((m) => m['role'] == 'ai');
+        final segments =
+            DiscussionSegment.listFromJson(ai[DiscussionSegment.storageKey])!;
+        expect(segments.map((s) => s.authorId), [b.id, a.id]);
+        expect((ai['usage'] as Map)['total_tokens'], 30);
       });
 
       test('omits persona_segments_v1 when no persona spoke', () async {
