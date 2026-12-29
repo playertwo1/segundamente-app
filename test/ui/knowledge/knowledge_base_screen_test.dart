@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/utils/result.dart';
 import 'package:memex/ui/knowledge/view_models/knowledge_base_viewmodel.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge_base_screen.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -179,7 +180,8 @@ void main() {
     expect(find.text('Memex Guide.md'), findsNothing);
     expect(find.text('Guias'), findsOneWidget);
     expect(find.text('Anotação.md'), findsOneWidget);
-    expect(find.text(UserStorage.l10n.noRecentChangesInThreeDays), findsOneWidget);
+    expect(
+        find.text(UserStorage.l10n.noRecentChangesInThreeDays), findsOneWidget);
     expect(find.text(UserStorage.l10n.noGuidesSaved), findsNothing);
   });
 
@@ -243,4 +245,83 @@ void main() {
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     handle.dispose();
   });
+
+  testWidgets('pins and unpins a document from the knowledge screen',
+      (tester) async {
+    final router = _PinFakeRouter();
+    final viewModel = KnowledgeBaseViewModel(router: router)
+      ..categoryCounts = {
+        'Projects': 0,
+        'Areas': 0,
+        'Resources': 0,
+        'Archives': 0,
+      }
+      ..recentFiles = [
+        {
+          'name': 'Roadmap.md',
+          'path': 'Projects/Roadmap.md',
+          'is_directory': false,
+          'is_ai_generated': false,
+        },
+      ];
+    addTearDown(viewModel.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: KnowledgeBaseScreen(viewModel: viewModel)),
+    );
+
+    expect(
+      find.text(UserStorage.l10n.pinnedDocuments.toUpperCase()),
+      findsNothing,
+    );
+
+    await tester.tap(find.byTooltip(UserStorage.l10n.pinDocument));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(UserStorage.l10n.pinnedDocuments.toUpperCase()),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('pinned_doc_Projects/Roadmap.md')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('pinned_doc_Projects/Roadmap.md')),
+        matching: find.byTooltip(UserStorage.l10n.unpinDocument),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(UserStorage.l10n.pinnedDocuments.toUpperCase()),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('pinned_doc_Projects/Roadmap.md')),
+      findsNothing,
+    );
+  });
+}
+
+class _PinFakeRouter implements MemexRouter {
+  final Set<String> pinned = {};
+
+  @override
+  Future<Result<List<String>>> setPkmFilePinned(
+    String relativePath, {
+    required bool pinned,
+  }) async {
+    if (pinned) {
+      this.pinned.add(relativePath);
+    } else {
+      this.pinned.remove(relativePath);
+    }
+    return Ok(this.pinned.toList());
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

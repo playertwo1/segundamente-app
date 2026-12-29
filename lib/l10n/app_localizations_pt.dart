@@ -1183,6 +1183,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get pinnedStyle => 'Estilo fixado';
 
   @override
+  String get pinnedDocuments => 'Fixados';
+
+  @override
+  String get pinDocument => 'Fixar documento';
+
+  @override
+  String get unpinDocument => 'Desafixar documento';
+
+  @override
   String operationFailed(Object error) {
     return 'Operação falhou: $error';
   }

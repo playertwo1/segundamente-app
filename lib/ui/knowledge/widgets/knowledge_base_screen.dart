@@ -115,6 +115,10 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildGuidesSection(context, vm),
+                        if (vm.pinnedFiles.isNotEmpty) ...[
+                          _buildPinnedSection(vm),
+                          const SizedBox(height: 16),
+                        ],
                         EditorialRow(
                           title: UserStorage.l10n.mediaLibraryTitle,
                           subtitle: UserStorage.l10n.mediaLibrarySubtitle,
@@ -170,6 +174,30 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildPinnedSection(KnowledgeBaseViewModel vm) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        EditorialSectionLabel(UserStorage.l10n.pinnedDocuments),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            children: vm.pinnedFiles
+                .map(
+                  (file) => KnowledgeFileCard(
+                    key: ValueKey('pinned_doc_${file['path']}'),
+                    item: file,
+                    isPinned: true,
+                    onTogglePin: () => vm.togglePin(file),
+                  ),
+                )
+                .toList(),
+          ),
+        ),
+      ],
     );
   }
 
@@ -293,9 +321,13 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
         ...vm.additionalRootFolders
             .where((folder) => !_isGuideItem(folder))
             .map((folder) => _buildRootFolderCard(context, folder)),
-        ...vm.rootLevelFiles
-            .where((file) => !_isGuideItem(file))
-            .map((file) => KnowledgeFileCard(item: file)),
+        ...vm.rootLevelFiles.where((file) => !_isGuideItem(file)).map(
+              (file) => KnowledgeFileCard(
+                item: file,
+                isPinned: vm.isPinned(file['path']?.toString()),
+                onTogglePin: () => vm.togglePin(file),
+              ),
+            ),
       ],
     );
   }
@@ -352,8 +384,15 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
     }
 
     return Column(
-      children:
-          recentFiles.map((file) => KnowledgeFileCard(item: file)).toList(),
+      children: recentFiles
+          .map(
+            (file) => KnowledgeFileCard(
+              item: file,
+              isPinned: vm.isPinned(file['path']?.toString()),
+              onTogglePin: () => vm.togglePin(file),
+            ),
+          )
+          .toList(),
     );
   }
 

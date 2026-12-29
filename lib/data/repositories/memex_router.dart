@@ -2395,6 +2395,31 @@ class MemexRouter {
     });
   }
 
+  Future<Result<List<Map<String, dynamic>>>> getPinnedPkmFiles() async {
+    return runResult(() async {
+      await _ensureInitialized();
+      final userId = await UserStorage.getUserId();
+      if (userId == null) return <Map<String, dynamic>>[];
+      return await fileSystemService.getPinnedPkmFiles(userId);
+    });
+  }
+
+  Future<Result<List<String>>> setPkmFilePinned(
+    String relativePath, {
+    required bool pinned,
+  }) async {
+    return runResult(() async {
+      await _ensureInitialized();
+      final userId = await UserStorage.getUserId();
+      if (userId == null) return <String>[];
+      return await fileSystemService.setPkmFilePinned(
+        userId,
+        relativePath,
+        pinned: pinned,
+      );
+    });
+  }
+
   Future<Result<Map<String, int>>> countPkmItems(List<String> paths) async {
     return runResult(() async {
       await _ensureInitialized();

@@ -556,6 +556,9 @@
   "noRecentChangesInThreeDays": "Sem mudanças nos últimos 3 dias",
   "unpinned": "Desafixado",
   "pinnedStyle": "Estilo fixado",
+  "pinnedDocuments": "Fixados",
+  "pinDocument": "Fixar documento",
+  "unpinDocument": "Desafixar documento",
   "operationFailed": "Operação falhou: {error}",
   "@operationFailed": {
     "placeholders": {
