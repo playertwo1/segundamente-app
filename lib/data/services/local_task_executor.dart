@@ -307,6 +307,10 @@ class LocalTaskExecutor {
   /// Status for tasks paused because the device has no network connectivity.
   static const String statusWaitingForNetwork = 'waiting_for_network';
 
+  /// How long a task stays in [statusWaitingForNetwork] before the poll loop
+  /// tries it again. A failed attempt restarts the wait without using retries.
+  static const Duration networkRetryInterval = Duration(minutes: 2);
+
   // Worker state
   bool _isRunning = false;
   Timer? _pollTimer;
@@ -686,6 +690,27 @@ class LocalTaskExecutor {
       }
     }
     return resumed;
+  }
+
+  Future<void> _retryDueWaitingForNetworkTasks(int now) async {
+    final cutoff = now - networkRetryInterval.inSeconds;
+    final resumed = await (_db.update(_db.tasks)
+          ..where((t) => t.status.equals(statusWaitingForNetwork))
+          ..where(
+            (t) =>
+                t.updatedAt.isNull() |
+                t.updatedAt.isSmallerOrEqualValue(cutoff),
+          ))
+        .write(
+      TasksCompanion(
+        status: const Value('pending'),
+        scheduledAt: const Value(null),
+        updatedAt: Value(now),
+      ),
+    );
+    if (resumed > 0) {
+      _logger.info('Retrying $resumed task(s) from $statusWaitingForNetwork');
+    }
   }
 
   /// Deletes waiting (`pending`, `retrying`, or `waiting_for_network`) tasks
@@ -1231,6 +1256,8 @@ class LocalTaskExecutor {
       await _recoverStaleTasksAfterOwnershipIfNeeded();
 
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+      await _retryDueWaitingForNetworkTasks(now);
 
       // 1. Check current active tasks count
       final activeCountQuery = _db.select(_db.tasks)

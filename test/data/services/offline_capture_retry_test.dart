@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/services/event_bus_service.dart';
@@ -406,6 +407,41 @@ void main() {
       expect(secondId, firstId);
       final all = await executor.getTasks(limit: 10);
       expect(all, hasLength(1));
+    });
+
+    test('poll loop retries only captures whose network wait is due', () async {
+      final handled = <String>[];
+      executor.registerHandler('super_agent_chat_turn_task', (
+        userId,
+        payload,
+        context,
+      ) async {
+        handled.add(context.bizId!);
+      });
+
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final due = now - LocalTaskExecutor.networkRetryInterval.inSeconds - 1;
+      for (final (id, updatedAt) in [('due', due), ('recent', now)]) {
+        await db.into(db.tasks).insert(
+              TasksCompanion.insert(
+                id: id,
+                type: 'super_agent_chat_turn_task',
+                status: LocalTaskExecutor.statusWaitingForNetwork,
+                createdAt: Value(updatedAt),
+                updatedAt: Value(updatedAt),
+                bizId: Value(id),
+              ),
+            );
+      }
+
+      await executor.start(userId: 'user-a');
+      await _waitForStatus(db, 'due', 'completed');
+
+      expect(handled, ['due']);
+      expect(
+        (await _getTask(db, 'recent'))!.status,
+        LocalTaskExecutor.statusWaitingForNetwork,
+      );
     });
 
     test(
