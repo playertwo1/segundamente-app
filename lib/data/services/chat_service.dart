@@ -22,14 +22,16 @@ import 'package:memex/data/model/chat_artifact.dart';
 import 'package:memex/data/services/location_context_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/custom_agent_config.dart';
+import 'package:memex/domain/models/discussion_segment.dart';
+import 'package:memex/domain/use_cases/discussion_policy.dart';
 import 'package:memex/domain/use_cases/persona_reply_segments.dart';
 import 'package:memex/domain/models/location_context_config.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/chat_session_storage.dart';
-import 'package:memex/data/services/character_selection_service.dart';
 import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/local_task_executor.dart';
+import 'package:memex/data/services/persona_discussion_service.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/share_service.dart';
 import 'package:memex/utils/time_context.dart';
@@ -309,13 +311,17 @@ class ChatService {
     required String scene,
     required bool isQuickQuery,
     required String message,
+    String? sessionId,
+    DiscussionOpenPolicy openPolicy = DiscussionPolicy.open,
   }) async {
     final personas = await answeringPersonasForChat(
       userId: userId,
       scene: scene,
       isQuickQuery: isQuickQuery,
       message: message,
+      sessionId: sessionId,
       maxCharacters: 1,
+      openPolicy: openPolicy,
     );
     return personas.firstOrNull;
   }
@@ -326,16 +332,169 @@ class ChatService {
     required String scene,
     required bool isQuickQuery,
     required String message,
-    int maxCharacters = 2,
+    int? maxCharacters,
+    String? sessionId,
+    List<String>? recentUserMessages,
+    List<String>? recentSpeakerIds,
+    String? currentTurnId,
+    DiscussionOpenPolicy openPolicy = DiscussionPolicy.open,
+  }) async {
+    final plan = await planDiscussionForChat(
+      userId: userId,
+      scene: scene,
+      isQuickQuery: isQuickQuery,
+      message: message,
+      sessionId: sessionId,
+      recentUserMessages: recentUserMessages,
+      recentSpeakerIds: recentSpeakerIds,
+      currentTurnId: currentTurnId,
+      openPolicy: openPolicy,
+    );
+    final personas = [for (final invite in plan.invites) invite.character];
+    if (maxCharacters != null) {
+      if (maxCharacters <= 0) return const [];
+      return personas.take(maxCharacters).toList(growable: false);
+    }
+    return personas;
+  }
+
+  @visibleForTesting
+  static Future<DiscussionPlan> planDiscussionForChat({
+    required String userId,
+    required String scene,
+    required bool isQuickQuery,
+    required String message,
+    String? sessionId,
+    List<String>? recentUserMessages,
+    List<String>? recentSpeakerIds,
+    String? currentTurnId,
+    DiscussionOpenPolicy openPolicy = DiscussionPolicy.open,
   }) async {
     if (scene != 'super_agent_home' || isQuickQuery || message.trim().isEmpty) {
-      return const [];
+      return (invites: const <DiscussionInvite>[], exclusive: false);
     }
-    return CharacterSelectionService.selectAnsweringCharacters(
-      userId: userId,
-      inputContent: message,
-      maxCharacters: maxCharacters,
+    final characters = await CharacterService.instance.getAllCharacters(userId);
+    final enabled = characters.where((c) => c.enabled).toList(growable: false);
+    if (enabled.isEmpty) {
+      return (invites: const <DiscussionInvite>[], exclusive: false);
+    }
+
+    var userMessages = recentUserMessages;
+    var speakerIds = recentSpeakerIds;
+    if ((userMessages == null || speakerIds == null) &&
+        sessionId != null &&
+        sessionId.isNotEmpty) {
+      final sessionContext = await _recentSessionDiscussionContext(
+        userId: userId,
+        sessionId: sessionId,
+        currentMessage: message,
+        characters: characters,
+        currentTurnId: currentTurnId,
+      );
+      userMessages ??= sessionContext.recentUserMessages;
+      speakerIds ??= sessionContext.recentSpeakerIds;
+    }
+
+    return openPolicy(
+      message: message,
+      enabled: enabled,
+      recentUserMessages: userMessages ?? const [],
+      recentSpeakerIds: speakerIds ?? const [],
     );
+  }
+
+  static Future<
+      ({
+        List<String> recentUserMessages,
+        List<String> recentSpeakerIds,
+      })> _recentSessionDiscussionContext({
+    required String userId,
+    required String sessionId,
+    required String currentMessage,
+    required List<CharacterModel> characters,
+    String? currentTurnId,
+  }) async {
+    if (!await ChatSessionStorage.instance.sessionExists(userId, sessionId)) {
+      return (
+        recentUserMessages: const <String>[],
+        recentSpeakerIds: const <String>[],
+      );
+    }
+    final page = await ChatSessionStorage.instance.loadMessagePage(
+      userId,
+      sessionId,
+      limit: 8,
+    );
+
+    final userMessages = <String>[];
+    for (final msg in page.messages) {
+      if (msg['role'] != 'user') continue;
+      if (currentTurnId != null &&
+          msg['turn_id']?.toString() == currentTurnId) {
+        continue;
+      }
+      final text = _extractMessageText(msg);
+      if (text.isNotEmpty) {
+        userMessages.add(text);
+      }
+    }
+    if (currentTurnId == null &&
+        userMessages.isNotEmpty &&
+        userMessages.last == currentMessage.trim()) {
+      userMessages.removeLast();
+    }
+    final boundedUserMessages = userMessages.length > _recentMaxMessages
+        ? userMessages.sublist(userMessages.length - _recentMaxMessages)
+        : userMessages;
+
+    final personaRefs = [
+      for (final c in characters) (id: c.id, name: c.name),
+    ];
+    final speakerIds = <String>[];
+    for (final msg in page.messages.reversed) {
+      if (msg['role'] != 'ai') continue;
+      if (currentTurnId != null &&
+          msg['turn_id']?.toString() == currentTurnId) {
+        continue;
+      }
+      final storedSegments =
+          DiscussionSegment.listFromJson(msg[DiscussionSegment.storageKey]);
+      final segments = storedSegments ??
+          buildDiscussionSegments(_extractMessageText(msg), personaRefs);
+      final ids = <String>[];
+      for (final segment in segments) {
+        final authorId = segment.authorId;
+        if (authorId != null &&
+            authorId.isNotEmpty &&
+            !ids.contains(authorId)) {
+          ids.add(authorId);
+        }
+      }
+      if (ids.isNotEmpty) {
+        speakerIds.addAll(ids);
+        break;
+      }
+    }
+
+    return (
+      recentUserMessages: List<String>.unmodifiable(boundedUserMessages),
+      recentSpeakerIds: List<String>.unmodifiable(speakerIds),
+    );
+  }
+
+  static String _extractMessageText(Map<String, dynamic> message) {
+    final content = message['content'];
+    if (content is! List) return '';
+    final parts = <String>[];
+    for (final item in content) {
+      if (item is Map && item['type'] == 'text') {
+        final text = item['text']?.toString().trim();
+        if (text != null && text.isNotEmpty) {
+          parts.add(text);
+        }
+      }
+    }
+    return parts.join('\n').trim();
   }
 
   /// Bounds for the earlier turns passed to the extra persona call.
@@ -434,6 +593,7 @@ class ChatService {
     List<LLMMessage> history = const [],
     String userName = '',
     Duration timeout = const Duration(seconds: 30),
+    void Function(ModelMessage response)? onModelResponse,
   }) async {
     final name = persona.name.trim();
     final names = [name];
@@ -466,6 +626,7 @@ class ChatService {
         ],
         modelConfig: modelConfig,
       ).timeout(timeout);
+      onModelResponse?.call(response);
       // The model may still sign the text with its own name.
       final text = splitPersonaReply(response.textOutput ?? '', names)
           .map((segment) => segment.text)
@@ -478,14 +639,118 @@ class ChatService {
     }
   }
 
+  /// Sums token counts and estimated cost across all model calls of a turn
+  /// (SuperAgent calls, missing-persona repair, and late discussion calls).
+  @visibleForTesting
+  static Map<String, dynamic> aggregateTurnUsage({
+    required LLMClient client,
+    required Iterable<ModelMessage> modelMessages,
+  }) {
+    var totalPrompt = 0;
+    var totalCompletion = 0;
+    var totalCached = 0;
+    var totalEffectivePrompt = 0;
+    var totalCachedForRate = 0;
+    var totalTokens = 0;
+    var totalCost = 0.0;
+    // Within a single turn all calls share the same client.
+    bool? turnCacheSemantics;
+
+    for (final msg in modelMessages) {
+      final u = msg.usage;
+      if (u == null) continue;
+
+      final p = u.promptTokens;
+      final c = u.completionTokens;
+      final ca = u.cachedToken;
+      final sem = TokenUsageUtils.cachedTokensIncludedInPrompt(
+        client: client,
+        originalUsage: u.originalUsage,
+      );
+      turnCacheSemantics ??= sem;
+      final effP = TokenUsageUtils.effectivePromptTokensOrNull(
+        promptTokens: p,
+        cachedTokens: ca,
+        cachedTokensIncludedInPrompt: sem,
+      );
+
+      totalPrompt += p;
+      totalCompletion += c;
+      totalCached += ca;
+      if (effP != null) {
+        totalEffectivePrompt += effP;
+        totalCachedForRate += ca;
+      }
+      totalTokens += u.totalTokens;
+
+      final cost = TokenUsageUtils.calculateCost(
+        model: msg.model,
+        promptTokens: p,
+        completionTokens: c,
+        cachedTokens: ca,
+        thoughtTokens: u.thoughtToken,
+        cachedTokensIncludedInPrompt: sem,
+      )['total']!;
+      totalCost += cost;
+    }
+
+    return {
+      'prompt_tokens': totalPrompt,
+      'completion_tokens': totalCompletion,
+      'cached_tokens': totalCached,
+      'effective_prompt_tokens': totalEffectivePrompt,
+      'cached_tokens_for_rate': totalCachedForRate,
+      if (turnCacheSemantics != null)
+        'cache_tokens_included_in_prompt': turnCacheSemantics,
+      'total_tokens': totalTokens,
+      'total_cost': totalCost,
+    };
+  }
+
   /// In-flight runs keyed by session id. Runs are owned by the service so a
   /// closed chat dialog does not interrupt them; a reopened dialog can
   /// re-attach and replay what it missed.
   final ChatRunRegistry _runRegistry = ChatRunRegistry();
 
+  final Map<String, int> _discussionGeneration = {};
+  final Map<String, Completer<void>> _activeDiscussionCancels = {};
+  final Map<String, String> _runningTurnIdBySession = {};
+
   /// Stops late personas from joining the running turn of [sessionId]. What was
   /// already said stays. Safe to call at any time.
-  void stopDiscussion(String sessionId) {}
+  void stopDiscussion(String sessionId) {
+    if (sessionId.isEmpty) return;
+    _discussionGeneration[sessionId] =
+        (_discussionGeneration[sessionId] ?? 0) + 1;
+    final cancel = _activeDiscussionCancels.remove(sessionId);
+    if (cancel != null && !cancel.isCompleted) {
+      cancel.complete();
+    }
+  }
+
+  ({int generation, Completer<void> cancelCompleter}) _beginDiscussionTurn(
+    String sessionId,
+    String turnId,
+  ) {
+    final generation = _discussionGeneration[sessionId] ?? 0;
+    final cancelCompleter = Completer<void>();
+    _activeDiscussionCancels[sessionId] = cancelCompleter;
+    _runningTurnIdBySession[sessionId] = turnId;
+    return (generation: generation, cancelCompleter: cancelCompleter);
+  }
+
+  void _finishDiscussionTurn(
+    String sessionId,
+    String turnId,
+    Completer<void> cancelCompleter,
+  ) {
+    if (identical(_activeDiscussionCancels[sessionId], cancelCompleter)) {
+      _activeDiscussionCancels.remove(sessionId);
+    }
+    if (_runningTurnIdBySession[sessionId] == turnId) {
+      _runningTurnIdBySession.remove(sessionId);
+    }
+  }
 
   /// Whether [sessionId] has an in-memory run, or a persisted chat turn waiting
   /// to resume after app restart.
@@ -649,6 +914,13 @@ class ChatService {
       preparedImages,
       files,
     );
+
+    // A new user message in the same session invalidates any running
+    // continuation from an earlier turn immediately.
+    if (finalSessionId.isNotEmpty &&
+        _runningTurnIdBySession[finalSessionId] != resolvedTurnId) {
+      stopDiscussion(finalSessionId);
+    }
 
     // 1. Session Management
     try {
@@ -857,459 +1129,480 @@ class ChatService {
     AgentController? controller;
     SkillSyncResult? skillSync;
     SuperAgentPreMintedRecordHook? preMintedRecordHook;
+    DiscussionPlan discussionPlan = (
+      invites: const <DiscussionInvite>[],
+      exclusive: false,
+    );
     List<CharacterModel> answeringPersonas = const [];
+    final discussionHandle = _beginDiscussionTurn(sessionId, turnId);
 
     try {
-      // Check if this session belongs to a custom agent by reading session metadata,
-      // then load the latest config from CustomAgentConfigService.
-      CustomAgentConfig? customAgentCfg;
-      if (sessionId.isNotEmpty) {
-        final isCustom = await _isCustomAgentSession(userId, sessionId);
-        if (isCustom && agentName.isNotEmpty) {
-          final configs = await CustomAgentConfigService.instance.loadAll(
-            userId,
-          );
-          customAgentCfg =
-              configs.where((c) => c.agentName == agentName).firstOrNull;
-        }
-      }
-
-      final agentIdForLLM =
-          customAgentCfg?.llmConfigKey ?? AgentDefinitions.chatAgent;
-      final resources = await UserStorage.getAgentLLMResources(
-        agentIdForLLM,
-        defaultClientKey:
-            customAgentCfg?.llmConfigKey ?? LLMConfig.defaultClientKey,
-      );
-      final client = resources.client;
-      final modelConfig = resources.modelConfig;
-      // Load State
-      final state = await loadOrCreateAgentState(agentStateSessionId, {
-        'userId': userId,
-        'scene': scene,
-        'sceneId': sceneId,
-        'chat_session_id': sessionId,
-      });
-      state.metadata['userId'] = userId;
-      state.metadata['scene'] = scene;
-      state.metadata['sceneId'] = sceneId;
-      state.metadata['chat_session_id'] = sessionId;
-      // Refresh per-turn: the user can switch run modes between messages.
-      state.metadata[AgentRunMode.metadataKey] = runMode;
-
-      controller = AgentController();
-
-      if (customAgentCfg != null) {
-        // Recreate the same agent type used by custom_agent_task_handler.
-        final skillDir = _fileService.resolveSkillPath(
-          userId,
-          customAgentCfg.skillDirectoryPath,
-        );
-        final workingDirAbs = await _fileService.resolveWorkingDirectory(
-          userId,
-          customAgentCfg.workingDirectory,
-        );
-
-        // Sync skill directory into workingDirectory if it's outside,
-        // so file tools (Read, LS, etc.) can access skill files.
-        skillSync = await _fileService.syncSkillsIfNeeded(
-          skillAbsPath: skillDir,
-          workingDirAbsPath: workingDirAbs,
-        );
-
-        switch (customAgentCfg.hostAgentType) {
-          case HostAgentType.pure:
-            agent = await PureSkillHostAgent.createAgent(
-              client: client,
-              modelConfig: modelConfig,
-              userId: userId,
-              name: agentName,
-              state: state,
-              skillDirectoryPath: skillSync.effectivePath,
-              workingDirectory: workingDirAbs,
-              controller: controller,
-              additionalSystemPrompt: customAgentCfg.systemPrompt,
+      try {
+        // Check if this session belongs to a custom agent by reading session metadata,
+        // then load the latest config from CustomAgentConfigService.
+        CustomAgentConfig? customAgentCfg;
+        if (sessionId.isNotEmpty) {
+          final isCustom = await _isCustomAgentSession(userId, sessionId);
+          if (isCustom && agentName.isNotEmpty) {
+            final configs = await CustomAgentConfigService.instance.loadAll(
+              userId,
             );
-            break;
-          case HostAgentType.memex:
-            agent = await MemexSkillHostAgent.createAgent(
-              client: client,
-              modelConfig: modelConfig,
-              userId: userId,
-              name: agentName,
-              state: state,
-              skillDirectoryPath: skillSync.effectivePath,
-              workingDirectory: workingDirAbs,
-              controller: controller,
-              additionalSystemPrompt: customAgentCfg.systemPrompt,
-            );
-            break;
-        }
-      } else {
-        preMintedRecordHook = isQuickQuery
-            ? null
-            : SuperAgentPreMintedRecordHook(
-                userId: userId,
-                turnId: turnId,
-              );
-        // Default: use SuperAgent for normal chat sessions. Behavioral
-        // guidance (orchestration, truthfulness, comprehensive correction,
-        // tone, judgment) lives in superAgentSystemPrompt; dynamic language
-        // and the answering persona's guidance are appended per turn.
-        var additionalSystemPrompt =
-            """## Language\n${UserStorage.l10n.chatLanguageInstruction}""";
-        answeringPersonas = await answeringPersonasForChat(
-          userId: userId,
-          scene: scene,
-          isQuickQuery: isQuickQuery,
-          message: message,
-        );
-        if (answeringPersonas.isNotEmpty) {
-          final primaryPersona = answeringPersonas.first;
-          final additionalPersonas = answeringPersonas.length > 1
-              ? answeringPersonas.sublist(1)
-              : const <CharacterModel>[];
-          final personaPrompt =
-              CharacterConversationSkill.buildMainChatParticipationPrompt(
-            primaryPersona,
-            userName: (await UserStorage.getUserId()) ?? userId,
-            calledByUser: answeringPersonas.any(
-              (persona) => CharacterSelectionService.isCalled(persona, message),
-            ),
-            additionalPersonas: additionalPersonas,
-          );
-          additionalSystemPrompt = '$additionalSystemPrompt\n\n$personaPrompt';
-        }
-
-        final forceActiveSkills = <String>[];
-        if (scene == 'assistant_timeline_card_detail') {
-          forceActiveSkills.add('manage_timeline_card');
-          forceActiveSkills.add('manage_pkm');
-        } else if (scene == 'insight_card_chat') {
-          forceActiveSkills.add('update_knowledge_insight');
-        }
-
-        agent = await SuperAgent.createAgent(
-          client: client,
-          modelConfig: modelConfig,
-          userId: userId,
-          name: agentName,
-          state: state,
-          controller: controller,
-          extraHooks: [
-            if (preMintedRecordHook != null) preMintedRecordHook,
-          ],
-          forceActiveSkills: forceActiveSkills,
-          quickQuery: isQuickQuery,
-          hasAnsweringPersona: answeringPersonas.isNotEmpty,
-          additionalSystemPrompt: additionalSystemPrompt,
-        );
-      }
-    } catch (e) {
-      _logger.severe('Failed to initialize agent', e);
-      run.add(buildChatErrorEvent(turnId, e));
-      if (await _shouldCloseRunAfterTask(taskId)) {
-        run.close();
-      }
-      rethrow;
-    }
-
-    // 3. Setup Listeners & Run
-    var persistedArtifacts = const <ChatArtifact>[];
-    try {
-      persistedArtifacts = await _chatStorage.loadArtifactsForTurn(
-        userId,
-        sessionId,
-        turnId,
-      );
-    } catch (e, st) {
-      _logger.warning(
-        'Failed to restore artifacts for turn $turnId in session $sessionId',
-        e,
-        st,
-      );
-    }
-    final artifactCollector = ChatTurnArtifactCollector(
-      sourceRunId: turnId,
-      initialArtifacts: persistedArtifacts,
-    );
-    var artifactWriteQueue = Future<void>.value();
-
-    void persistAndEmitArtifacts(List<ChatArtifact> artifacts) {
-      if (artifacts.isEmpty) return;
-
-      artifactWriteQueue = artifactWriteQueue.then((_) async {
-        await _addMessageToSession(
-          userId,
-          sessionId,
-          'artifact',
-          const [],
-          artifacts: artifacts.map((artifact) => artifact.toJson()).toList(),
-          timestamp: artifacts.first.createdAt,
-          turnId: turnId,
-        );
-        if (!run.isClosed) {
-          // Artifact messages are already persisted. Live listeners should see
-          // them immediately after the append, but reattached dialogs rebuild
-          // them from JSONL history instead of replaying this event.
-          run.add(ChatArtifactsEvent(turnId, artifacts), replay: false);
-        }
-      }).catchError((Object e, StackTrace st) {
-        _logger.warning(
-          'Failed to persist chat artifact message for session $sessionId',
-          e,
-          st,
-        );
-      });
-    }
-
-    Future<void> waitForArtifactWrites() => artifactWriteQueue;
-
-    final progressSink = _ChatDelegateProgressSink(
-      run,
-      artifactCollector,
-      persistAndEmitArtifacts,
-    );
-
-    // The agent does not wait for its event listeners, so the task does: the
-    // reply (and a late persona paragraph) must be stored before it completes.
-    final replySaved = Completer<void>();
-
-    // Forward events from agent controller to the run channel
-    _setupControllerListeners(
-      controller,
-      run,
-      userId,
-      sessionId,
-      turnId,
-      taskId,
-      progressSink,
-      artifactCollector,
-      persistAndEmitArtifacts,
-      waitForArtifactWrites,
-      answeringPersonas,
-      message,
-      replySaved,
-    );
-
-    // Build scene context reminder
-    String sceneContext = "";
-    switch (scene) {
-      case 'super_agent_home':
-        sceneContext = "";
-        break;
-      case 'assistant_timeline_card_detail':
-        sceneContext =
-            "The user is currently viewing a **Timeline Card Detail Page**. They may want to edit, analyze, or discuss this specific card.";
-        break;
-      case 'update_knowledge_insight':
-      case 'insight_card_chat':
-        sceneContext =
-            "The user is currently on the **Knowledge Insights Page**. They may want to update insights, discuss existing insight cards, or generate new knowledge summaries.";
-        break;
-      default:
-        sceneContext = "";
-    }
-
-    if (runMode == AgentRunMode.confirm.wireName) {
-      const modeContext =
-          "Run mode: ASK-FIRST. Every mutating tool call (records, cards, "
-          "PKM/file writes, reminders, deletions) pauses for explicit in-app "
-          "user approval before executing. Propose actions normally and do "
-          "NOT additionally ask for permission in text — the approval card is "
-          "the confirmation. If a tool result says the user declined, do not "
-          "retry the same call; acknowledge and adjust.";
-      sceneContext =
-          sceneContext.isEmpty ? modeContext : "$sceneContext\n\n$modeContext";
-    }
-
-    final activeAgent = agent;
-    final runningTurnId =
-        activeAgent.state.metadata[_runningChatTurnIdKey] as String?;
-    final resumeExistingRun =
-        activeAgent.state.isRunning && runningTurnId == turnId;
-    if (activeAgent.state.isRunning && !resumeExistingRun) {
-      _logger.warning(
-        'Ignoring stale SuperAgent running state, chatSessionId:$sessionId, '
-        'stateSessionId:${activeAgent.state.sessionId}, '
-        'stateTurnId:$runningTurnId, payloadTurnId:$turnId',
-      );
-      activeAgent.state.isRunning = false;
-      activeAgent.state.metadata.remove(_runningChatTurnIdKey);
-      await saveAgentState(activeAgent.state);
-    }
-    if (resumeExistingRun) {
-      _logger.info(
-        'SuperAgent resume, chatSessionId:$sessionId, '
-        'stateSessionId:${activeAgent.state.sessionId}, turnId:$turnId',
-      );
-    } else {
-      activeAgent.state.metadata[_runningChatTurnIdKey] = turnId;
-      await saveAgentState(activeAgent.state);
-    }
-
-    List<LLMMessage> userMessages = const [];
-    if (!resumeExistingRun) {
-      CurrentLocationContext? locationContext;
-      String? locationContextReminder;
-      try {
-        locationContext =
-            await LocationContextService.instance.getCurrentContext();
-        locationContextReminder =
-            locationContext.toAgentSystemReminderContent();
-      } catch (e) {
-        _logger.warning('Failed to decorate chat with location context: $e');
-      }
-
-      // Per-turn context (message time, scene, location, refs) is
-      // folded into a SINGLE <system-reminder> block at the head of this turn's
-      // user message — rather than scattered across separate systemReminders
-      // entries (which the agent loop would each wrap in its own
-      // <system-reminder> tag).
-      final referencedContent = (refs != null && refs.isNotEmpty)
-          ? 'The user opened this chat from the following in-app reference. '
-              'Treat it as the current page context for understanding words like '
-              '"this", "this card", or "this insight", and use the target IDs if '
-              'the user asks to update or organize the referenced content:\n${refs.map(
-                    (r) =>
-                        'Title: ${r['title']}\nType: ${r['type'] ?? 'unknown'}\nContent: ${r['content']}',
-                  ).join('\n\n')}'
-          : null;
-
-      final reminderSections = <String>[
-        // Two distinct facts: when the message was sent (stays fixed on
-        // reprocessing) vs the current processing moment (becomes "now" on
-        // reprocessing). They coincide for a live turn.
-        'User Message Time: ${formatLocalDateTimeWithZone(userMessageTime)}',
-        'Current Local Time: ${formatLocalDateTimeWithZone(DateTime.now())}',
-        if (locationContextReminder != null &&
-            locationContextReminder.isNotEmpty)
-          locationContextReminder.trim(),
-        if (sceneContext.isNotEmpty) sceneContext.trim(),
-        if (activeAgent.state.metadata.remove(_lastPersonaReplyKey)
-            case final String personaReply)
-          'After your previous reply the user also read this persona message in '
-              'the chat:\n$personaReply',
-        if (referencedContent != null) referencedContent,
-      ];
-      final combinedReminder =
-          '<system-reminder>\n${reminderSections.join('\n\n')}\n</system-reminder>';
-
-      final userContentParts = <UserContentPart>[
-        TextPart(combinedReminder),
-        TextPart(
-          message.isEmpty
-              ? 'User sent ${preparedImages.length + files.length} attachment(s).'
-              : message,
-        ),
-      ];
-      for (final file in files) {
-        final path = file['path'];
-        if (path == null) continue;
-        final mime = file['mime'] ?? 'application/octet-stream';
-        if (mime.startsWith('audio/')) {
-          // O ChatGPT por OAuth não aceita áudio: envia só a transcrição.
-          String? transcript;
-          try {
-            transcript = await SpeechTranscriptionService.instance
-                .transcribeFile(path, skipLengthCheck: true);
-          } catch (e) {
-            _logger.warning('Audio transcription failed: $e');
+            customAgentCfg =
+                configs.where((c) => c.agentName == agentName).firstOrNull;
           }
-          userContentParts.add(TextPart(
-            transcript == null || transcript.trim().isEmpty
-                ? 'Audio ${file['name'] ?? path} could not be transcribed.'
-                : 'Transcript of audio ${file['name'] ?? path}:\n$transcript',
-          ));
-          continue;
         }
-        final data = base64Encode(await File(path).readAsBytes());
-        userContentParts
-            .add(TextPart('Attached file: ${file['name'] ?? path}'));
-        userContentParts.add(DocumentPart(data, mime));
-        if (mime == 'application/pdf') {
-          final reminder = await _savePdfAttachment(userId, path, file['name']);
-          if (reminder != null) userContentParts.add(TextPart(reminder));
-        }
-      }
-      final inlinedImageFileNames = <String>[];
-      for (var i = 0; i < preparedImages.length; i++) {
-        final image = preparedImages[i];
-        final inline = await _inlinePreparedImage(image);
-        userContentParts.add(TextPart(
-          buildAgentImageAttachmentReminder(
-            i,
-            image,
-            imageLoaded: inline != null && inline.base64Data.isNotEmpty,
-          ),
-        ));
-        if (inline != null && inline.base64Data.isNotEmpty) {
-          userContentParts.add(ImagePart(inline.base64Data, inline.mimeType));
-          inlinedImageFileNames.add(image.fsFilename);
-        }
-      }
 
-      final userMessage = UserMessage(
-        userContentParts,
-        metadata: {
-          // Lets the context compressor replace archived image bytes with
-          // fs:// filename placeholders (see SuperAgentContextCompressor).
-          if (inlinedImageFileNames.isNotEmpty)
-            'image_fs_paths': inlinedImageFileNames,
-        },
-      );
-      try {
-        await preMintedRecordHook?.preallocate(activeAgent.state);
-        if (preMintedRecordHook != null) {
-          await saveAgentState(activeAgent.state);
-        }
-      } catch (e) {
-        _logger.warning('Failed to pre-mint record fact_id: $e');
-      }
-      userMessages = [userMessage];
-    }
-
-    await DelegateProgressContext.run(progressSink, () async {
-      try {
-        final cancelToken = CancelToken();
-        final agentFuture = resumeExistingRun
-            ? activeAgent.resume(
-                cancelToken: cancelToken,
-              )
-            : activeAgent.run(
-                userMessages,
-                cancelToken: cancelToken,
-              );
-        await agentFuture.whenComplete(() async {
-          if (!activeAgent.state.isRunning &&
-              activeAgent.state.metadata[_runningChatTurnIdKey] == turnId) {
-            activeAgent.state.metadata.remove(_runningChatTurnIdKey);
-            await saveAgentState(activeAgent.state);
-          }
-          // Sync skill changes back to the original directory if we made a copy.
-          if (skillSync != null) {
-            try {
-              await _fileService.syncSkillsBack(skillSync);
-            } catch (e) {
-              _logger.warning('Failed to sync skills back: $e');
-            }
-          }
+        final agentIdForLLM =
+            customAgentCfg?.llmConfigKey ?? AgentDefinitions.chatAgent;
+        final resources = await UserStorage.getAgentLLMResources(
+          agentIdForLLM,
+          defaultClientKey:
+              customAgentCfg?.llmConfigKey ?? LLMConfig.defaultClientKey,
+        );
+        final client = resources.client;
+        final modelConfig = resources.modelConfig;
+        // Load State
+        final state = await loadOrCreateAgentState(agentStateSessionId, {
+          'userId': userId,
+          'scene': scene,
+          'sceneId': sceneId,
+          'chat_session_id': sessionId,
         });
-        await replySaved.future.timeout(
-          const Duration(seconds: 45),
-          onTimeout: () => _logger.warning('Reply still being saved: $turnId'),
-        );
-      } catch (e) {
-        _logger.severe('Agent run failed', e);
-        if (!run.isClosed) {
-          run.add(buildChatErrorEvent(turnId, e));
-          if (await _shouldCloseRunAfterTask(taskId)) {
-            run.close();
+        state.metadata['userId'] = userId;
+        state.metadata['scene'] = scene;
+        state.metadata['sceneId'] = sceneId;
+        state.metadata['chat_session_id'] = sessionId;
+        // Refresh per-turn: the user can switch run modes between messages.
+        state.metadata[AgentRunMode.metadataKey] = runMode;
+
+        controller = AgentController();
+
+        if (customAgentCfg != null) {
+          // Recreate the same agent type used by custom_agent_task_handler.
+          final skillDir = _fileService.resolveSkillPath(
+            userId,
+            customAgentCfg.skillDirectoryPath,
+          );
+          final workingDirAbs = await _fileService.resolveWorkingDirectory(
+            userId,
+            customAgentCfg.workingDirectory,
+          );
+
+          // Sync skill directory into workingDirectory if it's outside,
+          // so file tools (Read, LS, etc.) can access skill files.
+          skillSync = await _fileService.syncSkillsIfNeeded(
+            skillAbsPath: skillDir,
+            workingDirAbsPath: workingDirAbs,
+          );
+
+          switch (customAgentCfg.hostAgentType) {
+            case HostAgentType.pure:
+              agent = await PureSkillHostAgent.createAgent(
+                client: client,
+                modelConfig: modelConfig,
+                userId: userId,
+                name: agentName,
+                state: state,
+                skillDirectoryPath: skillSync.effectivePath,
+                workingDirectory: workingDirAbs,
+                controller: controller,
+                additionalSystemPrompt: customAgentCfg.systemPrompt,
+              );
+              break;
+            case HostAgentType.memex:
+              agent = await MemexSkillHostAgent.createAgent(
+                client: client,
+                modelConfig: modelConfig,
+                userId: userId,
+                name: agentName,
+                state: state,
+                skillDirectoryPath: skillSync.effectivePath,
+                workingDirectory: workingDirAbs,
+                controller: controller,
+                additionalSystemPrompt: customAgentCfg.systemPrompt,
+              );
+              break;
           }
+        } else {
+          preMintedRecordHook = isQuickQuery
+              ? null
+              : SuperAgentPreMintedRecordHook(
+                  userId: userId,
+                  turnId: turnId,
+                );
+          // Default: use SuperAgent for normal chat sessions. Behavioral
+          // guidance (orchestration, truthfulness, comprehensive correction,
+          // tone, judgment) lives in superAgentSystemPrompt; dynamic language
+          // and the answering personas' guidance are appended per turn.
+          var additionalSystemPrompt =
+              """## Language\n${UserStorage.l10n.chatLanguageInstruction}""";
+          discussionPlan = await planDiscussionForChat(
+            userId: userId,
+            scene: scene,
+            isQuickQuery: isQuickQuery,
+            message: message,
+            sessionId: sessionId,
+            currentTurnId: turnId,
+          );
+          answeringPersonas = [
+            for (final invite in discussionPlan.invites) invite.character,
+          ];
+          if (answeringPersonas.isNotEmpty) {
+            final calledPersonaIds = {
+              for (final invite in discussionPlan.invites)
+                if (invite.reason == InviteReason.called) invite.character.id,
+            };
+            final personaPrompt =
+                CharacterConversationSkill.buildMainChatParticipationPrompt(
+              answeringPersonas,
+              userName: (await UserStorage.getUserId()) ?? userId,
+              calledPersonaIds: calledPersonaIds,
+            );
+            additionalSystemPrompt =
+                '$additionalSystemPrompt\n\n$personaPrompt';
+          }
+
+          final forceActiveSkills = <String>[];
+          if (scene == 'assistant_timeline_card_detail') {
+            forceActiveSkills.add('manage_timeline_card');
+            forceActiveSkills.add('manage_pkm');
+          } else if (scene == 'insight_card_chat') {
+            forceActiveSkills.add('update_knowledge_insight');
+          }
+
+          agent = await SuperAgent.createAgent(
+            client: client,
+            modelConfig: modelConfig,
+            userId: userId,
+            name: agentName,
+            state: state,
+            controller: controller,
+            extraHooks: [
+              if (preMintedRecordHook != null) preMintedRecordHook,
+            ],
+            forceActiveSkills: forceActiveSkills,
+            quickQuery: isQuickQuery,
+            hasAnsweringPersona: answeringPersonas.isNotEmpty,
+            additionalSystemPrompt: additionalSystemPrompt,
+          );
+        }
+      } catch (e) {
+        _logger.severe('Failed to initialize agent', e);
+        run.add(buildChatErrorEvent(turnId, e));
+        if (await _shouldCloseRunAfterTask(taskId)) {
+          run.close();
         }
         rethrow;
       }
-    });
+
+      // 3. Setup Listeners & Run
+      var persistedArtifacts = const <ChatArtifact>[];
+      try {
+        persistedArtifacts = await _chatStorage.loadArtifactsForTurn(
+          userId,
+          sessionId,
+          turnId,
+        );
+      } catch (e, st) {
+        _logger.warning(
+          'Failed to restore artifacts for turn $turnId in session $sessionId',
+          e,
+          st,
+        );
+      }
+      final artifactCollector = ChatTurnArtifactCollector(
+        sourceRunId: turnId,
+        initialArtifacts: persistedArtifacts,
+      );
+      var artifactWriteQueue = Future<void>.value();
+
+      void persistAndEmitArtifacts(List<ChatArtifact> artifacts) {
+        if (artifacts.isEmpty) return;
+
+        artifactWriteQueue = artifactWriteQueue.then((_) async {
+          await _addMessageToSession(
+            userId,
+            sessionId,
+            'artifact',
+            const [],
+            artifacts: artifacts.map((artifact) => artifact.toJson()).toList(),
+            timestamp: artifacts.first.createdAt,
+            turnId: turnId,
+          );
+          if (!run.isClosed) {
+            // Artifact messages are already persisted. Live listeners should see
+            // them immediately after the append, but reattached dialogs rebuild
+            // them from JSONL history instead of replaying this event.
+            run.add(ChatArtifactsEvent(turnId, artifacts), replay: false);
+          }
+        }).catchError((Object e, StackTrace st) {
+          _logger.warning(
+            'Failed to persist chat artifact message for session $sessionId',
+            e,
+            st,
+          );
+        });
+      }
+
+      Future<void> waitForArtifactWrites() => artifactWriteQueue;
+
+      final progressSink = _ChatDelegateProgressSink(
+        run,
+        artifactCollector,
+        persistAndEmitArtifacts,
+      );
+
+      // The agent does not wait for its event listeners, so the task does: the
+      // reply (and any late persona replies) must be stored before it completes.
+      final replySaved = Completer<void>();
+
+      // Forward events from agent controller to the run channel
+      _setupControllerListeners(
+        controller,
+        run,
+        userId,
+        sessionId,
+        turnId,
+        taskId,
+        progressSink,
+        artifactCollector,
+        persistAndEmitArtifacts,
+        waitForArtifactWrites,
+        discussionPlan,
+        discussionHandle.generation,
+        discussionHandle.cancelCompleter,
+        message,
+        replySaved,
+      );
+
+      // Build scene context reminder
+      String sceneContext = "";
+      switch (scene) {
+        case 'super_agent_home':
+          sceneContext = "";
+          break;
+        case 'assistant_timeline_card_detail':
+          sceneContext =
+              "The user is currently viewing a **Timeline Card Detail Page**. They may want to edit, analyze, or discuss this specific card.";
+          break;
+        case 'update_knowledge_insight':
+        case 'insight_card_chat':
+          sceneContext =
+              "The user is currently on the **Knowledge Insights Page**. They may want to update insights, discuss existing insight cards, or generate new knowledge summaries.";
+          break;
+        default:
+          sceneContext = "";
+      }
+
+      if (runMode == AgentRunMode.confirm.wireName) {
+        const modeContext =
+            "Run mode: ASK-FIRST. Every mutating tool call (records, cards, "
+            "PKM/file writes, reminders, deletions) pauses for explicit in-app "
+            "user approval before executing. Propose actions normally and do "
+            "NOT additionally ask for permission in text — the approval card is "
+            "the confirmation. If a tool result says the user declined, do not "
+            "retry the same call; acknowledge and adjust.";
+        sceneContext = sceneContext.isEmpty
+            ? modeContext
+            : "$sceneContext\n\n$modeContext";
+      }
+
+      final activeAgent = agent;
+      final runningTurnId =
+          activeAgent.state.metadata[_runningChatTurnIdKey] as String?;
+      final resumeExistingRun =
+          activeAgent.state.isRunning && runningTurnId == turnId;
+      if (activeAgent.state.isRunning && !resumeExistingRun) {
+        _logger.warning(
+          'Ignoring stale SuperAgent running state, chatSessionId:$sessionId, '
+          'stateSessionId:${activeAgent.state.sessionId}, '
+          'stateTurnId:$runningTurnId, payloadTurnId:$turnId',
+        );
+        activeAgent.state.isRunning = false;
+        activeAgent.state.metadata.remove(_runningChatTurnIdKey);
+        await saveAgentState(activeAgent.state);
+      }
+      if (resumeExistingRun) {
+        _logger.info(
+          'SuperAgent resume, chatSessionId:$sessionId, '
+          'stateSessionId:${activeAgent.state.sessionId}, turnId:$turnId',
+        );
+      } else {
+        activeAgent.state.metadata[_runningChatTurnIdKey] = turnId;
+        await saveAgentState(activeAgent.state);
+      }
+
+      List<LLMMessage> userMessages = const [];
+      if (!resumeExistingRun) {
+        CurrentLocationContext? locationContext;
+        String? locationContextReminder;
+        try {
+          locationContext =
+              await LocationContextService.instance.getCurrentContext();
+          locationContextReminder =
+              locationContext.toAgentSystemReminderContent();
+        } catch (e) {
+          _logger.warning('Failed to decorate chat with location context: $e');
+        }
+
+        // Per-turn context (message time, scene, location, refs) is
+        // folded into a SINGLE <system-reminder> block at the head of this turn's
+        // user message — rather than scattered across separate systemReminders
+        // entries (which the agent loop would each wrap in its own
+        // <system-reminder> tag).
+        final referencedContent = (refs != null && refs.isNotEmpty)
+            ? 'The user opened this chat from the following in-app reference. '
+                'Treat it as the current page context for understanding words like '
+                '"this", "this card", or "this insight", and use the target IDs if '
+                'the user asks to update or organize the referenced content:\n${refs.map(
+                      (r) =>
+                          'Title: ${r['title']}\nType: ${r['type'] ?? 'unknown'}\nContent: ${r['content']}',
+                    ).join('\n\n')}'
+            : null;
+
+        final reminderSections = <String>[
+          // Two distinct facts: when the message was sent (stays fixed on
+          // reprocessing) vs the current processing moment (becomes "now" on
+          // reprocessing). They coincide for a live turn.
+          'User Message Time: ${formatLocalDateTimeWithZone(userMessageTime)}',
+          'Current Local Time: ${formatLocalDateTimeWithZone(DateTime.now())}',
+          if (locationContextReminder != null &&
+              locationContextReminder.isNotEmpty)
+            locationContextReminder.trim(),
+          if (sceneContext.isNotEmpty) sceneContext.trim(),
+          if (activeAgent.state.metadata.remove(_lastPersonaReplyKey)
+              case final String personaReply)
+            'After your previous reply the user also read this persona message in '
+                'the chat:\n$personaReply',
+          if (referencedContent != null) referencedContent,
+        ];
+        final combinedReminder =
+            '<system-reminder>\n${reminderSections.join('\n\n')}\n</system-reminder>';
+
+        final userContentParts = <UserContentPart>[
+          TextPart(combinedReminder),
+          TextPart(
+            message.isEmpty
+                ? 'User sent ${preparedImages.length + files.length} attachment(s).'
+                : message,
+          ),
+        ];
+        for (final file in files) {
+          final path = file['path'];
+          if (path == null) continue;
+          final mime = file['mime'] ?? 'application/octet-stream';
+          if (mime.startsWith('audio/')) {
+            // O ChatGPT por OAuth não aceita áudio: envia só a transcrição.
+            String? transcript;
+            try {
+              transcript = await SpeechTranscriptionService.instance
+                  .transcribeFile(path, skipLengthCheck: true);
+            } catch (e) {
+              _logger.warning('Audio transcription failed: $e');
+            }
+            userContentParts.add(TextPart(
+              transcript == null || transcript.trim().isEmpty
+                  ? 'Audio ${file['name'] ?? path} could not be transcribed.'
+                  : 'Transcript of audio ${file['name'] ?? path}:\n$transcript',
+            ));
+            continue;
+          }
+          final data = base64Encode(await File(path).readAsBytes());
+          userContentParts
+              .add(TextPart('Attached file: ${file['name'] ?? path}'));
+          userContentParts.add(DocumentPart(data, mime));
+          if (mime == 'application/pdf') {
+            final reminder =
+                await _savePdfAttachment(userId, path, file['name']);
+            if (reminder != null) userContentParts.add(TextPart(reminder));
+          }
+        }
+        final inlinedImageFileNames = <String>[];
+        for (var i = 0; i < preparedImages.length; i++) {
+          final image = preparedImages[i];
+          final inline = await _inlinePreparedImage(image);
+          userContentParts.add(TextPart(
+            buildAgentImageAttachmentReminder(
+              i,
+              image,
+              imageLoaded: inline != null && inline.base64Data.isNotEmpty,
+            ),
+          ));
+          if (inline != null && inline.base64Data.isNotEmpty) {
+            userContentParts.add(ImagePart(inline.base64Data, inline.mimeType));
+            inlinedImageFileNames.add(image.fsFilename);
+          }
+        }
+
+        final userMessage = UserMessage(
+          userContentParts,
+          metadata: {
+            // Lets the context compressor replace archived image bytes with
+            // fs:// filename placeholders (see SuperAgentContextCompressor).
+            if (inlinedImageFileNames.isNotEmpty)
+              'image_fs_paths': inlinedImageFileNames,
+          },
+        );
+        try {
+          await preMintedRecordHook?.preallocate(activeAgent.state);
+          if (preMintedRecordHook != null) {
+            await saveAgentState(activeAgent.state);
+          }
+        } catch (e) {
+          _logger.warning('Failed to pre-mint record fact_id: $e');
+        }
+        userMessages = [userMessage];
+      }
+
+      await DelegateProgressContext.run(progressSink, () async {
+        try {
+          final cancelToken = CancelToken();
+          final agentFuture = resumeExistingRun
+              ? activeAgent.resume(
+                  cancelToken: cancelToken,
+                )
+              : activeAgent.run(
+                  userMessages,
+                  cancelToken: cancelToken,
+                );
+          await agentFuture.whenComplete(() async {
+            if (!activeAgent.state.isRunning &&
+                activeAgent.state.metadata[_runningChatTurnIdKey] == turnId) {
+              activeAgent.state.metadata.remove(_runningChatTurnIdKey);
+              await saveAgentState(activeAgent.state);
+            }
+            // Sync skill changes back to the original directory if we made a copy.
+            if (skillSync != null) {
+              try {
+                await _fileService.syncSkillsBack(skillSync);
+              } catch (e) {
+                _logger.warning('Failed to sync skills back: $e');
+              }
+            }
+          });
+          await replySaved.future.timeout(
+            const Duration(seconds: 150),
+            onTimeout: () =>
+                _logger.warning('Reply still being saved: $turnId'),
+          );
+        } catch (e) {
+          _logger.severe('Agent run failed', e);
+          if (!run.isClosed) {
+            run.add(buildChatErrorEvent(turnId, e));
+            if (await _shouldCloseRunAfterTask(taskId)) {
+              run.close();
+            }
+          }
+          rethrow;
+        }
+      });
+    } finally {
+      _finishDiscussionTurn(
+        sessionId,
+        turnId,
+        discussionHandle.cancelCompleter,
+      );
+    }
   }
 
   Future<AgentImageAttachment> _prepareChatImage({
@@ -1420,7 +1713,9 @@ class ChatService {
     ChatTurnArtifactCollector artifactCollector,
     void Function(List<ChatArtifact> artifacts) onArtifactsProduced,
     Future<void> Function() waitForArtifactWrites,
-    List<CharacterModel> answeringPersonas,
+    DiscussionPlan discussionPlan,
+    int discussionGeneration,
+    Completer<void> cancelCompleter,
     String userMessage,
     Completer<void> replySaved,
   ) {
@@ -1432,58 +1727,6 @@ class ChatService {
 
     Future<void> handleStopped(AgentStoppedEvent event) async {
       _logger.info('Agent stopped');
-
-      // Calculate usage stats
-      int totalPrompt = 0;
-      int totalCompletion = 0;
-      int totalCached = 0;
-      int totalEffectivePrompt = 0;
-      int totalCachedForRate = 0;
-      int totalTokens = 0;
-      double totalCost = 0.0;
-      // Within a single agent turn all calls share the same client.
-      bool? turnCacheSemantics;
-
-      for (final msg in event.modelMessages) {
-        final u = msg.usage;
-        if (u == null) {
-          continue;
-        }
-
-        final p = u.promptTokens;
-        final c = u.completionTokens;
-        final ca = u.cachedToken;
-        final sem = TokenUsageUtils.cachedTokensIncludedInPrompt(
-          client: event.agent.client,
-          originalUsage: u.originalUsage,
-        );
-        turnCacheSemantics ??= sem;
-        final effP = TokenUsageUtils.effectivePromptTokensOrNull(
-          promptTokens: p,
-          cachedTokens: ca,
-          cachedTokensIncludedInPrompt: sem,
-        );
-
-        totalPrompt += p;
-        totalCompletion += c;
-        totalCached += ca;
-        if (effP != null) {
-          totalEffectivePrompt += effP;
-          totalCachedForRate += ca;
-        }
-        totalTokens += u.totalTokens;
-
-        // Calculate cost
-        final cost = TokenUsageUtils.calculateCost(
-          model: msg.model,
-          promptTokens: p,
-          completionTokens: c,
-          cachedTokens: ca,
-          thoughtTokens: u.thoughtToken,
-          cachedTokensIncludedInPrompt: sem,
-        )['total']!;
-        totalCost += cost;
-      }
 
       if (event.error != null) {
         if (!stream.isClosed) {
@@ -1505,106 +1748,23 @@ class ChatService {
         }
       }
 
-      if (answeringPersonas.isNotEmpty) {
-        final characters =
-            await CharacterService.instance.getAllCharacters(userId);
-        final invitedNames = answeringPersonas.map((c) => c.name).toList();
-        final corrected = keepOnlyInvitedPersonas(
-          response,
-          invited: invitedNames,
-          personaNames: characters.map((c) => c.name),
-        );
-        if (corrected != response) {
-          stream.add(ChatReplyCorrectedEvent(turnId, response, corrected));
-          response = corrected;
-        }
-        final paragraph = await missingPersonaParagraph(
-          client: event.agent.client,
-          modelConfig: event.agent.modelConfig,
-          persona: answeringPersonas.first,
-          message: userMessage,
-          reply: response,
-          allowedPersonaNames: invitedNames,
-          history: event.agent.state.history.messages,
-          userName: (await UserStorage.getUserId()) ?? userId,
-        );
-        if (paragraph != null) {
-          response += paragraph;
-          stream.add(ChatResponseChunkEvent(turnId, paragraph));
-          event.agent.state.metadata[_lastPersonaReplyKey] = paragraph.trim();
-          await saveAgentState(event.agent.state);
-        }
-      }
-
-      final usage = {
-        'prompt_tokens': totalPrompt,
-        'completion_tokens': totalCompletion,
-        'cached_tokens': totalCached,
-        'effective_prompt_tokens': totalEffectivePrompt,
-        'cached_tokens_for_rate': totalCachedForRate,
-        if (turnCacheSemantics != null)
-          'cache_tokens_included_in_prompt': turnCacheSemantics,
-        'total_tokens': totalTokens,
-        'total_cost': totalCost,
-      };
-
-      // Save AI response with usage stats
-      await waitForArtifactWrites();
-      final responseTime = DateTime.now();
-      final sessionTotalUsage =
-          await _sessionHasAssistantForTurn(userId, sessionId, turnId)
-              ? null
-              : await _addMessageToSession(
-                  userId,
-                  sessionId,
-                  'ai',
-                  [
-                    {'type': 'text', 'text': response},
-                  ],
-                  usage: usage,
-                  timestamp: responseTime,
-                  turnId: turnId,
-                );
-
-      // Emit Token Usage (Cumulative if available, else current turn)
-      if (sessionTotalUsage != null) {
-        stream.add(
-          ChatTokenUsageEvent(
-            promptTokens: sessionTotalUsage['prompt_tokens'] as int? ?? 0,
-            completionTokens:
-                sessionTotalUsage['completion_tokens'] as int? ?? 0,
-            cachedTokens: sessionTotalUsage['cached_tokens'] as int? ?? 0,
-            effectivePromptTokens:
-                sessionTotalUsage['effective_prompt_tokens'] as int? ?? 0,
-            cachedTokensForRate:
-                sessionTotalUsage['cached_tokens_for_rate'] as int? ?? 0,
-            totalTokens: sessionTotalUsage['total_tokens'] as int? ?? 0,
-            estimatedCost: sessionTotalUsage['total_cost'] as double? ?? 0.0,
-          ),
-        );
-      } else if (totalTokens > 0) {
-        // Fallback to single turn usage
-        stream.add(
-          ChatTokenUsageEvent(
-            promptTokens: totalPrompt,
-            completionTokens: totalCompletion,
-            cachedTokens: totalCached,
-            effectivePromptTokens: totalEffectivePrompt,
-            cachedTokensForRate: totalCachedForRate,
-            totalTokens: totalTokens,
-            estimatedCost: totalCost,
-          ),
-        );
-      }
-
-      if (!stream.isClosed) {
-        // Send a final empty chunk to mark isDone=true without duplicating text
-        stream.add(ChatResponseChunkEvent(turnId, '', isDone: true));
-        stream.add(ChatAgentStoppedEvent(turnId));
-        if (await _shouldCloseRunAfterTask(taskId)) {
-          stream.close();
-        }
-      }
+      await finalizeAssistantTurn(
+        stream: stream,
+        userId: userId,
+        sessionId: sessionId,
+        turnId: turnId,
+        taskId: taskId,
+        client: event.agent.client,
+        modelConfig: event.agent.modelConfig,
+        agentState: event.agent.state,
+        agentModelMessages: event.modelMessages,
+        initialResponse: response,
+        discussionPlan: discussionPlan,
+        userMessage: userMessage,
+        waitForArtifactWrites: waitForArtifactWrites,
+        discussionGeneration: discussionGeneration,
+        cancelCompleter: cancelCompleter,
+      );
     }
 
     controller.on((AgentStoppedEvent event) async {
@@ -1710,6 +1870,240 @@ class ChatService {
     });
   }
 
+  @visibleForTesting
+  Future<void> finalizeAssistantTurn({
+    required ActiveChatRun stream,
+    required String userId,
+    required String sessionId,
+    required String turnId,
+    String? taskId,
+    required LLMClient client,
+    required ModelConfig modelConfig,
+    required AgentState agentState,
+    required List<ModelMessage> agentModelMessages,
+    required String initialResponse,
+    required DiscussionPlan discussionPlan,
+    required String userMessage,
+    Future<void> Function()? waitForArtifactWrites,
+    int? discussionGeneration,
+    Completer<void>? cancelCompleter,
+    DiscussionNextPolicy nextPolicy = DiscussionPolicy.next,
+    DiscussionRedundancyCheck isRedundant = DiscussionPolicy.isRedundant,
+    DateTime Function() clock = DateTime.now,
+    Duration callTimeout = PersonaDiscussionService.defaultCallTimeout,
+    Duration totalTimeout = PersonaDiscussionService.defaultTotalTimeout,
+  }) async {
+    final alreadySaved =
+        await _sessionHasAssistantForTurn(userId, sessionId, turnId);
+    if (alreadySaved) {
+      _logger.info(
+        'Skipping already-saved assistant turn $turnId for session $sessionId',
+      );
+      if (!stream.isClosed) {
+        stream.add(ChatResponseChunkEvent(turnId, '', isDone: true));
+        stream.add(ChatAgentStoppedEvent(turnId));
+        if (taskId != null && await _shouldCloseRunAfterTask(taskId)) {
+          stream.close();
+        }
+      }
+      return;
+    }
+
+    final ownedHandle = discussionGeneration == null
+        ? _beginDiscussionTurn(sessionId, turnId)
+        : null;
+    final effectiveGeneration = discussionGeneration ?? ownedHandle!.generation;
+    final effectiveCancel = cancelCompleter ?? ownedHandle!.cancelCompleter;
+
+    bool isDiscussionCancelled() =>
+        (_discussionGeneration[sessionId] ?? 0) != effectiveGeneration ||
+        effectiveCancel.isCompleted;
+
+    try {
+      final turnModelMessages = <ModelMessage>[...agentModelMessages];
+      var response = initialResponse;
+      final answeringPersonas = [
+        for (final invite in discussionPlan.invites) invite.character,
+      ];
+      List<DiscussionSegment>? personaSegmentsToSave;
+
+      if (answeringPersonas.isNotEmpty) {
+        final allCharacters =
+            await CharacterService.instance.getAllCharacters(userId);
+        final invitedNames = answeringPersonas.map((c) => c.name).toList();
+        final corrected = keepOnlyInvitedPersonas(
+          response,
+          invited: invitedNames,
+          personaNames: allCharacters.map((c) => c.name),
+        );
+        if (corrected != response) {
+          stream.add(ChatReplyCorrectedEvent(turnId, response, corrected));
+          response = corrected;
+        }
+
+        final userName = (await UserStorage.getUserId()) ?? userId;
+        final externalPersonaReplies = <String>[];
+
+        final paragraph = await missingPersonaParagraph(
+          client: client,
+          modelConfig: modelConfig,
+          persona: answeringPersonas.first,
+          message: userMessage,
+          reply: response,
+          allowedPersonaNames: invitedNames,
+          history: agentState.history.messages,
+          userName: userName,
+          onModelResponse: turnModelMessages.add,
+        );
+        if (paragraph != null) {
+          response += paragraph;
+          stream.add(ChatResponseChunkEvent(turnId, paragraph));
+          externalPersonaReplies.add(paragraph.trim());
+        }
+
+        final extraTurns = await UserStorage.getPersonaExtraTurns();
+        if (extraTurns > 0 && !isDiscussionCancelled()) {
+          final discussionService = PersonaDiscussionService(
+            nextPolicy: nextPolicy,
+            isRedundant: isRedundant,
+            clock: clock,
+            callTimeout: callTimeout,
+            totalTimeout: totalTimeout,
+          );
+          final continuation = await discussionService.continueDiscussion(
+            client: client,
+            modelConfig: modelConfig,
+            userMessage: userMessage,
+            plan: discussionPlan,
+            initialReply: response,
+            allCharacters: allCharacters,
+            maxExtraTurns: extraTurns,
+            languageInstruction: UserStorage.l10n.chatLanguageInstruction,
+            userName: userName,
+            isCancelled: isDiscussionCancelled,
+            cancelFuture: effectiveCancel.future,
+            onStatusChanged: (active) {
+              if (!stream.isClosed) {
+                stream.add(ChatDiscussionStatusEvent(turnId, active: active));
+              }
+            },
+            onAcceptedChunk: (chunk) {
+              if (!stream.isClosed) {
+                stream.add(ChatResponseChunkEvent(turnId, chunk));
+              }
+            },
+          );
+          response = continuation.finalText;
+          turnModelMessages.addAll(continuation.modelMessages);
+          for (final chunk in continuation.appendedChunks) {
+            final trimmed = chunk.trim();
+            if (trimmed.isNotEmpty) {
+              externalPersonaReplies.add(trimmed);
+            }
+          }
+        }
+
+        if (externalPersonaReplies.isNotEmpty) {
+          agentState.metadata[_lastPersonaReplyKey] =
+              externalPersonaReplies.join('\n\n');
+          await saveAgentState(agentState);
+        } else if (agentState.metadata.remove(_lastPersonaReplyKey) != null) {
+          await saveAgentState(agentState);
+        }
+
+        final segments = buildDiscussionSegments(
+          response,
+          allCharacters.map((c) => (id: c.id, name: c.name)),
+        );
+        if (segments.any((s) => s.isPersona)) {
+          personaSegmentsToSave = segments;
+        }
+      }
+
+      final usage = aggregateTurnUsage(
+        client: client,
+        modelMessages: turnModelMessages,
+      );
+
+      // Save AI response with usage stats and optional structured segments.
+      if (waitForArtifactWrites != null) {
+        await waitForArtifactWrites();
+      }
+      final responseTime = DateTime.now();
+      final sessionTotalUsage =
+          await _sessionHasAssistantForTurn(userId, sessionId, turnId)
+              ? null
+              : await _addMessageToSession(
+                  userId,
+                  sessionId,
+                  'ai',
+                  [
+                    {'type': 'text', 'text': response},
+                  ],
+                  usage: usage,
+                  personaSegments: personaSegmentsToSave,
+                  timestamp: responseTime,
+                  turnId: turnId,
+                );
+
+      final totalPrompt = usage['prompt_tokens'] as int? ?? 0;
+      final totalCompletion = usage['completion_tokens'] as int? ?? 0;
+      final totalCached = usage['cached_tokens'] as int? ?? 0;
+      final totalEffectivePrompt =
+          usage['effective_prompt_tokens'] as int? ?? 0;
+      final totalCachedForRate = usage['cached_tokens_for_rate'] as int? ?? 0;
+      final totalTokens = usage['total_tokens'] as int? ?? 0;
+      final totalCost = usage['total_cost'] as double? ?? 0.0;
+
+      // Emit Token Usage (Cumulative if available, else current turn)
+      if (sessionTotalUsage != null) {
+        stream.add(
+          ChatTokenUsageEvent(
+            promptTokens: sessionTotalUsage['prompt_tokens'] as int? ?? 0,
+            completionTokens:
+                sessionTotalUsage['completion_tokens'] as int? ?? 0,
+            cachedTokens: sessionTotalUsage['cached_tokens'] as int? ?? 0,
+            effectivePromptTokens:
+                sessionTotalUsage['effective_prompt_tokens'] as int? ?? 0,
+            cachedTokensForRate:
+                sessionTotalUsage['cached_tokens_for_rate'] as int? ?? 0,
+            totalTokens: sessionTotalUsage['total_tokens'] as int? ?? 0,
+            estimatedCost: sessionTotalUsage['total_cost'] as double? ?? 0.0,
+          ),
+        );
+      } else if (totalTokens > 0) {
+        // Fallback to single turn usage
+        stream.add(
+          ChatTokenUsageEvent(
+            promptTokens: totalPrompt,
+            completionTokens: totalCompletion,
+            cachedTokens: totalCached,
+            effectivePromptTokens: totalEffectivePrompt,
+            cachedTokensForRate: totalCachedForRate,
+            totalTokens: totalTokens,
+            estimatedCost: totalCost,
+          ),
+        );
+      }
+
+      if (!stream.isClosed) {
+        if (personaSegmentsToSave != null) {
+          stream.add(ChatReplySegmentsEvent(turnId, personaSegmentsToSave));
+        }
+        // Send a final empty chunk to mark isDone=true without duplicating text
+        stream.add(ChatResponseChunkEvent(turnId, '', isDone: true));
+        stream.add(ChatAgentStoppedEvent(turnId));
+        if (taskId != null && await _shouldCloseRunAfterTask(taskId)) {
+          stream.close();
+        }
+      }
+    } finally {
+      if (ownedHandle != null) {
+        _finishDiscussionTurn(sessionId, turnId, ownedHandle.cancelCompleter);
+      }
+    }
+  }
+
   Future<bool> _shouldCloseRunAfterTask(String taskId) async {
     final latestTaskId = await LocalTaskExecutor.instance.getLastTaskByType(
       _superAgentChatTurnTaskType,
@@ -1811,6 +2205,7 @@ class ChatService {
     Map<String, dynamic>? usage,
     List<Map<String, dynamic>> artifacts = const [],
     List<Map<String, String>>? refs,
+    List<DiscussionSegment>? personaSegments,
     bool? isQuickQuery,
     DateTime? timestamp,
     String? turnId,
@@ -1825,6 +2220,9 @@ class ChatService {
       if (usage != null) 'usage': usage,
       if (artifacts.isNotEmpty) 'artifacts': artifacts,
       if (refs != null) 'refs': refs,
+      if (personaSegments != null && personaSegments.isNotEmpty)
+        DiscussionSegment.storageKey:
+            personaSegments.map((segment) => segment.toJson()).toList(),
       if (turnId != null) 'turn_id': turnId,
       'timestamp': messageTime.toIso8601String(),
       'local_time': formatLocalDateTimeWithZone(messageTime),

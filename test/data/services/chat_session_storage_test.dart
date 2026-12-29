@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/model/chat_artifact.dart';
+import 'package:memex/domain/models/discussion_segment.dart';
 import 'package:memex/domain/models/llm_config.dart';
+import 'package:memex/domain/use_cases/persona_reply_segments.dart';
 import 'package:memex/data/services/chat_session_storage.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/jsonl_file_store.dart';
@@ -1157,6 +1159,141 @@ void main() {
         final id = 'backfill_session_${i.toString().padLeft(2, '0')}';
         expect(byId[id]?['last_message_preview'], 'fallback preview $i');
       }
+    });
+
+    test(
+        'persists and paginates persona_segments_v1 with author, target and A->B->A',
+        () async {
+      const sessionId = 'memex_agent_discussion_segments';
+      final storage = ChatSessionStorage.instance;
+      await storage.createSession(
+        userId: userId,
+        sessionId: sessionId,
+        metadata: {
+          'session_id': sessionId,
+          'agent_name': 'memex_agent',
+          'scene': 'super_agent_home',
+          'title': 'Collective discussion',
+          'created_at': '2026-12-29T10:00:00.000Z',
+          'updated_at': '2026-12-29T10:00:00.000Z',
+        },
+      );
+
+      const personas = [
+        (id: 'ana', name: 'Ana'),
+        (id: 'bia', name: 'Bia'),
+      ];
+      const replyText = 'Anotado.\n\n'
+          '**Ana:** Mostra o protótipo amanhã.\n\n'
+          '**Bia → Ana:** E se confundirem com o sistema pronto?\n\n'
+          '**Ana → Bia:** Então avisa antes de abrir a tela.';
+      final segments = buildDiscussionSegments(replyText, personas);
+
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'user',
+          'turn_id': 'turn-1',
+          'content': [
+            {'type': 'text', 'text': 'Posso mostrar o protótipo?'},
+          ],
+          'timestamp': '2026-12-29T10:00:00.000Z',
+        },
+      );
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'ai',
+          'turn_id': 'turn-1',
+          'content': [
+            {'type': 'text', 'text': replyText},
+          ],
+          DiscussionSegment.storageKey:
+              segments.map((segment) => segment.toJson()).toList(),
+          'timestamp': '2026-12-29T10:00:05.000Z',
+        },
+      );
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'user',
+          'turn_id': 'turn-2',
+          'content': [
+            {'type': 'text', 'text': 'Turno seguinte'},
+          ],
+          'timestamp': '2026-12-29T10:01:00.000Z',
+        },
+      );
+
+      final allMessages = await storage.loadMessages(userId, sessionId);
+      final aiFromAll = allMessages
+          .singleWhere((m) => m['turn_id'] == 'turn-1' && m['role'] == 'ai');
+      final decodedAll = DiscussionSegment.listFromJson(
+          aiFromAll[DiscussionSegment.storageKey])!;
+      expect(decodedAll.map((s) => s.authorId), [null, 'ana', 'bia', 'ana']);
+      expect(decodedAll.map((s) => s.authorName), [null, 'Ana', 'Bia', 'Ana']);
+      expect(decodedAll.map((s) => s.replyTo), [null, null, 's1', 's2']);
+
+      // Pagination across turn boundaries must preserve persona_segments_v1.
+      final latestPage =
+          await storage.loadMessagePage(userId, sessionId, limit: 1);
+      expect(latestPage.hasMoreMessages, isTrue);
+      final olderPage = await storage.loadMessagePage(
+        userId,
+        sessionId,
+        limit: 1,
+        beforeCursor: latestPage.olderCursor,
+      );
+      final aiFromPage = olderPage.messages
+          .singleWhere((m) => m['role'] == 'ai' && m['turn_id'] == 'turn-1');
+      final decodedPage = DiscussionSegment.listFromJson(
+        aiFromPage[DiscussionSegment.storageKey],
+      )!;
+      expect(
+        decodedPage.map((s) => s.toJson()),
+        segments.map((s) => s.toJson()),
+      );
+    });
+
+    test('reads older sessions without persona_segments_v1 cleanly', () async {
+      const sessionId = 'memex_agent_legacy_no_segments';
+      final storage = ChatSessionStorage.instance;
+      await _writeLegacyYaml(
+        userId: userId,
+        sessionId: sessionId,
+        data: {
+          'session_id': sessionId,
+          'agent_name': 'memex_agent',
+          'scene': 'super_agent_home',
+          'title': 'Old session',
+          'created_at': '2026-12-20T10:00:00.000Z',
+          'updated_at': '2026-12-20T10:01:00.000Z',
+          'messages': [
+            {
+              'role': 'ai',
+              'turn_id': 'turn-old',
+              'timestamp': '2026-12-20T10:01:00.000Z',
+              'content': [
+                {'type': 'text', 'text': 'Ok.\n\n**Curador:** Boa ideia.'},
+              ],
+            },
+          ],
+        },
+      );
+
+      final loaded = await storage.loadMessages(userId, sessionId);
+      expect(loaded, hasLength(1));
+      expect(loaded.single.containsKey(DiscussionSegment.storageKey), isFalse);
+      expect(
+        DiscussionSegment.listFromJson(
+          loaded.single[DiscussionSegment.storageKey],
+        ),
+        isNull,
+      );
+      expect(_messageText(loaded.single), 'Ok.\n\n**Curador:** Boa ideia.');
     });
   });
 }
