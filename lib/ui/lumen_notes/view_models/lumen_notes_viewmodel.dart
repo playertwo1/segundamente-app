@@ -15,12 +15,16 @@ class LumenNotesViewModel extends ChangeNotifier {
 
   final Map<String, List<SyncNoteComment>> _commentsByNote = {};
   final Set<String> _loadingCommentsFor = {};
+  final Map<String, String> _commentErrorsByNote = {};
 
   /// Returns the currently loaded comments for [noteId] sorted chronologically.
   List<SyncNoteComment> commentsFor(String noteId) =>
       List.unmodifiable(_commentsByNote[noteId] ?? const <SyncNoteComment>[]);
 
   bool isLoadingComments(String noteId) => _loadingCommentsFor.contains(noteId);
+
+  /// Returns the latest comment load error for [noteId], or null if none.
+  String? commentErrorFor(String noteId) => _commentErrorsByNote[noteId];
 
   Future<void> loadNotes() async {
     isLoading = true;
@@ -30,12 +34,7 @@ class LumenNotesViewModel extends ChangeNotifier {
     final result = await _router.fetchLumenNotes();
     result.when(
       onOk: (items) {
-        final copy = [...items]..sort((a, b) {
-            final cmp = b.start.compareTo(a.start);
-            if (cmp != 0) return cmp;
-            return a.id.compareTo(b.id);
-          });
-        notes = copy;
+        notes = List<SyncNote>.unmodifiable(items);
       },
       onError: (error, _) {
         errorMessage = '$error';
@@ -57,15 +56,17 @@ class LumenNotesViewModel extends ChangeNotifier {
 
   Future<void> loadComments(String noteId) async {
     _loadingCommentsFor.add(noteId);
+    _commentErrorsByNote.remove(noteId);
     notifyListeners();
 
     final result = await _router.fetchLumenNoteComments(noteId);
     result.when(
       onOk: (items) {
         _commentsByNote[noteId] = _sortComments(items);
+        _commentErrorsByNote.remove(noteId);
       },
-      onError: (_, __) {
-        _commentsByNote.putIfAbsent(noteId, () => const []);
+      onError: (error, _) {
+        _commentErrorsByNote[noteId] = '$error';
       },
     );
 

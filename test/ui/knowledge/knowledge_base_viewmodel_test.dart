@@ -14,9 +14,41 @@ void main() {
     expect(router.listedPaths, [null, 'Resources']);
     expect(viewModel.resourcesFiles.single['path'], 'Resources/Guia.md');
   });
+
+  test('uses countLumenNotes instead of fetchLumenNotes in fetchData',
+      () async {
+    final router = _FakeRouter(lumenCountResult: const Ok(7));
+    final viewModel = KnowledgeBaseViewModel(router: router);
+    addTearDown(viewModel.dispose);
+
+    await viewModel.fetchData();
+
+    expect(router.countLumenNotesCalls, 1);
+    expect(router.fetchLumenNotesCalls, 0);
+    expect(viewModel.lumenNotesCount, 7);
+  });
+
+  test('falls back to 0 when countLumenNotes fails', () async {
+    final router = _FakeRouter(
+      lumenCountResult: Error(StateError('disk error')),
+    );
+    final viewModel = KnowledgeBaseViewModel(router: router);
+    addTearDown(viewModel.dispose);
+
+    await viewModel.fetchData();
+
+    expect(router.countLumenNotesCalls, 1);
+    expect(viewModel.lumenNotesCount, 0);
+  });
 }
 
 class _FakeRouter implements MemexRouter {
+  _FakeRouter({this.lumenCountResult = const Ok(0)});
+
+  final Result<int> lumenCountResult;
+  int countLumenNotesCalls = 0;
+  int fetchLumenNotesCalls = 0;
+
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
 
@@ -51,5 +83,16 @@ class _FakeRouter implements MemexRouter {
       const Ok([]);
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  Future<Result<int>> countLumenNotes() async {
+    countLumenNotesCalls++;
+    return lumenCountResult;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #fetchLumenNotes) {
+      fetchLumenNotesCalls++;
+    }
+    return super.noSuchMethod(invocation);
+  }
 }

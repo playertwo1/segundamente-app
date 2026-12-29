@@ -136,9 +136,9 @@ class KnowledgeBaseViewModel extends ChangeNotifier {
       isLumenPaired = false;
     }
     try {
-      final notesResult = await _router.fetchLumenNotes();
-      lumenNotesCount = notesResult.when(
-        onOk: (items) => items.length,
+      final countResult = await _router.countLumenNotes();
+      lumenNotesCount = countResult.when(
+        onOk: (count) => count,
         onError: (_, __) => 0,
       );
     } catch (_) {

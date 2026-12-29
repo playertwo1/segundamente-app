@@ -542,4 +542,85 @@ void main() {
     );
     expect(await handler.listNotes(userId), isEmpty);
   });
+
+  test(
+      'countNotes matches listNotes across inserts, tombstones, resetForNewRoom, and corrupt/temp files',
+      () async {
+    final handler = NoteSyncHandler(fileService: fileService);
+
+    // Missing directory returns 0.
+    expect(await handler.countNotes(userId), 0);
+
+    // Insert 20 notes (> 16-way isolate batch size) with mixed timestamps.
+    for (var i = 0; i < 20; i++) {
+      final id = 'note-batch-${i.toString().padLeft(2, '0')}';
+      final start = 1735000000000 + ((i % 5) * 100000);
+      final env = wrapNoteEnvelope(
+        mutationId: 'mut-batch-$i',
+        entityId: id,
+        baseVersion: 0,
+        newVersion: 1,
+        payload: buildNotePayload(
+          id: id,
+          title: 'Nota $i',
+          start: start,
+          version: 1,
+        ),
+      );
+      expect(
+          await handler.apply(env, makeContext()), SyncDispatchOutcome.applied);
+    }
+
+    // Add stray temp, corrupt-prefixed, and malformed JSON files.
+    final notesDir = Directory(fileService.getLumenNotesPath(userId));
+    await File(p.join(notesDir.path, 'note-x.json.tmp-12345'))
+        .writeAsString('{"id":"tmp"}');
+    await File(p.join(notesDir.path, 'note-y.corrupt-12345.json'))
+        .writeAsString('{broken');
+    await File(p.join(notesDir.path, 'broken.json'))
+        .writeAsString('{not valid json');
+
+    final listedBeforeDelete = await handler.listNotes(userId);
+    expect(listedBeforeDelete.length, 20);
+    expect(await handler.countNotes(userId), listedBeforeDelete.length);
+
+    // Verify deterministic sort: start desc, id asc on ties.
+    for (var i = 1; i < listedBeforeDelete.length; i++) {
+      final prev = listedBeforeDelete[i - 1];
+      final curr = listedBeforeDelete[i];
+      if (prev.start == curr.start) {
+        expect(prev.id.compareTo(curr.id), lessThan(0));
+      } else {
+        expect(prev.start, greaterThan(curr.start));
+      }
+    }
+
+    // Tombstone one note.
+    final delEnv = wrapNoteEnvelope(
+      mutationId: 'mut-batch-del',
+      entityId: 'note-batch-03',
+      baseVersion: 1,
+      newVersion: 2,
+      payload: {
+        'id': 'note-batch-03',
+        'version': 2,
+        'deleted_at': '2026-12-25T13:00:00Z',
+      },
+    );
+    expect(
+      await handler.apply(delEnv, makeContext()),
+      SyncDispatchOutcome.applied,
+    );
+    expect(await handler.listNotes(userId), hasLength(19));
+    expect(await handler.countNotes(userId), 19);
+
+    // After resetForNewRoom, state.records is cleared while files remain on disk.
+    await handler.resetForNewRoom(
+      userId: userId,
+      roomDigest: 'new-room-digest',
+    );
+    expect((await handler.loadState(userId)).records, isEmpty);
+    expect(await handler.listNotes(userId), hasLength(19));
+    expect(await handler.countNotes(userId), 19);
+  });
 }

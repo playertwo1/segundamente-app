@@ -2721,6 +2721,13 @@ class MemexRouter {
         return LumenSyncBootstrap.instance.listNotes(userId);
       });
 
+  Future<Result<int>> countLumenNotes() => runResult(() async {
+        await _ensureInitialized();
+        final userId = await UserStorage.getUserId();
+        if (userId == null || userId.isEmpty) return 0;
+        return LumenSyncBootstrap.instance.countNotes(userId);
+      });
+
   /// Exchanges pending changes with Lumen; does nothing when unpaired. A failed
   /// exchange is an error even though [TodoSyncService.syncNow] does not throw.
   Future<Result<void>> syncLumenNow() => runResultVoid(() async {

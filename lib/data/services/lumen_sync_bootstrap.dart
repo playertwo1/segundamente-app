@@ -179,6 +179,9 @@ class LumenSyncBundle {
   Future<List<SyncNote>> listNotes(String userId) =>
       noteHandler.listNotes(userId);
 
+  /// Counts locally stored non-deleted Lumen notes without decoding payloads.
+  Future<int> countNotes(String userId) => noteHandler.countNotes(userId);
+
   /// Lists all live comments for [noteId] (sorted chronologically).
   Future<List<SyncNoteComment>> listCommentsForNote(
     String userId,
