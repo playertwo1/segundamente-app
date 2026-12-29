@@ -667,3 +667,20 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 - **Custo:** a conversa inicial cabe em uma chamada ao modelo. Entradas tardias usam chamadas extras. O automático começa desligado, com um limite por mensagem, e o botão "Ouvir outro ponto de vista" pede uma por vez.
 - **Privacidade:** a conversa coletiva usa só o que já apareceu naquele chat. Memória privada de persona não entra.
 - **Histórico:** a fala guarda o nome de quem falou, mesmo que a persona seja renomeada ou excluída depois.
+
+## D-102 — Duas vozes para comentários no chat principal (2026-12-29)
+
+**ACCEPTED.** Após usar a 1.0.39, o dono pediu que duas personas falem quando ele comenta algo. A abertura da D-101 passa a pedir duas vozes distintas se houver duas disponíveis. Sem assunto reconhecido, a companhia principal ou a Escuta atenta pode conversar com o Amigo de bar. O grupo pode ser maior quando vários assuntos pedirem isso. Respostas curtas podem retomar o tema recente.
+
+Saudações, comandos simples, traduções, desabafos explícitos e pedidos dirigidos continuam respeitando a intenção do dono. Exclusões e personas desabilitadas continuam valendo. A Consulta rápida, o chat privado e os comentários da linha do tempo ficam fora.
+
+A abertura usa a chamada principal. Se faltarem falas, cabe **uma** tentativa de recuperação sem ferramentas, com consumo contabilizado, mesmo com réplicas automáticas desligadas. Uma falha mantém a resposta existente. O atalho “Ouvir outro ponto de vista” pede uma voz por vez, sem ferramentas de escrita. Os comprovantes de cartão e documento ficam recolhidos, com detalhes acessíveis por toque. Ações que dependem de confirmação continuam à vista.
+
+## D-103 — Piloto de vozes distintas das personas sem bajulação (2026-12-29)
+
+**ACCEPTED.** Após o [questionário da F21](questionario/2026-12-29-f21-vozes-das-personas.md), o dono aprovou a fase [F21](roadmap/F21-vozes-das-personas.md) para atacar o tom padronizado e bajulador das personas:
+- **Piloto fechado:** começa em 5 personas (`amigo_bar`, `advogado_diabo`, `escuta_atenta`, `calmo_crise`, `provocador_criativo`) atrás de chave local reversível desligada por padrão, cobrindo os 4 canais (chat principal F20/D-102, chat privado, comentários e mensagem diária/iniciativa).
+- **Calibragem de tom:** personas diretas adotam postura seca e sem filtro ("amigo sincericida"), cortando contradições sem rodeio, preservando sobriedade em assuntos graves (luto/crise/medo) e zero invenção factual.
+- **Compatibilidade:** nomes reais mantidos na interface e nos exemplos (sem apelidos), `VoiceComposer` enxuto sem classificador regex de intenção, 0 chamadas extras, aumento médio de tokens de entrada ≤ 25% e preservação integral da F20/D-101/D-102 e de perfis editados pelo dono.
+- **Portão do piloto (CP1):** prova cega curta de 60 falas (6 casos × 5 vozes × 2 versões; meta ≥ 24/30 e ≥ 4/6 por voz, utilidade ≥ base e 0 erros graves) + validação no S25. Expansão às outras 10 personas e paridade EN (D-012) ficam condicionais à aprovação de CP1 e do S25.
+- **Ordem:** commitar localmente a entrega D-102 na `feat/conversa-coletiva` e abrir `F21-01` em branch própria sem bloquear na conclusão das pendências menores da `F20-07`.
