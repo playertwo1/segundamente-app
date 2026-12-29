@@ -2775,5 +2775,39 @@
   "lumenNoteDeleteConfirmBody": "Este comentário será removido da nota.",
   "lumenNoteDeleteAction": "Apagar",
   "lumenNoteDeleteComment": "Apagar comentário",
-  "todoShortcutsLumenUniqueTimesWarning": "Os atalhos só sincronizam com o Lumen com 3 horários diferentes"
+  "todoShortcutsLumenUniqueTimesWarning": "Os atalhos só sincronizam com o Lumen com 3 horários diferentes",
+  "chatReplyingTo": "Em resposta a {name}",
+  "@chatReplyingTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatReplyingToSemantics": "{speaker} em resposta a {target}",
+  "@chatReplyingToSemantics": {
+    "placeholders": {
+      "speaker": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "discussionInProgress": "Personas conversando…",
+  "discussionStop": "Parar",
+  "discussionStopSemantics": "Parar conversa entre personas",
+  "discussionHearAnotherView": "Ouvir outro ponto de vista",
+  "personaDiscussionSettingTitle": "Debate entre personas",
+  "personaDiscussionTokensNote": "Falas extras usam mais tokens.",
+  "personaDiscussionOptionSingle": "Uma chamada por mensagem",
+  "personaDiscussionOptionExtra": "Até {count} {count, plural, =1{fala extra} other{falas extras}}",
+  "@personaDiscussionOptionExtra": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -6825,4 +6825,46 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get todoShortcutsLumenUniqueTimesWarning =>
       'Os atalhos só sincronizam com o Lumen com 3 horários diferentes';
+
+  @override
+  String chatReplyingTo(String name) {
+    return 'Em resposta a $name';
+  }
+
+  @override
+  String chatReplyingToSemantics(String speaker, String target) {
+    return '$speaker em resposta a $target';
+  }
+
+  @override
+  String get discussionInProgress => 'Personas conversando…';
+
+  @override
+  String get discussionStop => 'Parar';
+
+  @override
+  String get discussionStopSemantics => 'Parar conversa entre personas';
+
+  @override
+  String get discussionHearAnotherView => 'Ouvir outro ponto de vista';
+
+  @override
+  String get personaDiscussionSettingTitle => 'Debate entre personas';
+
+  @override
+  String get personaDiscussionTokensNote => 'Falas extras usam mais tokens.';
+
+  @override
+  String get personaDiscussionOptionSingle => 'Uma chamada por mensagem';
+
+  @override
+  String personaDiscussionOptionExtra(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'falas extras',
+      one: 'fala extra',
+    );
+    return 'Até $count $_temp0';
+  }
 }

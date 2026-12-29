@@ -34,7 +34,7 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/input_draft_service.dart';
 import 'package:memex/data/services/speech_transcription_service.dart';
 import 'package:memex/ui/card_attachments/widgets/system_action_card.dart';
-import 'package:memex/ui/core/widgets/character_avatar.dart';
+import 'package:memex/ui/chat/widgets/discussion_reply_view.dart';
 import 'package:memex/ui/core/widgets/content_notice.dart';
 import 'package:memex/ui/core/widgets/icon_action_button.dart';
 import 'package:memex/ui/floating_chat/floating_chat_host.dart';
@@ -51,7 +51,7 @@ import 'package:memex/data/services/photo_suggestion_service.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/domain/models/agent_definitions.dart';
 import 'package:memex/domain/models/character_model.dart';
-import 'package:memex/domain/use_cases/persona_reply_segments.dart';
+import 'package:memex/domain/models/discussion_segment.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
@@ -91,6 +91,7 @@ class AIMessageItem extends ChatDisplayItem {
   String text;
   bool isStreaming;
   final List<ArtifactItem> artifacts;
+  List<DiscussionSegment>? segments;
   @override
   DateTime? timestamp;
   AIMessageItem(
@@ -98,6 +99,7 @@ class AIMessageItem extends ChatDisplayItem {
     this.turnId,
     this.isStreaming = false,
     List<ArtifactItem>? artifacts,
+    this.segments,
     this.timestamp,
   }) : artifacts = artifacts ?? <ArtifactItem>[];
 }
@@ -560,6 +562,8 @@ class AgentChatDialog extends StatefulWidget {
   final MemexRouter? routerForTesting;
   @visibleForTesting
   final List<CharacterModel>? personasForTesting;
+  @visibleForTesting
+  final bool isQuickQuery;
 
   const AgentChatDialog({
     super.key,
@@ -586,6 +590,7 @@ class AgentChatDialog extends StatefulWidget {
     this.imagePickerForTesting,
     this.routerForTesting,
     this.personasForTesting,
+    this.isQuickQuery = false,
   });
 
   @override
@@ -625,11 +630,17 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   String? _olderHistoryCursor;
   bool _isStreaming = false;
   bool _isLoadingAgent = false;
+  bool _isDiscussionActive = false;
+  bool _isQuickQuerySession = false;
   bool _isRefreshingAgentState = false;
   bool _nextResponseStartsNewMessage = true;
   ChatTokenUsageEvent? _lastTokenUsage;
   bool _isFullScreen = false;
   AgentRunMode _runMode = AgentRunMode.auto;
+  bool get _isQuickQuery =>
+      widget.isQuickQuery ||
+      _isQuickQuerySession ||
+      _runMode == AgentRunMode.readOnly;
   StreamSubscription<AgentActionApprovalRequest>? _approvalSubscription;
 
   // Controllers
@@ -889,7 +900,10 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   Future<void> _loadSessionHistory() async {
     if (_currentSessionId == null) return;
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _isDiscussionActive = false;
+    });
 
     try {
       // Note: We still use MemexRouter (or directly file service via a helper) to fetch history.
@@ -901,6 +915,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       if (!mounted) return;
       final messagesData = sessionData['messages'] as List<dynamic>? ?? [];
       final historyItems = _chatItemsFromSessionMessages(messagesData);
+      final isQuickQuerySession = sessionData['is_quick_query'] == true;
 
       ChatTokenUsageEvent? restoredUsage;
       if (sessionData['total_usage'] != null) {
@@ -924,6 +939,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         _items = historyItems;
         _settledItems.addAll(historyItems);
         _lastTokenUsage = restoredUsage;
+        _isQuickQuerySession = isQuickQuerySession;
         _olderHistoryCursor = sessionData['older_cursor'] as String?;
         _hasMoreHistory =
             sessionData['has_more_messages'] == true && messagesData.isNotEmpty;
@@ -1040,7 +1056,17 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
       final hasArtifacts = message['artifacts'] is List &&
           (message['artifacts'] as List).isNotEmpty;
-      if (text.isEmpty && imagePaths.isEmpty && !hasArtifacts) continue;
+      final segments = role == 'user'
+          ? null
+          : DiscussionSegment.listFromJson(
+              message[DiscussionSegment.storageKey],
+            );
+      if (text.isEmpty &&
+          imagePaths.isEmpty &&
+          !hasArtifacts &&
+          segments == null) {
+        continue;
+      }
       final timestamp = tryParseDateTime(message['timestamp']);
       final artifacts =
           _artifactItemsFromSessionMessage(message, timestamp: timestamp);
@@ -1062,11 +1088,14 @@ class _AgentChatDialogState extends State<AgentChatDialog>
           ),
         );
       } else {
-        if (artifacts.isNotEmpty && text.isEmpty && imagePaths.isEmpty) {
+        if (artifacts.isNotEmpty &&
+            text.isEmpty &&
+            imagePaths.isEmpty &&
+            segments == null) {
           addArtifactsForMessage(message, artifacts);
           continue;
         }
-        if (text.isNotEmpty) {
+        if (text.isNotEmpty || segments != null) {
           final turnId = message['turn_id']?.toString();
           final itemArtifacts = <ArtifactItem>[];
           if (turnId != null && turnId.isNotEmpty) {
@@ -1078,10 +1107,14 @@ class _AgentChatDialogState extends State<AgentChatDialog>
           mergeArtifactItems(itemArtifacts, orphanArtifacts);
           mergeArtifactItems(itemArtifacts, artifacts);
           orphanArtifacts.clear();
+          final resolvedText = text.isNotEmpty
+              ? text
+              : plainTextFromDiscussionSegments(segments!);
           final item = AIMessageItem(
-            text,
+            resolvedText,
             turnId: turnId,
             artifacts: itemArtifacts,
+            segments: segments,
             timestamp: timestamp,
           );
           historyItems.add(item);
@@ -1386,6 +1419,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         );
       }
       _isStreaming = true;
+      _isDiscussionActive = false;
       if (clearComposer) {
         _isApplyingDraft = true;
         _messageController.clear();
@@ -1520,6 +1554,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       _applyChatErrorEvent(errorEvent, fallbackTurnId: turnId);
       _isStreaming = false;
       _isLoadingAgent = false;
+      _isDiscussionActive = false;
     });
     _scrollToBottom();
   }
@@ -1531,6 +1566,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     setState(() {
       _isStreaming = false;
       _isLoadingAgent = false;
+      _isDiscussionActive = false;
       // Ensure the last AI message is marked as done
       if (_items.isNotEmpty && _items.last is AIMessageItem) {
         (_items.last as AIMessageItem).isStreaming = false;
@@ -1555,6 +1591,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     _messageFocusNode.unfocus();
     setState(() {
       _isStreaming = true;
+      _isDiscussionActive = false;
       _isLoadingAgent = true;
       _nextResponseStartsNewMessage = true;
     });
@@ -1862,6 +1899,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       _confirmAcceptedSendDraftClear();
       _messageFocusNode.unfocus();
       _isStreaming = true;
+      _isDiscussionActive = false;
       _isLoadingAgent = true;
       _nextResponseStartsNewMessage = true;
       _discardPendingReplyArtifactsExcept(event.turnId);
@@ -1869,6 +1907,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     }
     if (event is ChatAgentStoppedEvent) {
       _isLoadingAgent = false;
+      _isDiscussionActive = false;
       _forceNextChatScroll = true;
       return;
     }
@@ -1878,11 +1917,23 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     }
     if (event is ChatSessionCreatedEvent) {
       _confirmAcceptedSendDraftClear();
+      if (_currentSessionId != null && _currentSessionId != event.sessionId) {
+        _isDiscussionActive = false;
+        _isQuickQuerySession = false;
+      }
       _currentSessionId = event.sessionId;
       AgentActionApprovalService.instance.attachSession(event.sessionId);
       unawaited(
         UserStorage.setLatestSuperAgentHomeSessionId(event.sessionId),
       );
+      return;
+    }
+    if (event is ChatDiscussionStatusEvent) {
+      if (_activeStreamTurnId == null ||
+          event.turnId.isEmpty ||
+          event.turnId == _activeStreamTurnId) {
+        _isDiscussionActive = event.active;
+      }
       return;
     }
 
@@ -1936,6 +1987,37 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       return;
     }
 
+    if (event is ChatReplySegmentsEvent) {
+      if (event.segments.isEmpty) return;
+      final reply = _items
+          .whereType<AIMessageItem>()
+          .where((item) => item.turnId == event.turnId)
+          .lastOrNull;
+      if (reply != null) {
+        reply.segments = List<DiscussionSegment>.from(event.segments);
+      } else {
+        _confirmAcceptedSendDraftClear();
+        final primary = _lastPrimaryItem();
+        if (primary is ProcessItem) {
+          primary.isFinished = true;
+          primary.needsAttention = false;
+          primary.isExpanded = false;
+        }
+        _items.add(
+          AIMessageItem(
+            plainTextFromDiscussionSegments(event.segments),
+            turnId: event.turnId,
+            isStreaming: false,
+            artifacts: _takePendingReplyArtifacts(event.turnId),
+            segments: List<DiscussionSegment>.from(event.segments),
+            timestamp: DateTime.now(),
+          ),
+        );
+        _forceNextChatScroll = true;
+      }
+      return;
+    }
+
     // Handle Response (Finish Progress)
     if (event is ChatResponseChunkEvent) {
       _confirmAcceptedSendDraftClear();
@@ -1972,6 +2054,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       if (event.isDone) {
         _pendingTurnsById.remove(event.turnId);
         _nextResponseStartsNewMessage = true;
+        _isDiscussionActive = false;
         _forceNextChatScroll = true;
       } else {
         _nextResponseStartsNewMessage = false;
@@ -1982,6 +2065,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   }
 
   void _applyChatErrorEvent(ChatErrorEvent event, {String? fallbackTurnId}) {
+    _isDiscussionActive = false;
     final primary = _lastPrimaryItem();
     if (primary is ProcessItem) {
       primary.isFinished = true;
@@ -2399,6 +2483,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                               ),
                             ),
                           ),
+                          _buildDiscussionStatusBar(),
                           _buildContextIndicator(),
                           if (fillsWindow)
                             ConstrainedBox(
@@ -2678,59 +2763,102 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     }
   }
 
-  /// One reply, split by speaker: Segunda Mente's text sits open on the page
-  /// and each persona gets its portrait and name.
-  Widget _buildReplySegment(PersonaReplySegment segment, {int index = 0}) {
-    final persona =
-        _personas.where((c) => c.name.trim() == segment.persona).firstOrNull;
-    final label = Text(
-      persona?.name ?? 'Segunda Mente',
-      style: const TextStyle(
-        fontSize: 13,
-        height: 1.3,
-        fontWeight: FontWeight.w600,
-        color: HorizonteTokens.copperSoft,
+  void _stopDiscussion() {
+    final sessionId = _currentSessionId;
+    setState(() => _isDiscussionActive = false);
+    if (sessionId != null && sessionId.isNotEmpty) {
+      _router.stopDiscussion(sessionId);
+    }
+  }
+
+  Widget _buildDiscussionStatusBar() {
+    if (!_isDiscussionActive) return const SizedBox.shrink();
+    final l10n = UserStorage.l10n;
+    return Container(
+      key: const ValueKey('chat_discussion_status_bar'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: const BoxDecoration(
+        color: AppColors.cardBackground,
+        border: Border(top: BorderSide(color: HorizonteTokens.divider)),
       ),
-    );
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        label,
-        const SizedBox(height: 6),
-        MarkdownBody(
-          data: segment.text,
-          selectable: true,
-          softLineBreak: true,
-          styleSheet: _replyMarkdownStyle,
-        ),
-      ],
-    );
-    if (persona == null) return body;
-    return ChatMessageEntrance(
-      key: ValueKey(
-        index == 0
-            ? 'chat_persona_reply_${persona.id}'
-            : 'chat_persona_reply_${persona.id}_$index',
-      ),
-      animate: _isStreaming,
-      alignment: Alignment.topLeft,
-      duration: HorizonteTokens.actionDuration,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 20),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ExcludeSemantics(
-              child: CharacterAvatar(
-                avatar: persona.avatar,
-                name: persona.name,
-                size: 40,
-                backgroundColor: AppColors.iconBgLight,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              l10n.discussionInProgress,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                color: HorizonteTokens.muted,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(child: body),
-          ],
+          ),
+          const SizedBox(width: 8),
+          Semantics(
+            button: true,
+            label: l10n.discussionStopSemantics,
+            child: TextButton(
+              key: const ValueKey('chat_stop_discussion_button'),
+              onPressed: _stopDiscussion,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: HorizonteTokens.copperSoft,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+              ),
+              child: Text(
+                l10n.discussionStop,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _handleHearAnotherView() {
+    if (_isQuickQuery ||
+        _isStreaming ||
+        _isLoadingAgent ||
+        _isDiscussionActive ||
+        _isLoading) {
+      return;
+    }
+    _sendMessage(
+      UserStorage.l10n.discussionHearAnotherView,
+      clearComposer: false,
+    );
+  }
+
+  Widget _buildHearAnotherViewButton() {
+    final label = UserStorage.l10n.discussionHearAnotherView;
+    return Semantics(
+      button: true,
+      label: label,
+      child: OutlinedButton.icon(
+        key: const ValueKey('chat_hear_another_view_button'),
+        onPressed: _handleHearAnotherView,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: HorizonteTokens.copperSoft,
+          side: const BorderSide(color: AppColors.controlBorder),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+        ),
+        icon: const Icon(Icons.forum_outlined, size: 16),
+        label: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -3674,10 +3802,25 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         ),
       );
     } else if (item is AIMessageItem) {
-      final segments =
-          splitPersonaReply(item.text, _personas.map((c) => c.name));
-      final main = segments.where((s) => s.persona == null);
-      final personas = segments.where((s) => s.persona != null);
+      final displaySegments = resolveDisplaySegments(
+        text: item.text,
+        storedSegments: item.segments,
+        isStreaming: item.isStreaming,
+        personas: _personas,
+      );
+      final hasPersona = displaySegments.any((s) => s.isPersona);
+      final canHearAnotherView = hasPersona &&
+          !_isQuickQuery &&
+          !item.isStreaming &&
+          !_isStreaming &&
+          !_isLoadingAgent &&
+          !_isDiscussionActive &&
+          !_isLoading &&
+          identical(_lastPrimaryItem(), item);
+      final copyText = item.text.trim().isNotEmpty
+          ? item.text
+          : plainTextFromDiscussionSegments(displaySegments);
+      final showCopy = !item.isStreaming && copyText.trim().isNotEmpty;
       return Padding(
         padding: const EdgeInsets.only(bottom: 28),
         child: SizedBox(
@@ -3685,22 +3828,36 @@ class _AgentChatDialogState extends State<AgentChatDialog>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final segment in main) _buildReplySegment(segment),
-              if (item.artifacts.isNotEmpty)
-                _buildAssistantArtifactSection(item.artifacts),
-              for (final (index, segment) in personas.indexed)
-                _buildReplySegment(segment, index: index),
-              if (!item.isStreaming && item.text.trim().isNotEmpty)
+              DiscussionReplySegmentsView(
+                segments: displaySegments,
+                personas: _personas,
+                isStreaming: item.isStreaming,
+                animateEntrance: item.isStreaming || _isStreaming,
+                markdownStyleSheet: _replyMarkdownStyle,
+                artifactsSection: item.artifacts.isNotEmpty
+                    ? _buildAssistantArtifactSection(item.artifacts)
+                    : null,
+              ),
+              if (showCopy || canHearAnotherView)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: _CopyMessageButton(
-                    text: item.text,
-                    onCopied: () {
-                      ToastHelper.showSuccess(
-                        context,
-                        UserStorage.l10n.copiedToClipboard,
-                      );
-                    },
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (showCopy)
+                        _CopyMessageButton(
+                          text: copyText,
+                          onCopied: () {
+                            ToastHelper.showSuccess(
+                              context,
+                              UserStorage.l10n.copiedToClipboard,
+                            );
+                          },
+                        ),
+                      if (canHearAnotherView) _buildHearAnotherViewButton(),
+                    ],
                   ),
                 ),
             ],
