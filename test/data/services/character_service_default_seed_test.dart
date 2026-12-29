@@ -749,6 +749,21 @@ enabled: true
     );
   });
 
+  test('a record always finds a persona, whatever its words', () async {
+    final userId = 'record_user_${DateTime.now().microsecondsSinceEpoch}';
+    final enabled = (await CharacterService.instance.getAllCharacters(userId))
+        .where((c) => c.enabled)
+        .toList();
+    final everyone = enabled.map((c) => 'sem ${c.name}').join(', ');
+    expect(
+      await CharacterSelectionService.selectAnsweringCharacter(
+        userId: userId,
+        inputContent: everyone,
+      ),
+      isNotNull,
+    );
+  });
+
   test('a substring inside an unrelated word does not attract a persona',
       () async {
     final userId = 'substring_user_${DateTime.now().microsecondsSinceEpoch}';

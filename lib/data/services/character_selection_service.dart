@@ -59,12 +59,40 @@ class CharacterSelectionService {
     required String userId,
     required String inputContent,
   }) async {
-    final selected = await selectAnsweringCharacters(
-      userId: userId,
-      inputContent: inputContent,
-      maxCharacters: 1,
+    final content = inputContent.trim();
+    if (content.isEmpty) return null;
+    final characters = await CharacterService.instance.getAllCharacters(userId);
+    final enabled = characters.where((c) => c.enabled).toList();
+    if (enabled.isEmpty) return null;
+
+    final mentioned = extractAllMentions<CharacterModel>(
+      content,
+      enabled,
+      idOf: (c) => c.id,
+      nameOf: (c) => c.name,
     );
-    return selected.firstOrNull;
+    if (mentioned.isNotEmpty) return mentioned.first;
+    final called = firstCalledByName<CharacterModel>(
+      content,
+      enabled,
+      nameOf: (c) => c.name,
+    );
+    if (called != null) return called;
+
+    final primary = _primaryCompanion(enabled);
+    var best = primary ?? enabled.first;
+    var bestScore = scoreAffinity(best, content);
+    for (final character in enabled) {
+      final score = scoreAffinity(character, content);
+      if (score > bestScore) {
+        best = character;
+        bestScore = score;
+      }
+    }
+    if (bestScore > 0) return best;
+    return primary ??
+        enabled.where((c) => c.id == 'escuta_atenta').firstOrNull ??
+        enabled.first;
   }
 
   /// Picks enabled personas for a main-chat turn using [DiscussionPolicy.open].

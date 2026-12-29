@@ -548,7 +548,8 @@ List<_RawMatch<T>> _scanVocativeChainFrom<T>(
         return hits;
       }
     } else {
-      if (RegExp(r'^\s*(?:[,:!?]|$)', unicode: true).hasMatch(rest)) {
+      if (RegExp(r'^\s*(?:[,:!?]|\.(?:\s|$)|$)', unicode: true)
+          .hasMatch(rest)) {
         // Check if there is another vocative link after `,` before returning.
         final commaNext = RegExp(r'^\s*,\s*', unicode: true).firstMatch(rest);
         if (commaNext == null) return hits;

@@ -110,4 +110,20 @@ void main() {
       [(persona: null, replyTo: null, text: 'Ok.')],
     );
   });
+
+  test('curly apostrophes still find the persona', () {
+    final parts = splitPersonaReply(
+      'Ok.\n\n**Devil’s advocate:** I would not ship it.',
+      ["Devil's advocate"],
+    );
+    expect(parts.last.persona, "Devil's advocate");
+    expect(parts.last.text, 'I would not ship it.');
+  });
+
+  test('a plain arrow to something that is not a persona stays as text', () {
+    const text = 'Curador -> leitura: o artigo de maio ainda serve.';
+    final parts = splitPersonaReply(text, ['Curador']);
+    expect(parts.single.persona, isNull);
+    expect(parts.single.text, text);
+  });
 }

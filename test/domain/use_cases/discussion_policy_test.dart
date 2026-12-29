@@ -414,6 +414,127 @@ void main() {
       }
     });
 
+    test('everyday phrases do not close the group or leave anyone out', () {
+      for (final message in [
+        'Não é só você que decide o prazo, o que vocês acham?',
+        'Só escuta o áudio e me diz o prazo, o que vocês acham?',
+        'Só vocês me entendem de verdade, o que vocês acham do prazo?',
+        'Only you know how hard this deadline is, what do you all think?',
+      ]) {
+        final plan = DiscussionPolicy.open(
+          message: message,
+          enabled: ptCatalog,
+        );
+        expect(plan.exclusive, isFalse, reason: message);
+        expect(plan.invites.length, greaterThan(1), reason: message);
+      }
+
+      List<String> idsFor(String message, List<CharacterModel> catalog) => [
+            for (final i
+                in DiscussionPolicy.open(message: message, enabled: catalog)
+                    .invites)
+              i.character.id,
+          ];
+      final memory = ptCatalog.firstWhere(
+        (c) => c.name.toLowerCase().startsWith('memória'),
+      );
+      final pair = [memory, ptCatalog.firstWhere((c) => c.id != memory.id)];
+      const open = 'o que vocês acham?';
+      expect(
+        idsFor('Decidi sem memória de contexto nenhuma, $open', [
+          memory.copyWith(name: 'Memória do projeto'),
+          pair.last,
+        ]),
+        contains(memory.id),
+      );
+      expect(
+        idsFor('Sem a ${memory.name}, $open', pair),
+        isNot(contains(memory.id)),
+      );
+    });
+
+    test('a figure of speech is not a translation or venting request', () {
+      final plan = DiscussionPolicy.open(
+        message: 'Essa decisão se traduz em prazo e risco.',
+        enabled: ptCatalog,
+      );
+      expect(
+        [for (final i in plan.invites) i.character.id],
+        isNot(['tradutor']),
+      );
+      final contract = DiscussionPolicy.open(
+        message: 'O contrato ficou sem conselho. O que vocês acham do prazo?',
+        enabled: ptCatalog,
+      );
+      expect(contract.invites.length, greaterThan(1));
+      expect(
+        DiscussionPolicy.open(
+          message: 'Traduz essa frase para o inglês',
+          enabled: ptCatalog,
+        ).invites.single.character.id,
+        'tradutor',
+      );
+    });
+
+    test('a closing question that names a persona gets its answer', () {
+      final asker = ptCatalog.first;
+      final asked = ptCatalog.last;
+      DiscussionInvite? after(String text) => DiscussionPolicy.next(
+            message: 'Oi',
+            plan: (
+              invites: [(character: asker, reason: InviteReason.coverage)],
+              exclusive: false,
+            ),
+            segments: [
+              DiscussionSegment(
+                id: 's0',
+                text: text,
+                authorId: asker.id,
+                authorName: asker.name,
+              ),
+            ],
+            enabled: ptCatalog,
+            attempted: const {},
+          );
+      final invite = after('@${asked.id}, e se os números estiverem errados?');
+      expect(invite?.character.id, asked.id);
+      expect(invite?.reason, InviteReason.questioned);
+      expect(after('E você, qual prefere?'), isNull);
+    });
+
+    test('a shared name never answers itself', () {
+      CharacterModel lia(String id, List<String> tags) => CharacterModel(
+            id: id,
+            name: 'Lia',
+            tags: tags,
+            persona: '',
+            enabled: true,
+          );
+      final twins = [
+        lia('lia_1', ['prazo']),
+        lia('lia_2', ['sono']),
+      ];
+      expect(
+        DiscussionPolicy.next(
+          message: 'Oi',
+          plan: (
+            invites: [(character: twins[1], reason: InviteReason.fallback)],
+            exclusive: false,
+          ),
+          segments: const [
+            DiscussionSegment(
+              id: 's0',
+              text: 'O prazo é sexta-feira agora.',
+              authorName: 'Lia',
+            ),
+          ],
+          enabled: twins,
+          attempted: const {},
+        ),
+        isNull,
+      );
+    });
+
     test('asking again for another view brings someone who has not spoken', () {
       final spoke = <String>[];
       final asked = <String>['Vale a pena trocar de carro agora?'];

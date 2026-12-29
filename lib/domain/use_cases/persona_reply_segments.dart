@@ -14,6 +14,12 @@ final RegExp _speakerLabel = RegExp(
 
 final RegExp _replyArrow = RegExp('→|->');
 
+/// Names match without accents, case, repeated spaces or apostrophes: models
+/// swap `'` for `’`, and prompts carry the name on a single line.
+String _nameKey(String name) => foldPtAscii(name.trim())
+    .replaceAll(RegExp("['’]"), '')
+    .replaceAll(RegExp(r'\s+'), ' ');
+
 /// The label that opens a persona's paragraph.
 String personaLabel(String name, {String? replyTo}) =>
     replyTo == null ? '**$name:**' : '**$name → $replyTo:**';
@@ -27,7 +33,7 @@ List<PersonaReplySegment> splitPersonaReply(
 ) {
   final namesByKey = {
     for (final name in personaNames)
-      if (name.trim().isNotEmpty) foldPtAscii(name.trim()): name.trim(),
+      if (name.trim().isNotEmpty) _nameKey(name): name.trim(),
   };
   final segments = <PersonaReplySegment>[];
   String? speaker;
@@ -45,12 +51,16 @@ List<PersonaReplySegment> splitPersonaReply(
     final label = (match.group(1) ?? match.group(2) ?? match.group(3))!.trim();
     final parts = label.split(_replyArrow);
     if (parts.length > 2) continue;
-    final name = namesByKey[foldPtAscii(parts.first.trim())];
+    final name = namesByKey[_nameKey(parts.first)];
     if (name == null) continue;
+    final addressed =
+        parts.length == 2 ? namesByKey[_nameKey(parts.last)] : null;
+    // `Curador -> leitura: ...` is prose; only bold marks a label for sure.
+    if (parts.length == 2 && addressed == null && match.group(3) != null) {
+      continue;
+    }
     close(match.start);
     speaker = name;
-    final addressed =
-        parts.length == 2 ? namesByKey[foldPtAscii(parts.last.trim())] : null;
     target = addressed == name ? null : addressed;
     start = match.end;
   }
@@ -70,10 +80,10 @@ String keepOnlyInvitedPersonas(
     for (final name in invited)
       if (name.trim().isNotEmpty) name.trim(),
   ];
-  final invitedKeys = {for (final name in invitedList) foldPtAscii(name)};
+  final invitedKeys = {for (final name in invitedList) _nameKey(name)};
   final segments = splitPersonaReply(text, [...personaNames, ...invitedList]);
   bool isInvited(PersonaReplySegment s) =>
-      s.persona != null && invitedKeys.contains(foldPtAscii(s.persona!));
+      s.persona != null && invitedKeys.contains(_nameKey(s.persona!));
   if (segments.every((s) => s.persona == null || isInvited(s))) return text;
 
   final kept = [
@@ -108,16 +118,14 @@ List<DiscussionSegment> buildDiscussionSegments(
 ) {
   final idsByKey = <String, Set<String>>{};
   for (final persona in personas) {
-    idsByKey
-        .putIfAbsent(foldPtAscii(persona.name.trim()), () => {})
-        .add(persona.id);
+    idsByKey.putIfAbsent(_nameKey(persona.name), () => {}).add(persona.id);
   }
   final segments = <DiscussionSegment>[];
   final lastByName = <String, String>{};
   for (final part in splitPersonaReply(text, personas.map((p) => p.name))) {
     final id = 's${segments.length}';
     final name = part.persona;
-    final ids = name == null ? null : idsByKey[foldPtAscii(name)];
+    final ids = name == null ? null : idsByKey[_nameKey(name)];
     segments.add(
       DiscussionSegment(
         id: id,

@@ -554,6 +554,126 @@ void main() {
       expect(result.finalText, '**Ana:** Espera.\n\n**Bia:** Primeira aceita.');
       expect(result.finalText, isNot(contains('Fala atrasada')));
     });
+
+    test(
+        'discards speech when isCancelled flips during client response but keeps modelMessage for usage',
+        () async {
+      var cancelled = false;
+      final client = _ScriptedLLMClient([
+        (_) async {
+          cancelled = true;
+          return ModelMessage(
+            model: 'gpt-4o',
+            textOutput: 'Fala que chegou apos cancelamento.',
+            usage: ModelUsage(promptTokens: 35, completionTokens: 12),
+          );
+        },
+      ]);
+      final service = PersonaDiscussionService(
+        nextPolicy: ({
+          required message,
+          required plan,
+          required segments,
+          required enabled,
+          required attempted,
+        }) =>
+            attempted.isEmpty
+                ? (character: bia, reason: InviteReason.newTopic)
+                : null,
+        isRedundant: (_, __) => false,
+      );
+
+      final result = await service.continueDiscussion(
+        client: client,
+        modelConfig: modelConfig,
+        userMessage: 'Alugo?',
+        plan: basePlan,
+        initialReply: '**Ana:** Espera.',
+        allCharacters: allCharacters,
+        maxExtraTurns: 2,
+        languageInstruction: 'Reply in Portuguese.',
+        isCancelled: () => cancelled,
+      );
+
+      expect(result.cancelled, isTrue);
+      expect(result.appendedChunks, isEmpty);
+      expect(result.finalText, '**Ana:** Espera.');
+      expect(result.modelMessages, hasLength(1));
+      expect(result.modelMessages.single.usage?.promptTokens, 35);
+    });
+
+    test('awaits async onAcceptedChunk before issuing the next model call',
+        () async {
+      final chunkStarted = Completer<void>();
+      final chunkGate = Completer<void>();
+      var chunkCompleted = false;
+      var sawChunkCompletedOnSecondCall = false;
+
+      final client = _ScriptedLLMClient([
+        (_) async => ModelMessage(
+              model: 'gpt-4o',
+              textOutput: 'Primeira fala aceita.',
+              usage: ModelUsage(promptTokens: 30, completionTokens: 10),
+            ),
+        (_) async {
+          sawChunkCompletedOnSecondCall = chunkCompleted;
+          return ModelMessage(
+            model: 'gpt-4o',
+            textOutput: 'Segunda fala aceita.',
+            usage: ModelUsage(promptTokens: 40, completionTokens: 10),
+          );
+        },
+      ]);
+      final steps = [
+        (character: bia, reason: InviteReason.newTopic),
+        (character: carlos, reason: InviteReason.coverage),
+      ];
+      final service = PersonaDiscussionService(
+        nextPolicy: ({
+          required message,
+          required plan,
+          required segments,
+          required enabled,
+          required attempted,
+        }) {
+          for (final step in steps) {
+            if (!attempted
+                .contains(PersonaDiscussionService.attemptKey(step))) {
+              return step;
+            }
+          }
+          return null;
+        },
+        isRedundant: (_, __) => false,
+      );
+
+      final future = service.continueDiscussion(
+        client: client,
+        modelConfig: modelConfig,
+        userMessage: 'Alugo?',
+        plan: basePlan,
+        initialReply: '**Ana:** Espera.',
+        allCharacters: allCharacters,
+        maxExtraTurns: 2,
+        languageInstruction: 'Reply in Portuguese.',
+        onAcceptedChunk: (_) async {
+          if (!chunkStarted.isCompleted) {
+            chunkStarted.complete();
+            await chunkGate.future;
+            chunkCompleted = true;
+          }
+        },
+      );
+
+      await chunkStarted.future;
+      expect(client.calls, 1);
+      chunkGate.complete();
+
+      final result = await future;
+      expect(client.calls, 2);
+      expect(sawChunkCompletedOnSecondCall, isTrue);
+      expect(result.appendedChunks, hasLength(2));
+    });
   });
 }
 

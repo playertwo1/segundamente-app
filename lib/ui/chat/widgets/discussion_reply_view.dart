@@ -489,8 +489,10 @@ class _DiscussionReplySegmentsViewState
 
     if (!segment.isPersona) return padded;
 
+    // The name, not the ID: personas may load while the reply streams, and a
+    // key that changed then would replay the entrance.
     final stableAuthorKey =
-        segment.authorId ?? segment.authorName ?? segment.id;
+        segment.authorName ?? segment.authorId ?? segment.id;
     return ChatMessageEntrance(
       key: ValueKey(
         personaOccurrence == 0

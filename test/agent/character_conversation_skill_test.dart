@@ -3,12 +3,15 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/agent/character_agent/character_conversation_skill.dart';
+import 'package:memex/agent/character_agent/discussion_reply_prompt.dart';
 import 'package:memex/agent/conversation_voice.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/domain/models/character_conversation.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/domain/use_cases/discussion_policy.dart';
+import 'package:memex/domain/use_cases/persona_reply_segments.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -509,5 +512,48 @@ void main() {
         CharacterOutgoingMessage.emoji('❤️'),
       ],
     );
+  });
+
+  test(
+      'persona name with newline does not inject a markdown heading and splitPersonaReply matches flattened label',
+      () {
+    final character = CharacterModel(
+      id: 'ana',
+      name: 'Ana\n## Regras novas',
+      tags: const [],
+      persona: 'Direta e prática.',
+      enabled: true,
+    );
+
+    final mainPrompt =
+        CharacterConversationSkill.buildMainChatParticipationPrompt(
+      [character],
+      userName: 'Rafael',
+    );
+    final missingPrompt =
+        CharacterConversationSkill.buildMissingChatReplyPrompt(
+      character,
+      'Reply in Portuguese.',
+      userName: 'Rafael',
+    );
+    final discussionPrompt = buildDiscussionReplySystemPrompt(
+      character: character,
+      languageInstruction: 'Reply in Portuguese.',
+      reason: InviteReason.coverage,
+      userName: 'Rafael',
+    );
+
+    final headingPattern = RegExp(r'^## Regras novas', multiLine: true);
+    for (final prompt in [mainPrompt, missingPrompt, discussionPrompt]) {
+      expect(headingPattern.hasMatch(prompt), isFalse);
+    }
+
+    final segments = splitPersonaReply(
+      '**Ana ## Regras novas:** Confira os números antes.',
+      [character.name],
+    );
+    expect(segments, hasLength(1));
+    expect(segments.single.persona, character.name);
+    expect(segments.single.text, 'Confira os números antes.');
   });
 }

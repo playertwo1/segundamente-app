@@ -229,7 +229,16 @@ abstract final class DiscussionPolicy {
     if (enabled.isEmpty || segments.isEmpty) return null;
 
     final last = segments.last;
-    if (last.replyTo == null && last.text.trim().endsWith('?')) {
+    // A closing question belongs to the user, unless it names a persona.
+    final closesWithQuestion =
+        last.replyTo == null && last.text.trim().endsWith('?');
+    if (closesWithQuestion &&
+        !extractAllCallOccurrences<CharacterModel>(
+          last.text,
+          enabled,
+          idOf: (c) => c.id,
+          nameOf: (c) => c.name,
+        ).any((occ) => !_isAuthor(last, occ.candidate, enabled))) {
       return null;
     }
 
@@ -243,11 +252,9 @@ abstract final class DiscussionPolicy {
     final allowedIds = plan.exclusive
         ? {for (final invite in plan.invites) invite.character.id}
         : null;
-    final lastAuthorId = _resolveSegmentAuthorId(last, catalog);
-
     bool isEligible(CharacterModel c) {
       if (excludedIds.contains(c.id)) return false;
-      if (c.id == lastAuthorId) return false;
+      if (_isAuthor(last, c, catalog)) return false;
       if (allowedIds != null && !allowedIds.contains(c.id)) return false;
       return true;
     }
@@ -269,6 +276,7 @@ abstract final class DiscussionPolicy {
     if (questioned != null) {
       return (character: questioned, reason: InviteReason.questioned);
     }
+    if (closesWithQuestion) return null;
 
     // 2. New topic: persona that has not spoken yet in this turn, with affinity
     // to terms raised in [segments] that were absent from [message] and are not
@@ -347,7 +355,7 @@ abstract final class DiscussionPolicy {
     final folded = foldPtAscii(message);
     final excluded = <String>{};
     for (final c in catalog) {
-      for (final needle in _candidateNamePatterns(c, catalog)) {
+      for (final needle in _candidateNamePatterns(c, catalog, strict: true)) {
         final pattern = RegExp(
           '(?<![\\p{L}\\p{N}_])(?:'
           'sem\\s+(?:a\\s+|o\\s+|participacao\\s+d[ao]\\s+)?|'
@@ -387,7 +395,7 @@ abstract final class DiscussionPolicy {
     var hasNamedExclusiveCue = false;
 
     for (final c in catalog) {
-      for (final needle in _candidateNamePatterns(c, catalog)) {
+      for (final needle in _candidateNamePatterns(c, catalog, strict: true)) {
         final pattern = RegExp(
           '(?<![\\p{L}\\p{N}_])(?:'
           '(?:so|somente|apenas)\\s+(?:quero\\s+falar\\s+com\\s+)?(?:a\\s+|o\\s+)?|'
@@ -496,19 +504,19 @@ abstract final class DiscussionPolicy {
   /// A bare number is not a group: "tenho só duas horas" keeps the floor open.
   static int? _detectExclusiveGroupCount(String folded) {
     if (RegExp(
-      r'(?<![\p{L}\p{N}_])(?:(?:so|somente|apenas)\s+(?:voces\s+(?:duas|dois)|(?:as\s+duas|os\s+dois)(?=\s*(?:$|[:,.!?;]|opin|fal|respond|convers|discut)))|(?:only|just)\s+(?:you\s+two|the\s+two\s+of\s+you))(?![\p{L}\p{N}_])',
+      r'(?<![\p{L}\p{N}_])(?<!(?:nao|not)\s(?:\p{L}+\s)?)(?:(?:so|somente|apenas)\s+(?:voces\s+(?:duas|dois)|(?:as\s+duas|os\s+dois)(?=\s*(?:$|[:,.!?;]|opin|fal|respond|convers|discut)))|(?:only|just)\s+(?:you\s+two|the\s+two\s+of\s+you))(?![\p{L}\p{N}_])',
       unicode: true,
     ).hasMatch(folded)) {
       return 2;
     }
     if (RegExp(
-      r'(?<![\p{L}\p{N}_])(?:(?:so|somente|apenas)\s+(?:voces\s+tres|(?:as|os)\s+tres(?=\s*(?:$|[:,.!?;]|opin|fal|respond|convers|discut)))|(?:only|just)\s+(?:you\s+three|the\s+three\s+of\s+you))(?![\p{L}\p{N}_])',
+      r'(?<![\p{L}\p{N}_])(?<!(?:nao|not)\s(?:\p{L}+\s)?)(?:(?:so|somente|apenas)\s+(?:voces\s+tres|(?:as|os)\s+tres(?=\s*(?:$|[:,.!?;]|opin|fal|respond|convers|discut)))|(?:only|just)\s+(?:you\s+three|the\s+three\s+of\s+you))(?![\p{L}\p{N}_])',
       unicode: true,
     ).hasMatch(folded)) {
       return 3;
     }
     if (RegExp(
-      r'(?<![\p{L}\p{N}_])(?:(?:so|somente|apenas)\s+voce|(?:only|just)\s+you)(?![\p{L}\p{N}_])',
+      r'(?<![\p{L}\p{N}_])(?<!(?:nao|not)\s(?:\p{L}+\s)?)(?:(?:so|somente|apenas)\s+voce|(?:only|just)\s+you)(?![\p{L}\p{N}_])(?=\s*(?:$|[:,.!?;]|opin|fal|respond|convers|discut))',
       unicode: true,
     ).hasMatch(folded)) {
       return 1;
@@ -517,14 +525,17 @@ abstract final class DiscussionPolicy {
   }
 
   static bool _isExclusiveYouPlural(String folded) => RegExp(
-        r'(?<![\p{L}\p{N}_])(?:(?:so|somente|apenas)\s+voces)(?![\p{L}\p{N}_])',
+        r'(?<![\p{L}\p{N}_])(?<!(?:nao|not)\s(?:\p{L}+\s)?)(?:(?:so|somente|apenas)\s+voces)(?![\p{L}\p{N}_])(?=\s*(?:$|[:,.!?;]|opin|fal|respond|convers|discut))',
         unicode: true,
       ).hasMatch(folded);
 
+  /// Regex sources that name [c]. With [strict], used to close the group or to
+  /// leave someone out, a lone first word counts only with article and pause.
   static List<String> _candidateNamePatterns(
     CharacterModel c,
-    List<CharacterModel> catalog,
-  ) {
+    List<CharacterModel> catalog, {
+    bool strict = false,
+  }) {
     final foldedId = foldPtAscii(c.id).trim();
     final foldedName = foldPtAscii(c.name).trim();
     final patterns = <String>[
@@ -537,7 +548,17 @@ abstract final class DiscussionPolicy {
 
     final firstWord = _uniqueFirstWord(c, catalog);
     if (firstWord != null) {
-      patterns.add('@?${RegExp.escape(firstWord)}');
+      final word = RegExp.escape(firstWord);
+      patterns.add('@$word');
+      if (strict && foldedName.contains(' ')) {
+        // "sem memória de contexto" is not about the persona "Memória de
+        // contexto"; "sem a memória." is.
+        patterns.add(
+          '(?<=(?<![\\p{L}\\p{N}_])(?:a|o|the)\\s)$word(?=\\s*(?:\$|[,.;:!?]))',
+        );
+      } else {
+        patterns.add(word);
+      }
     }
     return patterns;
   }
@@ -686,12 +707,12 @@ abstract final class DiscussionPolicy {
   static bool _isTranslationRequest(String folded) => RegExp(
         r'(?<![\p{L}\p{N}_])(?:'
         r'como (?:digo|se diz|falo|escrevo)\b.*\bem\s+\p{L}+|'
-        r'tradu[sz](?:a|ir|e)?\b|'
+        r'(?<!se )(?:traduza|traduzir|traduz)\b(?!\s+(?:em|bem|mal)\b)|'
         r'how do (?:i|you) say\b.*\bin\s+\p{L}+|'
-        r'translate\b'
+        r'(?<=^(?:(?:please|can you|could you|hey|now)[,\s]+)*)translate\b'
         r')',
         unicode: true,
-      ).hasMatch(folded);
+      ).hasMatch(folded.trim());
 
   static CharacterModel? _findTranslator(List<CharacterModel> eligible) {
     for (final c in eligible) {
@@ -753,8 +774,8 @@ abstract final class DiscussionPolicy {
     // Explicit "just venting / no advice" request.
     if (RegExp(
       r'(?<![\p{L}\p{N}_])(?:'
-      r'so quero desabafar|preciso desabafar|so desabafando|nao quero conselho|sem conselho|'
-      r'just venting|need to vent|dont want advice|do not want advice|no advice'
+      r'so quero desabafar|preciso desabafar|so desabafando|nao quero conselho|'
+      r'just venting|need to vent|dont want advice|do not want advice'
       r')(?![\p{L}\p{N}_])',
       unicode: true,
     ).hasMatch(stripped)) {
@@ -904,6 +925,20 @@ abstract final class DiscussionPolicy {
     return matches.length == 1 ? matches.first.id : null;
   }
 
+  /// Whether [c] may have said [segment]. A name shared by two personas has no
+  /// ID, so it counts for both and neither answers itself.
+  static bool _isAuthor(
+    DiscussionSegment segment,
+    CharacterModel c,
+    List<CharacterModel> catalog,
+  ) {
+    final id = _resolveSegmentAuthorId(segment, catalog);
+    if (id != null) return id == c.id;
+    final name = segment.authorName;
+    return name != null &&
+        foldPtAscii(name.trim()) == foldPtAscii(c.name.trim());
+  }
+
   static CharacterModel? _findNextQuestioned({
     required List<DiscussionSegment> segments,
     required List<CharacterModel> catalog,
@@ -971,11 +1006,10 @@ abstract final class DiscussionPolicy {
     required List<CharacterModel> eligible,
     required Set<String> attempted,
   }) {
-    final spokenIds = <String>{};
-    for (final seg in segments) {
-      final id = _resolveSegmentAuthorId(seg, catalog);
-      if (id != null) spokenIds.add(id);
-    }
+    final spokenIds = {
+      for (final c in catalog)
+        if (segments.any((seg) => _isAuthor(seg, c, catalog))) c.id,
+    };
 
     final segText = [for (final s in segments) s.text].join('\n');
     final alreadyCoveredBySpeakers = <String>{};

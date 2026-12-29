@@ -1295,6 +1295,159 @@ void main() {
       );
       expect(_messageText(loaded.single), 'Ok.\n\n**Curador:** Boa ideia.');
     });
+
+    test(
+        'updateAssistantMessage updates reply in place, replaces usage, preserves malformed lines and leaves no tmp',
+        () async {
+      const sessionId = 'memex_agent_update_assistant';
+      final storage = ChatSessionStorage.instance;
+      await storage.createSession(
+        userId: userId,
+        sessionId: sessionId,
+        metadata: {
+          'session_id': sessionId,
+          'agent_name': 'memex_agent',
+          'title': 'Update in place',
+          'created_at': '2026-12-29T10:00:00.000Z',
+          'updated_at': '2026-12-29T10:00:00.000Z',
+        },
+      );
+
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'user',
+          'turn_id': 'turn-a',
+          'content': [
+            {'type': 'text', 'text': 'Pergunta A'},
+          ],
+          'timestamp': '2026-12-29T10:00:01.000Z',
+        },
+      );
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'ai',
+          'turn_id': 'turn-a',
+          'content': [
+            {'type': 'text', 'text': 'Resposta A inicial'},
+          ],
+          'timestamp': '2026-12-29T10:00:02.000Z',
+          'usage': {
+            'prompt_tokens': 100,
+            'completion_tokens': 20,
+            'cached_tokens': 10,
+            'effective_prompt_tokens': 100,
+            'cached_tokens_for_rate': 10,
+            'total_tokens': 120,
+            'total_cost': 0.01,
+          },
+        },
+        usage: {
+          'prompt_tokens': 100,
+          'completion_tokens': 20,
+          'cached_tokens': 10,
+          'effective_prompt_tokens': 100,
+          'cached_tokens_for_rate': 10,
+          'total_tokens': 120,
+          'total_cost': 0.01,
+        },
+      );
+
+      // Inject a malformed line into messages.jsonl before user B.
+      const malformedLine = '{"role":"user","broken":true';
+      final messagesFile = File(storage.messagesPath(userId, sessionId));
+      await messagesFile.writeAsString(
+        '$malformedLine\n',
+        mode: FileMode.append,
+        flush: true,
+      );
+
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'user',
+          'turn_id': 'turn-b',
+          'content': [
+            {'type': 'text', 'text': 'Pergunta B posterior'},
+          ],
+          'timestamp': '2026-12-29T10:00:03.000Z',
+        },
+      );
+
+      final updatedTotal = await storage.updateAssistantMessage(
+        userId: userId,
+        sessionId: sessionId,
+        turnId: 'turn-a',
+        changes: {
+          'content': [
+            {'type': 'text', 'text': 'Resposta A atualizada'},
+          ],
+        },
+        usage: {
+          'prompt_tokens': 150,
+          'completion_tokens': 35,
+          'cached_tokens': 15,
+          'effective_prompt_tokens': 150,
+          'cached_tokens_for_rate': 15,
+          'total_tokens': 185,
+          'total_cost': 0.02,
+        },
+      );
+
+      expect(updatedTotal?['prompt_tokens'], 150);
+      expect(updatedTotal?['completion_tokens'], 35);
+      expect(updatedTotal?['total_tokens'], 185);
+      expect(updatedTotal?['total_cost'], closeTo(0.02, 1e-9));
+
+      final rawLines = await messagesFile.readAsLines();
+      expect(rawLines, hasLength(4));
+      expect(rawLines[2], malformedLine);
+
+      final loaded = await storage.loadMessages(userId, sessionId);
+      expect(loaded, hasLength(3));
+      expect(loaded[0]['role'], 'user');
+      expect(loaded[0]['turn_id'], 'turn-a');
+      expect(loaded[1]['role'], 'ai');
+      expect(loaded[1]['turn_id'], 'turn-a');
+      expect(loaded[1]['timestamp'], '2026-12-29T10:00:02.000Z');
+      expect(_messageText(loaded[1]), 'Resposta A atualizada');
+      expect(loaded[2]['role'], 'user');
+      expect(loaded[2]['turn_id'], 'turn-b');
+
+      final metadata = jsonDecode(
+        await File(storage.metadataPath(userId, sessionId)).readAsString(),
+      ) as Map<String, dynamic>;
+      expect(metadata['last_message_preview'], 'Pergunta B posterior');
+      expect(metadata['total_usage']['prompt_tokens'], 150);
+      expect(metadata['total_usage']['total_tokens'], 185);
+
+      // Non-existent turn returns null and does not modify messages.jsonl.
+      final bytesBeforeMissing = await messagesFile.readAsBytes();
+      final missingResult = await storage.updateAssistantMessage(
+        userId: userId,
+        sessionId: sessionId,
+        turnId: 'turn-inexistente',
+        changes: {
+          'content': [
+            {'type': 'text', 'text': 'Nao deve gravar'},
+          ],
+        },
+        usage: const {'total_tokens': 999},
+      );
+      expect(missingResult, isNull);
+      expect(await messagesFile.readAsBytes(), bytesBeforeMissing);
+
+      final sessionDir = messagesFile.parent;
+      final tmpFiles = sessionDir
+          .listSync()
+          .where((entity) => entity.path.endsWith('.tmp'))
+          .toList();
+      expect(tmpFiles, isEmpty);
+    });
   });
 }
 

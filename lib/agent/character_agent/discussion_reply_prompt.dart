@@ -24,7 +24,7 @@ String buildDiscussionReplySystemPrompt({
   required InviteReason reason,
   String userName = '',
 }) {
-  final name = character.name.trim();
+  final name = CharacterConversationSkill.promptName(character.name);
   final reasonLine = switch (reason) {
     InviteReason.questioned =>
       'Another persona addressed you or challenged a point in your domain.',

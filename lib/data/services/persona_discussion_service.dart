@@ -104,7 +104,7 @@ class PersonaDiscussionService {
     String userName = '',
     bool Function()? isCancelled,
     Future<void>? cancelFuture,
-    void Function(String chunk)? onAcceptedChunk,
+    FutureOr<void> Function(String chunk)? onAcceptedChunk,
     void Function(bool active)? onStatusChanged,
   }) async {
     final personaRefs = [
@@ -224,6 +224,10 @@ class PersonaDiscussionService {
           cancelFuture: cancelFuture,
         );
 
+        // Account for tokens spent even if the reply is PASS, discarded or
+        // arrived after the user stopped.
+        if (response != null) modelMessages.add(response);
+
         if (checkCancelled()) {
           cancelled = true;
           break;
@@ -237,9 +241,6 @@ class PersonaDiscussionService {
           }
           continue;
         }
-
-        // Account for tokens spent even if the response is PASS or discarded.
-        modelMessages.add(response);
 
         if (_clock().difference(startedAt) > totalTimeout) {
           timedOut = true;
@@ -258,7 +259,7 @@ class PersonaDiscussionService {
         currentReply += chunk;
         appendedChunks.add(chunk);
         segments = buildDiscussionSegments(currentReply, personaRefs);
-        onAcceptedChunk?.call(chunk);
+        await onAcceptedChunk?.call(chunk);
       }
     } finally {
       if (statusActive) {
@@ -316,13 +317,7 @@ class PersonaDiscussionService {
         .timeout(timeout);
 
     generation.then(
-      (message) {
-        if (isCancelled()) {
-          finish(null);
-          return;
-        }
-        finish(message);
-      },
+      finish,
       onError: (Object error, StackTrace stackTrace) {
         if (!isCancelled() && !cancelToken.isCancelled) {
           _logger.warning(

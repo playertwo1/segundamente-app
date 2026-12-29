@@ -1903,6 +1903,18 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       _isLoadingAgent = true;
       _nextResponseStartsNewMessage = true;
       _discardPendingReplyArtifactsExcept(event.turnId);
+      // A reopened dialog loads what is already saved of a turn that is still
+      // running and then replays the turn from its start.
+      for (final item in _items.whereType<AIMessageItem>().toList()) {
+        if (event.turnId.isEmpty || item.turnId != event.turnId) continue;
+        if (item.artifacts.isEmpty) {
+          _items.remove(item);
+        } else {
+          item
+            ..text = ''
+            ..segments = null;
+        }
+      }
       return;
     }
     if (event is ChatAgentStoppedEvent) {
@@ -2485,18 +2497,15 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                           ),
                           _buildDiscussionStatusBar(),
                           _buildContextIndicator(),
-                          if (fillsWindow)
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxHeight: constraints.maxHeight * 0.65,
-                              ),
-                              child: SingleChildScrollView(
-                                reverse: true,
-                                child: _buildInput(),
-                              ),
-                            )
-                          else
-                            _buildInput(),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: constraints.maxHeight * 0.65,
+                            ),
+                            child: SingleChildScrollView(
+                              reverse: true,
+                              child: _buildInput(),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -2799,6 +2808,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
           Semantics(
             button: true,
             label: l10n.discussionStopSemantics,
+            excludeSemantics: true,
+            onTap: _stopDiscussion,
             child: TextButton(
               key: const ValueKey('chat_stop_discussion_button'),
               onPressed: _stopDiscussion,
@@ -2837,28 +2848,24 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   Widget _buildHearAnotherViewButton() {
     final label = UserStorage.l10n.discussionHearAnotherView;
-    return Semantics(
-      button: true,
-      label: label,
-      child: OutlinedButton.icon(
-        key: const ValueKey('chat_hear_another_view_button'),
-        onPressed: _handleHearAnotherView,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          foregroundColor: HorizonteTokens.copperSoft,
-          side: const BorderSide(color: AppColors.controlBorder),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
+    return OutlinedButton.icon(
+      key: const ValueKey('chat_hear_another_view_button'),
+      onPressed: _handleHearAnotherView,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        foregroundColor: HorizonteTokens.copperSoft,
+        side: const BorderSide(color: AppColors.controlBorder),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
         ),
-        icon: const Icon(Icons.forum_outlined, size: 16),
-        label: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
+      ),
+      icon: const Icon(Icons.forum_outlined, size: 16),
+      label: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );

@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -16,6 +18,7 @@ import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/chat/widgets/agent_chat_dialog.dart';
+import 'package:memex/ui/chat/widgets/chat_message_entrance.dart';
 import 'package:memex/ui/chat/widgets/discussion_reply_view.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/ui/todo/view_models/todo_proposal_viewmodel.dart';
@@ -473,6 +476,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.copy_outlined));
     await tester.pump();
     expect(copiedText, 'Texto streaming inicial');
+    // Let the "copied" state of the button expire.
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('hides incomplete trailing persona label during streaming',
@@ -503,7 +508,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Rui'), findsOneWidget);
+    // Lia speaks; Rui is only the target and has not spoken before.
+    expect(find.text('Lia'), findsOneWidget);
     expect(find.text('Vale conferir.', findRichText: true), findsOneWidget);
   });
 
@@ -518,7 +524,7 @@ void main() {
       tester,
       router: router,
       locale: const Locale('pt'),
-      viewportSize: const Size(390, 500),
+      viewportSize: const Size(390, 844),
       initialItems: [
         AIMessageItem(
           'Intro.',
@@ -582,16 +588,25 @@ void main() {
     semantics.dispose();
 
     // Tap "Em resposta a Lia" to jump back to s0.
+    // The dialog has a looping animation, so pumpAndSettle never returns.
     await tester.ensureVisible(toLiaButton);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    final list = tester
+        .state<ScrollableState>(find
+            .descendant(
+              of: find.byType(ListView).first,
+              matching: find.byType(Scrollable),
+            )
+            .first)
+        .position;
+    final before = list.pixels;
     await tester.tap(toLiaButton);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(seconds: 1));
 
-    expect(
-      find.textContaining('Linha de contexto da Lia para rolar.',
-          findRichText: true),
-      findsWidgets,
-    );
+    // The list is reversed: going back to the origin increases the offset.
+    expect(list.pixels, greaterThan(before));
   });
 
   testWidgets('replyTo indicator uses "Replying to <name>" in EN',
@@ -693,7 +708,6 @@ void main() {
     await pumpDialog(
       tester,
       router: router,
-      sessionId: 'sess-hpv',
       initialItems: [
         UserMessageItem('Primeira'),
         AIMessageItem('**Lia:** Resposta antiga.'),
@@ -738,7 +752,6 @@ void main() {
     await pumpDialog(
       tester,
       router: router,
-      sessionId: 'sess-scale',
       chatEvents: events.stream,
       viewportSize: const Size(360, 800),
       mediaQueryOverride: const MediaQueryData(
@@ -779,5 +792,193 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(tester.takeException(), isNull);
+    expect(find.text('Descanse.', findRichText: true), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('chat_stop_discussion_button')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'reopening mid-turn replays ChatAgentStartedEvent and ChatResponseChunkEvent without duplicating text and preserves previous turn',
+      (tester) async {
+    final router = _DiscussionStubRouter();
+    final events = StreamController<ChatEvent>();
+    addTearDown(events.close);
+
+    await pumpDialog(
+      tester,
+      router: router,
+      chatEvents: events.stream,
+      viewportSize: const Size(390, 1200),
+      initialItems: [
+        AIMessageItem('Turno anterior.', turnId: 't0'),
+        AIMessageItem('Resposta salva.', turnId: 't1'),
+      ],
+    );
+
+    events.add(ChatAgentStartedEvent('t1'));
+    events.add(ChatResponseChunkEvent('t1', 'Resposta salva.', isDone: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Resposta salva.', findRichText: true), findsOneWidget);
+    expect(find.text('Turno anterior.', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets(
+      'reopening mid-turn with artifact keeps artifact visible, does not duplicate text, and preserves previous turn',
+      (tester) async {
+    final router = _DiscussionStubRouter();
+    final events = StreamController<ChatEvent>();
+    addTearDown(events.close);
+
+    await pumpDialog(
+      tester,
+      router: router,
+      chatEvents: events.stream,
+      viewportSize: const Size(390, 1200),
+      initialItems: [
+        AIMessageItem('Turno anterior.', turnId: 't0'),
+        AIMessageItem(
+          'Resposta salva.',
+          turnId: 't1',
+          artifacts: [
+            ArtifactItem(
+              ChatArtifact.schedule(
+                title: 'Agenda salva',
+                summary: '1 compromisso',
+                updated: true,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    events.add(ChatAgentStartedEvent('t1'));
+    events.add(ChatResponseChunkEvent('t1', 'Resposta salva.', isDone: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Agenda salva'), findsOneWidget);
+    expect(find.text('Resposta salva.', findRichText: true), findsOneWidget);
+    expect(find.text('Turno anterior.', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets(
+      'loading persona authorId during streaming keeps the same ChatMessageEntrance State',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('pt'),
+        home: Scaffold(
+          body: DiscussionReplySegmentsView(
+            segments: const [
+              DiscussionSegment(
+                id: 's0',
+                authorName: 'Lia',
+                text: 'Vale conferir.',
+              ),
+            ],
+            personas: const [],
+            isStreaming: true,
+            animateEntrance: true,
+            markdownStyleSheet: MarkdownStyleSheet(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final entranceFinder = find.byType(ChatMessageEntrance);
+    expect(entranceFinder, findsOneWidget);
+    final stateBefore = tester.state(entranceFinder);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('pt'),
+        home: Scaffold(
+          body: DiscussionReplySegmentsView(
+            segments: const [
+              DiscussionSegment(
+                id: 's0',
+                authorId: 'lia',
+                authorName: 'Lia',
+                text: 'Vale conferir.',
+              ),
+            ],
+            personas: [lia],
+            isStreaming: true,
+            animateEntrance: true,
+            markdownStyleSheet: MarkdownStyleSheet(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(entranceFinder, findsOneWidget);
+    final stateAfter = tester.state(entranceFinder);
+    expect(identical(stateAfter, stateBefore), isTrue);
+    await tester.pump(const Duration(milliseconds: 250));
+  });
+
+  testWidgets(
+      'TalkBack semantics expose single tap-enabled nodes for Parar and Ouvir outro ponto de vista',
+      (tester) async {
+    final router = _DiscussionStubRouter();
+    final events = StreamController<ChatEvent>();
+    addTearDown(events.close);
+
+    final semantics = tester.ensureSemantics();
+
+    await pumpDialog(
+      tester,
+      router: router,
+      chatEvents: events.stream,
+      initialItems: [
+        AIMessageItem('**Lia:** Vale considerar outro ângulo.'),
+      ],
+    );
+
+    final hearAnotherBtn =
+        find.byKey(const ValueKey('chat_hear_another_view_button'));
+    expect(hearAnotherBtn, findsOneWidget);
+    final hearAnotherLabel = UserStorage.l10n.discussionHearAnotherView;
+    final hearAnotherSemanticFinder = find.bySemanticsLabel(hearAnotherLabel);
+    expect(hearAnotherSemanticFinder, findsOneWidget);
+    final hearAnotherNode = tester.getSemantics(hearAnotherSemanticFinder);
+    expect(
+      hearAnotherNode.getSemanticsData().hasAction(SemanticsAction.tap),
+      isTrue,
+    );
+
+    events.add(ChatSessionCreatedEvent('sess-talkback'));
+    events.add(ChatDiscussionStatusEvent('t1', active: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final stopBtn = find.byKey(const ValueKey('chat_stop_discussion_button'));
+    expect(stopBtn, findsOneWidget);
+    final stopLabel = UserStorage.l10n.discussionStopSemantics;
+    final stopSemanticFinder = find.bySemanticsLabel(stopLabel);
+    expect(stopSemanticFinder, findsOneWidget);
+    final stopNode = tester.getSemantics(stopSemanticFinder);
+    expect(
+      stopNode.getSemanticsData().hasAction(SemanticsAction.tap),
+      isTrue,
+    );
+
+    tester.binding.pipelineOwner.semanticsOwner!
+        .performAction(stopNode.id, SemanticsAction.tap);
+    await tester.pump();
+
+    expect(router.stoppedSessions, ['sess-talkback']);
+    semantics.dispose();
   });
 }

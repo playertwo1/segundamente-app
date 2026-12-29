@@ -506,8 +506,15 @@ class ChatService {
     r'<system-reminders>[\s\S]*?</system-reminders>'
     r'|<system-reminder>[\s\S]*?</system-reminder>',
   );
-  static final _recentTagPattern =
-      RegExp(r'<(/?\s*recent_conversation\s*)>', caseSensitive: false);
+  static final _recentTagPattern = RegExp(
+    r'<(/?\s*(?:recent_conversation|user_message|assistant_reply)\s*)>',
+    caseSensitive: false,
+  );
+
+  static String _escapeRepairTags(String text) => text.replaceAllMapped(
+        _recentTagPattern,
+        (match) => '&lt;${match[1]}&gt;',
+      );
 
   static String _squash(String text) =>
       text.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -552,10 +559,7 @@ class ChatService {
       final text = isUser ? userText(history[i]) : assistantText(history[i]);
       if (text == null || text.isEmpty) continue;
       if (budget < 21) break;
-      final safe = text.replaceAllMapped(
-        _recentTagPattern,
-        (match) => '&lt;${match[1]}&gt;',
-      );
+      final safe = _escapeRepairTags(text);
       final label = isUser ? 'user' : 'assistant';
       final room = budget - 1; // keep room for the line's newline
       final cap = room < _recentMaxLineChars ? room : _recentMaxLineChars;
@@ -619,8 +623,10 @@ class ChatService {
           UserMessage([
             TextPart(
               '${recent == null ? '' : '$recent\n\n'}'
-              '<user_message>\n$message\n</user_message>\n\n'
-              '<assistant_reply>\n$reply\n</assistant_reply>',
+              '<user_message>\n${_escapeRepairTags(message)}\n'
+              '</user_message>\n\n'
+              '<assistant_reply>\n${_escapeRepairTags(reply)}\n'
+              '</assistant_reply>',
             ),
           ]),
         ],
@@ -1770,6 +1776,16 @@ class ChatService {
     controller.on((AgentStoppedEvent event) async {
       try {
         await handleStopped(event);
+      } catch (e, st) {
+        // Never retried here: running the turn again would repeat its actions.
+        _logger.severe('Failed to save the reply of turn $turnId', e, st);
+        if (!stream.isClosed) {
+          stream.add(ChatAgentStoppedEvent(turnId));
+          stream.add(buildChatErrorEvent(turnId, e));
+          if (await _shouldCloseRunAfterTask(taskId)) {
+            stream.close();
+          }
+        }
       } finally {
         if (!replySaved.isCompleted) replySaved.complete();
       }
@@ -1926,9 +1942,77 @@ class ChatService {
         for (final invite in discussionPlan.invites) invite.character,
       ];
       List<DiscussionSegment>? personaSegmentsToSave;
+      var allCharacters = const <CharacterModel>[];
+      var usage = const <String, dynamic>{};
+      Map<String, dynamic>? sessionTotalUsage;
+      String? savedResponse;
+      var savedModelMessages = 0;
+
+      // The first call stores the reply; later ones rewrite that same row. The
+      // reply is on disk before any extra persona call, so closing the app
+      // meanwhile neither loses it nor makes the turn run again.
+      Future<void> saveReply() async {
+        if (savedResponse == response &&
+            savedModelMessages == turnModelMessages.length) {
+          return;
+        }
+        final segments = answeringPersonas.isEmpty
+            ? const <DiscussionSegment>[]
+            : buildDiscussionSegments(
+                response,
+                allCharacters.map((c) => (id: c.id, name: c.name)),
+              );
+        final personaSegments =
+            segments.any((s) => s.isPersona) ? segments : null;
+        personaSegmentsToSave = personaSegments;
+        usage = aggregateTurnUsage(
+          client: client,
+          modelMessages: turnModelMessages,
+        );
+        final content = [
+          {'type': 'text', 'text': response},
+        ];
+        if (savedResponse == null) {
+          await waitForArtifactWrites?.call();
+          sessionTotalUsage = await _addMessageToSession(
+            userId,
+            sessionId,
+            'ai',
+            content,
+            usage: usage,
+            personaSegments: personaSegments,
+            timestamp: DateTime.now(),
+            turnId: turnId,
+            skipIfTurnRoleExists: true,
+          );
+        } else {
+          try {
+            sessionTotalUsage = await _chatStorage.updateAssistantMessage(
+                  userId: userId,
+                  sessionId: sessionId,
+                  turnId: turnId,
+                  usage: usage,
+                  changes: {
+                    'content': content,
+                    if (personaSegments != null)
+                      DiscussionSegment.storageKey: personaSegments
+                          .map((segment) => segment.toJson())
+                          .toList(),
+                  },
+                ) ??
+                sessionTotalUsage;
+          } catch (e, st) {
+            // What was saved before stays valid; the next save tries again.
+            _logger.warning('Failed to extend saved turn $turnId', e, st);
+            return;
+          }
+        }
+        savedResponse = response;
+        savedModelMessages = turnModelMessages.length;
+      }
 
       if (answeringPersonas.isNotEmpty) {
-        final allCharacters =
+        allCharacters =
             await CharacterService.instance.getAllCharacters(userId);
         final invitedNames = answeringPersonas.map((c) => c.name).toList();
         final corrected = keepOnlyInvitedPersonas(
@@ -1940,6 +2024,7 @@ class ChatService {
           stream.add(ChatReplyCorrectedEvent(turnId, response, corrected));
           response = corrected;
         }
+        await saveReply();
 
         final userName = (await UserStorage.getUserId()) ?? userId;
         final externalPersonaReplies = <String>[];
@@ -1959,6 +2044,7 @@ class ChatService {
           response += paragraph;
           stream.add(ChatResponseChunkEvent(turnId, paragraph));
           externalPersonaReplies.add(paragraph.trim());
+          await saveReply();
         }
 
         final extraTurns = await UserStorage.getPersonaExtraTurns();
@@ -1987,10 +2073,12 @@ class ChatService {
                 stream.add(ChatDiscussionStatusEvent(turnId, active: active));
               }
             },
-            onAcceptedChunk: (chunk) {
+            onAcceptedChunk: (chunk) async {
               if (!stream.isClosed) {
                 stream.add(ChatResponseChunkEvent(turnId, chunk));
               }
+              response += chunk;
+              await saveReply();
             },
           );
           response = continuation.finalText;
@@ -2003,48 +2091,25 @@ class ChatService {
           }
         }
 
-        if (externalPersonaReplies.isNotEmpty) {
-          agentState.metadata[_lastPersonaReplyKey] =
-              externalPersonaReplies.join('\n\n');
-          await saveAgentState(agentState);
-        } else if (agentState.metadata.remove(_lastPersonaReplyKey) != null) {
-          await saveAgentState(agentState);
-        }
-
-        final segments = buildDiscussionSegments(
-          response,
-          allCharacters.map((c) => (id: c.id, name: c.name)),
-        );
-        if (segments.any((s) => s.isPersona)) {
-          personaSegmentsToSave = segments;
+        try {
+          if (externalPersonaReplies.isNotEmpty) {
+            agentState.metadata[_lastPersonaReplyKey] =
+                externalPersonaReplies.join('\n\n');
+            await saveAgentState(agentState);
+          } else if (agentState.metadata.remove(_lastPersonaReplyKey) != null) {
+            await saveAgentState(agentState);
+          }
+        } catch (e, st) {
+          // The reply itself is already stored; only the next turn's context
+          // misses the extra paragraphs.
+          _logger.warning('Failed to save persona context $turnId', e, st);
         }
       }
 
-      final usage = aggregateTurnUsage(
-        client: client,
-        modelMessages: turnModelMessages,
-      );
-
-      // Save AI response with usage stats and optional structured segments.
-      if (waitForArtifactWrites != null) {
-        await waitForArtifactWrites();
-      }
-      final responseTime = DateTime.now();
-      final sessionTotalUsage =
-          await _sessionHasAssistantForTurn(userId, sessionId, turnId)
-              ? null
-              : await _addMessageToSession(
-                  userId,
-                  sessionId,
-                  'ai',
-                  [
-                    {'type': 'text', 'text': response},
-                  ],
-                  usage: usage,
-                  personaSegments: personaSegmentsToSave,
-                  timestamp: responseTime,
-                  turnId: turnId,
-                );
+      await saveReply();
+      // Locals captured by saveReply are not promoted by a null check.
+      final sessionUsage = sessionTotalUsage;
+      final savedSegments = personaSegmentsToSave;
 
       final totalPrompt = usage['prompt_tokens'] as int? ?? 0;
       final totalCompletion = usage['completion_tokens'] as int? ?? 0;
@@ -2056,19 +2121,18 @@ class ChatService {
       final totalCost = usage['total_cost'] as double? ?? 0.0;
 
       // Emit Token Usage (Cumulative if available, else current turn)
-      if (sessionTotalUsage != null) {
+      if (sessionUsage != null) {
         stream.add(
           ChatTokenUsageEvent(
-            promptTokens: sessionTotalUsage['prompt_tokens'] as int? ?? 0,
-            completionTokens:
-                sessionTotalUsage['completion_tokens'] as int? ?? 0,
-            cachedTokens: sessionTotalUsage['cached_tokens'] as int? ?? 0,
+            promptTokens: sessionUsage['prompt_tokens'] as int? ?? 0,
+            completionTokens: sessionUsage['completion_tokens'] as int? ?? 0,
+            cachedTokens: sessionUsage['cached_tokens'] as int? ?? 0,
             effectivePromptTokens:
-                sessionTotalUsage['effective_prompt_tokens'] as int? ?? 0,
+                sessionUsage['effective_prompt_tokens'] as int? ?? 0,
             cachedTokensForRate:
-                sessionTotalUsage['cached_tokens_for_rate'] as int? ?? 0,
-            totalTokens: sessionTotalUsage['total_tokens'] as int? ?? 0,
-            estimatedCost: sessionTotalUsage['total_cost'] as double? ?? 0.0,
+                sessionUsage['cached_tokens_for_rate'] as int? ?? 0,
+            totalTokens: sessionUsage['total_tokens'] as int? ?? 0,
+            estimatedCost: sessionUsage['total_cost'] as double? ?? 0.0,
           ),
         );
       } else if (totalTokens > 0) {
@@ -2087,8 +2151,8 @@ class ChatService {
       }
 
       if (!stream.isClosed) {
-        if (personaSegmentsToSave != null) {
-          stream.add(ChatReplySegmentsEvent(turnId, personaSegmentsToSave));
+        if (savedSegments != null) {
+          stream.add(ChatReplySegmentsEvent(turnId, savedSegments));
         }
         // Send a final empty chunk to mark isDone=true without duplicating text
         stream.add(ChatResponseChunkEvent(turnId, '', isDone: true));
