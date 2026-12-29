@@ -11743,6 +11743,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shortcuts only sync with Lumen with 3 different times'**
   String get todoShortcutsLumenUniqueTimesWarning;
+
+  /// No description provided for @chatReplyingTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Replying to {name}'**
+  String chatReplyingTo(String name);
+
+  /// No description provided for @chatReplyingToSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{speaker} replying to {target}'**
+  String chatReplyingToSemantics(String speaker, String target);
+
+  /// No description provided for @discussionInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Personas are replying…'**
+  String get discussionInProgress;
+
+  /// No description provided for @discussionStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get discussionStop;
+
+  /// No description provided for @discussionStopSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop persona discussion'**
+  String get discussionStopSemantics;
+
+  /// No description provided for @discussionHearAnotherView.
+  ///
+  /// In en, this message translates to:
+  /// **'Hear another point of view'**
+  String get discussionHearAnotherView;
+
+  /// No description provided for @personaDiscussionSettingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Persona discussion'**
+  String get personaDiscussionSettingTitle;
+
+  /// No description provided for @personaDiscussionTokensNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra turns use more tokens.'**
+  String get personaDiscussionTokensNote;
+
+  /// No description provided for @personaDiscussionOptionSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'One call per message'**
+  String get personaDiscussionOptionSingle;
+
+  /// No description provided for @personaDiscussionOptionExtra.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {count} {count, plural, =1{extra turn} other{extra turns}}'**
+  String personaDiscussionOptionExtra(int count);
 }
 
 class _AppLocalizationsDelegate

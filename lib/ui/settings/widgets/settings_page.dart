@@ -14,6 +14,7 @@ import 'package:memex/ui/settings/widgets/backup_restore_page.dart';
 import 'package:memex/ui/settings/widgets/journal_reminder_settings_page.dart';
 import 'package:memex/ui/floating_chat/widgets/writing_templates_page.dart';
 import 'package:memex/ui/settings/widgets/chat_bubble_setting.dart';
+import 'package:memex/ui/settings/widgets/persona_discussion_setting.dart';
 import 'package:memex/ui/settings/widgets/data_import_page.dart';
 import 'package:memex/ui/settings/widgets/data_storage_page.dart';
 import 'package:memex/ui/settings/widgets/location_context_settings_page.dart';
@@ -342,6 +343,7 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.all(16),
           children: [
             const ChatBubbleSetting(),
+            const PersonaDiscussionSetting(),
             // Language
             Container(
               padding: const EdgeInsets.all(20),

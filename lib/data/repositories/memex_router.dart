@@ -2334,6 +2334,10 @@ class MemexRouter {
   Stream<ChatEvent> attachToChatRun(String sessionId) =>
       ChatService.instance.attachToActiveRun(sessionId);
 
+  /// Stops late personas from joining the running discussion of [sessionId].
+  void stopDiscussion(String sessionId) =>
+      ChatService.instance.stopDiscussion(sessionId);
+
   Future<Result<String>> refreshSuperAgentChatState(String sessionId) {
     return runResult(() async {
       await _ensureInitialized();
