@@ -357,6 +357,23 @@ void main() {
               },
             ],
           },
+          {
+            'role': 'user',
+            'turn_id': 't2',
+            'content': [
+              {'type': 'text', 'text': 'Outro ponto de vista'},
+            ],
+          },
+          {
+            'role': 'ai',
+            'turn_id': 't2',
+            'content': [
+              {
+                'type': 'text',
+                'text': 'Certo.\n\n**${enabled[3].name}:** Discordo.',
+              },
+            ],
+          },
         ],
       );
 
@@ -377,7 +394,7 @@ void main() {
           return (invites: const [], exclusive: false);
         },
       );
-      expect(legacySpeakers, [enabled[2].id]);
+      expect(legacySpeakers, [enabled[3].id, enabled[2].id]);
     });
 
     group('extra persona call recent conversation', () {

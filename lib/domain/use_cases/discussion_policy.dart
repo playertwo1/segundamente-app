@@ -493,15 +493,16 @@ abstract final class DiscussionPolicy {
     return (invites: invites, exclusive: true);
   }
 
+  /// A bare number is not a group: "tenho só duas horas" keeps the floor open.
   static int? _detectExclusiveGroupCount(String folded) {
     if (RegExp(
-      r'(?<![\p{L}\p{N}_])(?:(?:so|somente|apenas)\s+(?:voces\s+|as\s+|os\s+)?(?:duas|dois)|(?:only|just)\s+(?:you\s+)?two)(?![\p{L}\p{N}_])',
+      r'(?<![\p{L}\p{N}_])(?:(?:so|somente|apenas)\s+(?:voces\s+(?:duas|dois)|(?:as\s+duas|os\s+dois)(?=\s*(?:$|[:,.!?;]|opin|fal|respond|convers|discut)))|(?:only|just)\s+(?:you\s+two|the\s+two\s+of\s+you))(?![\p{L}\p{N}_])',
       unicode: true,
     ).hasMatch(folded)) {
       return 2;
     }
     if (RegExp(
-      r'(?<![\p{L}\p{N}_])(?:(?:so|somente|apenas)\s+(?:voces\s+|as\s+|os\s+)?tres|(?:only|just)\s+(?:you\s+)?three)(?![\p{L}\p{N}_])',
+      r'(?<![\p{L}\p{N}_])(?:(?:so|somente|apenas)\s+(?:voces\s+tres|(?:as|os)\s+tres(?=\s*(?:$|[:,.!?;]|opin|fal|respond|convers|discut)))|(?:only|just)\s+(?:you\s+three|the\s+three\s+of\s+you))(?![\p{L}\p{N}_])',
       unicode: true,
     ).hasMatch(folded)) {
       return 3;
@@ -654,7 +655,12 @@ abstract final class DiscussionPolicy {
         break;
       }
     }
-    final slice = recentUserMessages.sublist(start);
+    // Repeated "outro ponto de vista" requests must not push the subject out.
+    final slice = [
+      for (final text in recentUserMessages.sublist(start))
+        if (text.length > 60 || !_asksAnotherPointOfView(foldPtAscii(text)))
+          text,
+    ];
     final tail = slice.length > 3 ? slice.sublist(slice.length - 3) : slice;
     return '${tail.join(' ')} $current';
   }

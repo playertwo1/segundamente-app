@@ -391,6 +391,46 @@ void main() {
       expect(plan.invites.map((i) => i.character.id), contains('ana'));
     });
 
+    test('a bare quantity never closes the group', () {
+      for (final message in [
+        'Tenho só duas horas para o projeto, o que vocês acham?',
+        'São só as duas reuniões de amanhã, o que vocês acham?',
+        'Sobraram apenas três dias, o que vocês acham?',
+        'I have only two hours left, what do you all think?',
+      ]) {
+        final plan = DiscussionPolicy.open(
+          message: message,
+          enabled: ptCatalog,
+        );
+        expect(plan.exclusive, isFalse, reason: message);
+      }
+      for (final message in ['Só vocês duas, por favor', 'Só as duas opinem']) {
+        final plan = DiscussionPolicy.open(
+          message: message,
+          enabled: ptCatalog,
+        );
+        expect(plan.exclusive, isTrue, reason: message);
+        expect(plan.invites, hasLength(2), reason: message);
+      }
+    });
+
+    test('asking again for another view brings someone who has not spoken', () {
+      final spoke = <String>[];
+      final asked = <String>['Vale a pena trocar de carro agora?'];
+      for (var i = 0; i < 5; i++) {
+        final plan = DiscussionPolicy.open(
+          message: 'Ouvir outro ponto de vista',
+          enabled: ptCatalog,
+          recentUserMessages: asked,
+          recentSpeakerIds: spoke,
+        );
+        final id = plan.invites.single.character.id;
+        expect(spoke, isNot(contains(id)));
+        spoke.insert(0, id);
+        asked.add('Ouvir outro ponto de vista');
+      }
+    });
+
     test('named exclusivity with Ana and only Ana closes the group', () {
       final customCatalog = [
         ...ptCatalog,

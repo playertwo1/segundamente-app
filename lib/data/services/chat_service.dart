@@ -423,7 +423,7 @@ class ChatService {
     final page = await ChatSessionStorage.instance.loadMessagePage(
       userId,
       sessionId,
-      limit: 8,
+      limit: _recentSpeakerWindow,
     );
 
     final userMessages = <String>[];
@@ -461,18 +461,15 @@ class ChatService {
           DiscussionSegment.listFromJson(msg[DiscussionSegment.storageKey]);
       final segments = storedSegments ??
           buildDiscussionSegments(_extractMessageText(msg), personaRefs);
-      final ids = <String>[];
+      // Newest turn first, so repeated requests for another view keep finding
+      // someone new instead of alternating between the last two.
       for (final segment in segments) {
         final authorId = segment.authorId;
         if (authorId != null &&
             authorId.isNotEmpty &&
-            !ids.contains(authorId)) {
-          ids.add(authorId);
+            !speakerIds.contains(authorId)) {
+          speakerIds.add(authorId);
         }
-      }
-      if (ids.isNotEmpty) {
-        speakerIds.addAll(ids);
-        break;
       }
     }
 
@@ -499,6 +496,9 @@ class ChatService {
 
   /// Bounds for the earlier turns passed to the extra persona call.
   static const _recentMaxMessages = 6;
+
+  /// Messages read to learn who already spoke in the session.
+  static const _recentSpeakerWindow = 20;
   static const _recentMaxChars = 1500;
   static const _recentMaxLineChars = 400;
 

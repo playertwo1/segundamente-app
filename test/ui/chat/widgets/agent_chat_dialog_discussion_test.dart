@@ -237,11 +237,15 @@ void main() {
       ],
     );
 
-    final c1 = tester.getTopLeft(find.text('Bloco central um.', findRichText: true)).dy;
+    final c1 = tester
+        .getTopLeft(find.text('Bloco central um.', findRichText: true))
+        .dy;
     final art = tester.getTopLeft(find.text('Agenda atualizada')).dy;
     final a1 = tester.getTopLeft(find.text('Fala A1.', findRichText: true)).dy;
     final b1 = tester.getTopLeft(find.text('Fala B1.', findRichText: true)).dy;
-    final c2 = tester.getTopLeft(find.text('Bloco central dois.', findRichText: true)).dy;
+    final c2 = tester
+        .getTopLeft(find.text('Bloco central dois.', findRichText: true))
+        .dy;
     final a2 = tester.getTopLeft(find.text('Fala A2.', findRichText: true)).dy;
 
     expect(c1, lessThan(art));
@@ -276,7 +280,8 @@ void main() {
 
     final art = tester.getTopLeft(find.text('Lembrete criado')).dy;
     final a1 = tester
-        .getTopLeft(find.text('Apenas uma fala de persona.', findRichText: true))
+        .getTopLeft(
+            find.text('Apenas uma fala de persona.', findRichText: true))
         .dy;
     expect(art, lessThan(a1));
   });
@@ -299,7 +304,10 @@ void main() {
                 'role': 'ai',
                 'turn_id': 't1',
                 'content': [
-                  {'type': 'text', 'text': 'Texto legado que não deve duplicar'},
+                  {
+                    'type': 'text',
+                    'text': 'Texto legado que não deve duplicar'
+                  },
                 ],
                 DiscussionSegment.storageKey: [
                   {
@@ -457,8 +465,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Texto streaming inicial', findRichText: true),
-        findsNothing);
+    expect(
+        find.text('Texto streaming inicial', findRichText: true), findsNothing);
     expect(find.text('Centro final.', findRichText: true), findsOneWidget);
     expect(find.text('Lia final.', findRichText: true), findsOneWidget);
 
@@ -480,7 +488,8 @@ void main() {
     );
 
     events.add(
-      ChatResponseChunkEvent('t-stream', 'Resumo.\n\n**Lia → Ru', isDone: false),
+      ChatResponseChunkEvent('t-stream', 'Resumo.\n\n**Lia → Ru',
+          isDone: false),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -502,7 +511,8 @@ void main() {
       'replyTo origin indicator shows only when non-adjacent or author speaks more than once, meets >=48dp and semantics, and scrolls to origin',
       (tester) async {
     final router = _DiscussionStubRouter();
-    final longBody = List.filled(28, 'Linha de contexto da Lia para rolar.').join('\n\n');
+    final longBody =
+        List.filled(28, 'Linha de contexto da Lia para rolar.').join('\n\n');
 
     await pumpDialog(
       tester,
@@ -554,12 +564,10 @@ void main() {
     final semantics = tester.ensureSemantics();
     final toLiaFinder = find.text('Em resposta a Lia');
     final toRuiFinder = find.text('Em resposta a Rui');
-    final toLiaButton = find
-        .ancestor(of: toLiaFinder, matching: find.byType(InkWell))
-        .first;
-    final toRuiButton = find
-        .ancestor(of: toRuiFinder, matching: find.byType(InkWell))
-        .first;
+    final toLiaButton =
+        find.ancestor(of: toLiaFinder, matching: find.byType(InkWell)).first;
+    final toRuiButton =
+        find.ancestor(of: toRuiFinder, matching: find.byType(InkWell)).first;
 
     expect(tester.getSize(toLiaButton).height, greaterThanOrEqualTo(48.0));
     expect(tester.getSize(toRuiButton).height, greaterThanOrEqualTo(48.0));
@@ -707,7 +715,8 @@ void main() {
     expect(router.sends.single.isQuickQuery, isFalse);
     // Button disappears immediately after sending so it cannot send twice.
     expect(btn, findsNothing);
-    expect(find.text('Ouvir outro ponto de vista'), findsOneWidget); // user bubble
+    expect(
+        find.text('Ouvir outro ponto de vista'), findsOneWidget); // user bubble
 
     // Quick Query hides the button completely.
     await pumpDialog(

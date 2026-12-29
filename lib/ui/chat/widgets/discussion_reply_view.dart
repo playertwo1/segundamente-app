@@ -138,8 +138,9 @@ List<DiscussionSegment> resolveDisplaySegments({
     return storedSegments;
   }
   final personaNames = personas.map((c) => c.name);
-  final visibleText =
-      isStreaming ? stripIncompleteTrailingPersonaLabel(text, personaNames) : text;
+  final visibleText = isStreaming
+      ? stripIncompleteTrailingPersonaLabel(text, personaNames)
+      : text;
   if (visibleText.trim().isEmpty) return const [];
 
   final idsByKey = <String, Set<String>>{};
@@ -176,7 +177,8 @@ List<DiscussionSegment> resolveDisplaySegments({
 /// Synthesizes plain copyable text when a message only has structured segments.
 String plainTextFromDiscussionSegments(List<DiscussionSegment> segments) {
   return segments
-      .map((s) => s.authorName == null ? s.text : '**${s.authorName}:** ${s.text}')
+      .map((s) =>
+          s.authorName == null ? s.text : '**${s.authorName}:** ${s.text}')
       .join('\n\n');
 }
 
@@ -317,7 +319,9 @@ class _DiscussionReplySegmentsViewState
     _flashTimer?.cancel();
     setState(() => _flashingSegmentId = targetId);
     _flashTimer = Timer(
-      reduce ? const Duration(milliseconds: 150) : const Duration(milliseconds: 650),
+      reduce
+          ? const Duration(milliseconds: 150)
+          : const Duration(milliseconds: 650),
       () {
         if (mounted) {
           setState(() => _flashingSegmentId = null);
@@ -429,7 +433,8 @@ class _DiscussionReplySegmentsViewState
         if (targetSegment != null && targetName != null)
           _ReplyingToOriginButton(
             label: l10n.chatReplyingTo(targetName),
-            semanticLabel: l10n.chatReplyingToSemantics(speakerName, targetName),
+            semanticLabel:
+                l10n.chatReplyingToSemantics(speakerName, targetName),
             onTap: () => _jumpToSegment(targetSegment.id),
           )
         else
@@ -484,7 +489,8 @@ class _DiscussionReplySegmentsViewState
 
     if (!segment.isPersona) return padded;
 
-    final stableAuthorKey = segment.authorId ?? segment.authorName ?? segment.id;
+    final stableAuthorKey =
+        segment.authorId ?? segment.authorName ?? segment.id;
     return ChatMessageEntrance(
       key: ValueKey(
         personaOccurrence == 0
