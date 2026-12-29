@@ -974,8 +974,7 @@ void main() {
       isTrue,
     );
 
-    tester.binding.pipelineOwner.semanticsOwner!
-        .performAction(stopNode.id, SemanticsAction.tap);
+    tester.semantics.tap(find.semantics.byLabel(stopLabel));
     await tester.pump();
 
     expect(router.stoppedSessions, ['sess-talkback']);
