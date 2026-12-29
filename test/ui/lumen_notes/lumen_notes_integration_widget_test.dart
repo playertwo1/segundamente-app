@@ -187,6 +187,10 @@ class _FakeRouter implements MemexRouter {
       const Ok(<Map<String, dynamic>>[]);
 
   @override
+  Future<Result<List<Map<String, dynamic>>>> getPinnedPkmFiles() async =>
+      const Ok(<Map<String, dynamic>>[]);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
