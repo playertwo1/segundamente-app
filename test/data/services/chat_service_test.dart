@@ -913,7 +913,7 @@ void main() {
         final setup = await setupSession('collective');
         final a = setup.enabled[0];
         final b = setup.enabled[1];
-        final turnId = 'turn-collective';
+        const turnId = 'turn-collective';
 
         final client = _QueuedLLMClient([
           (_) async => ModelMessage(
@@ -1101,7 +1101,7 @@ void main() {
         final setup = await setupSession('usage_sum');
         final a = setup.enabled[0];
         final b = setup.enabled[1];
-        final turnId = 'turn-usage_sum';
+        const turnId = 'turn-usage_sum';
 
         final client = _QueuedLLMClient([
           // 1) missingPersonaParagraph (D-090)
