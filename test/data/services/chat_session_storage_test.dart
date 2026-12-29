@@ -74,6 +74,50 @@ void main() {
       expect(total?['cached_tokens_for_rate'], 90);
     });
 
+    test('a reply finished after a newer question is stored before it',
+        () async {
+      const sessionId = 'memex_agent_reply_order';
+      Map<String, dynamic> row(String role, String turn, String text) => {
+            'role': role,
+            'turn_id': turn,
+            'content': [
+              {'type': 'text', 'text': text},
+            ],
+          };
+      final storage = ChatSessionStorage.instance;
+      await storage.createSession(
+        userId: userId,
+        sessionId: sessionId,
+        metadata: {'session_id': sessionId, 'title': 'Ordem'},
+        messages: [row('user', 'a', 'A?')],
+      );
+      Future<void> append(Map<String, dynamic> message) =>
+          storage.appendMessage(
+            userId: userId,
+            sessionId: sessionId,
+            message: message,
+            usage: message['role'] == 'ai' ? {'prompt_tokens': 10} : null,
+          );
+      await append(row('user', 'b', 'B?'));
+      await append(row('user', 'c', 'C?'));
+      await append(row('ai', 'a', 'Resposta A.'));
+      expect(
+        (await storage.loadMetadata(userId, sessionId))['last_message_preview'],
+        'C?',
+      );
+      await append(row('ai', 'b', 'Resposta B.'));
+      await append(row('ai', 'c', 'Resposta C.'));
+
+      final messages = await storage.loadMessages(userId, sessionId);
+      expect(
+        [for (final m in messages) '${m['role']} ${m['turn_id']}'],
+        ['user a', 'ai a', 'user b', 'ai b', 'user c', 'ai c'],
+      );
+      final metadata = await storage.loadMetadata(userId, sessionId);
+      expect(metadata['last_message_preview'], 'Resposta C.');
+      expect((metadata['total_usage'] as Map)['prompt_tokens'], 30);
+    });
+
     test('migrates legacy YAML to metadata JSON and message JSONL', () async {
       const sessionId = 'memex_agent_legacy_storage';
       await _writeLegacyYaml(

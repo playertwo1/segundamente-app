@@ -350,8 +350,12 @@ abstract final class DiscussionPolicy {
   // Exclusions & Exclusivity
   // ---------------------------------------------------------------------------
 
+  static double _affinity(CharacterModel c, String text) =>
+      scoreCharacterAffinity(c, dropWordsWithoutSubject(text));
+
   static final _withoutPrefix = RegExp(
-    r'(?<![\p{L}\p{N}_])(?:sem|without)\s+$',
+    r'(?<![\p{L}\p{N}_])(?:sem|without)\s+'
+    r'(?:(?:a|an|o|the|um|uma|any|nenhum|nenhuma|qualquer)\s+)?$',
     unicode: true,
   );
 
@@ -486,7 +490,7 @@ abstract final class DiscussionPolicy {
       if (invites.length >= targetCount) break;
       final match = eligible.where((c) => c.id == recentId).firstOrNull;
       if (match != null && addedIds.add(match.id)) {
-        final score = scoreCharacterAffinity(match, effectiveText);
+        final score = _affinity(match, effectiveText);
         invites.add((
           character: match,
           reason: score > 0 ? InviteReason.coverage : InviteReason.openFloor,
@@ -690,7 +694,7 @@ abstract final class DiscussionPolicy {
       unicode: true,
     ).hasMatch(folded);
     final hasOwnAffinity = eligible.any(
-      (c) => scoreCharacterAffinity(c, raw) > 0,
+      (c) => _affinity(c, raw) > 0,
     );
     return hasAnaphora && !hasOwnAffinity;
   }
@@ -737,10 +741,13 @@ abstract final class DiscussionPolicy {
   static bool _isTranslationRequest(String folded) => RegExp(
         r'(?<![\p{L}\p{N}_])(?:'
         r'como (?:digo|se diz|falo|escrevo)\b.*\bem\s+\p{L}+|'
-        r'(?<!se )(?:traduza|traduzir)\b(?!-se|\s+(?:em|bem|mal)\b)|'
-        // In the middle of a sentence "traduz" describes, it does not ask.
-        r'(?<=(?:^|[.!?,:;])\s*(?:(?:por favor|agora|ei|pode|voce|me|e|entao)[,\s]+)*)'
-        r'traduz\b(?!-se|\s+(?:em|bem|mal)\b)|'
+        r'(?<!se )traduza\b(?!-se|\s+(?:em|bem|mal)\b)|'
+        // In the middle of a sentence "traduz" and "traduzir" describe, they do
+        // not ask.
+        r'(?<=(?:^|[.!?,:;])\s*(?:(?:por favor|agora|ei|oi|pode|poderia|consegue|'
+        r'voce|me|e|entao|eu|quero|queria|gostaria|preciso|ajuda|ajude|vamos|'
+        r'tem como|da|a|de|para|pra)[,\s]+)*)'
+        r'traduz(?:ir)?\b(?!-se|\s+(?:em|bem|mal)\b)|'
         r'how do (?:i|you) say\b.*\bin\s+\p{L}+|'
         r'(?<=^(?:(?:please|can you|could you|hey|now)[,\s]+)*)translate\b'
         r')',
@@ -791,7 +798,7 @@ abstract final class DiscussionPolicy {
 
     final matchedUnitGroups = {
       for (final c in eligible)
-        if (scoreCharacterAffinity(c, raw) > 0) c.id,
+        if (_affinity(c, raw) > 0) c.id,
     };
     return matchedUnitGroups.length <= 1;
   }
@@ -885,8 +892,7 @@ abstract final class DiscussionPolicy {
     String text,
   ) {
     final ranked = [
-      for (final c in eligible)
-        (character: c, score: scoreCharacterAffinity(c, text)),
+      for (final c in eligible) (character: c, score: _affinity(c, text)),
     ]..sort((a, b) {
         final byScore = b.score.compareTo(a.score);
         if (byScore != 0) return byScore;
@@ -1073,7 +1079,7 @@ abstract final class DiscussionPolicy {
           .toSet();
       if (uncoveredNewUnits.isEmpty) continue;
 
-      final segScore = scoreCharacterAffinity(c, segText);
+      final segScore = _affinity(c, segText);
       candidates.add((
         character: c,
         newUnitCount: uncoveredNewUnits.length,

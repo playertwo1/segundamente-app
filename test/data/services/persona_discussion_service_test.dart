@@ -568,6 +568,7 @@ void main() {
       var cancelled = false;
       final cancelCompleter = Completer<void>();
       final chunks = <String>[];
+      final counted = <ModelMessage>[];
       final service = PersonaDiscussionService(
         nextPolicy: ({
           required message,
@@ -594,6 +595,7 @@ void main() {
         isCancelled: () => cancelled,
         cancelFuture: cancelCompleter.future,
         onAcceptedChunk: chunks.add,
+        onModelMessage: counted.add,
       );
 
       await started.future;
@@ -611,6 +613,7 @@ void main() {
       expect(result.cancelled, isTrue);
       expect(chunks, isEmpty);
       expect(result.modelMessages.single.usage?.promptTokens, 30);
+      expect(counted, result.modelMessages);
     });
 
     test(

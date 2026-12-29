@@ -309,12 +309,20 @@ class ChatSessionStorage {
       }
 
       final messagesFile = _messagesFile(userId, sessionId);
-      await _jsonl.append(messagesFile, [normalizedMessage]);
+      final insertedBefore = await _insertReplyBeforeNewerQuestion(
+        messagesFile,
+        normalizedMessage,
+      );
+      if (!insertedBefore) {
+        await _jsonl.append(messagesFile, [normalizedMessage]);
+      }
 
       final metadata = await _readMetadataFile(metadataFile);
-      metadata['last_message_preview'] = previewForMessage(normalizedMessage);
-      metadata['last_message_role'] = normalizedMessage['role'];
-      metadata['last_message_at'] = normalizedMessage['timestamp'];
+      if (!insertedBefore) {
+        metadata['last_message_preview'] = previewForMessage(normalizedMessage);
+        metadata['last_message_role'] = normalizedMessage['role'];
+        metadata['last_message_at'] = normalizedMessage['timestamp'];
+      }
 
       if (usage != null) {
         metadata['total_usage'] = _addUsage(metadata['total_usage'], usage);
@@ -336,6 +344,50 @@ class ChatSessionStorage {
       await _writeJsonFile(metadataFile, nextMetadata);
       return nextMetadata['total_usage'] as Map<String, dynamic>?;
     });
+  }
+
+  /// Stores an assistant [reply] right after its own turn when the user sent
+  /// another message while it was being written. Returns false when there is no
+  /// newer question, so the caller appends as usual.
+  Future<bool> _insertReplyBeforeNewerQuestion(
+    File messagesFile,
+    Map<String, dynamic> reply,
+  ) async {
+    final turnId = reply['turn_id']?.toString() ?? '';
+    if (reply['role'] != 'ai' || turnId.isEmpty) return false;
+    if (!await messagesFile.exists()) return false;
+
+    final lines = const LineSplitter().convert(
+      await messagesFile.readAsString(),
+    );
+    int? newerQuestion;
+    var foundTurn = false;
+    for (var i = lines.length - 1; i >= 0 && !foundTurn; i--) {
+      final Map<String, dynamic> row;
+      try {
+        row = Map<String, dynamic>.from(jsonDecode(lines[i]) as Map);
+      } catch (_) {
+        continue; // Unreadable rows are kept as they are.
+      }
+      if (row['role'] != 'user') continue;
+      if (row['turn_id']?.toString() == turnId) {
+        foundTurn = true;
+      } else {
+        newerQuestion = i;
+      }
+    }
+    if (!foundTurn || newerQuestion == null) return false;
+
+    lines.insert(newerQuestion, jsonEncode(reply));
+    await _replaceLines(messagesFile, lines);
+    return true;
+  }
+
+  /// Temp file plus rename: a crash never leaves half a conversation.
+  Future<void> _replaceLines(File file, List<String> lines) async {
+    final tempFile = File('${file.path}.tmp');
+    await tempFile.writeAsString('${lines.join('\n')}\n', flush: true);
+    await tempFile.rename(file.path);
   }
 
   /// Rewrites the saved assistant reply of [turnId] in place with [changes],
@@ -375,10 +427,7 @@ class ChatSessionStorage {
 
         final updated = _normalizeMessage({...row, ...changes, 'usage': usage});
         lines[i] = jsonEncode(updated);
-        // Temp file plus rename: a crash never leaves half a conversation.
-        final tempFile = File('${messagesFile.path}.tmp');
-        await tempFile.writeAsString('${lines.join('\n')}\n', flush: true);
-        await tempFile.rename(messagesFile.path);
+        await _replaceLines(messagesFile, lines);
 
         final metadata = await _readMetadataFile(metadataFile);
         metadata['total_usage'] = _addUsage(

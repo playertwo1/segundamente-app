@@ -32,8 +32,7 @@ double scoreCharacterAffinity(CharacterModel char, String content) {
 /// [char] in [content]. Used for marginal coverage checks so two personas do
 /// not enter only to cover the exact same topic signal.
 Set<String> matchedAffinityUnits(CharacterModel char, String content) {
-  final lower =
-      normalizeAffinityText(content).replaceAll(_idiomsWithoutSubject, ' ');
+  final lower = dropWordsWithoutSubject(content);
   if (lower.isEmpty) return const {};
 
   final units = <String>{};
@@ -71,11 +70,23 @@ Set<String> matchedAffinityUnits(CharacterModel char, String content) {
   return units;
 }
 
-/// Everyday uses of words that are also tags ("conta", "dia") and say nothing
-/// about the subject: "me conta o prazo", "é no dia 12".
-final RegExp _idiomsWithoutSubject = RegExp(
-  r'(?<![\p{L}\p{N}])(?:me conta|conta (?:aí|ai|mais|pra mim|para mim|como)|'
-  r'(?:no|bom|todo|cada|outro) dia|dia \d+)(?![\p{L}\p{N}])',
+/// Normalized [content] without the everyday uses of words that are also tags
+/// and say nothing about the subject: the verb "conta" ("me conta o prazo") and
+/// "dia"/"day" as a date ("é no dia 12"). "Meu dia", "dia longo" and "a conta
+/// de luz" stay.
+String dropWordsWithoutSubject(String content) =>
+    normalizeAffinityText(content).replaceAll(_wordsWithoutSubject, ' ');
+
+final RegExp _wordsWithoutSubject = RegExp(
+  r'(?<![\p{L}\p{N}])(?:'
+  r'me conta|'
+  r'conta (?:aí|ai|mais|pra|para|como|que|sobre|isso|tudo|o|os|as|a(?! (?:pagar|receber)))|'
+  r'(?<!(?:meu|nosso|seu|teu|dia a) )dia'
+  r'(?! (?:a dia|longo|cheio|corrido|cansativo|pesado|puxado|difícil|dificil|'
+  r'ruim|péssimo|pessimo|horrível|horrivel|ótimo|otimo|bom|foi|hoje))|'
+  r'(?<!(?:my|our|your) )day'
+  r'(?! (?:to day|was|today|long|busy|hard|rough|bad|awful|great))'
+  r')(?![\p{L}\p{N}])',
   unicode: true,
 );
 

@@ -921,6 +921,88 @@ void main() {
     expect(top('Segunda pergunta.'), lessThan(top('Outra resposta.')));
   });
 
+  testWidgets('a message sent mid-reply stays below the running reply',
+      (tester) async {
+    final router = _DiscussionStubRouter();
+    final events = StreamController<ChatEvent>();
+    addTearDown(events.close);
+    await pumpDialog(
+      tester,
+      router: router,
+      chatEvents: events.stream,
+      viewportSize: const Size(390, 1200),
+      initialItems: [UserMessageItem('Primeira pergunta.', turnId: 't1')],
+    );
+    Future<void> emit(List<ChatEvent> batch) async {
+      batch.forEach(events.add);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    double top(String text) =>
+        tester.getTopLeft(find.text(text, findRichText: true)).dy;
+
+    await emit([
+      ChatSessionCreatedEvent('s1'),
+      ChatAgentStartedEvent('t1'),
+      ChatResponseChunkEvent('t1', 'Começo '),
+    ]);
+    await tester.enterText(find.byType(TextField).last, 'Segunda pergunta.');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('super_agent_publish_button')));
+    await tester.pump();
+    expect(router.sends.single.message, 'Segunda pergunta.');
+
+    // The queued message fails while the first reply is still being written.
+    final queuedTurn = router.sends.single.turnId!;
+    await emit([
+      ChatErrorEvent(queuedTurn, 'Erro'),
+      ChatResponseChunkEvent('t1', 'e fim.', isDone: true),
+    ]);
+    expect(find.text('Começo e fim.', findRichText: true), findsOneWidget);
+    expect(top('Começo e fim.'), lessThan(top('Segunda pergunta.')));
+    expect(
+      top('Segunda pergunta.'),
+      lessThan(
+        tester
+            .getTopLeft(find.byKey(ValueKey('chat_error_retry_$queuedTurn')))
+            .dy,
+      ),
+    );
+
+    await emit([
+      ChatAgentStartedEvent('t2'),
+      ChatResponseChunkEvent('t2', 'Outra resposta.', isDone: true),
+    ]);
+    expect(top('Segunda pergunta.'), lessThan(top('Outra resposta.')));
+  });
+
+  testWidgets(
+      'reopening before the first save puts the reply under its question',
+      (tester) async {
+    final events = StreamController<ChatEvent>();
+    addTearDown(events.close);
+    await pumpDialog(
+      tester,
+      router: _DiscussionStubRouter(),
+      chatEvents: events.stream,
+      viewportSize: const Size(390, 1200),
+      initialItems: [
+        UserMessageItem('Primeira pergunta.', turnId: 't1'),
+        UserMessageItem('Segunda pergunta.', turnId: 't2'),
+      ],
+    );
+    events.add(ChatAgentStartedEvent('t1'));
+    events.add(ChatResponseChunkEvent('t1', 'Resposta.', isDone: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    double top(String text) =>
+        tester.getTopLeft(find.text(text, findRichText: true)).dy;
+    expect(top('Primeira pergunta.'), lessThan(top('Resposta.')));
+    expect(top('Resposta.'), lessThan(top('Segunda pergunta.')));
+  });
+
   testWidgets(
       'loading persona authorId during streaming keeps the same ChatMessageEntrance State',
       (tester) async {

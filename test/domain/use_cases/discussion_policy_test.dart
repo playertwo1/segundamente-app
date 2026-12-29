@@ -473,6 +473,13 @@ void main() {
         idsOf('Sem memória de contexto para esta decisão.', ptCatalog),
         isNot({memory.id}),
       );
+      expect(
+        idsOf(
+          'Sem uma Memória de contexto, esta decisão de arquitetura trava?',
+          ptCatalog,
+        ),
+        isNot({memory.id}),
+      );
       for (final out in [
         'Sem a memória de contexto',
         'Sem Memória de contexto'
@@ -481,6 +488,10 @@ void main() {
       }
 
       final devil = enCatalog.firstWhere((c) => c.name == "Devil's advocate");
+      expect(
+        idsOf("without a Devil's advocate, what is the deadline?", enCatalog),
+        idsOf('what is the deadline?', enCatalog),
+      );
       for (final mark in ["'", '’']) {
         expect(
           idsOf('without Devil${mark}s advocate, what is the deadline?',
@@ -503,15 +514,28 @@ void main() {
     });
 
     test('everyday words that are also tags bring nobody by themselves', () {
-      Set<String> idsOf(String message) => {
-            for (final i
-                in DiscussionPolicy.open(message: message, enabled: ptCatalog)
-                    .invites)
+      Set<String> idsOf(String message, [List<CharacterModel>? catalog]) => {
+            for (final i in DiscussionPolicy.open(
+              message: message,
+              enabled: catalog ?? ptCatalog,
+            ).invites)
               i.character.id,
           };
       final deadline = idsOf('Qual é o prazo?');
-      expect(idsOf('Me conta o prazo.'), deadline);
-      expect(idsOf('O prazo é no dia 12.'), deadline);
+      for (final message in [
+        'Me conta o prazo.',
+        'Conta o prazo pra mim.',
+        'O prazo é no dia 12.',
+        'Qual é o dia do prazo?',
+      ]) {
+        expect(idsOf(message), deadline, reason: message);
+      }
+      expect(
+        idsOf('What day is the deadline?', enCatalog),
+        idsOf('What is the deadline?', enCatalog),
+      );
+      expect(idsOf('Me lembra no dia 12.'), isNot(contains('amigo_bar')));
+      expect(idsOf('Como foi meu dia? Só bobagem.'), contains('amigo_bar'));
       expect(
         idsOf('A conta de luz venceu.').difference(deadline),
         isNotEmpty,
@@ -522,6 +546,7 @@ void main() {
       for (final prose in [
         'O atraso traduz-se em custo e prazo.',
         'Esse gráfico traduz o risco do prazo.',
+        'O custo de traduzir o contrato atrasa o prazo.',
       ]) {
         expect(
           [
@@ -538,6 +563,8 @@ void main() {
         'Traduz essa frase para o inglês',
         'Por favor, traduz isso',
         'Você traduz esse e-mail?',
+        'Preciso de ajuda para traduzir o contrato',
+        'Consegue traduzir isso?',
       ]) {
         expect(
           DiscussionPolicy.open(message: request, enabled: ptCatalog)

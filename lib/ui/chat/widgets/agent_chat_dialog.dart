@@ -74,12 +74,14 @@ abstract class ChatDisplayItem {
 
 class UserMessageItem extends ChatDisplayItem {
   final String text;
+  final String? turnId;
   final List<Map<String, String>>? refs;
   final List<String> imagePaths;
   @override
   final DateTime? timestamp;
   UserMessageItem(
     this.text, {
+    this.turnId,
     this.refs,
     this.imagePaths = const [],
     this.timestamp,
@@ -635,8 +637,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   bool _isRefreshingAgentState = false;
   bool _nextResponseStartsNewMessage = true;
 
-  /// The item that follows a turn being replayed, so the turn is rebuilt in
-  /// its place; null when the turn is the last one.
+  /// The item that follows the running turn, so its reply stays with its
+  /// question; null when the turn is the last one.
   ChatDisplayItem? _streamAnchor;
   ChatTokenUsageEvent? _lastTokenUsage;
   bool _isFullScreen = false;
@@ -1086,6 +1088,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             text.isNotEmpty
                 ? text
                 : UserStorage.l10n.attachedImagesMessage(imagePaths.length),
+            turnId: message['turn_id']?.toString(),
             refs: refs,
             imagePaths: imagePaths,
             timestamp: timestamp,
@@ -1413,14 +1416,16 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
     setState(() {
       if (appendUserBubble) {
-        _items.add(
-          UserMessageItem(
-            displayText,
-            refs: snapshotRefs,
-            imagePaths: snapshotImages.map((image) => image.path).toList(),
-            timestamp: sentAt,
-          ),
+        final item = UserMessageItem(
+          displayText,
+          turnId: turnId,
+          refs: snapshotRefs,
+          imagePaths: snapshotImages.map((image) => image.path).toList(),
+          timestamp: sentAt,
         );
+        _items.add(item);
+        // The running turn keeps writing above the message sent meanwhile.
+        if (_isStreaming) _streamAnchor ??= item;
       }
       _isStreaming = true;
       _isDiscussionActive = false;
@@ -1928,6 +1933,9 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         _items.removeAt(i);
         _streamAnchor = i < _items.length ? _items[i] : null;
       }
+      if (_hasQuestion(event.turnId)) {
+        _streamAnchor = _questionAfter(event.turnId);
+      }
       return;
     }
     if (event is ChatAgentStoppedEvent) {
@@ -2109,6 +2117,12 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         (item) => item is ErrorItem && item.turnId == resolvedTurnId,
       );
     }
+    // A queued message can fail while another turn is still writing, and that
+    // turn must keep its own place.
+    final runningAnchor = _streamAnchor;
+    if (_hasQuestion(resolvedTurnId)) {
+      _streamAnchor = _questionAfter(resolvedTurnId);
+    }
     _addStreamItem(
       ErrorItem(
         event.error,
@@ -2120,6 +2134,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         failedTurn: failedTurn,
       ),
     );
+    _streamAnchor = runningAnchor;
     _forceNextChatScroll = true;
   }
 
@@ -2241,6 +2256,18 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     _addStreamItem(processItem);
     return processItem;
   }
+
+  bool _hasQuestion(String? turnId) =>
+      turnId != null &&
+      turnId.isNotEmpty &&
+      _items.any((i) => i is UserMessageItem && i.turnId == turnId);
+
+  /// The first user message after the one that opened [turnId].
+  UserMessageItem? _questionAfter(String? turnId) => _items
+      .skipWhile((i) => i is! UserMessageItem || i.turnId != turnId)
+      .skip(1)
+      .whereType<UserMessageItem>()
+      .firstOrNull;
 
   int get _streamEnd {
     final anchor = _streamAnchor;

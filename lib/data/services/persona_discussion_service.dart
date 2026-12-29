@@ -105,6 +105,7 @@ class PersonaDiscussionService {
     bool Function()? isCancelled,
     Future<void>? cancelFuture,
     FutureOr<void> Function(String chunk)? onAcceptedChunk,
+    void Function(ModelMessage message)? onModelMessage,
     void Function(bool active)? onStatusChanged,
   }) async {
     final personaRefs = [
@@ -226,7 +227,10 @@ class PersonaDiscussionService {
 
         // Account for tokens spent even if the reply is PASS, discarded or
         // arrived after the user stopped.
-        if (response != null) modelMessages.add(response);
+        if (response != null) {
+          modelMessages.add(response);
+          onModelMessage?.call(response);
+        }
 
         if (checkCancelled()) {
           cancelled = true;

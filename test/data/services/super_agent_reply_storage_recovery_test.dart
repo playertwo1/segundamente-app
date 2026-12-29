@@ -163,6 +163,27 @@ void main() {
     expect(after.history.messages.whereType<UserMessage>(), hasLength(1));
   });
 
+  test('a finished turn without text is closed instead of running again',
+      () async {
+    const sessionId = 'memex_agent_recovery_empty';
+    await createSession(sessionId);
+    final saved = await state(sessionId);
+    saved.isRunning = false;
+    saved.metadata[_runningTurnIdKey] = _turnId;
+    saved.history.messages.addAll([
+      UserMessage.text('Que dia longo.'),
+      ModelMessage(model: 'test-model', stopReason: 'stop'),
+    ]);
+    await saveAgentState(saved);
+
+    await runTurn(sessionId);
+
+    expect(await storedReplies(sessionId), hasLength(1));
+    final after = await state(sessionId);
+    expect(after.metadata.containsKey(_runningTurnIdKey), isFalse);
+    expect(after.history.messages.whereType<UserMessage>(), hasLength(1));
+  });
+
   test('a disk failure on the reply is retried without running the agent again',
       () async {
     const sessionId = 'memex_agent_recovery_disk';

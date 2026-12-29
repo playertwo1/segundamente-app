@@ -301,6 +301,7 @@ class ChatService {
   static const String _activeAgentStateSessionIdKey =
       'active_agent_state_session_id';
   static const String _runningChatTurnIdKey = 'running_chat_turn_id';
+  static const String _noTextReply = "Sorry, I couldn't generate a response.";
 
   /// Persona text produced outside the agent run, told to it on the next turn.
   static const String _lastPersonaReplyKey = 'last_persona_reply';
@@ -1442,8 +1443,8 @@ class ChatService {
         final reply = activeAgent.state.history.messages
             .whereType<ModelMessage>()
             .lastOrNull;
-        final text = reply?.textOutput ?? '';
-        if (reply != null && text.isNotEmpty) {
+        if (reply != null) {
+          final text = reply.textOutput ?? _noTextReply;
           _logger.info('Storing the finished reply of turn $turnId');
           run.add(ChatAgentStartedEvent(turnId));
           run.add(ChatResponseChunkEvent(turnId, text));
@@ -1645,8 +1646,18 @@ class ChatService {
           // the next attempt only stores it.
           await replySaved.future.timeout(
             const Duration(seconds: 150),
-            onTimeout: () =>
-                _logger.warning('Reply still being saved: $turnId'),
+            onTimeout: () async {
+              // Late persona replies may still be coming, but the main one must
+              // already be stored.
+              if (!await _sessionHasAssistantForTurn(
+                userId,
+                sessionId,
+                turnId,
+              )) {
+                throw TimeoutException('Reply not stored: $turnId');
+              }
+              _logger.warning('Reply still being extended: $turnId');
+            },
           );
           await forgetRunningTurn();
         } catch (e) {
@@ -1804,7 +1815,7 @@ class ChatService {
       }
 
       // Handle success / final result
-      String response = "Sorry, I couldn't generate a response.";
+      String response = _noTextReply;
       if (event.modelMessages.isNotEmpty) {
         final lastMsg = event.modelMessages.last;
         if (lastMsg.textOutput != null) {
@@ -2124,6 +2135,7 @@ class ChatService {
                 stream.add(ChatDiscussionStatusEvent(turnId, active: active));
               }
             },
+            onModelMessage: turnModelMessages.add,
             onAcceptedChunk: (chunk) async {
               if (!stream.isClosed) {
                 stream.add(ChatResponseChunkEvent(turnId, chunk));
@@ -2133,7 +2145,6 @@ class ChatService {
             },
           );
           response = continuation.finalText;
-          turnModelMessages.addAll(continuation.modelMessages);
           for (final chunk in continuation.appendedChunks) {
             final trimmed = chunk.trim();
             if (trimmed.isNotEmpty) {
