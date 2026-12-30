@@ -739,7 +739,11 @@ class TimelineScreenState extends State<TimelineScreen> {
                       );
                     });
                   }
-                : null,
+                : card.status == 'waiting_for_network'
+                    ? () {
+                        unawaited(vm.resumeOfflineCaptures());
+                      }
+                    : null,
             onTap: () async {
               final isDemoTapCardStep = isDemoTarget &&
                   DemoService.instance.currentStep == DemoStep.tapCard;
@@ -1120,6 +1124,7 @@ class _TimelineEntryItemState extends State<TimelineEntryItem> {
             title: card.title ?? '',
             tags: card.tags,
             onTap: onTap,
+            onRetryTap: widget.onRetryTap,
             cardId: card.id,
             configIndex: 0,
             failureReason: card.failureReason,
@@ -1204,6 +1209,7 @@ class _TimelineEntryItemState extends State<TimelineEntryItem> {
                   title: card.title ?? '',
                   tags: card.tags,
                   onTap: onTap,
+                  onRetryTap: widget.onRetryTap,
                   cardId: card.id,
                   configIndex: index,
                   overrideTitle: index == 0,

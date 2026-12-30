@@ -35,6 +35,7 @@ class NativeCardFactory {
     required String title,
     required String status,
     VoidCallback? onTap,
+    VoidCallback? onRetryTap,
     List<String> tags = const [],
     String? cardId,
     int? configIndex,
@@ -59,6 +60,7 @@ class NativeCardFactory {
         return ClassicCard(
           data: mergedData,
           onTap: onTap,
+          onRetryTap: onRetryTap,
         );
       case 'quote_card': // Preserving old quote_card mapping if needed, or redirecting to new QuoteCard
         return QuoteCard(
@@ -205,6 +207,7 @@ class NativeCardFactory {
         return ClassicCard(
           data: mergedData, // Fallback also needs correct data structure
           onTap: onTap,
+          onRetryTap: onRetryTap,
         );
     }
   }

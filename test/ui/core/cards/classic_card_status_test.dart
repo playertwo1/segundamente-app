@@ -38,4 +38,61 @@ void main() {
 
     expect(find.text(failureReason), findsOneWidget);
   });
+
+  testWidgets(
+      'waiting_for_network classic card shows refresh cue and triggers onRetryTap without triggering card onTap',
+      (tester) async {
+    var cardTapCount = 0;
+    var retryTapCount = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ClassicCard(
+            data: const {
+              'content': 'Offline capture waiting for connection.',
+              'status': 'waiting_for_network',
+            },
+            onTap: () => cardTapCount++,
+            onRetryTap: () => retryTapCount++,
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text(UserStorage.l10n.waitingForConnectionStatus),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+
+    await tester.tap(find.text(UserStorage.l10n.waitingForConnectionStatus));
+    await tester.pump();
+
+    expect(retryTapCount, 1);
+    expect(cardTapCount, 0);
+  });
+
+  testWidgets(
+      'waiting_for_network classic card omits refresh icon when onRetryTap is null',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ClassicCard(
+            data: {
+              'content': 'Static waiting badge.',
+              'status': 'waiting_for_network',
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text(UserStorage.l10n.waitingForConnectionStatus),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.refresh_rounded), findsNothing);
+  });
 }
