@@ -90,9 +90,18 @@ class CommentAgentSkill extends Skill {
       personaBuffer.writeln("Name: $charName (@${effectiveCharacter.id})");
       personaBuffer.writeln("Tags: ${effectiveCharacter.tags.join(', ')}");
       // AGENTS.md usually carries the same profile; sending it twice only
-      // costs tokens on every comment.
+      // costs tokens on every comment. When the F21 pilot is active and the
+      // user edited the persona section inline in AGENTS.md, defer to their
+      // living section instead of mixing it with the pilot text.
+      final personaDefinedInAgentsMd =
+          _alreadyIn(effectiveAgentsMd, effectiveCharacter.persona) ||
+              (pilotActive &&
+                  _hasNonEmptyAgentsMdSection(
+                    effectiveAgentsMd,
+                    _agentsMdPersonaHeading,
+                  ));
       personaBuffer.writeln(
-        _alreadyIn(effectiveAgentsMd, effectiveCharacter.persona)
+        personaDefinedInAgentsMd
             ? '### Persona: described in `<persona_agents_md>` below.'
             : '### Persona: \n${m(effectiveCharacter.persona)}',
       );
@@ -220,10 +229,18 @@ class CommentAgentSkill extends Skill {
       );
     }
 
+    final examplesDefinedInAgentsMd = effectiveCharacter != null &&
+        effectiveCharacter.mesExample != null &&
+        (_alreadyIn(effectiveAgentsMd, effectiveCharacter.mesExample!) ||
+            (pilotActive &&
+                _hasNonEmptyAgentsMdSection(
+                  effectiveAgentsMd,
+                  _agentsMdExamplesHeading,
+                )));
     if (effectiveCharacter != null &&
         effectiveCharacter.mesExample != null &&
         effectiveCharacter.mesExample!.trim().isNotEmpty &&
-        !_alreadyIn(effectiveAgentsMd, effectiveCharacter.mesExample!)) {
+        !examplesDefinedInAgentsMd) {
       final charName = effectiveCharacter.name;
       b.writeln('');
       b.writeln('## Style Examples');
@@ -253,6 +270,26 @@ class CommentAgentSkill extends Skill {
     }
 
     return b.toString();
+  }
+
+  static const String _agentsMdPersonaHeading =
+      '## Identidade e política de atuação (SOUL & AGENTS)';
+  static const String _agentsMdExamplesHeading = '## Exemplos de diálogo';
+
+  static bool _hasNonEmptyAgentsMdSection(String? agentsMd, String heading) {
+    if (agentsMd == null || agentsMd.isEmpty) return false;
+    final lines = agentsMd.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].trim() == heading) {
+        for (var j = i + 1; j < lines.length; j++) {
+          final next = lines[j].trim();
+          if (next.startsWith('## ')) return false;
+          if (next.isNotEmpty) return true;
+        }
+        return false;
+      }
+    }
+    return false;
   }
 
   /// Keeps an in-memory `AGENTS.md` consistent with the F21 pilot overlay so

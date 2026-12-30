@@ -357,9 +357,12 @@ void main() {
       isNot(contains(
           'The Conversation Voice rules that apply to your main reply also apply')),
     );
+    expect(
+        orderAB, isNot(contains('Keep every voice distinct and substantive.')));
+    expect(orderAB, contains('a short, dry line is fine'));
 
-    // Audit fix #2 & #3: comment channel removes Rule 4 warmth/celebration
-    // contradiction and replaces old default persona/examples inside AGENTS.md
+    // Audit fix #2 & #3: comment channel removes Rule 3/4 fullness & warmth
+    // contradictions and replaces old default persona/examples inside AGENTS.md
     // in-memory without duplicating or losing custom notes.
     final oldAgentsMd = '''
 # AGENTS.md
@@ -385,6 +388,9 @@ Keep this note intact.
     expect(commentWithAgentsMd,
         isNot(contains('In good news, be glad with them')));
     expect(commentWithAgentsMd, isNot(contains('gently disagree')));
+    expect(commentWithAgentsMd, isNot(contains('gets a fuller comment')));
+    expect(commentWithAgentsMd,
+        contains('never pad a reply just to sound fuller'));
     expect(commentWithAgentsMd, contains('disagree directly'));
     expect(commentWithAgentsMd, contains('Keep this note intact.'));
     expect(commentWithAgentsMd, isNot(contains(amigo.persona.trim())));
@@ -393,5 +399,38 @@ Keep this note intact.
       commentWithAgentsMd,
       contains('described in `<persona_agents_md>` below.'),
     );
+
+    // Round 2 audit fix: inline user edits inside AGENTS.md sections stay
+    // authoritative and never mix/duplicate with the pilot overlay.
+    const editedInlineAgentsMd = '''
+# Amigo de bar (@amigo_bar)
+
+## Identidade e política de atuação (SOUL & AGENTS)
+Perfil customizado diretamente no AGENTS.md pelo dono.
+
+## Exemplos de diálogo
+{{user}}: teste
+{{char}}: resposta customizada pelo dono.
+''';
+    final commentWithInlineEdits = CommentAgentSkill(
+      character: amigo,
+      factId: '2026/12/29.md#ts_2',
+      workingDirectory: tempDir.path,
+      userId: 'f21_vc',
+      userName: 'Alex',
+      forceReply: true,
+      agentsMd: editedInlineAgentsMd,
+      pilotVoiceEnabled: true,
+      languageCode: 'pt',
+    ).systemPrompt;
+    expect(
+      commentWithInlineEdits,
+      contains('Perfil customizado diretamente no AGENTS.md pelo dono.'),
+    );
+    expect(
+      commentWithInlineEdits,
+      contains('described in `<persona_agents_md>` below.'),
+    );
+    expect(commentWithInlineEdits, isNot(contains('## Style Examples')));
   });
 }
