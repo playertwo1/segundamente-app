@@ -423,7 +423,7 @@ class TimelineScreenState extends State<TimelineScreen> {
                         child: Badge(
                           isLabelVisible: _showPermissionBadge,
                           smallSize: 10,
-                          backgroundColor: Colors.red,
+                          backgroundColor: AppColors.danger,
                           child: Container(
                             width: 32,
                             height: 32,

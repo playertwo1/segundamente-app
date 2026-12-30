@@ -102,7 +102,7 @@ class PersonCard extends StatelessWidget {
       case 'busy':
         return AppColors.danger;
       case 'away':
-        return Colors.amber;
+        return AppColors.warning;
       default:
         return AppColors.textTertiary;
     }

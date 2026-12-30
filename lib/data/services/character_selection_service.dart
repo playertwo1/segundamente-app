@@ -5,6 +5,8 @@ import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/comment_settings_service.dart';
 import 'package:memex/domain/models/card_model.dart';
 import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/domain/use_cases/character_affinity.dart';
+import 'package:memex/domain/use_cases/discussion_policy.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/mention_parser.dart';
 
@@ -57,32 +59,11 @@ class CharacterSelectionService {
     required String userId,
     required String inputContent,
   }) async {
-    final selected = await selectAnsweringCharacters(
-      userId: userId,
-      inputContent: inputContent,
-      maxCharacters: 1,
-    );
-    return selected.firstOrNull;
-  }
-
-  /// Picks up to [maxCharacters] enabled personas for a main-chat turn.
-  ///
-  /// - Explicit `@mentions` or written names take priority and keep the turn
-  ///   focused on the persona(s) the user actually called.
-  /// - For open messages, the top-scoring persona (or primary companion /
-  ///   attentive listener / first enabled) answers first. When [maxCharacters]
-  ///   allows, a second enabled persona with positive affinity joins so it can
-  ///   react naturally to the first in the same turn, with no extra LLM call.
-  static Future<List<CharacterModel>> selectAnsweringCharacters({
-    required String userId,
-    required String inputContent,
-    int maxCharacters = 2,
-  }) async {
     final content = inputContent.trim();
-    if (content.isEmpty || maxCharacters <= 0) return const [];
+    if (content.isEmpty) return null;
     final characters = await CharacterService.instance.getAllCharacters(userId);
     final enabled = characters.where((c) => c.enabled).toList();
-    if (enabled.isEmpty) return const [];
+    if (enabled.isEmpty) return null;
 
     final mentioned = extractAllMentions<CharacterModel>(
       content,
@@ -90,53 +71,53 @@ class CharacterSelectionService {
       idOf: (c) => c.id,
       nameOf: (c) => c.name,
     );
-    if (mentioned.isNotEmpty) {
-      return mentioned.take(maxCharacters).toList(growable: false);
-    }
-
-    final firstCalled = firstCalledByName<CharacterModel>(
+    if (mentioned.isNotEmpty) return mentioned.first;
+    final called = firstCalledByName<CharacterModel>(
       content,
       enabled,
       nameOf: (c) => c.name,
     );
-    if (firstCalled != null) {
-      final called = [
-        firstCalled,
-        for (final character in enabled)
-          if (character.id != firstCalled.id && isCalled(character, content))
-            character,
-      ];
-      return called.take(maxCharacters).toList(growable: false);
-    }
+    if (called != null) return called;
 
     final primary = _primaryCompanion(enabled);
-    final ranked = [
-      for (final character in enabled)
-        (character: character, score: scoreAffinity(character, content)),
-    ]..sort((a, b) {
-        final byScore = b.score.compareTo(a.score);
-        if (byScore != 0) return byScore;
-        final aPrimary = primary != null && a.character.id == primary.id;
-        final bPrimary = primary != null && b.character.id == primary.id;
-        if (aPrimary != bPrimary) return aPrimary ? -1 : 1;
-        return 0;
-      });
-
-    final first = ranked.first.score > 0
-        ? ranked.first.character
-        : (primary ??
-            enabled.where((c) => c.id == 'escuta_atenta').firstOrNull ??
-            enabled.first);
-    if (maxCharacters == 1) return [first];
-
-    final result = <CharacterModel>[first];
-    for (final entry in ranked) {
-      if (result.length >= maxCharacters) break;
-      if (entry.character.id == first.id) continue;
-      if (entry.score <= 0) break;
-      result.add(entry.character);
+    var best = primary ?? enabled.first;
+    var bestScore = scoreAffinity(best, content);
+    for (final character in enabled) {
+      final score = scoreAffinity(character, content);
+      if (score > bestScore) {
+        best = character;
+        bestScore = score;
+      }
     }
-    return result;
+    if (bestScore > 0) return best;
+    return primary ??
+        enabled.where((c) => c.id == 'escuta_atenta').firstOrNull ??
+        enabled.first;
+  }
+
+  /// Picks enabled personas for a main-chat turn using [DiscussionPolicy.open].
+  ///
+  /// When [maxCharacters] is null (the default), there is no participant cap.
+  static Future<List<CharacterModel>> selectAnsweringCharacters({
+    required String userId,
+    required String inputContent,
+    int? maxCharacters,
+  }) async {
+    final content = inputContent.trim();
+    if (content.isEmpty || (maxCharacters != null && maxCharacters <= 0)) {
+      return const [];
+    }
+    final characters = await CharacterService.instance.getAllCharacters(userId);
+    final enabled = characters.where((c) => c.enabled).toList();
+    if (enabled.isEmpty) return const [];
+
+    final plan = DiscussionPolicy.open(
+      message: content,
+      enabled: enabled,
+    );
+    final picked = [for (final invite in plan.invites) invite.character];
+    if (maxCharacters == null) return picked;
+    return picked.take(maxCharacters).toList(growable: false);
   }
 
   /// Whether the user called [character] in [content], by `@name` or by name.
@@ -156,92 +137,8 @@ class CharacterSelectionService {
 
   /// Score how well a character matches the input content.
   /// Higher is better; uses tags, positive interests and emotional tone.
-  static double scoreAffinity(CharacterModel char, String content) {
-    final lower = _normalizeAffinityText(content);
-    var score = 0.0;
-
-    // 1. Tag matching (tags are the primary signal)
-    for (final tag in char.tags) {
-      if (_containsAffinityPhrase(lower, tag)) {
-        score += 3.0;
-      }
-    }
-
-    // 2. Extract interest keywords from the dedicated interest filter.
-    // Legacy characters may still have this embedded in persona, so keep a
-    // fallback for compatibility.
-    final interestKeywords = _extractInterestKeywords(
-      char.interestFilter?.trim().isNotEmpty == true
-          ? char.interestFilter!
-          : char.persona,
-    );
-    for (final keyword in interestKeywords) {
-      if (_containsAffinityPhrase(lower, keyword)) {
-        score += 2.0;
-      }
-    }
-
-    // 3. Emotional tone matching
-    score += _emotionalAffinity(char, lower);
-
-    return score;
-  }
-
-  /// Extract keywords from a character interest filter or legacy persona text.
-  static List<String> _extractInterestKeywords(String text) {
-    final keywords = <String>[];
-
-    if (!text.contains('\n') && !text.contains('#')) {
-      return _tokenizeInterestKeywords(text);
-    }
-
-    // Look for "PKM Interest Filter" or "Focus on" sections in legacy
-    // personas created before interest_filter was stored separately.
-    final filterMatch = RegExp(
-      r'(?:PKM Interest Filter|Focus on)[:\s]*(.*?)(?:\n#|\n\n|$)',
-      caseSensitive: false,
-      dotAll: true,
-    ).firstMatch(text);
-
-    if (filterMatch != null) {
-      final filterText = filterMatch.group(1) ?? '';
-      keywords.addAll(_tokenizeInterestKeywords(filterText));
-    } else {
-      keywords.addAll(_tokenizeInterestKeywords(text));
-    }
-
-    return keywords;
-  }
-
-  static List<String> _tokenizeInterestKeywords(String text) {
-    // Default filters name excluded topics after "Ignore"; those are not matches.
-    final focusText = text
-        .split(
-          RegExp(
-            r'\b(?:ignore|do not focus on|não foque em|nao foque em)\b',
-            caseSensitive: false,
-          ),
-        )
-        .first;
-    return _normalizeAffinityText(focusText)
-        .split(' ')
-        .where((w) => w.length > 1)
-        .where((w) => !_stopWords.contains(w.toLowerCase()))
-        .toList();
-  }
-
-  static String _normalizeAffinityText(String text) => text
-      .toLowerCase()
-      .replaceAll('和', ' ')
-      .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
-      .trim()
-      .replaceAll(RegExp(r'\s+'), ' ');
-
-  static bool _containsAffinityPhrase(String normalizedText, String phrase) {
-    final normalizedPhrase = _normalizeAffinityText(phrase);
-    return normalizedPhrase.isNotEmpty &&
-        (' $normalizedText ').contains(' $normalizedPhrase ');
-  }
+  static double scoreAffinity(CharacterModel char, String content) =>
+      scoreCharacterAffinity(char, content);
 
   static CharacterModel? _bestMatch(
     List<CharacterModel> characters,
@@ -269,315 +166,6 @@ class CharacterSelectionService {
     }
     return null;
   }
-
-  /// Score emotional affinity between character and content tone.
-  static double _emotionalAffinity(CharacterModel char, String lowerContent) {
-    final positiveInterests = _extractInterestKeywords(
-      char.interestFilter ?? '',
-    ).join(' ');
-    final charLower =
-        '${char.id} ${char.name} ${char.tags.join(' ')} $positiveInterests'
-            .toLowerCase();
-    var score = 0.0;
-
-    // Health/fatigue signals → caring characters
-    if (_matchesAny(lowerContent, _healthSignals)) {
-      if (_matchesAny(charLower, [
-        'care',
-        'health',
-        'warmth',
-        'energy',
-        'guardiao_energia',
-        'sono',
-        'cansaço',
-        'ritmo',
-        'saúde',
-        '关心',
-        '健康',
-      ])) {
-        score += 4.0;
-      }
-    }
-
-    // Venting/frustration signals → bestie characters
-    if (_matchesAny(lowerContent, _ventingSignals)) {
-      if (_matchesAny(charLower, [
-        'bestie',
-        'venting',
-        'company',
-        'amigo_bar',
-        'informal',
-        'humor',
-        'desabafo',
-        'companhia',
-        '闺蜜',
-        '吐槽',
-      ])) {
-        score += 4.0;
-      }
-    }
-
-    // Reflective/philosophical signals → mentor characters
-    if (_matchesAny(lowerContent, _reflectiveSignals)) {
-      if (_matchesAny(charLower, [
-        'wisdom',
-        'mentor',
-        'validation',
-        '导师',
-        '智慧',
-      ])) {
-        score += 4.0;
-      }
-    }
-
-    // Explicit emotional signals → attentive listener; retain poetic routing
-    // for legacy custom profiles that still use that role.
-    if (_matchesAny(lowerContent, _emotionalSignals)) {
-      if (_matchesAny(charLower, [
-        'escuta_atenta',
-        'attentive listener',
-        'apoio',
-        'support',
-        'beauty',
-        'nostalgia',
-        'distant',
-        'poetic',
-        '诗意',
-        '月光',
-      ])) {
-        score += 4.0;
-      }
-    }
-
-    return score;
-  }
-
-  static bool _matchesAny(String text, List<String> patterns) {
-    final normalizedText = _normalizeAffinityText(text);
-    return patterns.any(
-      (pattern) => pattern.endsWith('*')
-          ? ' $normalizedText'
-              .contains(' ${pattern.substring(0, pattern.length - 1)}')
-          : _containsAffinityPhrase(normalizedText, pattern),
-    );
-  }
-
-  // --- Signal word lists (a trailing `*` matches any word ending) ---
-
-  static const _healthSignals = [
-    'tired',
-    'exhausted',
-    'sick',
-    'headache',
-    'sleep',
-    'insomnia',
-    'hospital',
-    'doctor',
-    'medicine',
-    'pain',
-    'fever',
-    'cold',
-    'cansa*',
-    'exaust*',
-    'dorm*',
-    'sono',
-    'insônia',
-    'febre',
-    'doente',
-    'madrugada',
-    '累',
-    '困',
-    '生病',
-    '头疼',
-    '失眠',
-    '医院',
-    '吃药',
-    '发烧',
-    '感冒',
-    '加班',
-    '熬夜',
-    '疲惫',
-    '身体',
-  ];
-
-  static const _ventingSignals = [
-    'angry',
-    'annoyed',
-    'frustrated',
-    'hate',
-    'ugh',
-    'wtf',
-    'unfair',
-    'stupid',
-    'ridiculous',
-    'done with',
-    'fed up',
-    'pissed',
-    'irritado',
-    'irritada',
-    'frustrado',
-    'frustrada',
-    'raiva',
-    'odeio',
-    'injusto',
-    'injusta',
-    'absurdo',
-    'absurda',
-    'de saco cheio',
-    'que saco',
-    'que droga',
-    '烦',
-    '气死',
-    '无语',
-    '崩溃',
-    '受不了',
-    '讨厌',
-    '垃圾',
-    '傻逼',
-    '操',
-    '吐了',
-    '服了',
-    '离谱',
-  ];
-
-  static const _reflectiveSignals = [
-    'thinking about',
-    'wondering',
-    'realize',
-    'perspective',
-    'growth',
-    'decision',
-    'career',
-    'future',
-    'meaning',
-    'purpose',
-    'goal',
-    'pensando sobre',
-    'refletindo',
-    'percebi',
-    'decisão',
-    'decidir',
-    'carreira',
-    'futuro',
-    'sentido',
-    'propósito',
-    'objetivo',
-    'escolha',
-    'rumo',
-    '思考',
-    '反思',
-    '成长',
-    '方向',
-    '意义',
-    '目标',
-    '选择',
-    '人生',
-    '职业',
-    '未来',
-  ];
-
-  static const _emotionalSignals = [
-    'miss',
-    'remember',
-    'nostalgia',
-    'rain',
-    'sunset',
-    'music',
-    'lonely',
-    'quiet',
-    'dream',
-    'memory',
-    'beautiful',
-    'melancholy',
-    'saudade',
-    'lembrei',
-    'chuva',
-    'pôr do sol',
-    'música',
-    'sozinho',
-    'sozinha',
-    'silêncio',
-    'sonho',
-    'memória',
-    'tristeza',
-    'melancolia',
-    '想念',
-    '回忆',
-    '孤独',
-    '安静',
-    '梦',
-    '月亮',
-    '雨',
-    '夕阳',
-    '音乐',
-    '美',
-    '忧伤',
-    '感慨',
-  ];
-
-  static const _stopWords = {
-    'the',
-    'and',
-    'for',
-    'that',
-    'this',
-    'with',
-    'from',
-    'about',
-    'into',
-    'like',
-    'just',
-    'only',
-    'also',
-    'more',
-    'than',
-    'when',
-    'will',
-    'what',
-    'which',
-    'their',
-    'them',
-    'they',
-    'have',
-    'been',
-    'focus',
-    'ignore',
-    'on',
-    'to',
-    'as',
-    'at',
-    'of',
-    'in',
-    'or',
-    'by',
-    'be',
-    'is',
-    'unless',
-    'based',
-    'user',
-    'de',
-    'do',
-    'da',
-    'dos',
-    'das',
-    'em',
-    'no',
-    'na',
-    'nos',
-    'nas',
-    'para',
-    'por',
-    'com',
-    'que',
-    'quando',
-    'uma',
-    'uns',
-    'umas',
-    'foco',
-    'foque',
-    'registros',
-    'assuntos',
-  };
 
   // ---------------------------------------------------------------------------
   // Multi-character selection (LLM-based)

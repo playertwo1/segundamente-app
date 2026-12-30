@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/model/chat_artifact.dart';
+import 'package:memex/domain/models/discussion_segment.dart';
 import 'package:memex/domain/models/llm_config.dart';
+import 'package:memex/domain/use_cases/persona_reply_segments.dart';
 import 'package:memex/data/services/chat_session_storage.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/jsonl_file_store.dart';
@@ -70,6 +72,50 @@ void main() {
       expect(total?['prompt_tokens'], 200);
       expect(total?['effective_prompt_tokens'], 240);
       expect(total?['cached_tokens_for_rate'], 90);
+    });
+
+    test('a reply finished after a newer question is stored before it',
+        () async {
+      const sessionId = 'memex_agent_reply_order';
+      Map<String, dynamic> row(String role, String turn, String text) => {
+            'role': role,
+            'turn_id': turn,
+            'content': [
+              {'type': 'text', 'text': text},
+            ],
+          };
+      final storage = ChatSessionStorage.instance;
+      await storage.createSession(
+        userId: userId,
+        sessionId: sessionId,
+        metadata: {'session_id': sessionId, 'title': 'Ordem'},
+        messages: [row('user', 'a', 'A?')],
+      );
+      Future<void> append(Map<String, dynamic> message) =>
+          storage.appendMessage(
+            userId: userId,
+            sessionId: sessionId,
+            message: message,
+            usage: message['role'] == 'ai' ? {'prompt_tokens': 10} : null,
+          );
+      await append(row('user', 'b', 'B?'));
+      await append(row('user', 'c', 'C?'));
+      await append(row('ai', 'a', 'Resposta A.'));
+      expect(
+        (await storage.loadMetadata(userId, sessionId))['last_message_preview'],
+        'C?',
+      );
+      await append(row('ai', 'b', 'Resposta B.'));
+      await append(row('ai', 'c', 'Resposta C.'));
+
+      final messages = await storage.loadMessages(userId, sessionId);
+      expect(
+        [for (final m in messages) '${m['role']} ${m['turn_id']}'],
+        ['user a', 'ai a', 'user b', 'ai b', 'user c', 'ai c'],
+      );
+      final metadata = await storage.loadMetadata(userId, sessionId);
+      expect(metadata['last_message_preview'], 'Resposta C.');
+      expect((metadata['total_usage'] as Map)['prompt_tokens'], 30);
     });
 
     test('migrates legacy YAML to metadata JSON and message JSONL', () async {
@@ -1157,6 +1203,294 @@ void main() {
         final id = 'backfill_session_${i.toString().padLeft(2, '0')}';
         expect(byId[id]?['last_message_preview'], 'fallback preview $i');
       }
+    });
+
+    test(
+        'persists and paginates persona_segments_v1 with author, target and A->B->A',
+        () async {
+      const sessionId = 'memex_agent_discussion_segments';
+      final storage = ChatSessionStorage.instance;
+      await storage.createSession(
+        userId: userId,
+        sessionId: sessionId,
+        metadata: {
+          'session_id': sessionId,
+          'agent_name': 'memex_agent',
+          'scene': 'super_agent_home',
+          'title': 'Collective discussion',
+          'created_at': '2026-12-29T10:00:00.000Z',
+          'updated_at': '2026-12-29T10:00:00.000Z',
+        },
+      );
+
+      const personas = [
+        (id: 'ana', name: 'Ana'),
+        (id: 'bia', name: 'Bia'),
+      ];
+      const replyText = 'Anotado.\n\n'
+          '**Ana:** Mostra o protótipo amanhã.\n\n'
+          '**Bia → Ana:** E se confundirem com o sistema pronto?\n\n'
+          '**Ana → Bia:** Então avisa antes de abrir a tela.';
+      final segments = buildDiscussionSegments(replyText, personas);
+
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'user',
+          'turn_id': 'turn-1',
+          'content': [
+            {'type': 'text', 'text': 'Posso mostrar o protótipo?'},
+          ],
+          'timestamp': '2026-12-29T10:00:00.000Z',
+        },
+      );
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'ai',
+          'turn_id': 'turn-1',
+          'content': [
+            {'type': 'text', 'text': replyText},
+          ],
+          DiscussionSegment.storageKey:
+              segments.map((segment) => segment.toJson()).toList(),
+          'timestamp': '2026-12-29T10:00:05.000Z',
+        },
+      );
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'user',
+          'turn_id': 'turn-2',
+          'content': [
+            {'type': 'text', 'text': 'Turno seguinte'},
+          ],
+          'timestamp': '2026-12-29T10:01:00.000Z',
+        },
+      );
+
+      final allMessages = await storage.loadMessages(userId, sessionId);
+      final aiFromAll = allMessages
+          .singleWhere((m) => m['turn_id'] == 'turn-1' && m['role'] == 'ai');
+      final decodedAll = DiscussionSegment.listFromJson(
+          aiFromAll[DiscussionSegment.storageKey])!;
+      expect(decodedAll.map((s) => s.authorId), [null, 'ana', 'bia', 'ana']);
+      expect(decodedAll.map((s) => s.authorName), [null, 'Ana', 'Bia', 'Ana']);
+      expect(decodedAll.map((s) => s.replyTo), [null, null, 's1', 's2']);
+
+      // Pagination across turn boundaries must preserve persona_segments_v1.
+      final latestPage =
+          await storage.loadMessagePage(userId, sessionId, limit: 1);
+      expect(latestPage.hasMoreMessages, isTrue);
+      final olderPage = await storage.loadMessagePage(
+        userId,
+        sessionId,
+        limit: 1,
+        beforeCursor: latestPage.olderCursor,
+      );
+      final aiFromPage = olderPage.messages
+          .singleWhere((m) => m['role'] == 'ai' && m['turn_id'] == 'turn-1');
+      final decodedPage = DiscussionSegment.listFromJson(
+        aiFromPage[DiscussionSegment.storageKey],
+      )!;
+      expect(
+        decodedPage.map((s) => s.toJson()),
+        segments.map((s) => s.toJson()),
+      );
+    });
+
+    test('reads older sessions without persona_segments_v1 cleanly', () async {
+      const sessionId = 'memex_agent_legacy_no_segments';
+      final storage = ChatSessionStorage.instance;
+      await _writeLegacyYaml(
+        userId: userId,
+        sessionId: sessionId,
+        data: {
+          'session_id': sessionId,
+          'agent_name': 'memex_agent',
+          'scene': 'super_agent_home',
+          'title': 'Old session',
+          'created_at': '2026-12-20T10:00:00.000Z',
+          'updated_at': '2026-12-20T10:01:00.000Z',
+          'messages': [
+            {
+              'role': 'ai',
+              'turn_id': 'turn-old',
+              'timestamp': '2026-12-20T10:01:00.000Z',
+              'content': [
+                {'type': 'text', 'text': 'Ok.\n\n**Curador:** Boa ideia.'},
+              ],
+            },
+          ],
+        },
+      );
+
+      final loaded = await storage.loadMessages(userId, sessionId);
+      expect(loaded, hasLength(1));
+      expect(loaded.single.containsKey(DiscussionSegment.storageKey), isFalse);
+      expect(
+        DiscussionSegment.listFromJson(
+          loaded.single[DiscussionSegment.storageKey],
+        ),
+        isNull,
+      );
+      expect(_messageText(loaded.single), 'Ok.\n\n**Curador:** Boa ideia.');
+    });
+
+    test(
+        'updateAssistantMessage updates reply in place, replaces usage, preserves malformed lines and leaves no tmp',
+        () async {
+      const sessionId = 'memex_agent_update_assistant';
+      final storage = ChatSessionStorage.instance;
+      await storage.createSession(
+        userId: userId,
+        sessionId: sessionId,
+        metadata: {
+          'session_id': sessionId,
+          'agent_name': 'memex_agent',
+          'title': 'Update in place',
+          'created_at': '2026-12-29T10:00:00.000Z',
+          'updated_at': '2026-12-29T10:00:00.000Z',
+        },
+      );
+
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'user',
+          'turn_id': 'turn-a',
+          'content': [
+            {'type': 'text', 'text': 'Pergunta A'},
+          ],
+          'timestamp': '2026-12-29T10:00:01.000Z',
+        },
+      );
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'ai',
+          'turn_id': 'turn-a',
+          'content': [
+            {'type': 'text', 'text': 'Resposta A inicial'},
+          ],
+          'timestamp': '2026-12-29T10:00:02.000Z',
+          'usage': {
+            'prompt_tokens': 100,
+            'completion_tokens': 20,
+            'cached_tokens': 10,
+            'effective_prompt_tokens': 100,
+            'cached_tokens_for_rate': 10,
+            'total_tokens': 120,
+            'total_cost': 0.01,
+          },
+        },
+        usage: {
+          'prompt_tokens': 100,
+          'completion_tokens': 20,
+          'cached_tokens': 10,
+          'effective_prompt_tokens': 100,
+          'cached_tokens_for_rate': 10,
+          'total_tokens': 120,
+          'total_cost': 0.01,
+        },
+      );
+
+      // Inject a malformed line into messages.jsonl before user B.
+      const malformedLine = '{"role":"user","broken":true';
+      final messagesFile = File(storage.messagesPath(userId, sessionId));
+      await messagesFile.writeAsString(
+        '$malformedLine\n',
+        mode: FileMode.append,
+        flush: true,
+      );
+
+      await storage.appendMessage(
+        userId: userId,
+        sessionId: sessionId,
+        message: {
+          'role': 'user',
+          'turn_id': 'turn-b',
+          'content': [
+            {'type': 'text', 'text': 'Pergunta B posterior'},
+          ],
+          'timestamp': '2026-12-29T10:00:03.000Z',
+        },
+      );
+
+      final updatedTotal = await storage.updateAssistantMessage(
+        userId: userId,
+        sessionId: sessionId,
+        turnId: 'turn-a',
+        changes: {
+          'content': [
+            {'type': 'text', 'text': 'Resposta A atualizada'},
+          ],
+        },
+        usage: {
+          'prompt_tokens': 150,
+          'completion_tokens': 35,
+          'cached_tokens': 15,
+          'effective_prompt_tokens': 150,
+          'cached_tokens_for_rate': 15,
+          'total_tokens': 185,
+          'total_cost': 0.02,
+        },
+      );
+
+      expect(updatedTotal?['prompt_tokens'], 150);
+      expect(updatedTotal?['completion_tokens'], 35);
+      expect(updatedTotal?['total_tokens'], 185);
+      expect(updatedTotal?['total_cost'], closeTo(0.02, 1e-9));
+
+      final rawLines = await messagesFile.readAsLines();
+      expect(rawLines, hasLength(4));
+      expect(rawLines[2], malformedLine);
+
+      final loaded = await storage.loadMessages(userId, sessionId);
+      expect(loaded, hasLength(3));
+      expect(loaded[0]['role'], 'user');
+      expect(loaded[0]['turn_id'], 'turn-a');
+      expect(loaded[1]['role'], 'ai');
+      expect(loaded[1]['turn_id'], 'turn-a');
+      expect(loaded[1]['timestamp'], '2026-12-29T10:00:02.000Z');
+      expect(_messageText(loaded[1]), 'Resposta A atualizada');
+      expect(loaded[2]['role'], 'user');
+      expect(loaded[2]['turn_id'], 'turn-b');
+
+      final metadata = jsonDecode(
+        await File(storage.metadataPath(userId, sessionId)).readAsString(),
+      ) as Map<String, dynamic>;
+      expect(metadata['last_message_preview'], 'Pergunta B posterior');
+      expect(metadata['total_usage']['prompt_tokens'], 150);
+      expect(metadata['total_usage']['total_tokens'], 185);
+
+      // Non-existent turn returns null and does not modify messages.jsonl.
+      final bytesBeforeMissing = await messagesFile.readAsBytes();
+      final missingResult = await storage.updateAssistantMessage(
+        userId: userId,
+        sessionId: sessionId,
+        turnId: 'turn-inexistente',
+        changes: {
+          'content': [
+            {'type': 'text', 'text': 'Nao deve gravar'},
+          ],
+        },
+        usage: const {'total_tokens': 999},
+      );
+      expect(missingResult, isNull);
+      expect(await messagesFile.readAsBytes(), bytesBeforeMissing);
+
+      final sessionDir = messagesFile.parent;
+      final tmpFiles = sessionDir
+          .listSync()
+          .where((entity) => entity.path.endsWith('.tmp'))
+          .toList();
+      expect(tmpFiles, isEmpty);
     });
   });
 }

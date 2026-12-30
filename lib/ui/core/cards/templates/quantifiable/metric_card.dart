@@ -429,23 +429,23 @@ class MetricCard extends StatelessWidget {
     switch (color) {
       case 'emerald':
         return {
-          'bg': const Color(0xFF14241A),
+          'bg': AppColors.successSurface,
           'primary': AppColors.success,
         };
       case 'orange':
         return {
           'bg': AppColors.iconBgLight,
-          'primary': const Color(0xFFF97316),
+          'primary': AppColors.accentOrange,
         };
       case 'purple':
         return {
-          'bg': const Color(0xFF1F1727),
-          'primary': const Color(0xFFC084FC),
+          'bg': AppColors.accentPurpleSurface,
+          'primary': AppColors.accentViolet,
         };
       case 'blue':
         return {
           'bg': AppColors.iconBgLight,
-          'primary': const Color(0xFF3B82F6),
+          'primary': AppColors.priorityLow,
         };
       default: // Indigo as default
         return {

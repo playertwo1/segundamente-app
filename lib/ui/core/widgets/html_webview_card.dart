@@ -1149,7 +1149,7 @@ $amoledTokens
     if (!kIsWeb) {
       _controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(const Color(0x00000000))
+        ..setBackgroundColor(Colors.transparent)
         ..setNavigationDelegate(
           NavigationDelegate(
             // The card is a local document written by the model: images and
@@ -1331,16 +1331,6 @@ $amoledTokens
                 color: widget.config.borderColor!,
                 width: 1.0,
               )
-            : null,
-        boxShadow: widget.config.showContainerDecoration &&
-                widget.config.backgroundColor == Colors.white
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.02),
-                  blurRadius: 20,
-                  offset: const Offset(0, 4),
-                ),
-              ]
             : null,
       ),
       clipBehavior: Clip.antiAlias,

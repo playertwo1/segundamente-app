@@ -1779,16 +1779,17 @@ class _TodoPhotoViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: Colors.black,
+          backgroundColor: AppColors.background,
           foregroundColor: AppColors.textPrimary,
           elevation: 0,
         ),
         body: PhotoView(
           imageProvider: LocalImage.provider(path),
           minScale: PhotoViewComputedScale.contained,
-          backgroundDecoration: const BoxDecoration(color: Colors.black),
+          backgroundDecoration:
+              const BoxDecoration(color: AppColors.background),
         ),
       );
 }

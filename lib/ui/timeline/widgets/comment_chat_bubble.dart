@@ -494,8 +494,8 @@ class _CommentQuoteBlock extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: inUserBubble
-              ? Colors.black.withValues(alpha: 0.07)
-              : Colors.white.withValues(alpha: 0.06),
+              ? AppColors.background.withValues(alpha: 0.07)
+              : AppColors.textPrimary.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(10),
         ),
         child: IntrinsicHeight(

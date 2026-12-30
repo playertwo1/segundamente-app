@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -41,13 +43,15 @@ class _AICoreButtonState extends State<AICoreButton>
     super.dispose();
   }
 
-  void _handleTap() {
-    _scaleController.animateTo(0.9).then((_) {
-      if (mounted) {
-        _scaleController.animateTo(1.0);
-        widget.onTap();
-      }
-    });
+  Future<void> _handleTap() async {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      widget.onTap();
+      return;
+    }
+    await _scaleController.animateTo(0.9, curve: Curves.easeOut);
+    if (!mounted) return;
+    unawaited(_scaleController.animateTo(1.0, curve: Curves.easeOut));
+    widget.onTap();
   }
 
   @override

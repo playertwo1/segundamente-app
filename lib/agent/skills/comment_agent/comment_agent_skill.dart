@@ -1,6 +1,7 @@
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:memex/agent/character_agent/character_workspace_tools.dart';
 import 'package:memex/agent/prompts.dart';
+import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/agent/skills/character_tools_factory.dart';
 import 'package:memex/agent/skills/comment_agent/tools/comment_tools.dart';
 import 'package:memex/domain/models/character_model.dart';
@@ -24,6 +25,8 @@ class CommentAgentSkill extends Skill {
     String? agentsMd,
     String? livingMemory,
     List<CharacterModel> activeParticipants = const [],
+    bool? pilotVoiceEnabled,
+    String? languageCode,
     super.forceActivate,
   }) : super(
           name: "persona_comment",
@@ -35,6 +38,8 @@ class CommentAgentSkill extends Skill {
             agentsMd: agentsMd,
             livingMemory: livingMemory,
             activeParticipants: activeParticipants,
+            pilotVoiceEnabled: pilotVoiceEnabled,
+            languageCode: languageCode,
           ),
           tools: _buildTools(
             userId: userId,
@@ -55,40 +60,80 @@ class CommentAgentSkill extends Skill {
     String? agentsMd,
     String? livingMemory,
     List<CharacterModel> activeParticipants = const [],
+    bool? pilotVoiceEnabled,
+    String? languageCode,
   }) {
+    final effectiveCharacter = character == null
+        ? null
+        : VoiceComposer.resolveCharacter(
+            character,
+            enabled: pilotVoiceEnabled,
+            languageCode: languageCode,
+          );
+    final pilotActive = effectiveCharacter != null &&
+        VoiceComposer.isActiveFor(
+          characterId: effectiveCharacter.id,
+          enabled: pilotVoiceEnabled,
+          languageCode: languageCode,
+        );
+    final effectiveAgentsMd = _applyPilotOverlayToAgentsMd(
+      agentsMd: agentsMd,
+      original: character,
+      effective: effectiveCharacter,
+      pilotActive: pilotActive,
+    );
     final personaBuffer = StringBuffer();
-    if (character != null) {
-      final charName = character.name;
+    if (effectiveCharacter != null) {
+      final charName = effectiveCharacter.name;
       String m(String text) =>
           TavernMacro.resolve(text, userName: userName, charName: charName);
-      personaBuffer.writeln("Name: $charName (@${character.id})");
-      personaBuffer.writeln("Tags: ${character.tags.join(', ')}");
+      personaBuffer.writeln("Name: $charName (@${effectiveCharacter.id})");
+      personaBuffer.writeln("Tags: ${effectiveCharacter.tags.join(', ')}");
       // AGENTS.md usually carries the same profile; sending it twice only
-      // costs tokens on every comment.
+      // costs tokens on every comment. When the F21 pilot is active and the
+      // user edited the persona section inline in AGENTS.md, defer to their
+      // living section instead of mixing it with the pilot text.
+      final personaDefinedInAgentsMd =
+          _alreadyIn(effectiveAgentsMd, effectiveCharacter.persona) ||
+              (pilotActive &&
+                  _hasNonEmptyAgentsMdSection(
+                    effectiveAgentsMd,
+                    _agentsMdPersonaHeading,
+                  ));
       personaBuffer.writeln(
-        _alreadyIn(agentsMd, character.persona)
+        personaDefinedInAgentsMd
             ? '### Persona: described in `<persona_agents_md>` below.'
-            : '### Persona: \n${m(character.persona)}',
+            : '### Persona: \n${m(effectiveCharacter.persona)}',
       );
     }
     final persona = personaBuffer.toString();
 
+    final voiceRules = effectiveCharacter == null
+        ? null
+        : VoiceComposer.voiceRulesFor(
+            characterId: effectiveCharacter.id,
+            channel: VoiceChannel.comment,
+            enabled: pilotVoiceEnabled,
+            languageCode: languageCode,
+          );
     final systemPrompt = Prompts.commentSkillSystemPrompt(
       persona,
       UserStorage.l10n.commentLanguageInstruction,
       forceReply: forceReply,
+      voiceRules: voiceRules,
+      pilotVoiceActive: pilotActive,
     );
 
     final b = StringBuffer();
 
     // systemPromptOverride takes highest priority — prepend before skill prompt.
-    if (character != null &&
-        character.systemPromptOverride != null &&
-        character.systemPromptOverride!.trim().isNotEmpty) {
-      final charName = character.name;
+    if (effectiveCharacter != null &&
+        effectiveCharacter.systemPromptOverride != null &&
+        effectiveCharacter.systemPromptOverride!.trim().isNotEmpty) {
+      final charName = effectiveCharacter.name;
       b.writeln(
         TavernMacro.resolve(
-          character.systemPromptOverride!,
+          effectiveCharacter.systemPromptOverride!,
           userName: userName,
           charName: charName,
         ),
@@ -97,6 +142,18 @@ class CommentAgentSkill extends Skill {
     }
 
     b.write(systemPrompt);
+    if (pilotActive) {
+      final posture = VoiceComposer.compose(
+        characterId: effectiveCharacter.id,
+        channel: VoiceChannel.comment,
+        enabled: pilotVoiceEnabled,
+        languageCode: languageCode,
+      );
+      if (posture.isNotEmpty) {
+        b.writeln('');
+        b.writeln(posture);
+      }
+    }
     b.writeln('');
     b.writeln('## Todo proposals');
     b.writeln(
@@ -122,7 +179,7 @@ class CommentAgentSkill extends Skill {
         'sharp follow-up, or reply directly to another persona when relevant.',
       );
 
-      final trimmedAgentsMd = agentsMd?.trim();
+      final trimmedAgentsMd = effectiveAgentsMd?.trim();
       if (trimmedAgentsMd != null && trimmedAgentsMd.isNotEmpty) {
         b.writeln('');
         b.writeln('<persona_agents_md>');
@@ -172,37 +229,149 @@ class CommentAgentSkill extends Skill {
       );
     }
 
-    if (character != null &&
-        character.mesExample != null &&
-        character.mesExample!.trim().isNotEmpty &&
-        !_alreadyIn(agentsMd, character.mesExample!)) {
-      final charName = character.name;
+    final examplesDefinedInAgentsMd = effectiveCharacter != null &&
+        effectiveCharacter.mesExample != null &&
+        (_alreadyIn(effectiveAgentsMd, effectiveCharacter.mesExample!) ||
+            (pilotActive &&
+                _hasNonEmptyAgentsMdSection(
+                  effectiveAgentsMd,
+                  _agentsMdExamplesHeading,
+                )));
+    if (effectiveCharacter != null &&
+        effectiveCharacter.mesExample != null &&
+        effectiveCharacter.mesExample!.trim().isNotEmpty &&
+        !examplesDefinedInAgentsMd) {
+      final charName = effectiveCharacter.name;
       b.writeln('');
       b.writeln('## Style Examples');
       b.writeln(
         TavernMacro.resolve(
-          character.mesExample!,
+          effectiveCharacter.mesExample!,
           userName: userName,
           charName: charName,
         ),
       );
     }
 
-    final postHistoryInstructions = character?.postHistoryInstructions?.trim();
-    if (character != null && postHistoryInstructions?.isNotEmpty == true) {
+    final postHistoryInstructions =
+        effectiveCharacter?.postHistoryInstructions?.trim();
+    if (effectiveCharacter != null &&
+        postHistoryInstructions?.isNotEmpty == true) {
       b.writeln('');
       b.writeln('<character_post_history_instructions>');
       b.writeln(
         TavernMacro.resolve(
           postHistoryInstructions!,
           userName: userName,
-          charName: character.name,
+          charName: effectiveCharacter.name,
         ),
       );
       b.writeln('</character_post_history_instructions>');
     }
 
     return b.toString();
+  }
+
+  static const String _agentsMdPersonaHeading =
+      '## Identidade e política de atuação (SOUL & AGENTS)';
+  static const String _agentsMdExamplesHeading = '## Exemplos de diálogo';
+
+  static bool _hasNonEmptyAgentsMdSection(String? agentsMd, String heading) {
+    if (agentsMd == null || agentsMd.isEmpty) return false;
+    final lines = agentsMd.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].trim() == heading) {
+        for (var j = i + 1; j < lines.length; j++) {
+          final next = lines[j].trim();
+          if (next.startsWith('## ')) return false;
+          if (next.isNotEmpty) return true;
+        }
+        return false;
+      }
+    }
+    return false;
+  }
+
+  static String _replaceSectionBodyIfExact(
+    String agentsMd,
+    String heading,
+    String oldText,
+    String newText,
+  ) {
+    final normalizedOld = oldText.trim();
+    final normalizedNew = newText.trim();
+    if (normalizedOld.isEmpty ||
+        normalizedNew.isEmpty ||
+        normalizedOld == normalizedNew) {
+      return agentsMd;
+    }
+    final internalHeadings = normalizedOld
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.startsWith('## '))
+        .toSet();
+    final lines = agentsMd.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].trim() == heading) {
+        var end = i + 1;
+        while (end < lines.length) {
+          final trimmed = lines[end].trim();
+          if (trimmed.startsWith('## ') &&
+              !internalHeadings.contains(trimmed)) {
+            break;
+          }
+          end++;
+        }
+        final sectionBody = lines.sublist(i + 1, end).join('\n').trim();
+        if (sectionBody != normalizedOld) {
+          // Owner edited this section (even if they kept the original text
+          // alongside a note): leave it completely untouched.
+          return agentsMd;
+        }
+        final trailingBlank =
+            end < lines.length && end > i + 1 && lines[end - 1].trim().isEmpty;
+        final replaced = <String>[
+          ...lines.sublist(0, i + 1),
+          normalizedNew,
+          if (trailingBlank) '',
+          ...lines.sublist(end),
+        ];
+        return replaced.join('\n');
+      }
+    }
+    return agentsMd;
+  }
+
+  /// Keeps an in-memory `AGENTS.md` consistent with the F21 pilot overlay so
+  /// unmodified default sections stored on disk use the pilot profile without
+  /// duplicating or mixing. If the owner edited a section (replacing or
+  /// appending to the default text), that section stays completely untouched.
+  static String? _applyPilotOverlayToAgentsMd({
+    required String? agentsMd,
+    required CharacterModel? original,
+    required CharacterModel? effective,
+    required bool pilotActive,
+  }) {
+    if (!pilotActive ||
+        agentsMd == null ||
+        agentsMd.trim().isEmpty ||
+        original == null ||
+        effective == null) {
+      return agentsMd;
+    }
+    var updated = _replaceSectionBodyIfExact(
+      agentsMd,
+      _agentsMdPersonaHeading,
+      original.persona,
+      effective.persona,
+    );
+    updated = _replaceSectionBodyIfExact(
+      updated,
+      _agentsMdExamplesHeading,
+      original.mesExample ?? '',
+      effective.mesExample ?? '',
+    );
+    return updated;
   }
 
   static List<Tool> _buildTools({

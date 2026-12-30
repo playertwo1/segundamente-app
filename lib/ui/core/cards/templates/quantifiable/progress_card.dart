@@ -155,6 +155,7 @@ class _ProgressCardState extends State<ProgressCard> {
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textSecondary,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
                         ],
@@ -173,7 +174,7 @@ class _ProgressCardState extends State<ProgressCard> {
               data: SliderTheme.of(context).copyWith(
                 activeTrackColor: AppColors.primary,
                 inactiveTrackColor: AppColors.background,
-                thumbColor: Colors.white,
+                thumbColor: AppColors.textPrimary,
                 trackHeight: 12,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
                 overlayShape: SliderComponentShape.noOverlay, // Remove ripple

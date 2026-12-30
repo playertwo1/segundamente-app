@@ -36,8 +36,7 @@ import 'package:memex/ui/chat/widgets/open_super_agent_dialog.dart';
 import 'package:memex/ui/chat/widgets/reference_asset_formatter.dart';
 import 'package:memex/data/services/demo_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
-import 'package:photo_view/photo_view.dart';
-import 'package:photo_view/photo_view_gallery.dart';
+import 'package:memex/ui/timeline/widgets/timeline_asset_gallery_dialog.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/ui/core/cards/style/timeline_theme.dart';
 import 'package:memex/ui/core/themes/design_system.dart';
@@ -507,7 +506,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             child: Text(UserStorage.l10n.delete),
           ),
         ],
@@ -558,7 +557,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => _FullScreenGallery(
+        builder: (context) => TimelineAssetGalleryDialog(
           assets: _detail!.assets,
           initialIndex: _currentAssetIndex,
         ),
@@ -1370,14 +1369,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE0E7FF)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
+          border: Border.all(color: AppColors.divider),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1876,13 +1868,6 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
       decoration: BoxDecoration(
         color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
         border: Border.all(
           color: TimelineTheme.colors.textTertiary.withValues(alpha: 0.05),
         ),
@@ -1986,11 +1971,11 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Opening quote
-                const Text(
+                Text(
                   '\u275D',
                   style: TextStyle(
                     fontSize: 36,
-                    color: Color(0x0A334155),
+                    color: AppColors.textTertiary.withValues(alpha: 0.16),
                     height: 1,
                   ),
                 ),
@@ -2023,13 +2008,13 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                   ),
                 ),
                 // Closing quote
-                const Align(
+                Align(
                   alignment: Alignment.centerRight,
                   child: Text(
                     '\u275E',
                     style: TextStyle(
                       fontSize: 36,
-                      color: Color(0x0A334155),
+                      color: AppColors.textTertiary.withValues(alpha: 0.16),
                       height: 1,
                     ),
                   ),
@@ -2266,108 +2251,6 @@ class TimelineCardDetailBodySection extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _FullScreenGallery extends StatefulWidget {
-  final List<AssetData> assets;
-  final int initialIndex;
-
-  const _FullScreenGallery({required this.assets, required this.initialIndex});
-
-  @override
-  State<_FullScreenGallery> createState() => _FullScreenGalleryState();
-}
-
-class _FullScreenGalleryState extends State<_FullScreenGallery> {
-  late PageController _pageController;
-  late int _currentIndex;
-
-  @override
-  void initState() {
-    super.initState();
-    _currentIndex = widget.initialIndex;
-    _pageController = PageController(initialPage: widget.initialIndex);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          PhotoViewGallery.builder(
-            scrollPhysics: const BouncingScrollPhysics(),
-            builder: (BuildContext context, int index) {
-              final asset = widget.assets[index];
-              if (asset.isImage) {
-                return PhotoViewGalleryPageOptions(
-                  imageProvider: LocalImage.provider(asset.url),
-                  initialScale: PhotoViewComputedScale.contained,
-                  heroAttributes: PhotoViewHeroAttributes(tag: asset.url),
-                );
-              } else {
-                return PhotoViewGalleryPageOptions.customChild(
-                  child: Container(
-                    color: Colors.black,
-                    child: Center(child: AudioPlayerWidget(url: asset.url)),
-                  ),
-                  initialScale: PhotoViewComputedScale.contained,
-                  heroAttributes: PhotoViewHeroAttributes(tag: asset.url),
-                );
-              }
-            },
-            itemCount: widget.assets.length,
-            loadingBuilder: (context, event) => const Center(
-              child: CircularProgressIndicator(color: Colors.white),
-            ),
-            pageController: _pageController,
-            onPageChanged: (index) {
-              setState(() {
-                _currentIndex = index;
-              });
-            },
-          ),
-          PositionedDirectional(
-            top: 50,
-            start: 16,
-            child: GestureDetector(
-              onTap: () => Navigator.pop(context),
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: const BoxDecoration(
-                  color: Colors.black26,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.close, color: Colors.white, size: 24),
-              ),
-            ),
-          ),
-          if (widget.assets.length > 1)
-            Positioned(
-              top: 50,
-              right: 0,
-              left: 0,
-              child: Center(
-                child: Text(
-                  '${_currentIndex + 1}/${widget.assets.length}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }

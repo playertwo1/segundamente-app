@@ -134,13 +134,6 @@ class _CardDetailNotificationWidgetState
         border: Border.all(
           color: colorScheme.outlineVariant.withValues(alpha: 0.35),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: InkWell(
         onTap: _handleTap,
@@ -217,8 +210,8 @@ class _CardDetailNotificationWidgetState
           Container(
             width: 30,
             height: 30,
-            decoration: BoxDecoration(
-              color: Colors.grey.withValues(alpha: 0.15),
+            decoration: const BoxDecoration(
+              color: AppColors.divider,
               shape: BoxShape.circle,
             ),
           ),
@@ -231,7 +224,7 @@ class _CardDetailNotificationWidgetState
                   height: 12,
                   width: 120,
                   decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.15),
+                    color: AppColors.divider,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -240,7 +233,7 @@ class _CardDetailNotificationWidgetState
                   height: 10,
                   width: 80,
                   decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.1),
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),

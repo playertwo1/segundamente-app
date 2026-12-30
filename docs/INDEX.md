@@ -21,6 +21,7 @@ Mapa de toda a documentação. Agentes: comecem pelo [AGENTS.md](../AGENTS.md).
 - Fases: [F11 Todo](arquivadas/roadmap/F11-todo-robusto-celular.md) · [F12 Sync](roadmap/F12-sync-com-o-lumen.md) · [F13 Google](roadmap/F13-google.md) · [F14 Assistente ativo](roadmap/F14-assistente-ativo.md) · [F15 Widget](roadmap/F15-widget-e-atalhos-android.md)
 - [F18 — Assistente pessoal Android](roadmap/F18-assistente-android/README.md) · [Órbita](roadmap/F18-assistente-android/orbita.md) · [Relay](roadmap/F18-assistente-android/relay.md) · [Testes](roadmap/F18-assistente-android/validacao.md)
 - [F19 — Conversa natural](roadmap/F19-conversa-natural.md): fatias para o assistente e as personas soarem menos como IA
+- [F20 — Conversa coletiva](roadmap/F20-conversa-coletiva.md) · [Auditoria](reviews/F20.md) · [Roteiro no S25](testes/F20-conversa-coletiva-s25.md)
 - Lado desktop: `docs/roadmap/fase-l-lumen.md` no repositório `playertwo1/coucou`
 - [Prompts para o Codex](prompts/codex-segundamente-lumen.md): um para cada repositório
 

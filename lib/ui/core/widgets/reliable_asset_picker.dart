@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:memex/data/services/photo_thumbnail_service.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/asset_picker_text.dart';
 import 'package:wechat_assets_picker/wechat_assets_picker.dart';
 
@@ -149,15 +150,15 @@ class _ReliableAssetThumbnailState extends State<ReliableAssetThumbnail> {
       );
     }
     if (_loading) {
-      return const ColoredBox(
-        color: Color(0xFF2A2A2A),
+      return ColoredBox(
+        color: AppColors.mediaPlaceholder,
         child: Center(
           child: SizedBox.square(
             key: reliableThumbnailLoadingKey,
             dimension: 18,
             child: CircularProgressIndicator(
               strokeWidth: 1.5,
-              color: Color(0x99FFFFFF),
+              color: AppColors.textPrimary.withValues(alpha: 0.6),
             ),
           ),
         ),
@@ -165,11 +166,15 @@ class _ReliableAssetThumbnailState extends State<ReliableAssetThumbnail> {
     }
     return Material(
       key: reliableThumbnailFailureKey,
-      color: const Color(0xFF2A2A2A),
+      color: AppColors.mediaPlaceholder,
       child: InkWell(
         onTap: _retry,
-        child: const Center(
-          child: Icon(Icons.refresh, color: Color(0xB3FFFFFF), size: 22),
+        child: Center(
+          child: Icon(
+            Icons.refresh,
+            color: AppColors.textPrimary.withValues(alpha: 0.7),
+            size: 22,
+          ),
         ),
       ),
     );
@@ -178,7 +183,7 @@ class _ReliableAssetThumbnailState extends State<ReliableAssetThumbnail> {
 
 class ReliableAssetPickerBuilderDelegate
     extends DefaultAssetPickerBuilderDelegate<DefaultAssetPickerProvider> {
-    // ignore: use_super_parameters
+  // ignore: use_super_parameters
   ReliableAssetPickerBuilderDelegate({
     required super.provider,
     required super.initialPermission,

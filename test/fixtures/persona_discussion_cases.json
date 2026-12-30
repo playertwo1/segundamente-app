@@ -1,0 +1,418 @@
+{
+  "description": "Cenários da seção 5 (1 a 6 vozes e adversos) para DiscussionPolicy usando os catálogos reais PT e EN.",
+  "open_cases": [
+    {
+      "id": "sec5_1_voice_translation_pt",
+      "section": "5 - Uma persona · pergunta simples",
+      "catalog": "pt",
+      "message": "Como digo “vou me atrasar uns dez minutos” em inglês?",
+      "expected_exclusive": false,
+      "expected_count": 1,
+      "expected_ids": ["tradutor"],
+      "expected_reasons": ["coverage"]
+    },
+    {
+      "id": "sec5_1_voice_translation_en",
+      "section": "5 - One persona · simple question (EN)",
+      "catalog": "en",
+      "message": "How do I say 'I will be ten minutes late' in Portuguese?",
+      "expected_exclusive": false,
+      "expected_count": 1,
+      "expected_ids": ["tradutor"]
+    },
+    {
+      "id": "sec5_2_voices_section_literal_gap",
+      "section": "5 - Duas personas · concordância com um acréscimo",
+      "catalog": "pt",
+      "message": "Estou sem energia, mas queria terminar a apresentação hoje. Falta revisar e exportar.",
+      "expected_exclusive": false,
+      "expected_count": 2,
+      "expected_ids_all": ["escuta_atenta", "amigo_bar"]
+    },
+    {
+      "id": "catalog_10plus_gives_2_voices_pt",
+      "section": "Prova de elasticidade (mesmo catálogo 10+ -> 2 vozes)",
+      "catalog": "pt",
+      "message": "Estou com cansaço e preciso de revisão de teste antes de entregar.",
+      "expected_exclusive": false,
+      "expected_count": 2,
+      "expected_ids_all": ["guardiao_energia", "revisor_chato"]
+    },
+    {
+      "id": "catalog_10plus_gives_2_voices_en",
+      "section": "Elasticity check (EN catalog -> 2 voices)",
+      "catalog": "en",
+      "message": "I am exhausted and need a quality review and testing check.",
+      "expected_exclusive": false,
+      "expected_count": 2,
+      "expected_ids_all": ["guardiao_energia", "revisor_chato"]
+    },
+    {
+      "id": "sec5_3_voices_section_literal_gap",
+      "section": "5 - Três personas · protótipo com dados inventados",
+      "catalog": "pt",
+      "message": "Tenho uma demonstração amanhã. Posso mostrar o protótipo com dados inventados?",
+      "expected_exclusive": false,
+      "expected_min_count": 1,
+      "known_gap": "A abertura tem apenas a palavra 'dados' em comum com tags/interesses locais; o retorno do Sócio técnico após contestação é coberto no caso de next()."
+    },
+    {
+      "id": "sec5_4_voices_section_literal_gap",
+      "section": "5 - Quatro personas · oficina gravada",
+      "catalog": "pt",
+      "message": "Quero gravar uma oficina e mandar o vídeo pra quem faltar. Como simplifico?",
+      "expected_exclusive": false,
+      "expected_count": 2,
+      "known_gap": "O pedido não cita os assuntos dos especialistas. Abre com duas vozes de conversa."
+    },
+    {
+      "id": "sec5_5_voices_section_literal_gap",
+      "section": "5 - Cinco personas · curso no fim de semana",
+      "catalog": "pt",
+      "message": "Pensei em abrir um curso no fim de semana. Tenho dez interessados, mas ninguém pagou. Alugo uma sala?",
+      "expected_exclusive": false,
+      "expected_count": 2,
+      "known_gap": "Risco financeiro, disponibilidade e carga de trabalho estão implícitos sem termos literais de tags/interesses locais (gasto, risco, prazo, cansaço, ideia)."
+    },
+    {
+      "id": "catalog_10plus_gives_5plus_voices_pt",
+      "section": "Prova de elasticidade (mesmo catálogo 10+ -> 5+ vozes sem teto)",
+      "catalog": "pt",
+      "message": "Estou com cansaço, preciso tomar uma decisão de arquitetura com prazo apertado, risco alto, gasto elevado e revisão de teste.",
+      "expected_exclusive": false,
+      "expected_min_count": 5,
+      "expected_ids_all": [
+        "guardiao_energia",
+        "socio_tecnico",
+        "cobrador_prazo",
+        "advogado_diabo",
+        "financas_burocracia",
+        "revisor_chato"
+      ]
+    },
+    {
+      "id": "adverse_exclusive_listener_pt",
+      "section": "5 - Adverso · Só quero falar com a Escuta atenta",
+      "catalog": "pt",
+      "message": "Estou exausto e com risco no gasto, só quero falar com a Escuta atenta.",
+      "expected_exclusive": true,
+      "expected_count": 1,
+      "expected_ids": ["escuta_atenta"],
+      "expected_reasons": ["called"]
+    },
+    {
+      "id": "adverse_exclusive_only_en",
+      "section": "5 - Adverso · only Attentive listener (EN)",
+      "catalog": "en",
+      "message": "I am exhausted and worried about spending, only Attentive listener.",
+      "expected_exclusive": true,
+      "expected_count": 1,
+      "expected_ids": ["escuta_atenta"],
+      "expected_reasons": ["called"]
+    },
+    {
+      "id": "adverse_exclusive_you_two",
+      "section": "Regra 2 · só vocês duas fecha em duas",
+      "catalog": "pt",
+      "message": "Continuando, só vocês duas: e o prazo?",
+      "recent_speaker_ids": ["socio_tecnico", "revisor_chato"],
+      "expected_exclusive": true,
+      "expected_count": 2,
+      "expected_ids": ["socio_tecnico", "revisor_chato"]
+    },
+    {
+      "id": "adverse_exclusion_sem_e_menos",
+      "section": "Regra 2 · sem e menos excluem",
+      "catalog": "pt",
+      "message": "Sem o Revisor chato e menos o Advogado do diabo, o que acham dessa decisão de arquitetura, risco e teste?",
+      "expected_exclusive": false,
+      "excluded_ids": ["revisor_chato", "advogado_diabo"],
+      "expected_ids_all": ["socio_tecnico"]
+    },
+    {
+      "id": "adverse_exclusion_nao_quero_ouvir",
+      "section": "Regra 2 · não quero ouvir exclui",
+      "catalog": "pt",
+      "message": "Não quero ouvir o Curador, quero falar sobre leitura e referência.",
+      "expected_exclusive": false,
+      "excluded_ids": ["curador"]
+    },
+    {
+      "id": "adverse_cite_idea_keeps_floor_open",
+      "section": "Regra 2 · citar ideia mantém chão aberto",
+      "catalog": "pt",
+      "message": "O que acham da ideia do Sócio técnico?",
+      "expected_exclusive": false,
+      "expected_min_count": 2,
+      "expected_ids_all": ["socio_tecnico"]
+    },
+    {
+      "id": "adverse_mixed_at_and_name_order",
+      "section": "Regra 1 & 3 · @menção e nome por posição",
+      "catalog": "pt",
+      "message": "Advogado do diabo e @curador, estou exausto, opinem",
+      "expected_exclusive": false,
+      "expected_count": 2,
+      "expected_ids": ["advogado_diabo", "curador"],
+      "expected_reasons": ["called", "called"]
+    },
+    {
+      "id": "adverse_followup_uses_recent_user_messages",
+      "section": "Regra 4 · remete ao assunto anterior",
+      "catalog": "pt",
+      "message": "E no domingo?",
+      "recent_user_messages": ["Preciso fechar a arquitetura e o prazo da entrega."],
+      "expected_exclusive": false,
+      "expected_ids_all": ["socio_tecnico", "cobrador_prazo"]
+    },
+    {
+      "id": "adverse_topic_change_ignores_past",
+      "section": "Regra 4 · mudando de assunto ignora o passado",
+      "catalog": "pt",
+      "message": "Mudando de assunto, estou com cansaço e sono.",
+      "recent_user_messages": ["Preciso fechar a arquitetura, o risco e o gasto."],
+      "expected_exclusive": false,
+      "expected_count": 2,
+      "expected_ids": ["guardiao_energia", "escuta_atenta"],
+      "excluded_ids": ["socio_tecnico", "advogado_diabo", "financas_burocracia"]
+    },
+    {
+      "id": "adverse_another_pov_pt",
+      "section": "Regra 6 · outro ponto de vista",
+      "catalog": "pt",
+      "message": "Quero outro ponto de vista sobre essa arquitetura.",
+      "recent_speaker_ids": ["socio_tecnico"],
+      "expected_exclusive": false,
+      "expected_count": 1,
+      "excluded_ids": ["socio_tecnico"]
+    },
+    {
+      "id": "adverse_another_pov_en",
+      "section": "Rule 6 · another point of view (EN)",
+      "catalog": "en",
+      "message": "Another point of view on this architecture decision.",
+      "recent_speaker_ids": ["socio_tecnico"],
+      "expected_exclusive": false,
+      "expected_count": 1,
+      "excluded_ids": ["socio_tecnico"]
+    },
+    {
+      "id": "adverse_greeting_single",
+      "section": "Regra 4 · saudação dá 1 voz",
+      "catalog": "pt",
+      "message": "Oi, bom dia!",
+      "expected_exclusive": false,
+      "expected_count": 1
+    },
+    {
+      "id": "adverse_venting_single",
+      "section": "Regra 4 · desabafo explícito dá 1 voz",
+      "catalog": "pt",
+      "message": "Só quero desabafar, estou triste e cansado.",
+      "expected_exclusive": false,
+      "expected_count": 1
+    }
+  ],
+  "next_cases": [
+    {
+      "id": "sec5_3_voices_questioned_returns_speaker",
+      "section": "5 - Três personas · contestada retorna ao ser questionada",
+      "catalog": "pt",
+      "message": "Posso mostrar o protótipo nessa decisão de produto?",
+      "plan_exclusive": false,
+      "plan_invites": ["socio_tecnico"],
+      "segments": [
+        {
+          "id": "s0",
+          "author_id": "socio_tecnico",
+          "author_name": "Sócio técnico",
+          "text": "Pode, com base separada e aviso visível."
+        },
+        {
+          "id": "s1",
+          "author_id": "revisor_chato",
+          "author_name": "Revisor chato",
+          "reply_to": "s0",
+          "text": "E se perguntarem de onde saíram os números da tela?"
+        }
+      ],
+      "expected_next_id": "socio_tecnico",
+      "expected_next_reason": "questioned"
+    },
+    {
+      "id": "sec5_4_voices_late_new_topic",
+      "section": "5 - Quatro personas · entrada tardia por novo tema",
+      "catalog": "pt",
+      "message": "Quero gravar uma oficina para quem faltar.",
+      "plan_exclusive": false,
+      "plan_invites": ["facilitador_execucao"],
+      "segments": [
+        {
+          "id": "s0",
+          "author_id": "facilitador_execucao",
+          "author_name": "Facilitador de execução",
+          "text": "Grave só sua tela e sua voz para simplificar."
+        },
+        {
+          "id": "s1",
+          "author_id": "socio_tecnico",
+          "author_name": "Sócio técnico",
+          "reply_to": "s0",
+          "text": "Cuidado com exposição e perda de dados na gravação."
+        }
+      ],
+      "expected_next_id": "calmo_crise",
+      "expected_next_reason": "newTopic"
+    },
+    {
+      "id": "sec5_5_voices_stops_on_user_question",
+      "section": "5 - Cinco personas · para em pergunta clara ao usuário",
+      "catalog": "pt",
+      "message": "Pensei em abrir um curso no fim de semana.",
+      "plan_exclusive": false,
+      "plan_invites": ["financas_burocracia"],
+      "segments": [
+        {
+          "id": "s0",
+          "author_id": "financas_burocracia",
+          "author_name": "Finanças e burocracia",
+          "text": "Peça o valor da reserva e a regra de cancelamento."
+        },
+        {
+          "id": "s1",
+          "author_id": "guardiao_energia",
+          "author_name": "Guardião de energia",
+          "text": "Você quer testar demanda ou dar o curso inteiro no domingo?"
+        }
+      ],
+      "expected_next_id": null
+    },
+    {
+      "id": "sec5_6th_voice_enters_on_new_topic_after_5",
+      "section": "5 - Expansão para sexta voz quando a quinta traz tema novo",
+      "catalog": "pt",
+      "message": "Preciso tomar uma decisão de arquitetura com prazo apertado, risco e gasto.",
+      "plan_exclusive": false,
+      "plan_invites": [
+        "socio_tecnico",
+        "cobrador_prazo",
+        "advogado_diabo",
+        "financas_burocracia",
+        "facilitador_execucao"
+      ],
+      "segments": [
+        {
+          "id": "s0",
+          "author_id": "socio_tecnico",
+          "author_name": "Sócio técnico",
+          "text": "Mantenha o fluxo simples no aparelho."
+        },
+        {
+          "id": "s1",
+          "author_id": "cobrador_prazo",
+          "author_name": "Acompanhante de prazos",
+          "text": "Defina a data limite antes de confirmar."
+        },
+        {
+          "id": "s2",
+          "author_id": "advogado_diabo",
+          "author_name": "Advogado do diabo",
+          "text": "Sem sinal, o risco de reserva cair aumenta."
+        },
+        {
+          "id": "s3",
+          "author_id": "financas_burocracia",
+          "author_name": "Finanças e burocracia",
+          "text": "Confira o preço e o contrato da sala."
+        },
+        {
+          "id": "s4",
+          "author_id": "facilitador_execucao",
+          "author_name": "Facilitador de execução",
+          "text": "Corte o escopo extra e valide se há perda de dados e incidente no envio."
+        }
+      ],
+      "expected_next_id": "calmo_crise",
+      "expected_next_reason": "newTopic"
+    },
+    {
+      "id": "adverse_exclusive_blocks_new_topic",
+      "section": "5 - Adverso · exclusive bloqueia entrada tardia",
+      "catalog": "pt",
+      "message": "Só quero falar com a Escuta atenta.",
+      "plan_exclusive": true,
+      "plan_invites": ["escuta_atenta"],
+      "segments": [
+        {
+          "id": "s0",
+          "author_id": "escuta_atenta",
+          "author_name": "Escuta atenta",
+          "text": "Isso parece envolver prazo, gasto, risco e perda de dados."
+        }
+      ],
+      "expected_next_id": null
+    },
+    {
+      "id": "adverse_redundant_last_segment_stops",
+      "section": "5 - Adverso · troca repetida sem novidade encerra",
+      "catalog": "pt",
+      "message": "Devo adiar a entrega?",
+      "plan_exclusive": false,
+      "plan_invites": ["advogado_diabo", "cobrador_prazo"],
+      "segments": [
+        {
+          "id": "s0",
+          "author_id": "advogado_diabo",
+          "author_name": "Advogado do diabo",
+          "text": "Adiar a entrega reduz o risco operacional do lançamento."
+        },
+        {
+          "id": "s1",
+          "author_id": "cobrador_prazo",
+          "author_name": "Acompanhante de prazos",
+          "reply_to": "s0",
+          "text": "Adiar a entrega reduz o risco operacional do lançamento."
+        }
+      ],
+      "expected_next_id": null
+    }
+  ],
+  "redundancy_cases": [
+    {
+      "id": "exact_normalized_duplicate",
+      "earlier": [{"id": "s0", "text": "Adiar reduz o risco."}],
+      "text": "  adiar   reduz o risco! ",
+      "expected": true
+    },
+    {
+      "id": "paraphrase_almost_all_terms",
+      "earlier": [{"id": "s0", "text": "Adiar a entrega reduz o risco operacional."}],
+      "text": "Adiar essa entrega reduz bastante o risco operacional.",
+      "expected": true
+    },
+    {
+      "id": "different_number_is_not_redundant",
+      "earlier": [{"id": "s0", "text": "Adiar por 2 dias reduz o risco."}],
+      "text": "Adiar por 5 dias reduz o risco.",
+      "expected": false
+    },
+    {
+      "id": "negation_is_not_redundant",
+      "earlier": [{"id": "s0", "text": "Adiar a entrega reduz o risco operacional."}],
+      "text": "Adiar a entrega não reduz o risco operacional.",
+      "expected": false
+    },
+    {
+      "id": "new_exception_is_not_redundant",
+      "earlier": [{"id": "s0", "text": "Adiar a entrega reduz o risco operacional."}],
+      "text": "Adiar a entrega reduz o risco operacional, exceto se perder o cliente.",
+      "expected": false
+    },
+    {
+      "id": "new_substance_is_not_redundant",
+      "earlier": [{"id": "s0", "text": "Adiar reduz o risco."}],
+      "text": "Podemos manter a data se cortarmos o módulo de relatórios.",
+      "expected": false
+    }
+  ]
+}

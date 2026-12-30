@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:memex/config/app_config.dart';
 import 'package:memex/ui/chat/widgets/chat_message_entrance.dart';
+import 'package:memex/ui/chat/widgets/chat_saved_results.dart';
 import 'package:memex/ui/chat/widgets/duplex_voice_screen.dart';
 import 'package:memex/ui/chat/widgets/transcript_file_import_button.dart';
 import 'dart:async';
@@ -34,7 +35,7 @@ import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/input_draft_service.dart';
 import 'package:memex/data/services/speech_transcription_service.dart';
 import 'package:memex/ui/card_attachments/widgets/system_action_card.dart';
-import 'package:memex/ui/core/widgets/character_avatar.dart';
+import 'package:memex/ui/chat/widgets/discussion_reply_view.dart';
 import 'package:memex/ui/core/widgets/content_notice.dart';
 import 'package:memex/ui/core/widgets/icon_action_button.dart';
 import 'package:memex/ui/floating_chat/floating_chat_host.dart';
@@ -51,7 +52,7 @@ import 'package:memex/data/services/photo_suggestion_service.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/domain/models/agent_definitions.dart';
 import 'package:memex/domain/models/character_model.dart';
-import 'package:memex/domain/use_cases/persona_reply_segments.dart';
+import 'package:memex/domain/models/discussion_segment.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/result.dart';
@@ -74,12 +75,14 @@ abstract class ChatDisplayItem {
 
 class UserMessageItem extends ChatDisplayItem {
   final String text;
+  final String? turnId;
   final List<Map<String, String>>? refs;
   final List<String> imagePaths;
   @override
   final DateTime? timestamp;
   UserMessageItem(
     this.text, {
+    this.turnId,
     this.refs,
     this.imagePaths = const [],
     this.timestamp,
@@ -91,6 +94,7 @@ class AIMessageItem extends ChatDisplayItem {
   String text;
   bool isStreaming;
   final List<ArtifactItem> artifacts;
+  List<DiscussionSegment>? segments;
   @override
   DateTime? timestamp;
   AIMessageItem(
@@ -98,6 +102,7 @@ class AIMessageItem extends ChatDisplayItem {
     this.turnId,
     this.isStreaming = false,
     List<ArtifactItem>? artifacts,
+    this.segments,
     this.timestamp,
   }) : artifacts = artifacts ?? <ArtifactItem>[];
 }
@@ -208,6 +213,7 @@ class ErrorItem extends ChatDisplayItem {
 /// Inline preview of something the agent produced (record, card, document).
 class ArtifactItem extends ChatDisplayItem {
   final ChatArtifact artifact;
+  final bool fromLiveTurn;
 
   /// Raw HTML captured from the producing tool call args, for mini previews
   /// of dynamic HTML cards.
@@ -215,7 +221,8 @@ class ArtifactItem extends ChatDisplayItem {
   @override
   final DateTime? timestamp;
 
-  ArtifactItem(this.artifact, {this.html, this.timestamp});
+  ArtifactItem(this.artifact,
+      {this.html, this.timestamp, this.fromLiveTurn = false});
 }
 
 /// Merges append-only artifact revisions into their current UI projection.
@@ -560,6 +567,8 @@ class AgentChatDialog extends StatefulWidget {
   final MemexRouter? routerForTesting;
   @visibleForTesting
   final List<CharacterModel>? personasForTesting;
+  @visibleForTesting
+  final bool isQuickQuery;
 
   const AgentChatDialog({
     super.key,
@@ -586,6 +595,7 @@ class AgentChatDialog extends StatefulWidget {
     this.imagePickerForTesting,
     this.routerForTesting,
     this.personasForTesting,
+    this.isQuickQuery = false,
   });
 
   @override
@@ -625,11 +635,21 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   String? _olderHistoryCursor;
   bool _isStreaming = false;
   bool _isLoadingAgent = false;
+  bool _isDiscussionActive = false;
+  bool _isQuickQuerySession = false;
   bool _isRefreshingAgentState = false;
   bool _nextResponseStartsNewMessage = true;
+
+  /// The item that follows the running turn, so its reply stays with its
+  /// question; null when the turn is the last one.
+  ChatDisplayItem? _streamAnchor;
   ChatTokenUsageEvent? _lastTokenUsage;
   bool _isFullScreen = false;
   AgentRunMode _runMode = AgentRunMode.auto;
+  bool get _isQuickQuery =>
+      widget.isQuickQuery ||
+      _isQuickQuerySession ||
+      _runMode == AgentRunMode.readOnly;
   StreamSubscription<AgentActionApprovalRequest>? _approvalSubscription;
 
   // Controllers
@@ -889,7 +909,10 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   Future<void> _loadSessionHistory() async {
     if (_currentSessionId == null) return;
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _isDiscussionActive = false;
+    });
 
     try {
       // Note: We still use MemexRouter (or directly file service via a helper) to fetch history.
@@ -901,6 +924,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       if (!mounted) return;
       final messagesData = sessionData['messages'] as List<dynamic>? ?? [];
       final historyItems = _chatItemsFromSessionMessages(messagesData);
+      final isQuickQuerySession = sessionData['is_quick_query'] == true;
 
       ChatTokenUsageEvent? restoredUsage;
       if (sessionData['total_usage'] != null) {
@@ -924,6 +948,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         _items = historyItems;
         _settledItems.addAll(historyItems);
         _lastTokenUsage = restoredUsage;
+        _isQuickQuerySession = isQuickQuerySession;
         _olderHistoryCursor = sessionData['older_cursor'] as String?;
         _hasMoreHistory =
             sessionData['has_more_messages'] == true && messagesData.isNotEmpty;
@@ -1040,7 +1065,17 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
       final hasArtifacts = message['artifacts'] is List &&
           (message['artifacts'] as List).isNotEmpty;
-      if (text.isEmpty && imagePaths.isEmpty && !hasArtifacts) continue;
+      final segments = role == 'user'
+          ? null
+          : DiscussionSegment.listFromJson(
+              message[DiscussionSegment.storageKey],
+            );
+      if (text.isEmpty &&
+          imagePaths.isEmpty &&
+          !hasArtifacts &&
+          segments == null) {
+        continue;
+      }
       final timestamp = tryParseDateTime(message['timestamp']);
       final artifacts =
           _artifactItemsFromSessionMessage(message, timestamp: timestamp);
@@ -1056,17 +1091,21 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             text.isNotEmpty
                 ? text
                 : UserStorage.l10n.attachedImagesMessage(imagePaths.length),
+            turnId: message['turn_id']?.toString(),
             refs: refs,
             imagePaths: imagePaths,
             timestamp: timestamp,
           ),
         );
       } else {
-        if (artifacts.isNotEmpty && text.isEmpty && imagePaths.isEmpty) {
+        if (artifacts.isNotEmpty &&
+            text.isEmpty &&
+            imagePaths.isEmpty &&
+            segments == null) {
           addArtifactsForMessage(message, artifacts);
           continue;
         }
-        if (text.isNotEmpty) {
+        if (text.isNotEmpty || segments != null) {
           final turnId = message['turn_id']?.toString();
           final itemArtifacts = <ArtifactItem>[];
           if (turnId != null && turnId.isNotEmpty) {
@@ -1078,10 +1117,14 @@ class _AgentChatDialogState extends State<AgentChatDialog>
           mergeArtifactItems(itemArtifacts, orphanArtifacts);
           mergeArtifactItems(itemArtifacts, artifacts);
           orphanArtifacts.clear();
+          final resolvedText = text.isNotEmpty
+              ? text
+              : plainTextFromDiscussionSegments(segments!);
           final item = AIMessageItem(
-            text,
+            resolvedText,
             turnId: turnId,
             artifacts: itemArtifacts,
+            segments: segments,
             timestamp: timestamp,
           );
           historyItems.add(item);
@@ -1376,16 +1419,19 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
     setState(() {
       if (appendUserBubble) {
-        _items.add(
-          UserMessageItem(
-            displayText,
-            refs: snapshotRefs,
-            imagePaths: snapshotImages.map((image) => image.path).toList(),
-            timestamp: sentAt,
-          ),
+        final item = UserMessageItem(
+          displayText,
+          turnId: turnId,
+          refs: snapshotRefs,
+          imagePaths: snapshotImages.map((image) => image.path).toList(),
+          timestamp: sentAt,
         );
+        _items.add(item);
+        // The running turn keeps writing above the message sent meanwhile.
+        if (_isStreaming) _streamAnchor ??= item;
       }
       _isStreaming = true;
+      _isDiscussionActive = false;
       if (clearComposer) {
         _isApplyingDraft = true;
         _messageController.clear();
@@ -1520,6 +1566,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       _applyChatErrorEvent(errorEvent, fallbackTurnId: turnId);
       _isStreaming = false;
       _isLoadingAgent = false;
+      _isDiscussionActive = false;
     });
     _scrollToBottom();
   }
@@ -1531,15 +1578,17 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     setState(() {
       _isStreaming = false;
       _isLoadingAgent = false;
-      // Ensure the last AI message is marked as done
-      if (_items.isNotEmpty && _items.last is AIMessageItem) {
-        (_items.last as AIMessageItem).isStreaming = false;
+      _isDiscussionActive = false;
+      // Ensure no AI message is left marked as streaming
+      for (final item in _items.whereType<AIMessageItem>()) {
+        item.isStreaming = false;
       }
-      final primary = _lastPrimaryItem();
+      final primary = _streamPrimaryItem();
       if (primary is ProcessItem) {
         primary.isFinished = true;
         primary.isExpanded = false;
       }
+      _streamAnchor = null;
     });
   }
 
@@ -1555,6 +1604,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     _messageFocusNode.unfocus();
     setState(() {
       _isStreaming = true;
+      _isDiscussionActive = false;
       _isLoadingAgent = true;
       _nextResponseStartsNewMessage = true;
     });
@@ -1862,13 +1912,38 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       _confirmAcceptedSendDraftClear();
       _messageFocusNode.unfocus();
       _isStreaming = true;
+      _isDiscussionActive = false;
       _isLoadingAgent = true;
       _nextResponseStartsNewMessage = true;
       _discardPendingReplyArtifactsExcept(event.turnId);
+      // A reopened dialog loads what is already saved of a turn that is still
+      // running and then replays the turn from its start.
+      _streamAnchor = null;
+      if (event.turnId.isEmpty) return;
+      for (var i = _items.length - 1; i >= 0; i--) {
+        final item = _items[i];
+        if (item is! AIMessageItem || item.turnId != event.turnId) continue;
+        if (item.text.isEmpty && item.segments == null) continue;
+        if (item.artifacts.isNotEmpty) {
+          mergeArtifactItems(
+            _pendingReplyArtifactsByTurn.putIfAbsent(
+              event.turnId,
+              () => <ArtifactItem>[],
+            ),
+            item.artifacts,
+          );
+        }
+        _items.removeAt(i);
+        _streamAnchor = i < _items.length ? _items[i] : null;
+      }
+      if (_hasQuestion(event.turnId)) {
+        _streamAnchor = _questionAfter(event.turnId);
+      }
       return;
     }
     if (event is ChatAgentStoppedEvent) {
       _isLoadingAgent = false;
+      _isDiscussionActive = false;
       _forceNextChatScroll = true;
       return;
     }
@@ -1878,11 +1953,23 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     }
     if (event is ChatSessionCreatedEvent) {
       _confirmAcceptedSendDraftClear();
+      if (_currentSessionId != null && _currentSessionId != event.sessionId) {
+        _isDiscussionActive = false;
+        _isQuickQuerySession = false;
+      }
       _currentSessionId = event.sessionId;
       AgentActionApprovalService.instance.attachSession(event.sessionId);
       unawaited(
         UserStorage.setLatestSuperAgentHomeSessionId(event.sessionId),
       );
+      return;
+    }
+    if (event is ChatDiscussionStatusEvent) {
+      if (_activeStreamTurnId == null ||
+          event.turnId.isEmpty ||
+          event.turnId == _activeStreamTurnId) {
+        _isDiscussionActive = event.active;
+      }
       return;
     }
 
@@ -1918,6 +2005,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               (artifact) => ArtifactItem(
                 artifact,
                 timestamp: DateTime.now(),
+                fromLiveTurn: true,
               ),
             )
             .toList(),
@@ -1936,10 +2024,41 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       return;
     }
 
+    if (event is ChatReplySegmentsEvent) {
+      if (event.segments.isEmpty) return;
+      final reply = _items
+          .whereType<AIMessageItem>()
+          .where((item) => item.turnId == event.turnId)
+          .lastOrNull;
+      if (reply != null) {
+        reply.segments = List<DiscussionSegment>.from(event.segments);
+      } else {
+        _confirmAcceptedSendDraftClear();
+        final primary = _streamPrimaryItem();
+        if (primary is ProcessItem) {
+          primary.isFinished = true;
+          primary.needsAttention = false;
+          primary.isExpanded = false;
+        }
+        _addStreamItem(
+          AIMessageItem(
+            plainTextFromDiscussionSegments(event.segments),
+            turnId: event.turnId,
+            isStreaming: false,
+            artifacts: _takePendingReplyArtifacts(event.turnId),
+            segments: List<DiscussionSegment>.from(event.segments),
+            timestamp: DateTime.now(),
+          ),
+        );
+        _forceNextChatScroll = true;
+      }
+      return;
+    }
+
     // Handle Response (Finish Progress)
     if (event is ChatResponseChunkEvent) {
       _confirmAcceptedSendDraftClear();
-      final primary = _lastPrimaryItem();
+      final primary = _streamPrimaryItem();
       if (primary is ProcessItem) {
         primary.isFinished = true;
         primary.needsAttention = false;
@@ -1959,7 +2078,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             isDone: event.isDone,
           ) ||
           _hasPendingReplyArtifacts(event.turnId)) {
-        _items.add(
+        _addStreamItem(
           AIMessageItem(
             event.text,
             turnId: event.turnId,
@@ -1972,6 +2091,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       if (event.isDone) {
         _pendingTurnsById.remove(event.turnId);
         _nextResponseStartsNewMessage = true;
+        _isDiscussionActive = false;
         _forceNextChatScroll = true;
       } else {
         _nextResponseStartsNewMessage = false;
@@ -1982,7 +2102,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   }
 
   void _applyChatErrorEvent(ChatErrorEvent event, {String? fallbackTurnId}) {
-    final primary = _lastPrimaryItem();
+    _isDiscussionActive = false;
+    final primary = _streamPrimaryItem();
     if (primary is ProcessItem) {
       primary.isFinished = true;
       primary.needsAttention = true;
@@ -2000,7 +2121,13 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         (item) => item is ErrorItem && item.turnId == resolvedTurnId,
       );
     }
-    _items.add(
+    // A queued message can fail while another turn is still writing, and that
+    // turn must keep its own place.
+    final runningAnchor = _streamAnchor;
+    if (_hasQuestion(resolvedTurnId)) {
+      _streamAnchor = _questionAfter(resolvedTurnId);
+    }
+    _addStreamItem(
       ErrorItem(
         event.error,
         turnId: resolvedTurnId,
@@ -2011,6 +2138,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         failedTurn: failedTurn,
       ),
     );
+    _streamAnchor = runningAnchor;
     _forceNextChatScroll = true;
   }
 
@@ -2079,7 +2207,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     List<ArtifactItem> artifacts,
   ) {
     if (artifacts.isEmpty) return;
-    final primary = _lastPrimaryItem();
+    final primary = _streamPrimaryItem();
     if (shouldAttachArtifactsToAssistantReply(
       turnId: turnId,
       primaryItem: primary,
@@ -2116,8 +2244,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   bool _isAuxiliaryItem(ChatDisplayItem item) =>
       item is ArtifactItem || item is ApprovalRequestItem;
 
-  ChatDisplayItem? _lastPrimaryItem() {
-    for (var i = _items.length - 1; i >= 0; i--) {
+  ChatDisplayItem? _lastPrimaryItem({int? end}) {
+    for (var i = (end ?? _items.length) - 1; i >= 0; i--) {
       final item = _items[i];
       if (_isAuxiliaryItem(item)) continue;
       return item;
@@ -2126,12 +2254,35 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   }
 
   ProcessItem _ensureProcessItem() {
-    final primary = _lastPrimaryItem();
+    final primary = _streamPrimaryItem();
     if (primary is ProcessItem) return primary;
     final processItem = ProcessItem();
-    _items.add(processItem);
+    _addStreamItem(processItem);
     return processItem;
   }
+
+  bool _hasQuestion(String? turnId) =>
+      turnId != null &&
+      turnId.isNotEmpty &&
+      _items.any((i) => i is UserMessageItem && i.turnId == turnId);
+
+  /// The first user message after the one that opened [turnId].
+  UserMessageItem? _questionAfter(String? turnId) => _items
+      .skipWhile((i) => i is! UserMessageItem || i.turnId != turnId)
+      .skip(1)
+      .whereType<UserMessageItem>()
+      .firstOrNull;
+
+  int get _streamEnd {
+    final anchor = _streamAnchor;
+    final index = anchor == null ? -1 : _items.indexOf(anchor);
+    return index < 0 ? _items.length : index;
+  }
+
+  void _addStreamItem(ChatDisplayItem item) => _items.insert(_streamEnd, item);
+
+  /// The item the running turn is writing to.
+  ChatDisplayItem? _streamPrimaryItem() => _lastPrimaryItem(end: _streamEnd);
 
   // Only stream flushes opt into throttling. Explicit user actions and
   // approval requests must still reveal the latest content immediately.
@@ -2314,7 +2465,9 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 label: UserStorage.l10n.close,
                 child: GestureDetector(
                   onTap: _dismiss,
-                  child: Container(color: Colors.black.withValues(alpha: 0.2)),
+                  child: Container(
+                    color: AppColors.background.withValues(alpha: 0.2),
+                  ),
                 ),
               ),
             ),
@@ -2399,19 +2552,17 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                               ),
                             ),
                           ),
+                          _buildDiscussionStatusBar(),
                           _buildContextIndicator(),
-                          if (fillsWindow)
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxHeight: constraints.maxHeight * 0.65,
-                              ),
-                              child: SingleChildScrollView(
-                                reverse: true,
-                                child: _buildInput(),
-                              ),
-                            )
-                          else
-                            _buildInput(),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: constraints.maxHeight * 0.65,
+                            ),
+                            child: SingleChildScrollView(
+                              reverse: true,
+                              child: _buildInput(),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -2678,59 +2829,100 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     }
   }
 
-  /// One reply, split by speaker: Segunda Mente's text sits open on the page
-  /// and each persona gets its portrait and name.
-  Widget _buildReplySegment(PersonaReplySegment segment, {int index = 0}) {
-    final persona =
-        _personas.where((c) => c.name.trim() == segment.persona).firstOrNull;
-    final label = Text(
-      persona?.name ?? 'Segunda Mente',
-      style: const TextStyle(
-        fontSize: 13,
-        height: 1.3,
-        fontWeight: FontWeight.w600,
-        color: HorizonteTokens.copperSoft,
+  void _stopDiscussion() {
+    final sessionId = _currentSessionId;
+    setState(() => _isDiscussionActive = false);
+    if (sessionId != null && sessionId.isNotEmpty) {
+      _router.stopDiscussion(sessionId);
+    }
+  }
+
+  Widget _buildDiscussionStatusBar() {
+    if (!_isDiscussionActive) return const SizedBox.shrink();
+    final l10n = UserStorage.l10n;
+    return Container(
+      key: const ValueKey('chat_discussion_status_bar'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: const BoxDecoration(
+        color: AppColors.cardBackground,
+        border: Border(top: BorderSide(color: HorizonteTokens.divider)),
       ),
-    );
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        label,
-        const SizedBox(height: 6),
-        MarkdownBody(
-          data: segment.text,
-          selectable: true,
-          softLineBreak: true,
-          styleSheet: _replyMarkdownStyle,
-        ),
-      ],
-    );
-    if (persona == null) return body;
-    return ChatMessageEntrance(
-      key: ValueKey(
-        index == 0
-            ? 'chat_persona_reply_${persona.id}'
-            : 'chat_persona_reply_${persona.id}_$index',
-      ),
-      animate: _isStreaming,
-      alignment: Alignment.topLeft,
-      duration: HorizonteTokens.actionDuration,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 20),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ExcludeSemantics(
-              child: CharacterAvatar(
-                avatar: persona.avatar,
-                name: persona.name,
-                size: 40,
-                backgroundColor: AppColors.iconBgLight,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              l10n.discussionInProgress,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                color: HorizonteTokens.muted,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(child: body),
-          ],
+          ),
+          const SizedBox(width: 8),
+          Semantics(
+            button: true,
+            label: l10n.discussionStopSemantics,
+            excludeSemantics: true,
+            onTap: _stopDiscussion,
+            child: TextButton(
+              key: const ValueKey('chat_stop_discussion_button'),
+              onPressed: _stopDiscussion,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: HorizonteTokens.copperSoft,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+              ),
+              child: Text(
+                l10n.discussionStop,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _handleHearAnotherView() {
+    if (_isQuickQuery ||
+        _isStreaming ||
+        _isLoadingAgent ||
+        _isDiscussionActive ||
+        _isLoading) {
+      return;
+    }
+    _sendMessage(
+      UserStorage.l10n.discussionHearAnotherView,
+      clearComposer: false,
+    );
+  }
+
+  Widget _buildHearAnotherViewButton() {
+    final label = UserStorage.l10n.discussionHearAnotherView;
+    return OutlinedButton.icon(
+      key: const ValueKey('chat_hear_another_view_button'),
+      onPressed: _handleHearAnotherView,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        foregroundColor: HorizonteTokens.copperSoft,
+        side: const BorderSide(color: AppColors.controlBorder),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+      ),
+      icon: const Icon(Icons.forum_outlined, size: 16),
+      label: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
@@ -3460,10 +3652,14 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               width: 22,
               height: 22,
               decoration: const BoxDecoration(
-                color: Colors.black54,
+                color: AppColors.overlayScrim,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.close, size: 14, color: Colors.white),
+              child: const Icon(
+                Icons.close,
+                size: 14,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
         ),
@@ -3529,29 +3725,68 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     return '${_agentChat.result} · $count';
   }
 
-  Widget _buildAssistantArtifactSection(List<ArtifactItem> artifacts) {
+  Widget _buildAssistantArtifactSection(AIMessageItem reply) {
+    final artifacts = reply.artifacts;
+    final saved = <ArtifactItem>[];
+    final other = <ArtifactItem>[];
+    for (final item in artifacts) {
+      final kind = item.artifact.kind;
+      if (kind == ChatArtifact.kindTimelineCard ||
+          kind == ChatArtifact.kindKnowledgeFile) {
+        saved.add(item);
+      } else {
+        other.add(item);
+      }
+    }
+    if (saved.isEmpty) return _buildArtifactDetails(other);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ChatSavedResults(
+          key: ObjectKey(reply),
+          animateEntrance: saved.any((item) => item.fromLiveTurn),
+          countLabel: _artifactSectionTitle(saved.length),
+          results: [
+            for (final item in saved)
+              (
+                label: _artifactHeading(item.artifact),
+                icon: _artifactIcon(item.artifact),
+                color: _artifactAccentColor(item.artifact),
+                updated: item.artifact.updated,
+              ),
+          ],
+          details: (_) => _buildArtifactDetails(saved, showHeading: false),
+        ),
+        if (other.isNotEmpty) _buildArtifactDetails(other),
+      ],
+    );
+  }
+
+  Widget _buildArtifactDetails(List<ArtifactItem> artifacts,
+      {bool showHeading = true}) {
     final topPadding = artifacts.length == 1 ? 10.0 : 12.0;
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth: MediaQuery.of(context).size.width * 0.82,
       ),
       child: Padding(
-        padding: EdgeInsets.only(top: topPadding),
+        padding: EdgeInsets.only(top: showHeading ? topPadding : 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 2, bottom: 2),
-              child: Text(
-                _artifactSectionTitle(artifacts.length),
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textTertiary,
-                  letterSpacing: 0,
+            if (showHeading)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 2, bottom: 2),
+                child: Text(
+                  _artifactSectionTitle(artifacts.length),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textTertiary,
+                    letterSpacing: 0,
+                  ),
                 ),
               ),
-            ),
             ...artifacts.map(
               (artifact) => _buildArtifactItem(artifact, embedded: true),
             ),
@@ -3674,10 +3909,25 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         ),
       );
     } else if (item is AIMessageItem) {
-      final segments =
-          splitPersonaReply(item.text, _personas.map((c) => c.name));
-      final main = segments.where((s) => s.persona == null);
-      final personas = segments.where((s) => s.persona != null);
+      final displaySegments = resolveDisplaySegments(
+        text: item.text,
+        storedSegments: item.segments,
+        isStreaming: item.isStreaming,
+        personas: _personas,
+      );
+      final hasPersona = displaySegments.any((s) => s.isPersona);
+      final canHearAnotherView = hasPersona &&
+          !_isQuickQuery &&
+          !item.isStreaming &&
+          !_isStreaming &&
+          !_isLoadingAgent &&
+          !_isDiscussionActive &&
+          !_isLoading &&
+          identical(_lastPrimaryItem(), item);
+      final copyText = item.text.trim().isNotEmpty
+          ? item.text
+          : plainTextFromDiscussionSegments(displaySegments);
+      final showCopy = !item.isStreaming && copyText.trim().isNotEmpty;
       return Padding(
         padding: const EdgeInsets.only(bottom: 28),
         child: SizedBox(
@@ -3685,22 +3935,36 @@ class _AgentChatDialogState extends State<AgentChatDialog>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final segment in main) _buildReplySegment(segment),
-              if (item.artifacts.isNotEmpty)
-                _buildAssistantArtifactSection(item.artifacts),
-              for (final (index, segment) in personas.indexed)
-                _buildReplySegment(segment, index: index),
-              if (!item.isStreaming && item.text.trim().isNotEmpty)
+              DiscussionReplySegmentsView(
+                segments: displaySegments,
+                personas: _personas,
+                isStreaming: item.isStreaming,
+                animateEntrance: item.isStreaming || _isStreaming,
+                markdownStyleSheet: _replyMarkdownStyle,
+                artifactsSection: item.artifacts.isNotEmpty
+                    ? _buildAssistantArtifactSection(item)
+                    : null,
+              ),
+              if (showCopy || canHearAnotherView)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: _CopyMessageButton(
-                    text: item.text,
-                    onCopied: () {
-                      ToastHelper.showSuccess(
-                        context,
-                        UserStorage.l10n.copiedToClipboard,
-                      );
-                    },
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (showCopy)
+                        _CopyMessageButton(
+                          text: copyText,
+                          onCopied: () {
+                            ToastHelper.showSuccess(
+                              context,
+                              UserStorage.l10n.copiedToClipboard,
+                            );
+                          },
+                        ),
+                      if (canHearAnotherView) _buildHearAnotherViewButton(),
+                    ],
                   ),
                 ),
             ],
@@ -4247,15 +4511,15 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   Color _artifactAccentColor(ChatArtifact artifact) {
     switch (artifact.kind) {
       case ChatArtifact.kindKnowledgeInsight:
-        return const Color(0xFFA78BFA);
+        return AppColors.accentViolet;
       case ChatArtifact.kindKnowledgeFile:
       case ChatArtifact.kindWorkspaceFile:
       case ChatArtifact.kindUiTemplate:
-        return const Color(0xFF2DD4BF);
+        return AppColors.accentTeal;
       case ChatArtifact.kindSchedule:
-        return const Color(0xFFEA580C);
+        return AppColors.accentOrange;
       case ChatArtifact.kindSystemAction:
-        return const Color(0xFF60A5FA);
+        return AppColors.priorityLow;
       case ChatArtifact.kindTodoProposal:
         return AppColors.primary;
       case ChatArtifact.kindTimelineCard:
@@ -4488,10 +4752,13 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             const SizedBox(height: 6),
             Text(
               // Notes come as Markdown; the preview shows only their words.
-              artifact.summary!.replaceAll(
-                RegExp(r'^#{1,6}\s+|\n(?=\s*\n)', multiLine: true),
-                '',
-              ),
+              artifact.summary!
+                  .replaceAll(RegExp(r'<!--\s*fact_id:[\s\S]*?-->'), '')
+                  .trim()
+                  .replaceAll(
+                    RegExp(r'^#{1,6}\s+|\n(?=\s*\n)', multiLine: true),
+                    '',
+                  ),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(

@@ -71,4 +71,88 @@ void main() {
       );
     });
   });
+
+  group('allCalledByName and extractAllCallOccurrences', () {
+    const names = [
+      'Advogado do diabo',
+      'Curador',
+      'Memória do projeto',
+      'Tradutor',
+    ];
+
+    test('returns all written-name calls in text position order', () {
+      expect(
+        allCalledByName<String>(
+          'Memória do projeto e Advogado do diabo, opinem',
+          names,
+          nameOf: (n) => n,
+        ),
+        ['Memória do projeto', 'Advogado do diabo'],
+      );
+      expect(
+        allCalledByName<String>(
+          'Curador e Tradutor, o que acham?',
+          names,
+          nameOf: (n) => n,
+        ),
+        ['Curador', 'Tradutor'],
+      );
+      expect(
+        allCalledByName<String>(
+          'O que acham, Tradutor e Curador?',
+          names,
+          nameOf: (n) => n,
+        ),
+        ['Tradutor', 'Curador'],
+      );
+      expect(
+        allCalledByName<String>(
+          'Curador e Advogado do diabo, ajudem',
+          names,
+          nameOf: (n) => n,
+        ),
+        ['Curador', 'Advogado do diabo'],
+      );
+    });
+
+    test('ignores common-noun uses of one-word names', () {
+      expect(
+        allCalledByName<String>(
+          'O curador do museu falou com o tradutor ontem',
+          names,
+          nameOf: (n) => n,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('resolves @mentions and written names together by position', () {
+      final candidates = [
+        (id: 'advogado_diabo', name: 'Advogado do diabo'),
+        (id: 'curador', name: 'Curador'),
+        (id: 'tradutor', name: 'Tradutor'),
+      ];
+      final mixed = extractAllCallOccurrences(
+        'Advogado do diabo e @curador, olhem com @tradutor',
+        candidates,
+        idOf: (c) => c.id,
+        nameOf: (c) => c.name,
+      );
+      expect(
+        mixed.map((m) => m.candidate.id).toList(),
+        ['advogado_diabo', 'curador', 'tradutor'],
+      );
+
+      final reversed = extractAllCallOccurrences(
+        '@tradutor, pergunta para o Advogado do diabo',
+        candidates,
+        idOf: (c) => c.id,
+        nameOf: (c) => c.name,
+      );
+      expect(
+        reversed.map((m) => m.candidate.id).toList(),
+        ['tradutor', 'advogado_diabo'],
+      );
+    });
+  });
 }

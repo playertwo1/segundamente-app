@@ -85,7 +85,7 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             child: Text(UserStorage.l10n.delete),
           ),
         ],
@@ -324,9 +324,9 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
                                       ),
                                       IconButton(
                                         tooltip: UserStorage.l10n.delete,
-                                        icon: Icon(
+                                        icon: const Icon(
                                           Icons.delete_outline,
-                                          color: Colors.red[300],
+                                          color: AppColors.danger,
                                         ),
                                         onPressed: () =>
                                             _deleteSession(vm, sessionId),

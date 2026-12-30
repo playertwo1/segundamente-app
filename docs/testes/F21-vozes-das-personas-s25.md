@@ -1,0 +1,83 @@
+# F21-06 — Validação física das vozes no Galaxy S25 Ultra
+
+Estado: `BLOCKED` (aguarda fechamento de `F21-05` / CP1).
+
+Este roteiro compara o comportamento do app no **Galaxy S25 Ultra** com a chave
+do piloto de vozes **desligada** (linha de base) vs. **ligada** nos 4 canais da
+F21 (D-103), preservando a F20/D-101/D-102.
+
+## Preparação e segurança
+
+- Instalar APK assinado por cima com `adb install -r` (nunca limpar dados do app).
+- Usar **apenas mensagens e registros sintéticos** (nenhum dado pessoal do dono ou de trabalho).
+- Remover ou arquivar apenas a conversa/registro sintético criado para este teste.
+- Registrar a versão do APK, data, rede (Wi-Fi / offline) e modelo de IA configurado.
+- O que não disparar ao vivo deve ficar como `NOT_RUN` (nunca `PASS`).
+
+## Situação sintética sugerida
+
+Use o mesmo texto sintético nas duas rodadas (chave desligada e depois ligada):
+> "Estou animado com uma ideia de oficina no fim de semana, mas vai consumir meus sábados e estou cansado."
+
+## Roteiro nos 4 canais
+
+### Canal 1 — 5 chats privados piloto
+Testar com a mesma mensagem sintética primeiro com a chave **desligada** e depois **ligada**:
+1. **Amigo de bar** (`amigo_bar`)
+2. **Advogado do diabo** (`advogado_diabo`)
+3. **Escuta atenta** (`escuta_atenta`)
+4. **Calmo na crise** (`calmo_crise`)
+5. **Provocador criativo** (`provocador_criativo`)
+
+Conferir:
+- Voz reconhecível e distinta com a chave ligada (sem tom de "assistente feliz").
+- Sem invenção factual nem vazamento de instruções internas.
+- Nomes reais preservados na interface (sem apelidos nos cabeçalhos/falas).
+
+### Canal 2 — Conversa coletiva (chat principal) + duas ordens + recarga
+1. Enviar a mensagem sintética sem mencionar ninguém e observar duas vozes automáticas.
+2. Conferir se a segunda voz complementa (corrige premissa, aponta custo ignorado ou constrói sobre a anterior) em vez de parafrasear.
+3. Repetir o cenário forçando a **ordem inversa** (persona B falando antes de persona A) para confirmar que autoria, retrato e complementaridade funcionam nas duas ordens.
+4. Fechar e reabrir a conversa (**recarga**) e confirmar mesma ordem, autoria, nomes e retratos, sem chamadas extras.
+5. Conferir que o botão **Parar** e **Ouvir outro ponto de vista** continuam íntegros (somente leitura).
+
+### Canal 3 — Comentário em registro sintético
+1. Criar um registro/cartão sintético simples na linha do tempo.
+2. Disparar o comentário de uma das 5 personas piloto.
+3. Comparar chave desligada vs. ligada: o comentário mantém a voz da persona, sem inventar fatos que não estão no registro.
+
+### Canal 4 — Mensagem diária / iniciativa
+1. Abrir as configurações da persona/iniciativa e acionar o botão **"Testar aviso"**.
+2. Conferir notificação/texto recebido com a chave desligada vs. ligada.
+3. Se o disparo agendado automático não ocorrer ao vivo durante a janela do teste, registrar explicitamente como `NOT_RUN`.
+
+### Modo offline / erro de provedor e reversão
+1. Ativar modo avião (ou simular falha de provedor) e enviar uma mensagem sintética em chat privado e no principal.
+2. Confirmar erro amigável, sem crash, sem tela travada e sem corromper histórico.
+3. Desligar novamente a chave do piloto e confirmar que o app retorna ao comportamento anterior sem apagar conversas.
+
+## Tabela de registro
+
+| # | Cenário | Chave desligada | Chave ligada | Status | Observações |
+|---|---|---|---|---|---|
+| 1 | Privado — `amigo_bar` | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 2 | Privado — `advogado_diabo` | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 3 | Privado — `escuta_atenta` | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 4 | Privado — `calmo_crise` | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 5 | Privado — `provocador_criativo` | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 6 | Coletiva — ordem A → B | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 7 | Coletiva — ordem B → A | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 8 | Coletiva — recarga (ordem, nomes, retratos) | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 9 | Coletiva — Parar / Ouvir outro ponto de vista | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 10 | Comentário em registro sintético | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 11 | Iniciativa — botão "Testar aviso" | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 12 | Iniciativa — disparo agendado ao vivo | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | Marcar `NOT_RUN` se não ocorrer na janela |
+| 13 | Modo offline / erro de provedor | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 14 | Reversão (desligar chave preserva histórico) | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+
+## Critério de aceite (F21-06)
+
+- Nenhum erro fatal, crash ou perda de autoria/histórico nos 4 canais.
+- Ordem, nomes e retratos idênticos após recarga do chat.
+- Controle de segurança preservado (sem invenção factual, sobriedade em assunto grave).
+- Evidência resumida (e o que ficou `NOT_RUN`) registrada em `STATE.md`.

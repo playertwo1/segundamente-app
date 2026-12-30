@@ -1,5 +1,6 @@
 import 'chat_artifact.dart';
 import 'package:memex/data/services/task_handlers/llm_error_utils.dart';
+import 'package:memex/domain/models/discussion_segment.dart';
 
 abstract class ChatEvent {}
 
@@ -16,6 +17,21 @@ class ChatReplyCorrectedEvent extends ChatEvent {
   final String original;
   final String corrected;
   ChatReplyCorrectedEvent(this.turnId, this.original, this.corrected);
+}
+
+/// Final segments of a finished collective reply, exactly as stored.
+class ChatReplySegmentsEvent extends ChatEvent {
+  final String turnId;
+  final List<DiscussionSegment> segments;
+  ChatReplySegmentsEvent(this.turnId, this.segments);
+}
+
+/// A late persona is being asked to join ([active]), or no more will join.
+/// While active, the user may call `stopDiscussion`.
+class ChatDiscussionStatusEvent extends ChatEvent {
+  final String turnId;
+  final bool active;
+  ChatDiscussionStatusEvent(this.turnId, {required this.active});
 }
 
 class ChatThoughtChunkEvent extends ChatEvent {

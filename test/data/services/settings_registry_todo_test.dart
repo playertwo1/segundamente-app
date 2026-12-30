@@ -65,6 +65,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final entry = find.byKey(const ValueKey('todo-shortcut-settings'));
+    // The list is lazy: bring the entry in before asking for its element.
+    await tester.scrollUntilVisible(entry, 200);
     await tester.ensureVisible(entry);
     await tester.tap(entry);
     await tester.pumpAndSettle();
@@ -109,6 +111,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final entry = find.byKey(const ValueKey('active-assistant-settings'));
+    // The list is lazy: bring the entry in before asking for its element.
+    await tester.scrollUntilVisible(entry, 200);
     await tester.ensureVisible(entry);
     await tester.tap(entry);
     await tester.pumpAndSettle();

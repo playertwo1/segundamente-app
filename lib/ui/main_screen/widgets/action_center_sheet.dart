@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -33,7 +34,7 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
   bool _isDismissing = false;
 
   late final AnimationController _fadeController;
-  late final Animation<double> _fadeAnimation;
+  late final CurvedAnimation _fadeAnimation;
 
   @override
   void initState() {
@@ -59,6 +60,7 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
 
   @override
   void dispose() {
+    _fadeAnimation.dispose();
     _fadeController.dispose();
     EventBusService.instance.removeHandler(
       EventBusMessageType.attachmentsChanged,
@@ -275,7 +277,7 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      '$itemCount',
+                      '$attachmentCount',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -289,7 +291,7 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
           ),
 
           // Clear button
-          if (hasDismissibleItems) ...[
+          if (hasItems) ...[
             const SizedBox(width: 8),
             Flexible(
               child: Align(
@@ -534,7 +536,7 @@ class _DismissOptionsSheet extends StatelessWidget {
   });
 
   final Map<String, int> counts;
-  final dynamic l10n;
+  final AppLocalizations l10n;
   final ColorScheme colorScheme;
   final void Function(String? type) onDismiss;
 

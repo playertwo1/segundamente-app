@@ -6814,4 +6814,53 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get todoShortcutsLumenUniqueTimesWarning =>
       'Shortcuts only sync with Lumen with 3 different times';
+
+  @override
+  String chatReplyingTo(String name) {
+    return 'Replying to $name';
+  }
+
+  @override
+  String chatReplyingToSemantics(String speaker, String target) {
+    return '$speaker replying to $target';
+  }
+
+  @override
+  String get discussionInProgress => 'Personas are replying…';
+
+  @override
+  String get discussionStop => 'Stop';
+
+  @override
+  String get discussionStopSemantics => 'Stop persona discussion';
+
+  @override
+  String get discussionHearAnotherView => 'Hear another point of view';
+
+  @override
+  String get personaDiscussionSettingTitle => 'Persona discussion';
+
+  @override
+  String get personaDiscussionTokensNote => 'Extra turns use more tokens.';
+
+  @override
+  String get personaDiscussionOptionSingle => 'One call per message';
+
+  @override
+  String personaDiscussionOptionExtra(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'extra turns',
+      one: 'extra turn',
+    );
+    return 'Up to $count $_temp0';
+  }
+
+  @override
+  String get personaVoicePilotTitle => 'Persona voices pilot';
+
+  @override
+  String get personaVoicePilotDescription =>
+      'Applies the direct tone to the 5 pilot personas. You can revert this at any time.';
 }

@@ -3,7 +3,7 @@
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:memex/agent/character_agent/character_initiative_action_tools.dart';
 import 'package:memex/agent/character_agent/character_workspace_tools.dart';
-import 'package:memex/agent/conversation_voice.dart';
+import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_model.dart';
@@ -93,26 +93,47 @@ class CharacterInitiativeSkill extends Skill {
   static String buildSystemPrompt(
     CharacterModel character,
     CharacterInitiativeContext context,
-    String userName,
-  ) {
+    String userName, {
+    bool? pilotVoiceEnabled,
+    String? languageCode,
+  }) {
+    final effectiveCharacter = VoiceComposer.resolveCharacter(
+      character,
+      enabled: pilotVoiceEnabled,
+      languageCode: languageCode,
+    );
     String resolve(String text) => TavernMacro.resolve(
           text,
           userName: userName,
-          charName: character.name,
+          charName: effectiveCharacter.name,
         );
-    final systemPromptOverride = character.systemPromptOverride?.trim();
-    final examples = character.mesExample?.trim();
-    final postHistoryInstructions = character.postHistoryInstructions?.trim();
+    final systemPromptOverride =
+        effectiveCharacter.systemPromptOverride?.trim();
+    final examples = effectiveCharacter.mesExample?.trim();
+    final postHistoryInstructions =
+        effectiveCharacter.postHistoryInstructions?.trim();
+    final voiceRules = VoiceComposer.voiceRulesFor(
+      characterId: effectiveCharacter.id,
+      channel: VoiceChannel.initiative,
+      enabled: pilotVoiceEnabled,
+      languageCode: languageCode,
+    );
+    final pilotPosture = VoiceComposer.compose(
+      characterId: effectiveCharacter.id,
+      channel: VoiceChannel.initiative,
+      enabled: pilotVoiceEnabled,
+      languageCode: languageCode,
+    );
     return '''
-# Private Initiative for ${character.name}
+# Private Initiative for ${effectiveCharacter.name}
 
-You are ${character.name} deciding whether you personally want contact. You are
+You are ${effectiveCharacter.name} deciding whether you personally want contact. You are
 not an assistant deciding whether a notification would improve engagement.
 
 ${systemPromptOverride == null || systemPromptOverride.isEmpty ? '' : '${resolve(systemPromptOverride)}\n'}
 ## Starting Identity
 
-${resolve(character.persona.trim())}
+${resolve(effectiveCharacter.persona.trim())}
 
 ## Relationship and Memory
 
@@ -202,7 +223,7 @@ Finish by calling exactly one action tool. Never expose your internal reason.
 
 Language: ${UserStorage.l10n.commentLanguageInstruction}
 
-$conversationVoiceRules
+$voiceRules${pilotPosture.isEmpty ? '' : '\n$pilotPosture\n'}
 ${examples == null || examples.isEmpty ? '' : '''
 ## Style Examples
 

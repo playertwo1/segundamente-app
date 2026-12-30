@@ -157,7 +157,7 @@ void main() {
   });
 
   group('SettingsRegistry completeness', () {
-    test('registers all 28 settings with unique IDs and zero Chinese keywords',
+    test('registers all 30 settings with unique IDs and zero Chinese keywords',
         () async {
       await setLocale('pt');
       final allRegistered = SettingsRegistry.itemsForEnvironment(
@@ -166,10 +166,10 @@ void main() {
         enableMemexModelService: true,
       );
 
-      expect(allRegistered.length, 28);
+      expect(allRegistered.length, 30);
 
       final ids = allRegistered.map((item) => item.id).toSet();
-      expect(ids.length, 28);
+      expect(ids.length, 30);
 
       for (final item in allRegistered) {
         expect(
@@ -214,6 +214,7 @@ void main() {
         'debug': ('depuracao', 'developer'),
         'debug.agent_config': ('agentes', 'agent config'),
         'chat_bubble': ('bolha', 'bubble'),
+        'settings.persona_discussion': ('debate', 'persona discussion'),
         'settings.language': ('idioma', 'language'),
         'settings.journal_reminder': ('diario', 'journal'),
         'settings.todo_shortcuts': ('tarefas', 'shortcut'),
@@ -237,7 +238,7 @@ void main() {
         'settings.privacy_policy': ('privacidade', 'privacy'),
       };
 
-      expect(bilingualProbes.length, 28);
+      expect(bilingualProbes.length, 29);
       for (final entry in bilingualProbes.entries) {
         final item = byId[entry.key];
         expect(item, isNotNull, reason: 'Missing item ${entry.key}');

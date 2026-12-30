@@ -28,11 +28,15 @@ PATH_MARKERS = ("/lib/", "/test/", "/scripts/", "/android/", "/ios/")
 
 
 def normalize_path(path: str) -> str:
-    if not Path(path).is_absolute():
-        return path
+    posix = path.replace("\\", "/")
+    is_abs = posix.startswith("/") or Path(path).is_absolute() or bool(
+        re.match(r"^[A-Za-z]:/", posix)
+    )
+    if not is_abs:
+        return posix
     for marker in PATH_MARKERS:
-        if marker in path:
-            return path[path.index(marker) + 1 :]
+        if marker in posix:
+            return posix[posix.index(marker) + 1 :]
     return Path(path).name
 
 
