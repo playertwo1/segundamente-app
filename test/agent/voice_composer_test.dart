@@ -362,13 +362,15 @@ void main() {
     expect(orderAB, contains('a short, dry line is fine'));
 
     // Audit fix #2 & #3: comment channel removes Rule 3/4 fullness & warmth
-    // contradictions and replaces old default persona/examples inside AGENTS.md
-    // in-memory without duplicating or losing custom notes.
+    // contradictions and replaces unmodified default persona/examples sections
+    // inside AGENTS.md in-memory without duplicating or losing custom notes.
     final oldAgentsMd = '''
-# AGENTS.md
+# Amigo de bar (@amigo_bar)
+
+## Identidade e política de atuação (SOUL & AGENTS)
 ${amigo.persona}
 
-## Style Examples
+## Exemplos de diálogo
 ${amigo.mesExample}
 
 ## Custom User Note
@@ -400,37 +402,53 @@ Keep this note intact.
       contains('described in `<persona_agents_md>` below.'),
     );
 
-    // Round 2 audit fix: inline user edits inside AGENTS.md sections stay
+    // Round 2 & 3 audit fix: inline user edits inside AGENTS.md sections
+    // (whether replacing OR appending a note to the original text) stay
     // authoritative and never mix/duplicate with the pilot overlay.
-    const editedInlineAgentsMd = '''
+    final appendedInlineAgentsMd = '''
 # Amigo de bar (@amigo_bar)
 
 ## Identidade e política de atuação (SOUL & AGENTS)
-Perfil customizado diretamente no AGENTS.md pelo dono.
+${amigo.persona}
+Nota extra adicionada pelo dono nesta seção.
 
 ## Exemplos de diálogo
-{{user}}: teste
+${amigo.mesExample}
+{{user}}: teste extra
 {{char}}: resposta customizada pelo dono.
 ''';
-    final commentWithInlineEdits = CommentAgentSkill(
+    final commentWithAppendedEdits = CommentAgentSkill(
       character: amigo,
       factId: '2026/12/29.md#ts_2',
       workingDirectory: tempDir.path,
       userId: 'f21_vc',
       userName: 'Alex',
       forceReply: true,
-      agentsMd: editedInlineAgentsMd,
+      agentsMd: appendedInlineAgentsMd,
       pilotVoiceEnabled: true,
       languageCode: 'pt',
     ).systemPrompt;
-    expect(
-      commentWithInlineEdits,
-      contains('Perfil customizado diretamente no AGENTS.md pelo dono.'),
+    final pilotAmigo = VoiceComposer.resolveCharacter(
+      amigo,
+      enabled: true,
+      languageCode: 'pt',
     );
     expect(
-      commentWithInlineEdits,
+      commentWithAppendedEdits,
+      contains('Nota extra adicionada pelo dono nesta seção.'),
+    );
+    expect(
+      commentWithAppendedEdits,
+      contains(amigo.persona.trim()),
+    );
+    expect(
+      commentWithAppendedEdits,
+      isNot(contains(pilotAmigo.persona.trim())),
+    );
+    expect(
+      commentWithAppendedEdits,
       contains('described in `<persona_agents_md>` below.'),
     );
-    expect(commentWithInlineEdits, isNot(contains('## Style Examples')));
+    expect(commentWithAppendedEdits, isNot(contains('## Style Examples')));
   });
 }

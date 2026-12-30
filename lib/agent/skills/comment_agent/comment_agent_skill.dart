@@ -292,9 +292,60 @@ class CommentAgentSkill extends Skill {
     return false;
   }
 
+  static String _replaceSectionBodyIfExact(
+    String agentsMd,
+    String heading,
+    String oldText,
+    String newText,
+  ) {
+    final normalizedOld = oldText.trim();
+    final normalizedNew = newText.trim();
+    if (normalizedOld.isEmpty ||
+        normalizedNew.isEmpty ||
+        normalizedOld == normalizedNew) {
+      return agentsMd;
+    }
+    final internalHeadings = normalizedOld
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.startsWith('## '))
+        .toSet();
+    final lines = agentsMd.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].trim() == heading) {
+        var end = i + 1;
+        while (end < lines.length) {
+          final trimmed = lines[end].trim();
+          if (trimmed.startsWith('## ') &&
+              !internalHeadings.contains(trimmed)) {
+            break;
+          }
+          end++;
+        }
+        final sectionBody = lines.sublist(i + 1, end).join('\n').trim();
+        if (sectionBody != normalizedOld) {
+          // Owner edited this section (even if they kept the original text
+          // alongside a note): leave it completely untouched.
+          return agentsMd;
+        }
+        final trailingBlank =
+            end < lines.length && end > i + 1 && lines[end - 1].trim().isEmpty;
+        final replaced = <String>[
+          ...lines.sublist(0, i + 1),
+          normalizedNew,
+          if (trailingBlank) '',
+          ...lines.sublist(end),
+        ];
+        return replaced.join('\n');
+      }
+    }
+    return agentsMd;
+  }
+
   /// Keeps an in-memory `AGENTS.md` consistent with the F21 pilot overlay so
-  /// old default persona text/examples stored on disk never mix with or
-  /// duplicate the pilot profile. Custom user notes in `AGENTS.md` stay intact.
+  /// unmodified default sections stored on disk use the pilot profile without
+  /// duplicating or mixing. If the owner edited a section (replacing or
+  /// appending to the default text), that section stays completely untouched.
   static String? _applyPilotOverlayToAgentsMd({
     required String? agentsMd,
     required CharacterModel? original,
@@ -308,22 +359,18 @@ class CommentAgentSkill extends Skill {
         effective == null) {
       return agentsMd;
     }
-    var updated = agentsMd;
-    final oldPersona = original.persona.trim();
-    final newPersona = effective.persona.trim();
-    if (oldPersona.isNotEmpty &&
-        oldPersona != newPersona &&
-        updated.contains(oldPersona)) {
-      updated = updated.replaceAll(oldPersona, newPersona);
-    }
-    final oldExamples = original.mesExample?.trim() ?? '';
-    final newExamples = effective.mesExample?.trim() ?? '';
-    if (oldExamples.isNotEmpty &&
-        newExamples.isNotEmpty &&
-        oldExamples != newExamples &&
-        updated.contains(oldExamples)) {
-      updated = updated.replaceAll(oldExamples, newExamples);
-    }
+    var updated = _replaceSectionBodyIfExact(
+      agentsMd,
+      _agentsMdPersonaHeading,
+      original.persona,
+      effective.persona,
+    );
+    updated = _replaceSectionBodyIfExact(
+      updated,
+      _agentsMdExamplesHeading,
+      original.mesExample ?? '',
+      effective.mesExample ?? '',
+    );
     return updated;
   }
 
