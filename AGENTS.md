@@ -43,7 +43,7 @@ A Segunda Mente é um fork público do [Memex](https://github.com/memex-lab/meme
 - `origin` = `https://github.com/playertwo1/segundamente-app.git` (público) é o único destino de push. `upstream` = `memex-lab/memex` serve só para buscar atualizações; nunca enviar para ele. O fork público antigo `playertwo1/segundamente` está arquivado e não recebe push.
 - Trabalhe numa branch (`feat/…`, `fix/…`, `docs/…`) e integre na `main` com merge depois dos testes. Commits em pt-BR, no estilo Conventional Commits (`feat(todo): …`).
 - Não commitar `analysis_options.yaml` nem `android/gradle.properties` reescritos pelo Flutter.
-- Release: só com pedido do dono. Siga a última nota em `docs/releases/` e registre a nova.
+- Release: versão, tag e publicação têm aprovação automática do dono, desde que o bump entre por PR, os checks estejam verdes na `main` e a tag saia de um commit da `main`. Siga a última nota em `docs/releases/` e registre a nova.
 
 ### Ao terminar uma tarefa
 1. Rode os testes da área alterada e, quando der, `flutter analyze`. Registre os comandos e as saídas.
