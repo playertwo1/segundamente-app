@@ -2831,5 +2831,14 @@
     }
   },
   "personaVoicePilotTitle": "Piloto de vozes das personas",
-  "personaVoicePilotDescription": "Aplica o tom direto nas 5 personas piloto. Você pode reverter a qualquer momento."
+  "personaVoicePilotDescription": "Aplica o tom direto nas 5 personas piloto. Você pode reverter a qualquer momento.",
+  "conversationsTitle": "Conversas",
+  "conversationsSearch": "Buscar conversa",
+  "conversationsNoMatch": "Nenhuma conversa com esse texto.",
+  "conversationsNew": "Nova conversa",
+  "conversationsReadOnly": "somente leitura",
+  "conversationDeleted": "Conversa apagada",
+  "moreActions": "Mais ações",
+  "undoAction": "Desfazer",
+  "conversationsLoadFailed": "Não foi possível abrir suas conversas agora."
 }

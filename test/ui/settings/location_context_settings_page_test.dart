@@ -134,7 +134,7 @@ void main() {
     expect(config.granularity, LocationContextGranularity.street);
 
     await tester.scrollUntilVisible(
-      find.text('LOCATION FRESHNESS'),
+      find.text('Location freshness'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
@@ -294,10 +294,10 @@ void main() {
     expect(find.text('Contexto de localização'), findsOneWidget);
     expect(find.text('Anexar localização atual ao chat'), findsOneWidget);
     expect(
-      find.text(UserStorage.l10n.reverseGeocodingProvider.toUpperCase()),
+      find.text(UserStorage.l10n.reverseGeocodingProvider),
       findsOneWidget,
     );
-    expect(find.text(UserStorage.l10n.contextGranularity.toUpperCase()), findsOneWidget);
+    expect(find.text(UserStorage.l10n.contextGranularity), findsOneWidget);
     expect(find.text(UserStorage.l10n.saved), findsOneWidget);
   });
 
@@ -599,7 +599,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('GPS: fresh'), findsOneWidget);
-    expect(find.textContaining('Provider: OpenStreetMap / Nominatim'), findsOneWidget);
+    expect(find.textContaining('Provider: OpenStreetMap / Nominatim'),
+        findsOneWidget);
     expect(find.textContaining('Reverse geocode: unavailable'), findsOneWidget);
     expect(find.textContaining('Agent context: not injected'), findsOneWidget);
     expect(

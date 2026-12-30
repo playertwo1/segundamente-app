@@ -2840,5 +2840,14 @@
     }
   },
   "personaVoicePilotTitle": "Persona voices pilot",
-  "personaVoicePilotDescription": "Applies the direct tone to the 5 pilot personas. You can revert this at any time."
+  "personaVoicePilotDescription": "Applies the direct tone to the 5 pilot personas. You can revert this at any time.",
+  "conversationsTitle": "Conversations",
+  "conversationsSearch": "Search conversations",
+  "conversationsNoMatch": "No conversation matches this search.",
+  "conversationsNew": "New conversation",
+  "conversationsReadOnly": "read-only",
+  "conversationDeleted": "Conversation deleted",
+  "moreActions": "More actions",
+  "undoAction": "Undo",
+  "conversationsLoadFailed": "Your conversations couldn't be opened now."
 }

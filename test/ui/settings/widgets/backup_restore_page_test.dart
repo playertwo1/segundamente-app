@@ -32,7 +32,8 @@ void main() {
   ) async {
     await _pumpBackupPage(tester);
 
-    expect(find.text(UserStorage.l10n.automaticBackup), findsOneWidget);
+    // Once as the group label, once as the switch title.
+    expect(find.text(UserStorage.l10n.automaticBackup), findsNWidgets(2));
     expect(find.text(UserStorage.l10n.createSnapshotNow), findsOneWidget);
     expect(await UserStorage.isAutoBackupEnabled('backup-test-user'), isFalse);
 
@@ -858,11 +859,17 @@ void main() {
 
       expect(find.byType(EditorialScaffold), findsOneWidget);
       expect(
-        find.text(UserStorage.l10n.automaticBackup.toUpperCase()),
+        find.widgetWithText(
+          EditorialSectionLabel,
+          UserStorage.l10n.automaticBackup,
+        ),
         findsOneWidget,
       );
       expect(
-        find.text(UserStorage.l10n.manualBackupAndRestore.toUpperCase()),
+        find.widgetWithText(
+          EditorialSectionLabel,
+          UserStorage.l10n.manualBackupAndRestore,
+        ),
         findsOneWidget,
       );
 
@@ -888,7 +895,10 @@ void main() {
       await _scrollUntilVisible(tester, find.text(snapshot.name));
 
       expect(
-        find.text(UserStorage.l10n.storedBackups.toUpperCase()),
+        find.widgetWithText(
+          EditorialSectionLabel,
+          UserStorage.l10n.storedBackups,
+        ),
         findsOneWidget,
       );
 

@@ -11935,6 +11935,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Applies the direct tone to the 5 pilot personas. You can revert this at any time.'**
   String get personaVoicePilotDescription;
+
+  /// No description provided for @conversationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get conversationsTitle;
+
+  /// No description provided for @conversationsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search conversations'**
+  String get conversationsSearch;
+
+  /// No description provided for @conversationsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversation matches this search.'**
+  String get conversationsNoMatch;
+
+  /// No description provided for @conversationsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New conversation'**
+  String get conversationsNew;
+
+  /// No description provided for @conversationsReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'read-only'**
+  String get conversationsReadOnly;
+
+  /// No description provided for @conversationDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation deleted'**
+  String get conversationDeleted;
+
+  /// No description provided for @moreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get moreActions;
+
+  /// No description provided for @undoAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undoAction;
+
+  /// No description provided for @conversationsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your conversations couldn\'t be opened now.'**
+  String get conversationsLoadFailed;
 }
 
 class _AppLocalizationsDelegate

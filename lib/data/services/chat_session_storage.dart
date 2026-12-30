@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:memex/domain/models/discussion_segment.dart';
 import 'package:memex/data/model/chat_artifact.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/data/services/jsonl_file_store.dart';
@@ -35,6 +36,8 @@ class ChatSessionStorage {
   static const String metadataFileName = 'metadata.json';
   static const String messagesFileName = 'messages.jsonl';
   static const String legacyArchiveDirName = '_legacy_yaml';
+  static const String participantsKey = 'participants';
+  static const int _maxParticipants = 4;
   static const String storageSchemaVersionKey = 'storage_schema_version';
   static const String storageMigrationKey = 'chat_sessions_jsonl_v1';
   static const String legacyMessageCountKey =
@@ -324,6 +327,8 @@ class ChatSessionStorage {
         metadata['last_message_at'] = normalizedMessage['timestamp'];
       }
 
+      _rememberParticipants(metadata, normalizedMessage);
+
       if (usage != null) {
         metadata['total_usage'] = _addUsage(metadata['total_usage'], usage);
       }
@@ -437,6 +442,7 @@ class ChatSessionStorage {
         if (i == lines.length - 1) {
           metadata['last_message_preview'] = previewForMessage(updated);
         }
+        _rememberParticipants(metadata, updated);
         final nextMetadata = _normalizeMetadataForWrite(
           metadata,
           sessionId: sessionId,
@@ -894,6 +900,26 @@ class ChatSessionStorage {
       flush: true,
     );
     await tempFile.rename(file.path);
+  }
+
+  /// Keeps which personas spoke, latest first, so the conversation list can
+  /// show their portraits without reading the messages.
+  static void _rememberParticipants(
+    Map<String, dynamic> metadata,
+    Map<String, dynamic> message,
+  ) {
+    final segments = DiscussionSegment.listFromJson(
+      message[DiscussionSegment.storageKey],
+    );
+    if (segments == null) return;
+    final ids = <String>{
+      for (final segment in segments.reversed)
+        if (segment.authorId?.isNotEmpty ?? false) segment.authorId!,
+      ...?(metadata[participantsKey] as List?)?.whereType<String>(),
+    };
+    if (ids.isNotEmpty) {
+      metadata[participantsKey] = ids.take(_maxParticipants).toList();
+    }
   }
 
   Map<String, dynamic> _normalizeMetadataForWrite(

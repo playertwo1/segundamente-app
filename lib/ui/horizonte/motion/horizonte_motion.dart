@@ -8,6 +8,9 @@ import 'package:memex/ui/core/themes/horizonte_palette.dart';
 abstract final class HorizonteTokens {
   static const Color bg = HorizontePalette.bg;
   static const Color surface = HorizontePalette.surface;
+
+  /// Fields, persona bubbles and secondary buttons.
+  static const Color surfaceRaised = HorizontePalette.surfaceRaised;
   static const Color ivory = HorizontePalette.ivory;
   static const Color muted = HorizontePalette.muted;
   static const Color copper = HorizontePalette.copper;
@@ -54,6 +57,8 @@ abstract final class HorizonteTokens {
   static const Duration tabDuration = Duration(milliseconds: 180);
   static const Duration detailDuration = Duration(milliseconds: 210);
   static const Duration actionDuration = Duration(milliseconds: 320);
+  static const Duration revealDuration = Duration(milliseconds: 340);
+  static const Duration pageDuration = Duration(milliseconds: 420);
 }
 
 /// *Visto em tinta* — circle and checkmark stroke drawn via [CustomPainter]

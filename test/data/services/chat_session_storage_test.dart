@@ -118,6 +118,50 @@ void main() {
       expect((metadata['total_usage'] as Map)['prompt_tokens'], 30);
     });
 
+    test('remembers which personas spoke, latest first', () async {
+      const userId = 'participants_user';
+      const sessionId = 'participants_session';
+      final storage = ChatSessionStorage.instance;
+      await storage.createSession(
+        userId: userId,
+        sessionId: sessionId,
+        metadata: {'session_id': sessionId, 'title': 'Vozes'},
+        messages: const [],
+      );
+      Map<String, dynamic> reply(List<String?> authors) => {
+            'role': 'ai',
+            'content': [
+              {'type': 'text', 'text': 'Oi'}
+            ],
+            'persona_segments_v1': [
+              for (final (i, author) in authors.indexed)
+                {
+                  'id': 's$i',
+                  'text': 'Oi',
+                  if (author != null) 'author_id': author,
+                  if (author != null) 'author_name': author.toUpperCase(),
+                },
+            ],
+          };
+      Future<void> append(Map<String, dynamic> message) =>
+          storage.appendMessage(
+            userId: userId,
+            sessionId: sessionId,
+            message: message,
+          );
+      Future<Object?> participants() async => (await storage.loadMetadata(
+            userId,
+            sessionId,
+          ))[ChatSessionStorage.participantsKey];
+
+      await append(reply([null]));
+      expect(await participants(), isNull);
+      await append(reply([null, 'ana', 'bia']));
+      expect(await participants(), ['bia', 'ana']);
+      await append(reply(['ana', 'caio', 'davi', 'eva']));
+      expect(await participants(), ['eva', 'davi', 'caio', 'ana']);
+    });
+
     test('migrates legacy YAML to metadata JSON and message JSONL', () async {
       const sessionId = 'memex_agent_legacy_storage';
       await _writeLegacyYaml(

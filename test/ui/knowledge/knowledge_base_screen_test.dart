@@ -178,7 +178,7 @@ void main() {
       MaterialApp(home: KnowledgeBaseScreen(viewModel: viewModel)),
     );
 
-    expect(find.text(UserStorage.l10n.guides.toUpperCase()), findsOneWidget);
+    expect(find.text(UserStorage.l10n.guides), findsOneWidget);
     expect(find.text(UserStorage.l10n.userGuideTitle), findsOneWidget);
     expect(find.text('Memex Guide.md'), findsNothing);
     expect(find.text('Guias'), findsOneWidget);
@@ -274,7 +274,7 @@ void main() {
     );
 
     expect(
-      find.text(UserStorage.l10n.pinnedDocuments.toUpperCase()),
+      find.text(UserStorage.l10n.pinnedDocuments),
       findsNothing,
     );
 
@@ -282,7 +282,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text(UserStorage.l10n.pinnedDocuments.toUpperCase()),
+      find.text(UserStorage.l10n.pinnedDocuments),
       findsOneWidget,
     );
     expect(
@@ -299,7 +299,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text(UserStorage.l10n.pinnedDocuments.toUpperCase()),
+      find.text(UserStorage.l10n.pinnedDocuments),
       findsNothing,
     );
     expect(
@@ -355,7 +355,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text(UserStorage.l10n.pinnedDocuments.toUpperCase()),
+      find.text(UserStorage.l10n.pinnedDocuments),
       findsOneWidget,
     );
     expect(

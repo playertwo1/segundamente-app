@@ -80,6 +80,10 @@ Future<List<Map<String, dynamic>>> fetchChatSessionsEndpoint({
           'last_message_preview':
               sessionData['last_message_preview'] as String?,
           'is_quick_query': sessionData['is_quick_query'] == true,
+          'participants': [
+            ...?(sessionData[ChatSessionStorage.participantsKey] as List?)
+                ?.whereType<String>(),
+          ],
         });
       } catch (e) {
         _logger.warning('Failed to load chat session row: $e');

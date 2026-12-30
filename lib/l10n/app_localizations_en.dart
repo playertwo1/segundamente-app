@@ -6863,4 +6863,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get personaVoicePilotDescription =>
       'Applies the direct tone to the 5 pilot personas. You can revert this at any time.';
+
+  @override
+  String get conversationsTitle => 'Conversations';
+
+  @override
+  String get conversationsSearch => 'Search conversations';
+
+  @override
+  String get conversationsNoMatch => 'No conversation matches this search.';
+
+  @override
+  String get conversationsNew => 'New conversation';
+
+  @override
+  String get conversationsReadOnly => 'read-only';
+
+  @override
+  String get conversationDeleted => 'Conversation deleted';
+
+  @override
+  String get moreActions => 'More actions';
+
+  @override
+  String get undoAction => 'Undo';
+
+  @override
+  String get conversationsLoadFailed =>
+      'Your conversations couldn\'t be opened now.';
 }

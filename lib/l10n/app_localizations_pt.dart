@@ -6937,4 +6937,32 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get personaVoicePilotDescription =>
       'Aplica o tom direto nas 5 personas piloto. Você pode reverter a qualquer momento.';
+
+  @override
+  String get conversationsTitle => 'Conversas';
+
+  @override
+  String get conversationsSearch => 'Buscar conversa';
+
+  @override
+  String get conversationsNoMatch => 'Nenhuma conversa com esse texto.';
+
+  @override
+  String get conversationsNew => 'Nova conversa';
+
+  @override
+  String get conversationsReadOnly => 'somente leitura';
+
+  @override
+  String get conversationDeleted => 'Conversa apagada';
+
+  @override
+  String get moreActions => 'Mais ações';
+
+  @override
+  String get undoAction => 'Desfazer';
+
+  @override
+  String get conversationsLoadFailed =>
+      'Não foi possível abrir suas conversas agora.';
 }

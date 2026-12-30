@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:memex/ui/chat/view_models/chat_viewmodel.dart';
+import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/utils/date_util.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
-import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/character_avatar.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_header.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/ui/chat/widgets/agent_chat_dialog.dart';
 import 'package:memex/ui/chat/widgets/open_super_agent_dialog.dart';
@@ -57,11 +62,15 @@ class ChatHistoryScreen extends StatefulWidget {
 }
 
 class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
+  final _searchController = TextEditingController();
+  String? _openSessionId;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      widget.viewModel.loadPersonas().ignore();
       widget.viewModel.loadSessions().catchError((e) {
         if (mounted) {
           ToastHelper.showError(
@@ -71,38 +80,37 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
     });
   }
 
-  Future<void> _deleteSession(ChatViewModel vm, String sessionId) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.cardBackground,
-        title: Text(UserStorage.l10n.confirmDelete),
-        content: Text(UserStorage.l10n.confirmDeleteSessionMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(UserStorage.l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: Text(UserStorage.l10n.delete),
-          ),
-        ],
-      ),
-    );
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
-    if (confirmed == true) {
-      try {
-        await vm.deleteSession(sessionId);
-        if (mounted) {
-          ToastHelper.showSuccess(context, UserStorage.l10n.deleteSuccess);
-        }
-      } catch (e) {
-        if (mounted) {
-          ToastHelper.showError(
-              context, UserStorage.l10n.deleteFailed(e.toString()));
-        }
+  /// Hides the conversation and erases it only when Undo is gone.
+  Future<void> _deleteSession(ChatViewModel vm, String sessionId) async {
+    final l10n = UserStorage.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _openSessionId = null);
+    vm.hideForDeletion(sessionId);
+    messenger.hideCurrentSnackBar();
+    final closed = await messenger
+        .showSnackBar(SnackBar(
+          content: Text(l10n.conversationDeleted),
+          persist: false,
+          duration: const Duration(seconds: 5),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: l10n.undoAction,
+            onPressed: () => vm.undoDeletion(sessionId),
+          ),
+        ))
+        .closed;
+    if (closed == SnackBarClosedReason.action) return;
+    try {
+      await vm.confirmDeletion(sessionId);
+    } catch (e) {
+      if (mounted) {
+        ToastHelper.showError(context, l10n.deleteFailed(e.toString()));
       }
     }
   }
@@ -123,12 +131,18 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
       await UserStorage.setLatestSuperAgentHomeSessionId(sessionId);
       if (!mounted) return;
     }
+    _openChat(vm, sessionId);
+  }
+
+  void _openChat(ChatViewModel vm, String? sessionId) {
     showGeneralDialog(
       context: context,
       barrierDismissible: true,
       barrierLabel: '',
       barrierColor: Colors.transparent,
-      transitionDuration: const Duration(milliseconds: 500),
+      transitionDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : HorizonteTokens.pageDuration,
       pageBuilder: (context, animation, secondaryAnimation) {
         return AgentChatDialog(
           initialSessionId: sessionId,
@@ -139,209 +153,300 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
     });
   }
 
-  String _formatDateTime(String? isoString) =>
-      formatChatHistoryDateTime(isoString);
-
   @override
   Widget build(BuildContext context) {
+    final l10n = UserStorage.l10n;
     return ListenableBuilder(
       listenable: widget.viewModel,
       builder: (context, _) {
         final vm = widget.viewModel;
-        return Scaffold(
-          backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: Text(
-              widget.title ?? UserStorage.l10n.chatHistory,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+        return EditorialScaffold(
+          title: widget.title ?? l10n.conversationsTitle,
+          onBack: () => Navigator.of(context).pop(),
+          actions: [
+            TranscriptFileImportButton(
+              onStored: () => widget.viewModel.loadSessions(),
+            ),
+          ],
+          body: vm.isLoading
+              ? const Center(child: AgentLogoLoading())
+              : vm.sessions.isNotEmpty
+                  ? _buildList(vm)
+                  : vm.loadFailed
+                      ? EditorialStateView(
+                          message: l10n.conversationsLoadFailed,
+                          actionLabel: l10n.retry,
+                          onAction: vm.loadSessions,
+                        )
+                      : EditorialStateView(
+                          message: l10n.noConversations,
+                          actionLabel: l10n.conversationsNew,
+                          onAction: () => _openChat(vm, null),
+                        ),
+        );
+      },
+    );
+  }
+
+  Widget _buildList(ChatViewModel vm) {
+    final l10n = UserStorage.l10n;
+    final sessions = vm.visibleSessions;
+    return RefreshIndicator(
+      onRefresh: vm.loadSessions,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+        children: [
+          EditorialSearchField(
+            controller: _searchController,
+            hint: l10n.conversationsSearch,
+            onChanged: vm.setQuery,
+          ),
+          const SizedBox(height: 8),
+          _NewConversationRow(onTap: () => _openChat(vm, null)),
+          for (final session in sessions) _buildRow(vm, session),
+          if (sessions.isEmpty && vm.query.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: Text(
+                l10n.conversationsNoMatch,
+                style: const TextStyle(
+                  fontSize: 16,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
-            elevation: 0,
-            centerTitle: true,
-            leading: const AppBackButton(),
-            actions: [
-              TranscriptFileImportButton(
-                onStored: () => widget.viewModel.loadSessions(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRow(ChatViewModel vm, Map<String, dynamic> session) {
+    final sessionId = session['session_id'] as String? ?? '';
+    final open = _openSessionId == sessionId;
+    return _ConversationRow(
+      key: ValueKey('conversation_$sessionId'),
+      sessionId: sessionId,
+      title: session['title'] as String? ?? UserStorage.l10n.newChat,
+      preview: session['last_message_preview'] as String? ?? '',
+      when: formatChatHistoryDateTime(session['updated_at'] as String?),
+      readOnly: session['is_quick_query'] == true,
+      participants: vm.participantsOf(session),
+      open: open,
+      onOpen: () => _openSession(vm, sessionId, session),
+      onToggleActions: () =>
+          setState(() => _openSessionId = open ? null : sessionId),
+      onReport: () => _openReport(sessionId),
+      onDelete: () => _deleteSession(vm, sessionId),
+    );
+  }
+}
+
+class _NewConversationRow extends StatelessWidget {
+  const _NewConversationRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: const ValueKey('conversation_new'),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 76),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.divider)),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 26,
+                backgroundColor: HorizonteTokens.copper.withValues(alpha: 0.22),
+                child: const Icon(Icons.add, color: HorizonteTokens.copperSoft),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  UserStorage.l10n.conversationsNew,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: HorizonteTokens.copperSoft,
+                  ),
+                ),
               ),
             ],
           ),
-          body: vm.isLoading
-              ? const Center(child: AgentLogoLoading())
-              : vm.sessions.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+        ),
+      ),
+    );
+  }
+}
+
+class _ConversationRow extends StatelessWidget {
+  const _ConversationRow({
+    super.key,
+    required this.sessionId,
+    required this.title,
+    required this.preview,
+    required this.when,
+    required this.readOnly,
+    required this.participants,
+    required this.open,
+    required this.onOpen,
+    required this.onToggleActions,
+    required this.onReport,
+    required this.onDelete,
+  });
+
+  final String sessionId;
+  final String title;
+  final String preview;
+  final String when;
+  final bool readOnly;
+  final List<CharacterModel> participants;
+  final bool open;
+  final VoidCallback onOpen;
+  final VoidCallback onToggleActions;
+  final VoidCallback onReport;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = UserStorage.l10n;
+    final speaker = participants.firstOrNull;
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  child: InkWell(
+                    onTap: onOpen,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Row(
                         children: [
-                          const Icon(Icons.chat_bubble_outline,
-                              size: 48, color: AppColors.divider),
-                          const SizedBox(height: 16),
-                          Text(
-                            UserStorage.l10n.noConversations,
-                            style:
-                                const TextStyle(color: AppColors.textTertiary),
+                          ExcludeSemantics(
+                            child: SizedBox.square(
+                              dimension: 52,
+                              child: speaker == null
+                                  ? const Center(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: HorizonteOrbitMark(),
+                                      ),
+                                    )
+                                  : CharacterAvatar(
+                                      avatar: speaker.avatar,
+                                      name: speaker.name,
+                                      size: 52,
+                                    ),
+                            ),
                           ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                              child: _buildText(l10n.conversationsReadOnly)),
                         ],
                       ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: () => vm.loadSessions(),
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(20),
-                        itemCount: vm.sessions.length,
-                        itemBuilder: (context, index) {
-                          final session = vm.sessions[index];
-                          final sessionId =
-                              session['session_id'] as String? ?? '';
-                          final title = session['title'] as String? ??
-                              UserStorage.l10n.newChat;
-                          final lastMessagePreview =
-                              session['last_message_preview'] as String? ?? '';
-                          final updatedAt = session['updated_at'] as String?;
-
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            decoration: BoxDecoration(
-                              color: AppColors.cardBackground,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: AppColors.background),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.textSecondary
-                                      .withValues(alpha: 0.04),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(16),
-                                onTap: () =>
-                                    _openSession(vm, sessionId, session),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              title,
-                                              style: const TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w600,
-                                                color: AppColors.textPrimary,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                            const SizedBox(height: 6),
-                                            if (lastMessagePreview.isNotEmpty)
-                                              Text(
-                                                lastMessagePreview,
-                                                style: const TextStyle(
-                                                  fontSize: 14,
-                                                  color: AppColors.textTertiary,
-                                                  height: 1.4,
-                                                ),
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            const SizedBox(height: 8),
-                                            Wrap(
-                                              spacing: 8,
-                                              runSpacing: 4,
-                                              crossAxisAlignment:
-                                                  WrapCrossAlignment.center,
-                                              children: [
-                                                Text(
-                                                  _formatDateTime(updatedAt),
-                                                  style: const TextStyle(
-                                                    fontSize: 12,
-                                                    color:
-                                                        AppColors.textTertiary,
-                                                  ),
-                                                ),
-                                                if (session['is_quick_query'] ==
-                                                    true) ...[
-                                                  const Text(
-                                                    '•',
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                      color: AppColors
-                                                          .textTertiary,
-                                                    ),
-                                                  ),
-                                                  Container(
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                        horizontal: 6,
-                                                        vertical: 2),
-                                                    decoration: BoxDecoration(
-                                                      color: AppColors.primary
-                                                          .withValues(
-                                                              alpha: 0.1),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              4),
-                                                    ),
-                                                    child: Text(
-                                                      UserStorage
-                                                          .l10n.readOnlyBadge,
-                                                      style: const TextStyle(
-                                                        fontSize: 10,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        color:
-                                                            AppColors.primary,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      IconButton(
-                                        key: ValueKey(
-                                          'open_session_report_$sessionId',
-                                        ),
-                                        tooltip:
-                                            UserStorage.l10n.openSessionReport,
-                                        icon:
-                                            const Icon(Icons.article_outlined),
-                                        onPressed: () => _openReport(sessionId),
-                                      ),
-                                      IconButton(
-                                        tooltip: UserStorage.l10n.delete,
-                                        icon: const Icon(
-                                          Icons.delete_outline,
-                                          color: AppColors.danger,
-                                        ),
-                                        onPressed: () =>
-                                            _deleteSession(vm, sessionId),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
                     ),
-        );
-      },
+                  ),
+                ),
+              ),
+              Semantics(
+                expanded: open,
+                child: IconButton(
+                  key: ValueKey('conversation_actions_$sessionId'),
+                  tooltip: l10n.moreActions,
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
+                  icon: const Icon(
+                    Icons.more_horiz,
+                    color: AppColors.textSecondary,
+                  ),
+                  onPressed: onToggleActions,
+                ),
+              ),
+            ],
+          ),
+          EditorialReveal(
+            open: open,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 54, bottom: 8),
+              child: Wrap(
+                children: [
+                  TextButton(
+                    key: ValueKey('open_session_report_$sessionId'),
+                    style: _actionStyle,
+                    onPressed: onReport,
+                    child: Text(l10n.openSessionReport),
+                  ),
+                  TextButton(
+                    key: ValueKey('delete_session_$sessionId'),
+                    style: _actionStyle,
+                    onPressed: onDelete,
+                    child: Text(l10n.delete),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static final ButtonStyle _actionStyle = TextButton.styleFrom(
+    foregroundColor: AppColors.textPrimary,
+    minimumSize: const Size(48, 48),
+  );
+
+  Widget _buildText(String readOnlyLabel) {
+    final meta = [
+      if (when.isNotEmpty) when,
+      if (readOnly) readOnlyLabel,
+    ].join(', ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        if (preview.isNotEmpty)
+          Text(
+            preview,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 15,
+              height: 1.4,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        if (meta.isNotEmpty)
+          Text(
+            meta,
+            style: const TextStyle(
+              fontSize: 14,
+              height: 1.4,
+              color: AppColors.textSecondary,
+            ),
+          ),
+      ],
     );
   }
 }
