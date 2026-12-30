@@ -12,6 +12,6 @@
 | F5V-04 | Atualizar calendário, detalhes, compartilhar, relatórios, configurações, modelos, agentes e backup | P1 | F5V-01 | IN_PROGRESS | Testes de interação e capturas das famílias de tela; sem remoção de funções suportadas |
 | F5V-05 | Revisar estados vazios/erro, escala, contraste, leitor de tela e aparelho | P1 | F5V-02, F5V-03, F5V-04 | NOT_RUN | Checklist de acessibilidade, capturas comparadas e validação final no S25 registradas |
 
-**Direção aprovada:** DESIGN.md e as pranchas em docs/INDEX.md. Usar temas/componentes existentes e mapear rotas antes de alterar navegação. Mudança de interação precisa de teste de widget conforme AGENTS.md. F5V não fecha F0–F5.
+**Direção aprovada:** DESIGN.md (D-104, 2026-12-30) e, onde não divergirem, as pranchas em docs/INDEX.md. A D-104 volta a prever barra inferior, ao contrário da F5V-01. Propostas por tela em [F5V-revisao-telas](../fases/F5V-revisao-telas.md). Usar temas/componentes existentes e mapear rotas antes de alterar navegação. Mudança de interação precisa de teste de widget conforme AGENTS.md. F5V não fecha F0–F5.
 
 **Distribuição das pranchas:** 12/13, 14 e 17 em F5V-02; 20 também em F5V-02; 22 em F5V-03; 19 em F5V-04. A 17 usa fábricas de insight existentes; mapas só mostram coordenadas disponíveis, sem inventar grafo. A 20 reaproveita o tour e não edita Memex Guide.md. A 19 usa ShareService e folha nativa. A 22 mantém a importação em TXT; DOCX fica fora por F2-03. O bloqueio por PIN da prancha 15 permanece desativado conforme D-027.

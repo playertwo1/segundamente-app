@@ -44,6 +44,7 @@ Mapa de toda a documentação. Agentes: comecem pelo [AGENTS.md](../AGENTS.md).
 ## Design móvel
 
 - [Direção visual aprovada](../DESIGN.md)
+- [Revisão das telas e melhorias propostas](fases/F5V-revisao-telas.md)
 - [README e cobertura das referências v3](../.impeccable-mobile/references/amoled-v3-ios/README.md)
 - [Relatório de QA das referências](../.impeccable-mobile/QA-REPORT.md)
 
