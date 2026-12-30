@@ -385,6 +385,36 @@ class SettingsRegistry {
           ],
         ),
         SettingsItem(
+          id: 'settings.persona_voice_pilot',
+          titleGetter: () => UserStorage.l10n.personaVoicePilotTitle,
+          descriptionGetter: () =>
+              UserStorage.l10n.personaVoicePilotDescription,
+          keywords: const [
+            'piloto',
+            'vozes',
+            'vozes das personas',
+            'persona',
+            'personas',
+            'tom direto',
+            'f21',
+            'reversível',
+            'pilot',
+            'voice',
+            'voices',
+            'persona voices',
+            'direct tone',
+            'reversible',
+          ],
+          icon: Icons.record_voice_over_outlined,
+          navigationTarget: NavigationTarget(
+            pageBuilder: (_) => const SettingsPage(),
+          ),
+          parentPathGetter: () => [
+            UserStorage.l10n.personalCenter,
+            UserStorage.l10n.settings,
+          ],
+        ),
+        SettingsItem(
           id: 'settings.language',
           titleGetter: () => UserStorage.l10n.languageSettings,
           descriptionGetter: () => UserStorage.l10n.languageSettingsDesc,

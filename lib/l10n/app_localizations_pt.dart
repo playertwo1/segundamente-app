@@ -6867,4 +6867,11 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return 'Até $count $_temp0';
   }
+
+  @override
+  String get personaVoicePilotTitle => 'Piloto de vozes das personas';
+
+  @override
+  String get personaVoicePilotDescription =>
+      'Aplica o tom direto nas 5 personas piloto. Você pode reverter a qualquer momento.';
 }

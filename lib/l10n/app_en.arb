@@ -2818,5 +2818,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "personaVoicePilotTitle": "Persona voices pilot",
+  "personaVoicePilotDescription": "Applies the direct tone to the 5 pilot personas. You can revert this at any time."
 }

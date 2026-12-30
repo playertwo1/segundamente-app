@@ -11803,6 +11803,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Up to {count} {count, plural, =1{extra turn} other{extra turns}}'**
   String personaDiscussionOptionExtra(int count);
+
+  /// No description provided for @personaVoicePilotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Persona voices pilot'**
+  String get personaVoicePilotTitle;
+
+  /// No description provided for @personaVoicePilotDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies the direct tone to the 5 pilot personas. You can revert this at any time.'**
+  String get personaVoicePilotDescription;
 }
 
 class _AppLocalizationsDelegate
