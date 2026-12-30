@@ -28,27 +28,9 @@ class KnowledgeFileCard extends StatelessWidget {
     final isMd = path.extension(name).toLowerCase() == '.md';
     final bool isAiGenerated = item['is_ai_generated'] ?? true;
 
-    return GestureDetector(
-      onTap: () async {
-        if (isMd) {
-          await Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => KnowledgeFilePage(
-                filePath: item['path'],
-                router: router,
-              ),
-            ),
-          );
-          onReturn?.call();
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(UserStorage.l10n.onlyMarkdownPreview)),
-          );
-        }
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+    return Material(
+      type: MaterialType.transparency,
+      child: DecoratedBox(
         decoration: const BoxDecoration(
           border: Border(
             bottom: BorderSide(color: AppColors.divider, width: 0.5),
@@ -56,61 +38,95 @@ class KnowledgeFileCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // File icon with background
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppColors.iconBgLight,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Center(
-                child: SvgPicture.asset(
-                  'assets/icons/file_doc.svg',
-                  width: 26,
-                  height: 26,
-                ),
-              ),
-            ),
-            const SizedBox(width: 16),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      height: 20 / 14,
-                      letterSpacing: -0.15,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  if (isAiGenerated) ...[
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        SvgPicture.asset(
-                          'assets/icons/ai_sparkle.svg',
-                          width: 13,
-                          height: 13,
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  onTap: () async {
+                    if (isMd) {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => KnowledgeFilePage(
+                            filePath: item['path'],
+                            router: router,
+                          ),
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          UserStorage.l10n.aiGeneratedLabel,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w400,
-                            height: 20 / 10,
-                            letterSpacing: -0.15,
-                            color: AppColors.primary,
+                      );
+                      onReturn?.call();
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(UserStorage.l10n.onlyMarkdownPreview),
+                        ),
+                      );
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Row(
+                      children: [
+                        // File icon with background
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.iconBgLight,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Center(
+                            child: SvgPicture.asset(
+                              'assets/icons/file_doc.svg',
+                              width: 26,
+                              height: 26,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  height: 20 / 14,
+                                  letterSpacing: -0.15,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              if (isAiGenerated) ...[
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    SvgPicture.asset(
+                                      'assets/icons/ai_sparkle.svg',
+                                      width: 13,
+                                      height: 13,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      UserStorage.l10n.aiGeneratedLabel,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w400,
+                                        height: 16 / 12,
+                                        letterSpacing: -0.15,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ],
+                  ),
+                ),
               ),
             ),
             if (onTogglePin != null)

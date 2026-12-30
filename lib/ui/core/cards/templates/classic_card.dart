@@ -200,6 +200,7 @@ class _ClassicCardState extends State<ClassicCard> {
     final isWaitingForNetwork = status == 'waiting_for_network';
 
     if (isWaitingForNetwork) {
+      final hasRetry = widget.onRetryTap != null;
       final badge = Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
@@ -224,7 +225,7 @@ class _ClassicCardState extends State<ClassicCard> {
                 color: AppColors.warning,
               ),
             ),
-            if (widget.onRetryTap != null) ...[
+            if (hasRetry) ...[
               const SizedBox(width: 6),
               const Icon(
                 Icons.refresh_rounded,
@@ -235,15 +236,28 @@ class _ClassicCardState extends State<ClassicCard> {
           ],
         ),
       );
-
-      if (widget.onRetryTap == null) {
+      if (!hasRetry) {
         return badge;
       }
-
-      return GestureDetector(
-        onTap: widget.onRetryTap,
-        behavior: HitTestBehavior.opaque,
-        child: badge,
+      return Semantics(
+        container: true,
+        button: true,
+        label:
+            '${UserStorage.l10n.waitingForConnectionStatus}, ${UserStorage.l10n.retry}',
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: widget.onRetryTap,
+            borderRadius: BorderRadius.circular(12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Center(
+                widthFactor: 1,
+                child: badge,
+              ),
+            ),
+          ),
+        ),
       );
     }
 
@@ -281,42 +295,58 @@ class _ClassicCardState extends State<ClassicCard> {
     }
 
     // Failed state
-    return GestureDetector(
-      onTap: () => _showFailureSheet(context),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              AppColors.danger.withValues(alpha: 0.06),
-              AppColors.danger.withValues(alpha: 0.03),
-            ],
-          ),
+    return Semantics(
+      container: true,
+      button: true,
+      label: UserStorage.l10n.failedStatus,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () => _showFailureSheet(context),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: AppColors.danger.withValues(alpha: 0.12),
-            width: 0.5,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(width: 2),
-            Text(
-              UserStorage.l10n.failedStatus,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppColors.danger.withValues(alpha: 0.8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Center(
+              widthFactor: 1,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      AppColors.danger.withValues(alpha: 0.06),
+                      AppColors.danger.withValues(alpha: 0.03),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.danger.withValues(alpha: 0.12),
+                    width: 0.5,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(width: 2),
+                    Text(
+                      UserStorage.l10n.failedStatus,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.danger.withValues(alpha: 0.8),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 14,
+                      color: AppColors.danger,
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(width: 6),
-            Icon(
-              Icons.chevron_right,
-              size: 14,
-              color: AppColors.danger.withValues(alpha: 0.5),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -352,14 +382,16 @@ class _ClassicCardState extends State<ClassicCard> {
             mainAxisSize: MainAxisSize.min,
             children: [
               // Drag handle
-              Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 20),
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.textTertiary.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),
+              ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 20),
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.textTertiary.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
               ),
@@ -404,20 +436,22 @@ class _ClassicCardState extends State<ClassicCard> {
                         ),
                       ),
                     ),
-                    GestureDetector(
-                      onTap: () => Navigator.pop(ctx),
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: AppColors.textTertiary.withValues(alpha: 0.12),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 16,
-                          color: AppColors.textSecondary.withValues(alpha: 0.8),
-                        ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      tooltip: UserStorage.l10n.close,
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      style: IconButton.styleFrom(
+                        backgroundColor:
+                            AppColors.textTertiary.withValues(alpha: 0.12),
+                        shape: const CircleBorder(),
+                      ),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: AppColors.textSecondary.withValues(alpha: 0.8),
                       ),
                     ),
                   ],
@@ -480,27 +514,30 @@ class _ClassicCardState extends State<ClassicCard> {
         children: [
           Row(
             children: [
-              // Play Button (Large, Black)
-              GestureDetector(
-                onTap: _togglePlay,
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: const BoxDecoration(
-                    color: Colors.black,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black26,
-                        blurRadius: 10,
-                        offset: Offset(0, 4),
+              // Play Button
+              Semantics(
+                container: true,
+                button: true,
+                label: isPlaying
+                    ? UserStorage.l10n.pauseAudioTooltip
+                    : UserStorage.l10n.playAudioTooltip,
+                child: Material(
+                  color: AppColors.primary,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    onTap: _togglePlay,
+                    customBorder: const CircleBorder(),
+                    child: SizedBox(
+                      width: 56,
+                      height: 56,
+                      child: Icon(
+                        isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        color: AppColors.onPrimary,
+                        size: 32,
                       ),
-                    ],
-                  ),
-                  child: Icon(
-                    isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    color: Colors.white,
-                    size: 32,
+                    ),
                   ),
                 ),
               ),
@@ -514,8 +551,8 @@ class _ClassicCardState extends State<ClassicCard> {
                     size: Size.infinite,
                     painter: AudioWaveformPainter(
                       progress: progress,
-                      color: const Color(0xFFD8B4FE), // Purple-300
-                      activeColor: const Color(0xFFA855F7), // Purple-500
+                      color: AppColors.textTertiary,
+                      activeColor: AppColors.primary,
                     ),
                   ),
                 ),
