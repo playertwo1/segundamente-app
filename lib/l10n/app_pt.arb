@@ -2859,5 +2859,10 @@
   "insightDiscuss": "Conversar sobre isto",
   "insightUntitledRecord": "Registro sem título",
   "horizonteDrawerGroupGoTo": "Ir para",
-  "personasMenu": "Personas"
+  "personasMenu": "Personas",
+  "personaJoinsConversations": "Participa das conversas",
+  "personaEdit": "Editar persona",
+  "personaDelete": "Excluir persona",
+  "personaChoose": "Escolher uma persona",
+  "personasEmptyBody": "Personas leem seus registros por ângulos diferentes e conversam com você."
 }

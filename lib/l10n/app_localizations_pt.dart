@@ -7028,4 +7028,20 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get personasMenu => 'Personas';
+
+  @override
+  String get personaJoinsConversations => 'Participa das conversas';
+
+  @override
+  String get personaEdit => 'Editar persona';
+
+  @override
+  String get personaDelete => 'Excluir persona';
+
+  @override
+  String get personaChoose => 'Escolher uma persona';
+
+  @override
+  String get personasEmptyBody =>
+      'Personas leem seus registros por ângulos diferentes e conversam com você.';
 }

@@ -17,6 +17,8 @@ import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
@@ -39,7 +41,7 @@ class CharacterConfigScreen extends StatefulWidget {
 }
 
 class _CharacterConfigScreenState extends State<CharacterConfigScreen> {
-  int _wheelSelectedIndex = 0;
+  int _selectedIndex = 0;
 
   @override
   void initState() {
@@ -87,44 +89,6 @@ class _CharacterConfigScreenState extends State<CharacterConfigScreen> {
     }
   }
 
-  Future<void> _deleteCharacter(
-      CharacterViewModel vm, CharacterModel character) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: Text(UserStorage.l10n.confirmDelete),
-        content: Text(UserStorage.l10n.confirmDeleteCharacter(character.name)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(UserStorage.l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: Text(UserStorage.l10n.delete),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      final succeeded = await vm.deleteCharacter(character);
-      if (!mounted) return;
-      if (succeeded) {
-        ToastHelper.showSuccess(context, UserStorage.l10n.deleteSuccess);
-      } else {
-        ToastHelper.showError(
-          context,
-          UserStorage.l10n.deleteFailed(
-            vm.errorMessage ?? UserStorage.l10n.unknownError,
-          ),
-        );
-      }
-    }
-  }
-
   Future<void> _showAddCharacterDialog(CharacterViewModel vm) async {
     final result = await context.push(AppRoutes.characterEdit);
     if (result == true && mounted) vm.loadCharacters();
@@ -141,204 +105,188 @@ class _CharacterConfigScreenState extends State<CharacterConfigScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = UserStorage.l10n;
     return ListenableBuilder(
       listenable: widget.viewModel,
       builder: (context, _) {
         final vm = widget.viewModel;
-        return Scaffold(
-          backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: Text(
-              UserStorage.l10n.configureAiCharacter,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
+        return EditorialScaffold(
+          title: l10n.personasMenu,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.download_rounded, size: 24),
+              onPressed: () async {
+                final result = await context.push(AppRoutes.tavernImport);
+                if (result != null && mounted) vm.loadCharacters();
+              },
+              tooltip: l10n.importCharacterCard,
             ),
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
-            elevation: 0,
-            centerTitle: true,
-            leading: const AppBackButton(),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.download_rounded, size: 24),
-                onPressed: () async {
-                  final result = await context.push(AppRoutes.tavernImport);
-                  if (result != null && mounted) vm.loadCharacters();
-                },
-                color: AppColors.primary,
-                tooltip: UserStorage.l10n.importCharacterCard,
-              ),
-              IconButton(
-                icon: const Icon(Icons.add, size: 24),
-                onPressed: () => _showAddCharacterDialog(vm),
-                color: AppColors.primary,
-                tooltip: UserStorage.l10n.addCharacter,
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
-          body: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                child: Text(
-                  UserStorage.l10n.addCharacterSubtitle,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textSecondary,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-              if (!vm.isLoading) _buildDailyMessageEntryRow(vm),
-              if (!vm.isLoading && vm.characters.isNotEmpty)
-                _buildPersonaWheelSection(vm),
-              Expanded(
-                child: vm.isLoading
-                    ? const Center(child: AgentLogoLoading())
-                    : vm.characters.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.person_off_outlined,
-                                    size: 48, color: AppColors.divider),
-                                const SizedBox(height: 16),
-                                Text(
-                                  UserStorage.l10n.noCharacters,
-                                  style: const TextStyle(
-                                      color: AppColors.textTertiary),
-                                ),
-                              ],
-                            ),
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                            itemCount: vm.characters.length,
-                            itemBuilder: (context, index) {
-                              final character = vm.characters[index];
-                              return _buildCharacterItem(vm, character);
-                            },
-                          ),
-              ),
-            ],
-          ),
+            IconButton(
+              icon: const Icon(Icons.add, size: 24),
+              onPressed: () => _showAddCharacterDialog(vm),
+              tooltip: l10n.addCharacter,
+            ),
+          ],
+          body: vm.isLoading && vm.characters.isEmpty
+              ? const Center(child: AgentLogoLoading())
+              : vm.characters.isEmpty
+                  ? EditorialStateView(
+                      message:
+                          '${l10n.noCharacters}. ${l10n.personasEmptyBody}',
+                      actionLabel: l10n.addCharacter,
+                      onAction: () => _showAddCharacterDialog(vm),
+                    )
+                  : _buildPersonas(vm),
         );
       },
     );
   }
 
-  Widget _buildPersonaWheelSection(CharacterViewModel vm) {
-    final safeIndex = _wheelSelectedIndex.clamp(0, vm.characters.length - 1);
-    final selected = vm.characters[safeIndex];
-    final isPt = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt')
-        .toLowerCase()
-        .startsWith('pt');
-    return Padding(
-      key: const ValueKey('persona_wheel_section'),
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          PersonaWheel(
-            names: vm.characters.map((c) => c.name).toList(growable: false),
-            selectedIndex: safeIndex,
-            onSelect: (index) => setState(() => _wheelSelectedIndex = index),
-          ),
-          const SizedBox(height: 8),
-          Row(
+  /// One persona at a time; the portraits below switch between them.
+  Widget _buildPersonas(CharacterViewModel vm) {
+    final l10n = UserStorage.l10n;
+    final index = _selectedIndex.clamp(0, vm.characters.length - 1);
+    final selected = vm.characters[index];
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 24),
             children: [
-              Expanded(
-                child: Text(
-                  isPt
-                      ? 'Seleção local: ${selected.name}'
-                      : 'Local selection: ${selected.name}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary,
+              AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : HorizonteTokens.tabDuration,
+                child: _buildPersona(selected),
+              ),
+              const SizedBox(height: 16),
+              MergeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      l10n.personaJoinsConversations,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    value: selected.enabled,
+                    onChanged: (enabled) =>
+                        _toggleCharacterEnabled(vm, selected, enabled),
+                    activeThumbColor: AppColors.onPrimary,
+                    activeTrackColor: AppColors.primary,
+                    inactiveThumbColor: AppColors.textPrimary,
+                    inactiveTrackColor: AppColors.divider,
                   ),
                 ),
               ),
-              TextButton(
-                key: const ValueKey('persona_wheel_open_selected'),
-                onPressed: () => _showEditCharacterDialog(vm, selected),
-                style: TextButton.styleFrom(
-                  foregroundColor: HorizonteTokens.copper,
-                  minimumSize: const Size(48, 40),
+              const Divider(
+                height: 1,
+                indent: 20,
+                endIndent: 20,
+                color: AppColors.divider,
+              ),
+              EditorialRow(
+                key: const ValueKey('persona_edit_row'),
+                title: l10n.personaEdit,
+                trailing: const Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: AppColors.textSecondary,
                 ),
-                child: Text(isPt ? 'Editar' : 'Edit'),
+                onTap: () => _showEditCharacterDialog(vm, selected),
+              ),
+              EditorialRow(
+                key: const ValueKey('persona_daily_entry_row'),
+                title: l10n.personaDailyTitle,
+                subtitle: l10n.personaDailyDesc,
+                trailing: const Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
+                onTap: () => _openDailyMessageSettings(vm),
               ),
             ],
           ),
-        ],
-      ),
+        ),
+        if (vm.characters.length > 1)
+          Container(
+            key: const ValueKey('persona_wheel_section'),
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: AppColors.divider)),
+            ),
+            child: PersonaWheel(
+              semanticLabel: l10n.personaChoose,
+              names: vm.characters.map((c) => c.name).toList(growable: false),
+              selectedIndex: index,
+              onSelect: (index) => setState(() => _selectedIndex = index),
+              portraitBuilder: (index, size) => CharacterAvatar(
+                avatar: vm.characters[index].avatar,
+                name: vm.characters[index].name,
+                size: size,
+              ),
+            ),
+          ),
+      ],
     );
   }
 
-  Widget _buildDailyMessageEntryRow(CharacterViewModel vm) {
-    final l10n = UserStorage.l10n;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-      decoration: const BoxDecoration(
-        border: Border(
-          top: BorderSide(color: AppColors.divider),
-          bottom: BorderSide(color: AppColors.divider),
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: const ValueKey('persona_daily_entry_row'),
-          onTap: () => _openDailyMessageSettings(vm),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.notifications_none_rounded,
-                  size: 22,
-                  color: AppColors.primary,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.personaDailyTitle,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        l10n.personaDailyDesc,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppColors.textTertiary,
-                ),
-              ],
+  Widget _buildPersona(CharacterModel character) {
+    // Something she would say, when the persona has an opening line.
+    final phrase = character.firstMessage?.trim().split('\n').first ?? '';
+    return Padding(
+      key: ValueKey('persona_${character.id}'),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: ExcludeSemantics(
+              child: CharacterAvatar(
+                avatar: character.avatar,
+                name: character.name,
+                size: 144,
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: 16),
+          Semantics(
+            header: true,
+            child: Text(
+              character.name,
+              textAlign: TextAlign.center,
+              style: HorizonteTokens.displayStyle(fontSize: 28, height: 1.15),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            character.tags.isNotEmpty
+                ? character.tags.join(', ')
+                : UserStorage.l10n.noTags,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 15,
+              height: 1.4,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          if (phrase.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              phrase,
+              textAlign: TextAlign.center,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: HorizonteTokens.displayStyle(fontSize: 19, height: 1.4),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -355,99 +303,6 @@ class _CharacterConfigScreenState extends State<CharacterConfigScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.only(top: 16, bottom: 16),
           child: PersonaDailyMessageSettingsCard(characters: vm.characters),
-        ),
-      ),
-    );
-  }
-
-  /// Open list row with a hairline divider, no panel (DESIGN.md).
-  Widget _buildCharacterItem(CharacterViewModel vm, CharacterModel character) {
-    return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.divider)),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _showEditCharacterDialog(vm, character),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CharacterAvatar(
-                  avatar: character.avatar,
-                  name: character.name,
-                  size: 48,
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.08),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          character.name,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        character.tags.isNotEmpty
-                            ? character.tags.join('  ·  ')
-                            : UserStorage.l10n.noTags,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textTertiary,
-                          height: 1.4,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Semantics(
-                      label: character.name,
-                      child: Switch(
-                        value: character.enabled,
-                        onChanged: (enabled) =>
-                            _toggleCharacterEnabled(vm, character, enabled),
-                        activeThumbColor: AppColors.onPrimary,
-                        activeTrackColor: AppColors.primary,
-                        inactiveThumbColor: AppColors.textPrimary,
-                        inactiveTrackColor: AppColors.divider,
-                      ),
-                    ),
-                    TextButton.icon(
-                      key: ValueKey('character_delete_${character.id}'),
-                      onPressed: () => _deleteCharacter(vm, character),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
-                        minimumSize: const Size(48, 48),
-                      ),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: Text(
-                        UserStorage.l10n.delete,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );
@@ -768,6 +623,43 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
           ? UserStorage.l10n.createSuccess
           : UserStorage.l10n.updateSuccess,
     );
+    Navigator.of(context).pop(true);
+  }
+
+  Future<void> _delete() async {
+    final l10n = UserStorage.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text(l10n.confirmDelete),
+        content: Text(l10n.confirmDeleteCharacter(_character!.name)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final succeeded = await widget.viewModel.delete();
+    if (!mounted) return;
+    if (!succeeded) {
+      ToastHelper.showError(
+        context,
+        l10n.deleteFailed(widget.viewModel.errorMessage ?? l10n.unknownError),
+      );
+      return;
+    }
+    // Rebuilds PopScope first, so leaving does not ask about unsaved changes.
+    setState(() => _allowImmediatePop = true);
+    ToastHelper.showSuccess(context, l10n.deleteSuccess);
     Navigator.of(context).pop(true);
   }
 
@@ -1095,6 +987,24 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                       .toList(),
                 ),
               ),
+              const SizedBox(height: 32),
+              if (_character != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ListenableBuilder(
+                    listenable: widget.viewModel,
+                    builder: (_, __) => TextButton.icon(
+                      key: const ValueKey('character_delete'),
+                      onPressed: widget.viewModel.isDeleting ? null : _delete,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.textSecondary,
+                        minimumSize: const Size(48, 48),
+                      ),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      label: Text(UserStorage.l10n.personaDelete),
+                    ),
+                  ),
+                ),
               const SizedBox(height: 32),
             ],
           ),

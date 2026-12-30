@@ -60,23 +60,4 @@ class CharacterViewModel extends ChangeNotifier {
     );
     return succeeded;
   }
-
-  Future<bool> deleteCharacter(CharacterModel character) async {
-    errorMessage = null;
-    var succeeded = false;
-    final result = await _router.deleteCharacter(character.id);
-    result.when(
-      onOk: (deleted) {
-        succeeded = deleted;
-        if (deleted) {
-          characters.removeWhere((c) => c.id == character.id);
-        } else {
-          errorMessage = UserStorage.l10n.unknownError;
-        }
-      },
-      onError: (error, _) => errorMessage = error.toString(),
-    );
-    notifyListeners();
-    return succeeded;
-  }
 }

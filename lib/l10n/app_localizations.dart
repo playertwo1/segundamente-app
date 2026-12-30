@@ -12097,6 +12097,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Personas'**
   String get personasMenu;
+
+  /// No description provided for @personaJoinsConversations.
+  ///
+  /// In en, this message translates to:
+  /// **'Joins conversations'**
+  String get personaJoinsConversations;
+
+  /// No description provided for @personaEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit persona'**
+  String get personaEdit;
+
+  /// No description provided for @personaDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete persona'**
+  String get personaDelete;
+
+  /// No description provided for @personaChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a persona'**
+  String get personaChoose;
+
+  /// No description provided for @personasEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Personas read your records from different angles and talk with you.'**
+  String get personasEmptyBody;
 }
 
 class _AppLocalizationsDelegate

@@ -12,7 +12,6 @@ import 'package:memex/ui/character/view_models/character_edit_viewmodel.dart';
 import 'package:memex/ui/character/view_models/character_viewmodel.dart';
 import 'package:memex/ui/character/widgets/character_config_screen.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
-import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,6 +31,7 @@ void main() {
     persona: 'x',
     enabled: true,
     avatar: 'asset://characters/curador.png',
+    firstMessage: 'Guardei três links seus.\nQuer ver?',
   );
   final tradutor = CharacterModel(
     id: 'tradutor',
@@ -93,59 +93,55 @@ void main() {
     expect(find.text(UserStorage.l10n.noCharacters), findsNothing);
   });
 
-  testWidgets('lists characters as open rows with a labelled back arrow',
+  testWidgets(
+      'shows one persona at a time and the portraits switch between them',
       (tester) async {
     final handle = tester.ensureSemantics();
     await pump(tester);
+    final page = find.byType(ListView);
 
     expect(
-      find.descendant(
-          of: find.byType(ListView), matching: find.text('Curador')),
+      find.descendant(of: page, matching: find.text('Curador')),
       findsOneWidget,
     );
     expect(
-      find.descendant(
-          of: find.byType(ListView), matching: find.text('Tradutor')),
+      find.descendant(of: page, matching: find.text('Tradutor')),
+      findsNothing,
+    );
+    expect(find.text('leitura, link'), findsOneWidget);
+    expect(find.text('Guardei três links seus.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('persona_wheel_item_1')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: page, matching: find.text('Tradutor')),
       findsOneWidget,
     );
-    expect(find.text('leitura  ·  link'), findsOneWidget);
     expect(find.text(UserStorage.l10n.noTags), findsOneWidget);
 
-    // Open list: no repeated panel with a shadow behind each character.
-    final shadowed = tester
-        .widgetList<Container>(find.byType(Container))
-        .map((c) => c.decoration)
-        .whereType<BoxDecoration>()
-        .where((d) => d.boxShadow != null && d.boxShadow!.isNotEmpty);
-    expect(shadowed, isEmpty);
-
-    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
-    expect(
-      tester.getSemantics(find.byType(AppBackButton)),
-      isSemantics(label: 'Voltar', isButton: true, hasTapAction: true),
-    );
+    expect(find.byTooltip('Voltar'), findsOneWidget);
+    // Deleting lives inside the editor only.
+    expect(find.text('Excluir'), findsNothing);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     handle.dispose();
   });
 
-  testWidgets('delete is a 48dp neutral action, not a red one', (tester) async {
-    await pump(tester);
-
-    final button = find.byKey(const ValueKey('character_delete_curador'));
-    expect(button, findsOneWidget);
-    final size = tester.getSize(button);
-    expect(size.height, greaterThanOrEqualTo(48));
-    expect(size.width, greaterThanOrEqualTo(48));
-
-    final text = tester.widget<Text>(
-      find.descendant(of: button, matching: find.text('Excluir')),
+  testWidgets('an empty list says what personas do and offers to add one',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CharacterConfigScreen(
+          viewModel: CharacterViewModel(router: _FakeRouter([])),
+        ),
+      ),
     );
-    final color =
-        DefaultTextStyle.of(tester.element(find.text('Excluir').first))
-            .style
-            .color;
-    expect(text.style?.color, isNot(Colors.red[300]));
-    expect(color, isNot(Colors.red[300]));
-    expect(AppColors.textSecondary, isNot(Colors.red[300]));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(UserStorage.l10n.personasEmptyBody),
+      findsOneWidget,
+    );
+    expect(find.text(UserStorage.l10n.addCharacter), findsOneWidget);
   });
 
   testWidgets('edits and saves the automatic selection interest filter',
@@ -226,57 +222,95 @@ void main() {
     }
   });
 
-  testWidgets('the switch toggles a character and delete asks first',
-      (tester) async {
+  testWidgets('the switch changes only the persona on screen', (tester) async {
     final router = await pump(tester);
-
-    await tester.tap(find.byType(Switch).last);
-    await tester.pump();
-    expect(router.enabledCalls, [('tradutor', true)]);
-
-    await tester.tap(find.byKey(const ValueKey('character_delete_curador')));
+    await tester.tap(find.byKey(const ValueKey('persona_wheel_item_1')));
     await tester.pumpAndSettle();
-    expect(find.text(UserStorage.l10n.confirmDelete), findsOneWidget);
 
+    expect(
+        find.text(UserStorage.l10n.personaJoinsConversations), findsOneWidget);
+    final toggle = tester.widget<Switch>(find.byType(Switch));
+    expect(toggle.value, isFalse);
+    expect(toggle.activeThumbColor, AppColors.onPrimary);
+    expect(toggle.activeTrackColor, AppColors.primary);
+    expect(toggle.inactiveThumbColor, AppColors.textPrimary);
+    expect(toggle.inactiveTrackColor, AppColors.divider);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(router.enabledCalls, [('tradutor', true)]);
+  });
+
+  testWidgets('deleting lives in the editor, is neutral and asks first',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = _FakeRouter([curador, tradutor]);
+    Object? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await Navigator.of(context).push<Object?>(
+                MaterialPageRoute(
+                  builder: (_) => CharacterEditPage(
+                    viewModel: CharacterEditViewModel(
+                      router: router,
+                      character: curador,
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    final button = find.byKey(const ValueKey('character_delete'));
+    expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
+    expect(
+      tester
+          .widget<TextButton>(button)
+          .style
+          ?.foregroundColor
+          ?.resolve(<WidgetState>{}),
+      AppColors.textSecondary,
+    );
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(dialog.backgroundColor, AppColors.surface);
+    final confirm = find.widgetWithText(TextButton, UserStorage.l10n.delete);
+    expect(
+      tester
+          .widget<TextButton>(confirm)
+          .style
+          ?.foregroundColor
+          ?.resolve(<WidgetState>{}),
+      AppColors.danger,
+    );
     await tester.tap(find.text(UserStorage.l10n.cancel));
     await tester.pumpAndSettle();
     expect(router.deleted, isEmpty);
 
-    await tester.tap(find.byKey(const ValueKey('character_delete_curador')));
+    await tester.tap(button);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Excluir').last);
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(router.deleted, ['curador']);
-    expect(find.text('Curador'), findsNothing);
-  });
-
-  testWidgets(
-      'switch uses high-contrast thumb tokens and delete dialog uses surface and danger',
-      (tester) async {
-    await pump(tester);
-
-    final switches = tester.widgetList<Switch>(find.byType(Switch)).toList();
-    expect(switches, hasLength(2));
-    for (final sw in switches) {
-      expect(sw.activeThumbColor, AppColors.onPrimary);
-      expect(sw.activeTrackColor, AppColors.primary);
-      expect(sw.inactiveThumbColor, AppColors.textPrimary);
-      expect(sw.inactiveTrackColor, AppColors.divider);
-    }
-
-    await tester.tap(find.byKey(const ValueKey('character_delete_curador')));
-    await tester.pumpAndSettle();
-
-    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
-    expect(dialog.backgroundColor, AppColors.surface);
-
-    final confirmButton = tester.widget<TextButton>(
-      find.widgetWithText(TextButton, UserStorage.l10n.delete).last,
-    );
-    expect(
-      confirmButton.style?.foregroundColor?.resolve(<WidgetState>{}),
-      AppColors.danger,
-    );
+    // Leaves without asking about unsaved changes, and tells the list.
+    expect(find.byType(CharacterEditPage), findsNothing);
+    expect(result, isTrue);
   });
 
   testWidgets(

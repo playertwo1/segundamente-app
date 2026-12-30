@@ -6954,4 +6954,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get personasMenu => 'Personas';
+
+  @override
+  String get personaJoinsConversations => 'Joins conversations';
+
+  @override
+  String get personaEdit => 'Edit persona';
+
+  @override
+  String get personaDelete => 'Delete persona';
+
+  @override
+  String get personaChoose => 'Choose a persona';
+
+  @override
+  String get personasEmptyBody =>
+      'Personas read your records from different angles and talk with you.';
 }

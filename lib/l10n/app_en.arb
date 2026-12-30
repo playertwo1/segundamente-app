@@ -2868,5 +2868,10 @@
   "insightDiscuss": "Talk about this",
   "insightUntitledRecord": "Untitled record",
   "horizonteDrawerGroupGoTo": "Go to",
-  "personasMenu": "Personas"
+  "personasMenu": "Personas",
+  "personaJoinsConversations": "Joins conversations",
+  "personaEdit": "Edit persona",
+  "personaDelete": "Delete persona",
+  "personaChoose": "Choose a persona",
+  "personasEmptyBody": "Personas read your records from different angles and talk with you."
 }
