@@ -21,8 +21,14 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 class ClassicCard extends StatefulWidget {
   final Map<String, dynamic> data;
   final VoidCallback? onTap;
+  final VoidCallback? onRetryTap;
 
-  const ClassicCard({super.key, required this.data, this.onTap});
+  const ClassicCard({
+    super.key,
+    required this.data,
+    this.onTap,
+    this.onRetryTap,
+  });
 
   @override
   State<ClassicCard> createState() => _ClassicCardState();
@@ -194,7 +200,7 @@ class _ClassicCardState extends State<ClassicCard> {
     final isWaitingForNetwork = status == 'waiting_for_network';
 
     if (isWaitingForNetwork) {
-      return Container(
+      final badge = Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: AppColors.warningSurface,
@@ -218,8 +224,26 @@ class _ClassicCardState extends State<ClassicCard> {
                 color: AppColors.warning,
               ),
             ),
+            if (widget.onRetryTap != null) ...[
+              const SizedBox(width: 6),
+              const Icon(
+                Icons.refresh_rounded,
+                size: 14,
+                color: AppColors.warning,
+              ),
+            ],
           ],
         ),
+      );
+
+      if (widget.onRetryTap == null) {
+        return badge;
+      }
+
+      return GestureDetector(
+        onTap: widget.onRetryTap,
+        behavior: HitTestBehavior.opaque,
+        child: badge,
       );
     }
 

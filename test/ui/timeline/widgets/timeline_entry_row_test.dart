@@ -149,4 +149,48 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets(
+      'TimelineEntryItem forwards onRetryTap to waiting_for_network ClassicCard badge',
+      (tester) async {
+    final now = DateTime.now();
+    final at = DateTime(now.year, now.month, now.day, 11, 15);
+    var cardTaps = 0;
+    var retryTaps = 0;
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: TimelineEntryItem(
+          card: TimelineCardModel(
+            id: 'offline-1',
+            timestamp: at,
+            tags: const [],
+            status: 'waiting_for_network',
+            uiConfigs: const [
+              UiConfig(
+                templateId: 'classic_card',
+                data: {'content': 'Nota capturada offline'},
+              ),
+            ],
+          ),
+          attachments: const [],
+          onTap: () => cardTaps++,
+          onRetryTap: () => retryTaps++,
+        ),
+      ),
+    ));
+    await tester.pump();
+
+    expect(
+      find.text(UserStorage.l10n.waitingForConnectionStatus),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+
+    await tester.tap(find.text(UserStorage.l10n.waitingForConnectionStatus));
+    await tester.pump();
+
+    expect(retryTaps, 1);
+    expect(cardTaps, 0);
+  });
 }

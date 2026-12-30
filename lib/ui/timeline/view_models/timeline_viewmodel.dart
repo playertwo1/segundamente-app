@@ -38,6 +38,7 @@ typedef PendingAttachmentsFetcher = Future<List<CardAttachmentData>> Function();
 typedef TimelineCardRetrier = Future<Result<void>> Function(String cardId);
 typedef TimelineCardFavoriteToggler = Future<Result<bool>> Function(
     String cardId);
+typedef OfflineCapturesResumer = Future<int> Function();
 
 /// Upserts a card into a timeline list by stable card id.
 ///
@@ -113,6 +114,7 @@ class TimelineViewModel extends ChangeNotifier {
     PendingAttachmentsFetcher? fetchPendingAttachments,
     TimelineCardRetrier? retryCard,
     TimelineCardFavoriteToggler? toggleCardFavorite,
+    OfflineCapturesResumer? resumeOfflineCaptures,
     Duration auxiliaryQueryTimeout = defaultAuxiliaryQueryTimeout,
     bool autoLoad = true,
   }) : this._(
@@ -142,6 +144,8 @@ class TimelineViewModel extends ChangeNotifier {
               CardAttachmentService.instance.getPendingAttachments,
           retryCard: retryCard ?? router.retryCardProcessing,
           toggleCardFavorite: toggleCardFavorite ?? router.toggleCardFavorite,
+          resumeOfflineCaptures:
+              resumeOfflineCaptures ?? router.resumeOfflineCaptures,
           auxiliaryQueryTimeout: auxiliaryQueryTimeout,
           autoLoad: autoLoad,
         );
@@ -155,6 +159,7 @@ class TimelineViewModel extends ChangeNotifier {
     PendingAttachmentsFetcher? fetchPendingAttachments,
     TimelineCardRetrier? retryCard,
     TimelineCardFavoriteToggler? toggleCardFavorite,
+    OfflineCapturesResumer? resumeOfflineCaptures,
     Duration auxiliaryQueryTimeout = defaultAuxiliaryQueryTimeout,
     bool autoLoad = false,
   }) {
@@ -185,6 +190,7 @@ class TimelineViewModel extends ChangeNotifier {
           fetchPendingAttachments ?? () async => const <CardAttachmentData>[],
       retryCard: retryCard ?? (_) async => const Ok.v(),
       toggleCardFavorite: toggleCardFavorite ?? (_) async => const Ok(true),
+      resumeOfflineCaptures: resumeOfflineCaptures ?? () async => 0,
       auxiliaryQueryTimeout: auxiliaryQueryTimeout,
       autoLoad: autoLoad,
     );
@@ -198,6 +204,7 @@ class TimelineViewModel extends ChangeNotifier {
     required PendingAttachmentsFetcher fetchPendingAttachments,
     required TimelineCardRetrier retryCard,
     required TimelineCardFavoriteToggler toggleCardFavorite,
+    required OfflineCapturesResumer resumeOfflineCaptures,
     required Duration auxiliaryQueryTimeout,
     required bool autoLoad,
   })  : _fetchTimelineCards = fetchTimelineCards,
@@ -207,6 +214,7 @@ class TimelineViewModel extends ChangeNotifier {
         _fetchPendingAttachments = fetchPendingAttachments,
         _retryCard = retryCard,
         _toggleCardFavorite = toggleCardFavorite,
+        _resumeOfflineCaptures = resumeOfflineCaptures,
         _auxiliaryQueryTimeout = auxiliaryQueryTimeout {
     load = Command0<void>(_loadInitial);
     if (autoLoad) {
@@ -222,6 +230,7 @@ class TimelineViewModel extends ChangeNotifier {
   final PendingAttachmentsFetcher _fetchPendingAttachments;
   final TimelineCardRetrier _retryCard;
   final TimelineCardFavoriteToggler _toggleCardFavorite;
+  final OfflineCapturesResumer _resumeOfflineCaptures;
   final Duration _auxiliaryQueryTimeout;
 
   static const int pageLimit = 20;
@@ -260,6 +269,8 @@ class TimelineViewModel extends ChangeNotifier {
 
   Timer? _pollingTimer;
   bool _eventBusSetup = false;
+  bool _isResumingOfflineCaptures = false;
+  bool _disposed = false;
 
   late final Command0<void> load;
 
@@ -536,8 +547,32 @@ class TimelineViewModel extends ChangeNotifier {
 
   /// Refresh timeline and tags (e.g. after pull-to-refresh or scroll-to-top).
   Future<void> refresh() async {
+    if (cards.any((c) => c.status == 'waiting_for_network')) {
+      await resumeOfflineCaptures(reloadOnResume: false);
+    }
     await load.execute();
     unawaited(fetchTags());
+  }
+
+  /// Resumes queued offline captures paused in `waiting_for_network` state.
+  ///
+  /// Guards against overlapping rapid invocations so concurrent taps do not
+  /// spam resume calls or timeline reloads.
+  Future<int> resumeOfflineCaptures({bool reloadOnResume = true}) async {
+    if (_isResumingOfflineCaptures || _disposed) return 0;
+    _isResumingOfflineCaptures = true;
+    try {
+      final resumed = await _resumeOfflineCaptures();
+      if (resumed > 0 && reloadOnResume && !_disposed) {
+        await load.execute();
+      }
+      return resumed;
+    } catch (e, st) {
+      _logger.warning('Failed to resume offline captures: $e', e, st);
+      return 0;
+    } finally {
+      _isResumingOfflineCaptures = false;
+    }
   }
 
   void addCard(TimelineCardModel card) {
@@ -836,6 +871,7 @@ class TimelineViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _tagsRefreshTimer?.cancel();
     _stopPolling();
     if (_eventBusSetup) {
