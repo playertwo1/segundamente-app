@@ -6916,4 +6916,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatInputHint => 'Ask or tell me something';
+
+  @override
+  String get insightsTitle => 'Insights';
+
+  @override
+  String insightBasedOn(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count records',
+      one: '1 record',
+    );
+    return 'Based on $_temp0';
+  }
+
+  @override
+  String get insightWhereFrom => 'Where it came from';
+
+  @override
+  String get insightUnpin => 'Unpin';
+
+  @override
+  String get insightPin => 'Pin';
+
+  @override
+  String get insightNotHelpful => 'Not helpful';
+
+  @override
+  String get insightDiscuss => 'Talk about this';
+
+  @override
+  String get insightUntitledRecord => 'Untitled record';
+
+  @override
+  String get horizonteDrawerGroupGoTo => 'Go to';
+
+  @override
+  String get personasMenu => 'Personas';
 }

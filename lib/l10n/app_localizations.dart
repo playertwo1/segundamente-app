@@ -12037,6 +12037,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ask or tell me something'**
   String get chatInputHint;
+
+  /// No description provided for @insightsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Insights'**
+  String get insightsTitle;
+
+  /// No description provided for @insightBasedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Based on {count, plural, =1{1 record} other{{count} records}}'**
+  String insightBasedOn(int count);
+
+  /// No description provided for @insightWhereFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Where it came from'**
+  String get insightWhereFrom;
+
+  /// No description provided for @insightUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get insightUnpin;
+
+  /// No description provided for @insightPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get insightPin;
+
+  /// No description provided for @insightNotHelpful.
+  ///
+  /// In en, this message translates to:
+  /// **'Not helpful'**
+  String get insightNotHelpful;
+
+  /// No description provided for @insightDiscuss.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk about this'**
+  String get insightDiscuss;
+
+  /// No description provided for @insightUntitledRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled record'**
+  String get insightUntitledRecord;
+
+  /// No description provided for @horizonteDrawerGroupGoTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to'**
+  String get horizonteDrawerGroupGoTo;
+
+  /// No description provided for @personasMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Personas'**
+  String get personasMenu;
 }
 
 class _AppLocalizationsDelegate

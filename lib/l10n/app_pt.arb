@@ -2848,5 +2848,16 @@
   "chatStarterToday": "O que se destaca no que registrei hoje?",
   "chatStarterWeek": "O que meus registros mostraram nesta semana?",
   "technicalDetails": "Detalhes técnicos",
-  "chatInputHint": "Pergunte ou conte algo"
+  "chatInputHint": "Pergunte ou conte algo",
+  "insightsTitle": "Insights",
+  "insightBasedOn": "Baseado em {count, plural, =1{1 registro} other{{count} registros}}",
+  "@insightBasedOn": {"placeholders": {"count": {"type": "int"}}},
+  "insightWhereFrom": "De onde veio",
+  "insightUnpin": "Desafixar",
+  "insightPin": "Fixar",
+  "insightNotHelpful": "Não ajuda",
+  "insightDiscuss": "Conversar sobre isto",
+  "insightUntitledRecord": "Registro sem título",
+  "horizonteDrawerGroupGoTo": "Ir para",
+  "personasMenu": "Personas"
 }

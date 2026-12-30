@@ -7,7 +7,7 @@ import 'package:memex/domain/models/engine_run.dart';
 import 'package:memex/domain/models/insight_detail_model.dart';
 import 'package:memex/domain/models/insight_trigger.dart';
 import 'package:memex/l10n/app_localizations.dart';
-import 'package:memex/ui/horizonte/widgets/constellation_links.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/widgets/event_trail_indicator.dart';
 import 'package:memex/ui/insight/view_models/insight_viewmodel.dart';
 import 'package:memex/ui/insight/widgets/insight_detail_page.dart';
@@ -96,7 +96,7 @@ void main() {
     expect(find.byKey(const ValueKey('insight_state_error')), findsOneWidget);
   });
 
-  testWidgets('InsightDetailPage shows ConstellationLinks and EventTrailIndicator',
+  testWidgets('InsightDetailPage shows its records as rows and EventTrailIndicator',
       (tester) async {
     final recorder = EngineRunRecorder()
       ..record(
@@ -145,9 +145,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(ConstellationLinks), findsOneWidget);
     expect(find.byType(EventTrailIndicator), findsOneWidget);
-    expect(find.text('Caminhada no parque'), findsWidgets);
+    expect(
+      find.widgetWithText(EditorialRow, 'Caminhada no parque'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('InsightTemplateGalleryPage renders preview scope banner',

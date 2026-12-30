@@ -2857,5 +2857,16 @@
   "chatStarterToday": "What stands out in what I recorded today?",
   "chatStarterWeek": "What did my records show this week?",
   "technicalDetails": "Technical details",
-  "chatInputHint": "Ask or tell me something"
+  "chatInputHint": "Ask or tell me something",
+  "insightsTitle": "Insights",
+  "insightBasedOn": "Based on {count, plural, =1{1 record} other{{count} records}}",
+  "@insightBasedOn": {"placeholders": {"count": {"type": "int"}}},
+  "insightWhereFrom": "Where it came from",
+  "insightUnpin": "Unpin",
+  "insightPin": "Pin",
+  "insightNotHelpful": "Not helpful",
+  "insightDiscuss": "Talk about this",
+  "insightUntitledRecord": "Untitled record",
+  "horizonteDrawerGroupGoTo": "Go to",
+  "personasMenu": "Personas"
 }

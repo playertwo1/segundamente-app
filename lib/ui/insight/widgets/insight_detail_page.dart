@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:memex/data/repositories/get_knowledge_insight_detail.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/engine_run_recorder.dart';
 import 'package:memex/domain/models/engine_run.dart';
 import 'package:memex/domain/models/insight_detail_model.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
-import 'package:memex/ui/horizonte/widgets/constellation_links.dart';
 import 'package:memex/ui/horizonte/widgets/event_trail_indicator.dart';
 import 'package:memex/ui/core/cards/native_card_factory.dart';
 import 'package:memex/ui/core/cards/native_widget_factory.dart';
@@ -26,12 +26,23 @@ class InsightDetailPage extends StatefulWidget {
   final String id;
   final Future<InsightDetailModel> Function(String id)? detailLoader;
   final EngineRunRecorder? runRecorder;
+  final bool pinned;
+
+  /// Pins or unpins and returns the new state. Null when the page was opened
+  /// from a link, away from the insight list; the action is then left out.
+  final Future<bool> Function()? onTogglePin;
+
+  /// Asks, then removes the insight. Returns whether it was removed.
+  final Future<bool> Function()? onDelete;
 
   const InsightDetailPage({
     super.key,
     required this.id,
     this.detailLoader,
     this.runRecorder,
+    this.pinned = false,
+    this.onTogglePin,
+    this.onDelete,
   });
 
   /// Factory constructor for insight
@@ -52,6 +63,7 @@ class InsightDetailPage extends StatefulWidget {
 class _InsightDetailPageState extends State<InsightDetailPage> {
   InsightDetailModel? _insightDetail;
   bool _isLoading = true;
+  late bool _pinned = widget.pinned;
   String? _errorMessage;
   late final MemexRouter _memexRouter;
 
@@ -133,6 +145,53 @@ class _InsightDetailPageState extends State<InsightDetailPage> {
   // Get related cards
   List<RelatedCardModel> get _relatedCards {
     return _insightDetail?.relatedCards ?? [];
+  }
+
+  Widget _buildActions() {
+    final l10n = UserStorage.l10n;
+    final style = TextButton.styleFrom(
+      foregroundColor: AppColors.textPrimary,
+      minimumSize: const Size(48, 48),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton(
+            key: const ValueKey('insight_discuss'),
+            onPressed: _showChatDialog,
+            child: Text(l10n.insightDiscuss),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              if (widget.onTogglePin case final toggle?)
+                TextButton(
+                  key: const ValueKey('insight_detail_pin'),
+                  style: style,
+                  onPressed: () async {
+                    final pinned = await toggle();
+                    if (mounted) setState(() => _pinned = pinned);
+                  },
+                  child: Text(_pinned ? l10n.insightUnpin : l10n.insightPin),
+                ),
+              if (widget.onDelete case final delete?)
+                TextButton(
+                  key: const ValueKey('insight_not_helpful'),
+                  style: style,
+                  onPressed: () async {
+                    final removed = await delete();
+                    if (removed && mounted) Navigator.of(context).pop();
+                  },
+                  child: Text(l10n.insightNotHelpful),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _shareInsight() async {
@@ -417,7 +476,12 @@ class _InsightDetailPageState extends State<InsightDetailPage> {
       children.add(
         NativeWidgetFactory.buildDetail(
               detail.widgetTemplate!,
-              detail.widgetData!,
+              // The page title already says it.
+              {
+                ...detail.widgetData!,
+                if (detail.widgetData!['title'] == detail.insight.title)
+                  'title': '',
+              },
             ) ??
             const SizedBox.shrink(),
       );
@@ -427,8 +491,8 @@ class _InsightDetailPageState extends State<InsightDetailPage> {
           _buildInsightMarkdown(
             _content,
             GoogleFonts.inter(
-              fontSize: 14,
-              color: AppColors.textSecondary,
+              fontSize: 16,
+              color: AppColors.textPrimary,
               height: 1.5,
             ),
           ),
@@ -439,7 +503,7 @@ class _InsightDetailPageState extends State<InsightDetailPage> {
         _buildInsightMarkdown(
           _content,
           GoogleFonts.inter(
-            fontSize: 15,
+            fontSize: 16,
             color: AppColors.textPrimary,
             height: 1.55,
           ),
@@ -449,8 +513,8 @@ class _InsightDetailPageState extends State<InsightDetailPage> {
 
     final metadata = _metadata!;
     final recorder = widget.runRecorder;
-    final matchingRun =
-        recorder?.latestForSource(widget.id) ?? recorder?.latestForSource('insights');
+    final matchingRun = recorder?.latestForSource(widget.id) ??
+        recorder?.latestForSource('insights');
     if (matchingRun != null) {
       final isPt = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt')
           .toLowerCase()
@@ -482,24 +546,12 @@ class _InsightDetailPageState extends State<InsightDetailPage> {
     }
 
     if (_relatedCards.isNotEmpty) {
-      final evidenceLabels = _relatedCards
-          .map((card) =>
-              (card.title?.trim().isNotEmpty ?? false) ? card.title!.trim() : card.id)
-          .toList(growable: false);
       children.addAll([
         const SizedBox(height: 24),
-        ConstellationLinks(
-          key: const ValueKey('insight_detail_constellation'),
-          centerLabel: metadata.title,
-          labels: evidenceLabels,
-          height: 180,
-        ),
-        const SizedBox(height: 16),
         EditorialSectionLabel(
-          l10n.relatedRecordsCount(_relatedCards.length),
+          l10n.insightWhereFrom,
           horizontalPadding: 0,
         ),
-        const SizedBox(height: 8),
         ..._relatedCards.map((card) {
           return _RelatedCardItem(
             card: card,
@@ -525,21 +577,19 @@ class _InsightDetailPageState extends State<InsightDetailPage> {
       ]);
     }
 
+    children.add(_buildActions());
+
     return EditorialScaffold(
       title: metadata.title,
-      subtitle: l10n.aiInsightDetail,
+      subtitle: _relatedCards.isEmpty
+          ? null
+          : l10n.insightBasedOn(_relatedCards.length),
       actions: [
         IconButton(
           tooltip: l10n.knowledgeReaderShare,
           onPressed: _shareInsight,
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(Icons.ios_share_outlined),
-        ),
-        IconButton(
-          tooltip: l10n.chatWithSegundaMente,
-          onPressed: _showChatDialog,
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: const Icon(Icons.chat_bubble_outline),
         ),
       ],
       body: ListView(
@@ -550,6 +600,7 @@ class _InsightDetailPageState extends State<InsightDetailPage> {
   }
 }
 
+/// A record behind the insight: its title and day, and a tap opens it.
 class _RelatedCardItem extends StatelessWidget {
   final RelatedCardModel card;
   final VoidCallback onTap;
@@ -561,35 +612,25 @@ class _RelatedCardItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Only show native cards
-    final displayConfigs = card.uiConfigs;
-
-    if (displayConfigs.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: displayConfigs.map((config) {
-          if (config.templateId == 'legacy_html') {
-            return const SizedBox.shrink();
-          }
-
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8.0),
-            child: NativeCardFactory.build(
-              status: card.status,
-              templateId: config.templateId,
-              data: config.data,
-              title: card.title ?? '',
-              tags: card.tags,
-              onTap: onTap,
+    final title = [
+      card.title?.trim() ?? '',
+      card.rawText?.trim().split('\n').first ?? '',
+      UserStorage.l10n.insightUntitledRecord,
+    ].firstWhere((text) => text.isNotEmpty);
+    return EditorialRow(
+      title: title,
+      subtitle: card.createdAt <= 0
+          ? null
+          : DateFormat('dd/MM/yyyy').format(
+              DateTime.fromMillisecondsSinceEpoch(card.createdAt * 1000),
             ),
-          );
-        }).toList(),
+      horizontalPadding: 0,
+      trailing: const Icon(
+        Icons.chevron_right,
+        size: 20,
+        color: AppColors.textSecondary,
       ),
+      onTap: onTap,
     );
   }
 }

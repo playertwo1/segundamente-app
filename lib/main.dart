@@ -17,6 +17,7 @@ import 'package:memex/data/services/floating_chat_service.dart';
 import 'package:memex/domain/models/floating_chat_mode.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/ui/insight/view_models/insight_viewmodel.dart';
+import 'package:memex/ui/insight/widgets/insight_screen.dart';
 import 'package:memex/ui/knowledge/view_models/knowledge_base_viewmodel.dart';
 import 'package:memex/ui/timeline/view_models/timeline_viewmodel.dart';
 import 'package:memex/ui/character/view_models/persona_avatar_viewmodel.dart';
@@ -2358,6 +2359,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             onOpenSavedViews: _openSavedViews,
             onOpenGlossary: () => context.push(AppRoutes.glossary),
             onOpenMemory: () => context.push(AppRoutes.memory),
+            onOpenInsights: () {
+              final viewModel = context.read<InsightViewModel>();
+              unawaited(viewModel.ensureLoaded());
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => InsightScreen(viewModel: viewModel),
+                ),
+              );
+            },
+            onOpenPersonas: () => context.push(AppRoutes.characterConfig),
             onOpenMediaLibrary: () => context.push(AppRoutes.mediaLibrary),
             onOpenActivity: () => context.push(AppRoutes.activity),
             onOpenProfile: () => showModalBottomSheet(

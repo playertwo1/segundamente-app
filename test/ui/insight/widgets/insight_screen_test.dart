@@ -7,6 +7,7 @@ import 'package:memex/domain/models/knowledge_insight_card.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/insight/view_models/insight_viewmodel.dart';
+import 'package:memex/ui/insight/widgets/insight_cards/highlight_card.dart';
 import 'package:memex/ui/insight/widgets/insight_screen.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -161,128 +162,127 @@ void main() {
     expect(find.text(UserStorage.l10n.insightAnalyzing), findsOneWidget);
   });
 
-  testWidgets('insight actions use labeled open buttons and can be dismissed',
-      (tester) async {
-    final viewModel = InsightViewModel(router: MemexRouter())
-      ..isLoading = false
-      ..insights = [_insight(id: 'first', quote: 'First insight')]
-      ..activeCardId = 'first';
-    addTearDown(viewModel.dispose);
-
+  Future<void> pumpScreen(
+    WidgetTester tester,
+    InsightViewModel viewModel, {
+    bool isEmbedded = true,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: InsightScreen(viewModel: viewModel, isEmbedded: true),
+          body: InsightScreen(viewModel: viewModel, isEmbedded: isEmbedded),
         ),
       ),
     );
     await tester.pump();
+  }
 
-    expect(find.text(UserStorage.l10n.reorderInsights), findsOneWidget);
-    expect(find.text(UserStorage.l10n.delete), findsOneWidget);
-    expect(find.byTooltip(UserStorage.l10n.cancel), findsOneWidget);
+  testWidgets('a tap on More actions opens them, and deleting asks first',
+      (tester) async {
+    final l10n = UserStorage.l10n;
+    final viewModel = InsightViewModel(router: MemexRouter())
+      ..isLoading = false
+      ..insights = [
+        _insight(id: 'first', quote: 'First insight'),
+        _insight(id: 'second', quote: 'Second insight'),
+      ];
+    addTearDown(viewModel.dispose);
+    await pumpScreen(tester, viewModel);
+    expect(find.text(l10n.reorderInsights), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('insight_more_second')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.insightPin), findsOneWidget);
+    expect(find.text(l10n.reorderInsights), findsOneWidget);
 
     // Deleting asks first, and backing out keeps the insight.
-    await tester.tap(find.text(UserStorage.l10n.delete));
+    await tester.tap(find.text(l10n.delete));
     await tester.pumpAndSettle();
+    expect(find.text(l10n.confirmDeleteCardMessage), findsOneWidget);
     expect(
-        find.text(UserStorage.l10n.confirmDeleteCardMessage), findsOneWidget);
-    await tester.tap(find.text(UserStorage.l10n.cancel));
+      tester.widget<AlertDialog>(find.byType(AlertDialog)).backgroundColor,
+      AppColors.surface,
+    );
+    await tester.tap(find.text(l10n.cancel));
     await tester.pumpAndSettle();
-    expect(viewModel.insights, hasLength(1));
-    expect(find.text(UserStorage.l10n.confirmDeleteCardMessage), findsNothing);
+    expect(viewModel.insights, hasLength(2));
 
-    await tester.tap(find.byTooltip(UserStorage.l10n.cancel));
-    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('insight_more_second')));
+    await tester.pumpAndSettle();
     expect(viewModel.activeCardId, isNull);
+    expect(find.text(l10n.reorderInsights), findsNothing);
   });
 
-  testWidgets(
-      'insight cards and action overlay expose semantics and delete dialog uses surface',
+  testWidgets('a long press is a shortcut to the same actions', (tester) async {
+    final viewModel = InsightViewModel(router: MemexRouter())
+      ..isLoading = false
+      ..insights = [_insight(id: 'first', quote: 'First insight')];
+    addTearDown(viewModel.dispose);
+    await pumpScreen(tester, viewModel);
+
+    await tester
+        .longPress(find.byKey(const ValueKey('insight_card_actions_first')));
+    await tester.pumpAndSettle();
+    expect(viewModel.activeCardId, 'first');
+    expect(find.text(UserStorage.l10n.delete), findsOneWidget);
+  });
+
+  testWidgets('the first insight comes whole and the others as lines',
+      (tester) async {
+    final viewModel = InsightViewModel(router: MemexRouter())
+      ..isLoading = false
+      ..insights = [
+        _insight(id: 'first', quote: 'First insight'),
+        _insight(id: 'second', quote: 'Second insight')
+            .copyWith(relatedFactIds: ['a', 'b', 'c']),
+      ];
+    addTearDown(viewModel.dispose);
+    await pumpScreen(tester, viewModel);
+
+    expect(find.byType(HighlightCard), findsOneWidget);
+    expect(find.text('Second insight'), findsOneWidget);
+    // The sample is written when known and never shown as zero.
+    expect(find.text(UserStorage.l10n.insightBasedOn(3)), findsOneWidget);
+    expect(find.text(UserStorage.l10n.insightBasedOn(0)), findsNothing);
+  });
+
+  testWidgets('as a screen of its own it has a title and a way back',
       (tester) async {
     final viewModel = InsightViewModel(router: MemexRouter())
       ..isLoading = false
       ..insights = [_insight(id: 'first', quote: 'First insight')];
     addTearDown(viewModel.dispose);
+    await pumpScreen(tester, viewModel, isEmbedded: false);
 
+    expect(find.text(UserStorage.l10n.insightsTitle), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+  });
+
+  testWidgets('rows expose labels and touch targets', (tester) async {
+    final viewModel = InsightViewModel(router: MemexRouter())
+      ..isLoading = false
+      ..insights = [
+        _insight(id: 'first', quote: 'First insight'),
+        _insight(id: 'second', quote: 'Second insight'),
+      ];
+    addTearDown(viewModel.dispose);
     final handle = tester.ensureSemantics();
-    try {
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: InsightScreen(viewModel: viewModel, isEmbedded: true),
-          ),
-        ),
-      );
-      await tester.pump();
+    await pumpScreen(tester, viewModel);
 
-      final cardTapFinder =
-          find.byKey(const ValueKey('insight_card_tap_first'));
-      expect(cardTapFinder, findsOneWidget);
-      final cardTapSemantics = tester.getSemantics(cardTapFinder);
-      expect(cardTapSemantics.label, contains('First insight'));
+    for (final id in ['first', 'second']) {
       expect(
-        cardTapSemantics,
-        matchesSemantics(
-          isButton: true,
-          hasTapAction: true,
-          hasLongPressAction: true,
-        ),
+        tester
+            .getSemantics(find.byKey(ValueKey('insight_card_tap_$id')))
+            .label
+            .toLowerCase(),
+        contains(id),
       );
-
-      final cardActionsFinder =
-          find.byKey(const ValueKey('insight_card_actions_first'));
-      expect(cardActionsFinder, findsOneWidget);
-      final cardActionsSemanticsWidget = tester.widget<Semantics>(
-        find
-            .ancestor(
-              of: cardActionsFinder,
-              matching: find.byType(Semantics),
-            )
-            .first,
-      );
-      expect(
-        cardActionsSemanticsWidget.properties.hintOverrides?.onLongPressHint,
-        '${UserStorage.l10n.reorderInsights}, ${UserStorage.l10n.delete}',
-      );
-
-      // Long press opens action overlay with a semantic dismiss backdrop.
-      await tester.longPress(cardActionsFinder);
-      await tester.pump();
-      expect(viewModel.activeCardId, 'first');
-
-      final backdropFinder =
-          find.byKey(const ValueKey('insight_overlay_backdrop_first'));
-      expect(backdropFinder, findsOneWidget);
-      expect(
-        tester.getSemantics(backdropFinder),
-        isSemantics(
-          label: UserStorage.l10n.close,
-          isButton: true,
-          hasTapAction: true,
-        ),
-      );
-
-      // Delete confirmation AlertDialog uses AppColors.surface.
-      await tester.tap(find.text(UserStorage.l10n.delete));
-      await tester.pumpAndSettle();
-      final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
-      expect(dialog.backgroundColor, AppColors.surface);
-      await tester.tap(find.text(UserStorage.l10n.cancel));
-      await tester.pumpAndSettle();
-
-      // Tapping the backdrop dismisses the action overlay.
-      await tester
-          .tapAt(tester.getTopLeft(backdropFinder) + const Offset(8, 8));
-      await tester.pump();
-      expect(viewModel.activeCardId, isNull);
-    } finally {
-      handle.dispose();
     }
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
   });
 }
 

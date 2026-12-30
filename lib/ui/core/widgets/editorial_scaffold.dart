@@ -153,6 +153,7 @@ class EditorialRow extends StatelessWidget {
     this.selected = false,
     this.titleColor,
     this.divider = true,
+    this.horizontalPadding = 20,
   });
 
   final String title;
@@ -163,6 +164,7 @@ class EditorialRow extends StatelessWidget {
   final bool selected;
   final Color? titleColor;
   final bool divider;
+  final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +175,10 @@ class EditorialRow extends StatelessWidget {
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPadding,
+            vertical: 10,
+          ),
           decoration: BoxDecoration(
             border: divider
                 ? const Border(
@@ -292,7 +297,7 @@ class EditorialReveal extends StatelessWidget {
           ? const SizedBox(width: double.infinity)
           : ClipRect(
               child: Align(
-                alignment: Alignment.topCenter,
+                alignment: AlignmentDirectional.topStart,
                 heightFactor: value,
                 child: child,
               ),

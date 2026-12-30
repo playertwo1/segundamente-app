@@ -397,8 +397,7 @@ void main() {
       l10n.reportRevisionReasonLabel,
     );
 
-    final cancelButton =
-        find.byKey(const ValueKey('report_edit_cancel_item_1'));
+    final cancelButton = find.byKey(const ValueKey('report_edit_cancel_item_1'));
     await tester.ensureVisible(cancelButton);
     await tester.tap(cancelButton);
     await tester.pumpAndSettle();

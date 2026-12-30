@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/get_knowledge_insight_detail.dart';
 import 'package:memex/domain/models/insight_detail_model.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/insight/widgets/insight_detail_page.dart';
 import 'package:memex/ui/insight/widgets/insight_cards/bubble_chart_card.dart';
 import 'package:memex/ui/insight/widgets/insight_cards/route_map_card.dart';
@@ -132,5 +133,80 @@ void main() {
         expect(find.byType(TimelineCard), findsOneWidget);
       }
     }
+  });
+
+  testWidgets('shows the records behind it, pins, and removes when unhelpful',
+      (tester) async {
+    final l10n = UserStorage.l10n;
+    var pinned = false;
+    var removals = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => InsightDetailPage(
+                  id: 'i',
+                  onTogglePin: () async => pinned = !pinned,
+                  // Declined the first time, confirmed the second.
+                  onDelete: () async => ++removals == 2,
+                  detailLoader: (_) async => InsightDetailModel(
+                    insight: InsightMetadataModel(
+                      id: 'i',
+                      title: 'Walks come before calm days',
+                      icon: '',
+                      type: 'default',
+                    ),
+                    content: 'Seen in two records.',
+                    analysis: '',
+                    relatedCards: [
+                      RelatedCardModel(
+                        id: 'a',
+                        title: 'Park walk',
+                        createdAt: 0,
+                        uiConfigs: const [],
+                      ),
+                      RelatedCardModel(
+                        id: 'b',
+                        rawText: 'Slept well\nand early',
+                        createdAt: 0,
+                        uiConfigs: const [],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.insightBasedOn(2)), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('insight_not_helpful')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.widgetWithText(EditorialRow, 'Park walk'), findsOneWidget);
+    expect(find.widgetWithText(EditorialRow, 'Slept well'), findsOneWidget);
+    expect(find.text(l10n.insightDiscuss), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('insight_detail_pin')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.insightUnpin), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('insight_not_helpful')));
+    await tester.pumpAndSettle();
+    expect(find.byType(InsightDetailPage), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('insight_not_helpful')));
+    await tester.pumpAndSettle();
+    expect(find.byType(InsightDetailPage), findsNothing);
   });
 }

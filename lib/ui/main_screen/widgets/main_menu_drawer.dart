@@ -22,6 +22,8 @@ class MainMenuDrawer extends StatelessWidget {
     required this.onOpenSavedViews,
     required this.onOpenGlossary,
     required this.onOpenMemory,
+    this.onOpenInsights,
+    this.onOpenPersonas,
     this.onOpenMediaLibrary,
     required this.onOpenActivity,
     this.onOpenConnections,
@@ -41,6 +43,8 @@ class MainMenuDrawer extends StatelessWidget {
   final VoidCallback onOpenSavedViews;
   final VoidCallback onOpenGlossary;
   final VoidCallback onOpenMemory;
+  final VoidCallback? onOpenInsights;
+  final VoidCallback? onOpenPersonas;
   final VoidCallback? onOpenMediaLibrary;
   final VoidCallback onOpenActivity;
   final VoidCallback? onOpenConnections;
@@ -69,6 +73,12 @@ class MainMenuDrawer extends StatelessWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: MemexBrandTitle(),
               ),
+            ),
+            _GroupHeader(label: l10n.horizonteDrawerGroupGoTo),
+            _MenuItem(
+              icon: Icons.chat_bubble_outline,
+              label: l10n.navChat,
+              onTap: close(onOpenChat),
             ),
             _MenuItem(
               icon: Icons.home_outlined,
@@ -127,19 +137,26 @@ class MainMenuDrawer extends StatelessWidget {
               onTap: close(onOpenSavedViews),
             ),
             _GroupHeader(label: l10n.horizonteDrawerGroupIntelligence),
+            if (onOpenInsights != null)
+              _MenuItem(
+                icon: Icons.insights_outlined,
+                label: l10n.insightsTitle,
+                onTap: close(onOpenInsights!),
+              ),
             _MenuItem(
               icon: Icons.bookmark_border,
               label: l10n.memoryTitle,
               onTap: close(onOpenMemory),
             ),
-            _MenuItem(
-              icon: Icons.chat_bubble_outline,
-              label: l10n.navChat,
-              onTap: close(onOpenChat),
-            ),
+            if (onOpenPersonas != null)
+              _MenuItem(
+                icon: Icons.people_outline,
+                label: l10n.personasMenu,
+                onTap: close(onOpenPersonas!),
+              ),
             _MenuItem(
               icon: Icons.history,
-              label: l10n.chatHistory,
+              label: l10n.conversationsTitle,
               onTap: close(onOpenChatHistory),
             ),
             _GroupHeader(label: l10n.horizonteDrawerGroupAccount),
@@ -183,10 +200,9 @@ class _GroupHeader extends StatelessWidget {
         child: Text(
           label,
           style: const TextStyle(
-            fontSize: 12,
+            fontSize: 14,
             fontWeight: FontWeight.w600,
             color: AppColors.primary,
-            letterSpacing: 0.4,
           ),
         ),
       ),
