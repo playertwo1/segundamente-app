@@ -2809,5 +2809,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "personaVoicePilotTitle": "Piloto de vozes das personas",
+  "personaVoicePilotDescription": "Aplica o tom direto nas 5 personas piloto. Você pode reverter a qualquer momento."
 }

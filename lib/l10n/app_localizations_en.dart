@@ -6796,4 +6796,11 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return 'Up to $count $_temp0';
   }
+
+  @override
+  String get personaVoicePilotTitle => 'Persona voices pilot';
+
+  @override
+  String get personaVoicePilotDescription =>
+      'Applies the direct tone to the 5 pilot personas. You can revert this at any time.';
 }
