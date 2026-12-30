@@ -54,6 +54,21 @@ class AppColors {
   /// Low task priority: a blue that reads on black. Always shown with its label.
   static const Color priorityLow = Color(0xFF60A5FA);
 
+  // Todo priority pill text accents (contrast-tuned on tinted dark pills).
+  static const Color priorityUrgentText = Color(0xFFFDA4AF);
+  static const Color priorityHighText = Color(0xFFFCD34D);
+  static const Color priorityLowText = Color(0xFF93C5FD);
+
+  // Category / artifact accents & overlays on AMOLED surfaces.
+  static const Color accentViolet = Color(0xFFA78BFA);
+  static const Color accentTeal = Color(0xFF2DD4BF);
+  static const Color accentOrange = Color(0xFFEA580C);
+  static const Color accentPurpleSurface = Color(0xFF1F1727);
+  static const Color mediaPlaceholder = Color(0xFF2A2A2A);
+  static const Color overlayScrim = Color(0x8A000000);
+  static const Color overlayScrimLight = Color(0x42000000);
+  static const Color personaChatBackdropScrim = Color(0xC6000000);
+
   // "Tarefas deste registro" block (approved mockup).
   static const Color taskDivider = Color(0xFF26241F);
   static const Color taskCheckBorder = Color(0xFF6B6762);
@@ -96,40 +111,5 @@ class AppColors {
     Color(0xFF7A4535),
     Color(0xFF5C5E25),
     Color(0xFF74414D),
-  ];
-
-  // No shadows on AMOLED; kept so existing BoxShadows render nothing.
-  static const Color shadowLight = Color(0x00000000);
-  static const Color shadowCard = Color(0x00000000);
-
-  // Avatar gradient
-  static const List<Color> avatarGradient = [
-    Color(0xFFE99A3D),
-    Color(0xFFE6943A),
-    Color(0xFFE28E37),
-    Color(0xFFDF8834),
-    Color(0xFFDB8231),
-    Color(0xFFD87C2E),
-    Color(0xFFD4762B),
-    Color(0xFFD17028),
-    Color(0xFFCD6A25),
-    Color(0xFFCA6422),
-    Color(0xFFC65E1F),
-    Color(0xFFC3581C),
-  ];
-
-  static const List<double> avatarGradientStops = [
-    0.0,
-    0.0909,
-    0.1818,
-    0.2727,
-    0.3636,
-    0.4545,
-    0.5455,
-    0.6364,
-    0.7273,
-    0.8182,
-    0.9091,
-    1.0,
   ];
 }

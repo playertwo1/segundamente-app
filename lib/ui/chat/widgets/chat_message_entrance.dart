@@ -29,7 +29,7 @@ class _ChatMessageEntranceState extends State<ChatMessageEntrance>
     duration: widget.duration,
     value: widget.animate ? 0 : 1,
   );
-  late final Animation<double> _curve = CurvedAnimation(
+  late final CurvedAnimation _curve = CurvedAnimation(
     parent: _controller,
     curve: HorizonteTokens.sheetCurve,
   );
@@ -52,6 +52,7 @@ class _ChatMessageEntranceState extends State<ChatMessageEntrance>
 
   @override
   void dispose() {
+    _curve.dispose();
     _controller.dispose();
     super.dispose();
   }

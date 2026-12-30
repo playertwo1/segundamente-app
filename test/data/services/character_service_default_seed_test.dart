@@ -662,6 +662,21 @@ enabled: true
       inputContent: '@curador e @advogado_diabo, o que acham?',
     );
     expect(both.map((c) => c.id), ['curador', 'advogado_diabo']);
+
+    final uncapped = await CharacterSelectionService.selectAnsweringCharacters(
+      userId: userId,
+      inputContent:
+          'I feel tired and need a review on this spending deadline and risk.',
+    );
+    expect(uncapped.length, greaterThan(2));
+
+    final capped = await CharacterSelectionService.selectAnsweringCharacters(
+      userId: userId,
+      inputContent:
+          'I feel tired and need a review on this spending deadline and risk.',
+      maxCharacters: 2,
+    );
+    expect(capped, hasLength(2));
   });
 
   test('a persona called by its written name answers without the @', () async {
@@ -731,6 +746,21 @@ enabled: true
       ))
           ?.id,
       'socio_tecnico',
+    );
+  });
+
+  test('a record always finds a persona, whatever its words', () async {
+    final userId = 'record_user_${DateTime.now().microsecondsSinceEpoch}';
+    final enabled = (await CharacterService.instance.getAllCharacters(userId))
+        .where((c) => c.enabled)
+        .toList();
+    final everyone = enabled.map((c) => 'sem ${c.name}').join(', ');
+    expect(
+      await CharacterSelectionService.selectAnsweringCharacter(
+        userId: userId,
+        inputContent: everyone,
+      ),
+      isNotNull,
     );
   });
 

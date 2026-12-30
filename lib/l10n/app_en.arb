@@ -2804,5 +2804,39 @@
   "lumenNoteDiscardReplyBody": "Your unsaved reply will be lost.",
   "lumenNoteDiscardReplyAction": "Discard",
   "lumenNoteKeepEditing": "Keep editing",
-  "todoShortcutsLumenUniqueTimesWarning": "Shortcuts only sync with Lumen with 3 different times"
+  "todoShortcutsLumenUniqueTimesWarning": "Shortcuts only sync with Lumen with 3 different times",
+  "chatReplyingTo": "Replying to {name}",
+  "@chatReplyingTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatReplyingToSemantics": "{speaker} replying to {target}",
+  "@chatReplyingToSemantics": {
+    "placeholders": {
+      "speaker": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "discussionInProgress": "Personas are replying…",
+  "discussionStop": "Stop",
+  "discussionStopSemantics": "Stop persona discussion",
+  "discussionHearAnotherView": "Hear another point of view",
+  "personaDiscussionSettingTitle": "Persona discussion",
+  "personaDiscussionTokensNote": "Extra turns use more tokens.",
+  "personaDiscussionOptionSingle": "One call per message",
+  "personaDiscussionOptionExtra": "Up to {count} {count, plural, =1{extra turn} other{extra turns}}",
+  "@personaDiscussionOptionExtra": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -54,7 +54,7 @@ class _VideoCardState extends State<VideoCard> {
           return Center(
             child: Text(
               errorMessage,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: AppColors.textPrimary),
             ),
           );
         },
@@ -91,18 +91,25 @@ class _VideoCardState extends State<VideoCard> {
                 : 16 / 9,
             child: _isError
                 ? Container(
-                    color: Colors.black,
+                    color: AppColors.background,
                     child: const Center(
-                        child:
-                            Icon(Icons.error, color: Colors.white, size: 40)))
+                      child: Icon(
+                        Icons.error,
+                        color: AppColors.textPrimary,
+                        size: 40,
+                      ),
+                    ),
+                  )
                 : _chewieController != null &&
                         _chewieController!
                             .videoPlayerController.value.isInitialized
                     ? Chewie(controller: _chewieController!)
                     : Container(
-                        color: Colors.black,
+                        color: AppColors.background,
                         child: const Center(
-                          child: CircularProgressIndicator(color: Colors.white),
+                          child: CircularProgressIndicator(
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
           ),

@@ -1,6 +1,5 @@
 import 'package:memex/ui/core/cards/card_values.dart';
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/ui/glass_card.dart';
 import 'package:memex/l10n/app_localizations.dart';
@@ -187,123 +186,103 @@ class _DurationCardState extends State<DurationCard>
       onTap: widget.onTap,
       backgroundColor: AppColors.cardBackground,
       padding: EdgeInsets.zero,
-      child: Stack(
-        children: [
-          // Decorative Blobs (Background) - Kept from original
-          Positioned(
-            top: -30,
-            right: -20,
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 50, sigmaY: 50),
-              child: Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.08),
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-          ),
-          // Content
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                // Icon + Duration
-                Expanded(
-                  child: Row(
-                    children: [
-                      GestureDetector(
-                        onTap: _toggleTimer,
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: AppColors.background,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                                color: _isRunning
-                                    ? const Color(0xFF34D399) // Emerald
-                                    : AppColors.divider),
-                          ),
-                          child: Icon(
-                              _isRunning ? Icons.timer : Icons.timer_outlined,
-                              color: _isRunning
-                                  ? const Color(0xFF34D399) // Emerald
-                                  : AppColors.primary, // Indigo-200
-                              size: 20),
-                        ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            // Icon + Duration
+            Expanded(
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: _toggleTimer,
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: _isRunning
+                                ? AppColors.success
+                                : AppColors.divider),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Icon(
+                          _isRunning ? Icons.timer : Icons.timer_outlined,
+                          color: _isRunning
+                              ? AppColors.success
+                              : AppColors.primary,
+                          size: 20),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.access_time,
-                                    size: 12, color: AppColors.textSecondary),
-                                const SizedBox(width: 6),
-                                Text(
-                                  durationStr,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color:
-                                        AppColors.textSecondary, // Indigo-100
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
+                            const Icon(Icons.access_time,
+                                size: 12, color: AppColors.textSecondary),
+                            const SizedBox(width: 6),
                             Text(
-                              title,
+                              durationStr,
                               style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textTertiary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textSecondary,
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Completion Count
-                if (_completionCount > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16.0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _completionCount.toString(),
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF34D399), // Emerald
-                            height: 1.0,
-                          ),
-                        ),
                         const SizedBox(height: 2),
                         Text(
-                          AppLocalizations.of(context)!.timesLabel,
+                          title,
                           style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.5,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
                             color: AppColors.textTertiary,
                           ),
                         ),
                       ],
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+            // Completion Count
+            if (_completionCount > 0)
+              Padding(
+                padding: const EdgeInsets.only(left: 16.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _completionCount.toString(),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.success,
+                        height: 1.0,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      AppLocalizations.of(context)!.timesLabel,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

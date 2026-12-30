@@ -569,7 +569,24 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Resposta da primeira'), findsOneWidget);
+    // It stays with its own question, above the queued message.
+    final firstReply = find.text('Resposta da primeira');
+    await tester.scrollUntilVisible(
+      firstReply,
+      60,
+      scrollable: find
+          .ancestor(
+            of: find.byKey(ValueKey('chat_error_item_$secondTurnId')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(firstReply, findsOneWidget);
+    expect(
+      tester.getTopLeft(firstReply).dy,
+      lessThan(
+          tester.getTopLeft(find.text('Segunda mensagem na fila').first).dy),
+    );
   });
 
   testWidgets(

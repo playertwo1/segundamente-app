@@ -24,6 +24,46 @@ class _ClarificationRequestCardState extends State<ClarificationRequestCard> {
   static const _syntheticOtherId = '__other__';
   static const _syntheticUncertainId = '__uncertain__';
 
+  static const List<String> _customAnswerKeywords = [
+    'other',
+    'custom',
+    'manual',
+    'type in',
+    'write in',
+    'none of the above',
+    'not listed',
+    '其他',
+    '其它',
+    '手动',
+    '手工',
+    '自己输入',
+    '自行输入',
+    '另一个',
+    '以上都不是',
+    '都不是',
+    '不在其中',
+  ];
+
+  static const List<String> _uncertainKeywords = [
+    'unknown',
+    'unsure',
+    'not sure',
+    'unclear',
+    'prefer not to say',
+    'no update',
+    'no news',
+    '不知道',
+    '不确定',
+    '不方便',
+    '不想说',
+    '不愿',
+    '暂时不说',
+    '还没有消息',
+    '没有消息',
+    '无法判断',
+    '说不清',
+  ];
+
   final Set<String> _selectedOptionIds = {};
   final TextEditingController _textController = TextEditingController();
   final FocusNode _customAnswerFocusNode = FocusNode();
@@ -102,44 +142,12 @@ class _ClarificationRequestCardState extends State<ClarificationRequestCard> {
 
   bool _requiresCustomAnswer(Map<String, dynamic> option) {
     final normalized = _normalizedOptionText(option);
-    return normalized.contains('other') ||
-        normalized.contains('custom') ||
-        normalized.contains('manual') ||
-        normalized.contains('type in') ||
-        normalized.contains('write in') ||
-        normalized.contains('none of the above') ||
-        normalized.contains('not listed') ||
-        normalized.contains('其他') ||
-        normalized.contains('其它') ||
-        normalized.contains('手动') ||
-        normalized.contains('手工') ||
-        normalized.contains('自己输入') ||
-        normalized.contains('自行输入') ||
-        normalized.contains('另一个') ||
-        normalized.contains('以上都不是') ||
-        normalized.contains('都不是') ||
-        normalized.contains('不在其中');
+    return _customAnswerKeywords.any(normalized.contains);
   }
 
   bool _isUncertainOption(Map<String, dynamic> option) {
     final normalized = _normalizedOptionText(option);
-    return normalized.contains('unknown') ||
-        normalized.contains('unsure') ||
-        normalized.contains('not sure') ||
-        normalized.contains('unclear') ||
-        normalized.contains('prefer not to say') ||
-        normalized.contains('no update') ||
-        normalized.contains('no news') ||
-        normalized.contains('不知道') ||
-        normalized.contains('不确定') ||
-        normalized.contains('不方便') ||
-        normalized.contains('不想说') ||
-        normalized.contains('不愿') ||
-        normalized.contains('暂时不说') ||
-        normalized.contains('还没有消息') ||
-        normalized.contains('没有消息') ||
-        normalized.contains('无法判断') ||
-        normalized.contains('说不清');
+    return _uncertainKeywords.any(normalized.contains);
   }
 
   String _normalizedOptionText(Map<String, dynamic> option) {
@@ -233,13 +241,6 @@ class _ClarificationRequestCardState extends State<ClarificationRequestCard> {
         border: Border.all(
           color: colorScheme.outlineVariant.withValues(alpha: 0.35),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,12 +299,16 @@ class _ClarificationRequestCardState extends State<ClarificationRequestCard> {
             _buildAnsweredSummary(context, answerSummary)
           else ...[
             if (responseType == ClarificationResponseType.shortText)
-              _buildTextAnswer(context)
+              _buildAnswerTextField(topPadding: 14)
             else if (responseType == ClarificationResponseType.multiChoice)
               _buildMultiChoice(context, options)
             else
               _buildSingleChoice(context, options),
-            if (_isCustomAnswerMode) _buildCustomAnswerInput(context),
+            if (_isCustomAnswerMode)
+              _buildAnswerTextField(
+                focusNode: _customAnswerFocusNode,
+                topPadding: 12,
+              ),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -479,28 +484,15 @@ class _ClarificationRequestCardState extends State<ClarificationRequestCard> {
     );
   }
 
-  Widget _buildTextAnswer(BuildContext context) {
+  Widget _buildAnswerTextField({
+    FocusNode? focusNode,
+    required double topPadding,
+  }) {
     return Padding(
-      padding: const EdgeInsets.only(top: 14),
+      padding: EdgeInsets.only(top: topPadding),
       child: TextField(
         controller: _textController,
-        minLines: 1,
-        maxLines: 3,
-        decoration: InputDecoration(
-          hintText: UserStorage.l10n.clarificationTextHint,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          isDense: true,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCustomAnswerInput(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: TextField(
-        controller: _textController,
-        focusNode: _customAnswerFocusNode,
+        focusNode: focusNode,
         minLines: 1,
         maxLines: 3,
         decoration: InputDecoration(

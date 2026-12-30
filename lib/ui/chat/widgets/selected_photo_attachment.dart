@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:memex/ui/chat/view_models/photo_attachments_viewmodel.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/reliable_asset_picker.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -35,7 +36,8 @@ class SelectedPhotoAttachmentThumb extends StatelessWidget {
                         : item.prepared != null
                             ? Image.file(File(item.prepared!.path),
                                 fit: BoxFit.cover, cacheWidth: 200)
-                            : const ColoredBox(color: Color(0xFF2A2A2A)),
+                            : const ColoredBox(
+                                color: AppColors.mediaPlaceholder),
               ),
             ),
             if (item.loading)
@@ -51,12 +53,15 @@ class SelectedPhotoAttachmentThumb extends StatelessWidget {
             if (item.failed)
               Positioned.fill(
                 child: ColoredBox(
-                  color: Colors.black54,
+                  color: AppColors.overlayScrim,
                   child: IconButton(
                     key: ValueKey('retry-photo-${item.id}'),
                     tooltip: UserStorage.l10n.retry,
                     onPressed: onRetry,
-                    icon: const Icon(Icons.refresh, color: Colors.white),
+                    icon: const Icon(
+                      Icons.refresh,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
               ),
@@ -68,8 +73,12 @@ class SelectedPhotoAttachmentThumb extends StatelessWidget {
                 onTap: onRemove,
                 child: const CircleAvatar(
                   radius: 12,
-                  backgroundColor: Colors.black54,
-                  child: Icon(Icons.close, size: 16, color: Colors.white),
+                  backgroundColor: AppColors.overlayScrim,
+                  child: Icon(
+                    Icons.close,
+                    size: 16,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
             ),

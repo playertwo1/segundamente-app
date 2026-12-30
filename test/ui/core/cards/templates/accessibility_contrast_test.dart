@@ -48,9 +48,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Verify rendered primary purple color (0xFFC084FC) against purple badge bg (0xFF1F1727).
-    const purpleBg = Color(0xFF1F1727);
-    const purplePrimary = Color(0xFFC084FC);
+    // Verify the rendered purple accent against the purple badge background.
+    const purpleBg = AppColors.accentPurpleSurface;
+    const purplePrimary = AppColors.accentViolet;
     expect(_contrastRatio(purplePrimary, purpleBg), greaterThanOrEqualTo(4.5));
 
     // Confirm the rendered card uses the upgraded purple token.

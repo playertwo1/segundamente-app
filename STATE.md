@@ -16,6 +16,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Fases em andamento
 
+- **F20 — Conversa coletiva:** `REVIEW` (D-101). F20-01 a F20-06 DONE na branch `feat/conversa-coletiva`, ainda fora da `main`; F20-07 (modelo real no S25) `NOT_RUN`.
 - **F14 — Assistente ativo:** `REVIEW` (D-074). F14-01 a F14-03 com código e testes no celular; S25 `NOT_RUN`. Calendar (F13-04) e Lumen (F12-06) entram depois.
 - **F19 — Conversa natural:** `REVIEW`. O dono mandou fechar com os comentários empatados (D-094). [Só a F19-05](docs/roadmap/F19-conversa-natural.md) espera o S25. Auditoria: [F19.md](docs/reviews/F19.md).
 - **F15 — Widget e atalhos:** F15-02 a F15-08 com código na `main`. Bolha da versão pública em `REVIEW` (D-078). Widgets médio e grande e painel rápido conferidos no S25 em 2026-12-23; itens restantes no arquivo da fase.
@@ -23,6 +24,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Próxima ação
 
+- **F20-07:** com o ok do dono, integrar a branch, gerar o APK e seguir o [roteiro no S25](docs/testes/F20-conversa-coletiva-s25.md).
 0. **Conferir a mensagem real da persona no S25 (1.0.35 instalada), às 9h de 2026-12-25:** o aviso da persona chegou às 9:33 de 2026-12-24 (previsto 9h), com texto genérico. Corrigido na D-096. Conferir no histórico qual mensagem foi, o tom do texto e o toque; se passar, marcar a F19-05 como DONE e arquivar a F19.
    Depois, conferir o aviso com a mensagem e o retrato, "Planejar para hoje" (continua após fechar o app), "Só esta ocorrência" e a F14-10 (sem aviso de madrugada, no máximo três por dia, tokens antes e depois).
 1. **Validar no S25 o Todo e a tela do registro:** confirmar cartão com subtarefas em “Tarefas deste registro”, conferir a lista e Desfazer, verificar o estado das permissões e disparar um lembrete. Conferir também balões, deslizar para responder e citação.
@@ -51,6 +53,15 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 - `main` `91feef7e` (2026-11-15, F15 integrada): `flutter test --no-pub --reporter compact` com 1.972 aprovados, 4 ignorados e 0 falhas; `flutter analyze --no-pub` com 170 issues (11 errors, todos em `tools/f610_probe`, sonda fora do app sem `pub get`; os outros 159 são a linha de base).
 
 ## Evidências recentes
+
+### F20-01 a F20-06 — Conversa coletiva entre personas (2026-12-29)
+
+No chat principal, quantas personas o assunto pedir falam no mesmo turno. As falas extras, em que uma responde à outra, vêm desligadas por padrão (0, 1, 3 ou 5 nas Configurações).
+
+- **CI:** `ci-main.yml` run `52616644101` em `9be057c2`: Flutter Analyze and Test (3.575 aprovados, 4 ignorados, analyze sem avisos), Android Unit Tests e Python Tests aprovados.
+- **Auditoria externa (Grok, só leitura):** F20-02 a F20-06 aprovadas após quatro rodadas e duas confirmações. A F20-01 (casos sintéticos e contagem de tokens) é coberta por testes, sem veredito próprio. Achados, correções e limites em [F20.md](docs/reviews/F20.md).
+- **Windows:** três testes de `agent_chat_dialog_error_recovery_test.dart` falham por arquivo em uso (`errno 32`); passam no CI.
+- **S25 e modelo real (F20-07):** `NOT_RUN`. [Roteiro](docs/testes/F20-conversa-coletiva-s25.md).
 
 ### F12-06h — Ligação final do sync v1.1 nos dois apps (2026-12-28)
 

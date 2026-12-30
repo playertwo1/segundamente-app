@@ -27,7 +27,7 @@ class CompactCard extends StatelessWidget {
     final List<String> details = _getDetails();
 
     // Parse color
-    Color themeColor = Colors.blue;
+    Color themeColor = AppColors.primary;
     if (data['color'] != null) {
       try {
         if (data['color'] is String) {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:memex/domain/models/shortcut_item.dart';
 import 'package:memex/ui/core/cards/style/timeline_theme.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 
@@ -36,8 +37,8 @@ class RadialMenu extends StatefulWidget {
 
 class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
   late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
-  late Animation<double> _fadeAnimation;
+  late CurvedAnimation _scaleAnimation;
+  late CurvedAnimation _fadeAnimation;
 
   ShortcutItem? _hoveredItem;
   bool _isCancelHovered = false;
@@ -67,12 +68,12 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
 
     _scaleAnimation = CurvedAnimation(
       parent: _controller,
-      curve: Curves.elasticOut,
+      curve: HorizonteTokens.sheetCurve,
     );
 
     _fadeAnimation = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeIn,
+      curve: Curves.easeOut,
     );
 
     if (widget.visible) {
@@ -180,6 +181,8 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _scaleAnimation.dispose();
+    _fadeAnimation.dispose();
     _controller.dispose();
     _waveformController.dispose();
     super.dispose();
@@ -266,7 +269,7 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
               // Background overlay
               if (widget.visible)
                 Container(
-                  color: Colors.black.withValues(alpha: 0.01),
+                  color: AppColors.background.withValues(alpha: 0.01),
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0.0, end: widget.visible ? 1.0 : 0.0),
                     duration: disableAnimations
@@ -274,7 +277,8 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
                         : const Duration(milliseconds: 300),
                     builder: (context, value, child) {
                       return Container(
-                        color: Colors.black.withValues(alpha: 0.85 * value),
+                        color: AppColors.background
+                            .withValues(alpha: 0.85 * value),
                       );
                     },
                   ),
@@ -409,25 +413,7 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
                             ),
                             if (widget.onViewAsList != null) ...[
                               const SizedBox(height: 8),
-                              TextButton.icon(
-                                key: const Key('radial_menu_view_as_list'),
-                                onPressed: widget.onViewAsList,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.primary,
-                                  minimumSize: const Size(48, 48),
-                                ),
-                                icon: const Icon(
-                                  Icons.format_list_bulleted_rounded,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  UserStorage.l10n.horizonteShortcutsViewAsList,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
+                              _buildViewAsListButton(),
                             ],
                           ] else ...[
                             Container(
@@ -530,25 +516,7 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
                             ],
                             if (widget.onViewAsList != null) ...[
                               const SizedBox(height: 8),
-                              TextButton.icon(
-                                key: const Key('radial_menu_view_as_list'),
-                                onPressed: widget.onViewAsList,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.primary,
-                                  minimumSize: const Size(48, 48),
-                                ),
-                                icon: const Icon(
-                                  Icons.format_list_bulleted_rounded,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  UserStorage.l10n.horizonteShortcutsViewAsList,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
+                              _buildViewAsListButton(),
                             ],
                           ],
                         ],
@@ -559,6 +527,28 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildViewAsListButton() {
+    return TextButton.icon(
+      key: const Key('radial_menu_view_as_list'),
+      onPressed: widget.onViewAsList,
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        minimumSize: const Size(48, 48),
+      ),
+      icon: const Icon(
+        Icons.format_list_bulleted_rounded,
+        size: 18,
+      ),
+      label: Text(
+        UserStorage.l10n.horizonteShortcutsViewAsList,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -599,8 +589,6 @@ class RadialMenuState extends State<RadialMenu> with TickerProviderStateMixin {
                 .withValues(alpha: 0.1), // Soft Red Default
         isHovered: isHovered,
         curvatureRadius: radius,
-        textColor:
-            isHovered ? AppColors.onPrimary : TimelineTheme.colors.danger,
       ),
       child: Container(
         width: 80,
@@ -637,13 +625,12 @@ class _CurvedItemPainter extends CustomPainter {
   final Color color;
   final bool isHovered;
   final double curvatureRadius;
-  final Color textColor; // Unused in painting but good for context
 
-  _CurvedItemPainter(
-      {required this.color,
-      required this.isHovered,
-      required this.curvatureRadius,
-      this.textColor = Colors.black});
+  _CurvedItemPainter({
+    required this.color,
+    required this.isHovered,
+    required this.curvatureRadius,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -652,12 +639,6 @@ class _CurvedItemPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 60
       ..strokeCap = StrokeCap.round;
-
-    // Add subtle shadow for the white cards
-    if (!isHovered && color == Colors.white.withValues(alpha: 0.9)) {
-      // Manual shadow drawing if needed, but might be complex with Stroke.
-      // For now, clean flat look is better than messy shadow on stroke.
-    }
 
     // Center of curvature
     final centerOffset =

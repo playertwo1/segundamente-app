@@ -40,7 +40,7 @@ class DemoOverlay extends StatelessWidget {
         // showing the spotlight. Show a blocking scrim in the meantime.
         if (step == DemoStep.tapCard && !demo.cardReady) {
           return Material(
-            color: Colors.black.withValues(alpha: 0.9),
+            color: AppColors.background.withValues(alpha: 0.9),
             child: SafeArea(
               child: _DemoBlockingOverlay(
                 step: _progressStep(step),
@@ -79,7 +79,7 @@ class DemoOverlay extends StatelessWidget {
 
   Widget _buildCenteredOverlay(BuildContext context, DemoService demo) {
     return Material(
-      color: Colors.black.withValues(alpha: 0.9),
+      color: AppColors.background.withValues(alpha: 0.9),
       child: SafeArea(
         child: Center(
           child: Padding(
@@ -125,7 +125,7 @@ class DemoOverlay extends StatelessWidget {
                       onPressed: demo.advance,
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.black,
+                        foregroundColor: AppColors.onPrimary,
                         minimumSize: const Size.fromHeight(52),
                       ),
                       child: Text(demo.actionButtonText),
@@ -303,7 +303,7 @@ class _SpotlightOverlayState extends State<_SpotlightOverlay>
       // Measuring in progress — keep the scrim up (no cutout, no tooltip)
       // so the overlay never disappears between steps.
       return Material(
-        color: Colors.black.withValues(alpha: 0.9),
+        color: AppColors.background.withValues(alpha: 0.9),
         child: SafeArea(
           child: _DemoBlockingOverlay(
             step: widget.progressStep,
@@ -427,7 +427,7 @@ class _SpotlightOverlayState extends State<_SpotlightOverlay>
                     onPressed: widget.onContinue,
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.black,
+                      foregroundColor: AppColors.onPrimary,
                       minimumSize: const Size.fromHeight(48),
                     ),
                     child: Text(widget.continueText),
@@ -486,7 +486,7 @@ class _DemoBlockingOverlay extends StatelessWidget {
               onPressed: onContinue,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                foregroundColor: Colors.black,
+                foregroundColor: AppColors.onPrimary,
                 minimumSize: const Size.fromHeight(52),
               ),
               child: Text(continueText),
@@ -561,7 +561,7 @@ class _SpotlightPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.black.withValues(alpha: 0.6);
+    final paint = Paint()..color = AppColors.background.withValues(alpha: 0.6);
     final path = Path()
       ..addRect(Rect.fromLTWH(0, 0, size.width, size.height))
       ..addRRect(cutout)
@@ -587,7 +587,7 @@ class _ArrowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.95)
+      ..color = AppColors.surface
       ..style = PaintingStyle.fill;
     final path = Path();
     if (pointUp) {

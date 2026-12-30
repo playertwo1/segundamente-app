@@ -285,7 +285,7 @@ Future<({String name, List<String> tags})?> _askNewView(
                         contentPadding: EdgeInsets.zero,
                         value: marked.contains(tag),
                         activeColor: AppColors.primary,
-                        checkColor: Colors.black,
+                        checkColor: AppColors.onPrimary,
                         title: Text(tag),
                         onChanged: (v) => setState(
                           () =>
@@ -308,7 +308,7 @@ Future<({String name, List<String> tags})?> _askNewView(
                         contentPadding: EdgeInsets.zero,
                         value: marked.contains(propTag(prop)),
                         activeColor: AppColors.primary,
-                        checkColor: Colors.black,
+                        checkColor: AppColors.onPrimary,
                         title: Text(_tagLabel(propTag(prop))),
                         onChanged: (v) => setState(
                           () => v == true

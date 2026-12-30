@@ -15,6 +15,7 @@ import 'package:memex/ui/core/cards/templates/temporal/routine_card.dart';
 import 'package:memex/ui/core/cards/templates/textual/conversation_card.dart';
 import 'package:memex/ui/core/cards/templates/textual/quote_card.dart';
 import 'package:memex/ui/core/cards/templates/visual/gallery_card.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -80,8 +81,8 @@ void main() {
         .map((d) => d.color)
         .whereType<Color>()
         .toList();
-    expect(fills, contains(const Color(0xFF14241A)));
-    expect(fills, contains(const Color(0xFF1F1727)));
+    expect(fills, contains(AppColors.successSurface));
+    expect(fills, contains(AppColors.accentPurpleSurface));
     for (final c in fills) {
       expect(c.computeLuminance(), lessThan(0.1));
     }

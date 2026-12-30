@@ -658,3 +658,12 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 ## D-100 — Conversa entre personas no chat principal (2026-12-28)
 
 **ACCEPTED.** O dono pediu que os personagens conversem entre si e desenvolvam respostas quando o assunto pedir. No chat principal, uma segunda persona habilitada pode reagir ao que a primeira disse. A participação depende do assunto e de quem foi chamado. Saudações podem continuar breves. O chat privado mantém um interlocutor. A troca deve caber na resposta do turno, sem iniciar um ciclo de mensagens autônomas.
+
+## D-101 — Conversa coletiva sem teto de personas (2026-12-29)
+
+**ACCEPTED.** O dono aprovou o [plano](planos/2026-12-28-conversas-dinamicas-entre-personas.md) e mandou implementar. Amplia a D-100 na [F20](roadmap/F20-conversa-coletiva.md). Valem as recomendações do plano:
+- **Quem fala:** quem o dono chamou e quem cobre um ponto do assunto que ninguém cobriu. Sem número máximo. "Só a Ana" fecha o grupo; "sem a Ana" a deixa de fora.
+- **Assistente central:** responde fatos e ações. A opinião e o debate ficam com as personas. Resumo final só se o dono pedir.
+- **Custo:** a conversa inicial cabe em uma chamada ao modelo. Entradas tardias usam chamadas extras. O automático começa desligado, com um limite por mensagem, e o botão "Ouvir outro ponto de vista" pede uma por vez.
+- **Privacidade:** a conversa coletiva usa só o que já apareceu naquele chat. Memória privada de persona não entra.
+- **Histórico:** a fala guarda o nome de quem falou, mesmo que a persona seja renomeada ou excluída depois.

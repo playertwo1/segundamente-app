@@ -309,41 +309,23 @@ class ChatSessionStorage {
       }
 
       final messagesFile = _messagesFile(userId, sessionId);
-      await _jsonl.append(messagesFile, [normalizedMessage]);
+      final insertedBefore = await _insertReplyBeforeNewerQuestion(
+        messagesFile,
+        normalizedMessage,
+      );
+      if (!insertedBefore) {
+        await _jsonl.append(messagesFile, [normalizedMessage]);
+      }
 
       final metadata = await _readMetadataFile(metadataFile);
-      metadata['last_message_preview'] = previewForMessage(normalizedMessage);
-      metadata['last_message_role'] = normalizedMessage['role'];
-      metadata['last_message_at'] = normalizedMessage['timestamp'];
+      if (!insertedBefore) {
+        metadata['last_message_preview'] = previewForMessage(normalizedMessage);
+        metadata['last_message_role'] = normalizedMessage['role'];
+        metadata['last_message_at'] = normalizedMessage['timestamp'];
+      }
 
       if (usage != null) {
-        final currentTotal = metadata['total_usage'] as Map<String, dynamic>? ??
-            {
-              'prompt_tokens': 0,
-              'completion_tokens': 0,
-              'cached_tokens': 0,
-              'total_tokens': 0,
-              'total_cost': 0.0,
-            };
-        metadata['total_usage'] = {
-          'prompt_tokens': _intValue(currentTotal['prompt_tokens']) +
-              _intValue(usage['prompt_tokens']),
-          'completion_tokens': _intValue(currentTotal['completion_tokens']) +
-              _intValue(usage['completion_tokens']),
-          'cached_tokens': _intValue(currentTotal['cached_tokens']) +
-              _intValue(usage['cached_tokens']),
-          // Same base as the totals above, or the cache rate shown would be
-          // the last turn's over the whole conversation's tokens.
-          for (final key in const [
-            'effective_prompt_tokens',
-            'cached_tokens_for_rate',
-          ])
-            key: _intValue(currentTotal[key]) + _intValue(usage[key]),
-          'total_tokens': _intValue(currentTotal['total_tokens']) +
-              _intValue(usage['total_tokens']),
-          'total_cost': _doubleValue(currentTotal['total_cost']) +
-              _doubleValue(usage['total_cost']),
-        };
+        metadata['total_usage'] = _addUsage(metadata['total_usage'], usage);
       }
 
       if (isQuickQuery != null) {
@@ -362,6 +344,132 @@ class ChatSessionStorage {
       await _writeJsonFile(metadataFile, nextMetadata);
       return nextMetadata['total_usage'] as Map<String, dynamic>?;
     });
+  }
+
+  /// Stores an assistant [reply] right after its own turn when the user sent
+  /// another message while it was being written. Returns false when there is no
+  /// newer question, so the caller appends as usual.
+  Future<bool> _insertReplyBeforeNewerQuestion(
+    File messagesFile,
+    Map<String, dynamic> reply,
+  ) async {
+    final turnId = reply['turn_id']?.toString() ?? '';
+    if (reply['role'] != 'ai' || turnId.isEmpty) return false;
+    if (!await messagesFile.exists()) return false;
+
+    final lines = const LineSplitter().convert(
+      await messagesFile.readAsString(),
+    );
+    int? newerQuestion;
+    var foundTurn = false;
+    for (var i = lines.length - 1; i >= 0 && !foundTurn; i--) {
+      final Map<String, dynamic> row;
+      try {
+        row = Map<String, dynamic>.from(jsonDecode(lines[i]) as Map);
+      } catch (_) {
+        continue; // Unreadable rows are kept as they are.
+      }
+      if (row['role'] != 'user') continue;
+      if (row['turn_id']?.toString() == turnId) {
+        foundTurn = true;
+      } else {
+        newerQuestion = i;
+      }
+    }
+    if (!foundTurn || newerQuestion == null) return false;
+
+    lines.insert(newerQuestion, jsonEncode(reply));
+    await _replaceLines(messagesFile, lines);
+    return true;
+  }
+
+  /// Temp file plus rename: a crash never leaves half a conversation.
+  Future<void> _replaceLines(File file, List<String> lines) async {
+    final tempFile = File('${file.path}.tmp');
+    await tempFile.writeAsString('${lines.join('\n')}\n', flush: true);
+    await tempFile.rename(file.path);
+  }
+
+  /// Rewrites the saved assistant reply of [turnId] in place with [changes],
+  /// keeping its position, so a message sent meanwhile stays after it. [usage]
+  /// is the whole turn's usage and replaces what the row had counted. Returns
+  /// the session usage, or null when the turn has no saved reply.
+  Future<Map<String, dynamic>?> updateAssistantMessage({
+    required String userId,
+    required String sessionId,
+    required String turnId,
+    required Map<String, dynamic> changes,
+    required Map<String, dynamic> usage,
+  }) async {
+    await ensureMigrated(userId);
+    _validateSessionId(sessionId);
+    final lock = await _lockFor(userId, sessionId);
+    return lock.synchronized(() async {
+      final metadataFile = _metadataFile(userId, sessionId);
+      final messagesFile = _messagesFile(userId, sessionId);
+      if (!await metadataFile.exists() || !await messagesFile.exists()) {
+        return null;
+      }
+
+      final lines = const LineSplitter().convert(
+        await messagesFile.readAsString(),
+      );
+      for (var i = lines.length - 1; i >= 0; i--) {
+        final Map<String, dynamic> row;
+        try {
+          row = Map<String, dynamic>.from(jsonDecode(lines[i]) as Map);
+        } catch (_) {
+          continue; // Unreadable rows are kept as they are.
+        }
+        if (row['role'] != 'ai' || row['turn_id']?.toString() != turnId) {
+          continue;
+        }
+
+        final updated = _normalizeMessage({...row, ...changes, 'usage': usage});
+        lines[i] = jsonEncode(updated);
+        await _replaceLines(messagesFile, lines);
+
+        final metadata = await _readMetadataFile(metadataFile);
+        metadata['total_usage'] = _addUsage(
+          _addUsage(metadata['total_usage'], row['usage'], sign: -1),
+          usage,
+        );
+        if (i == lines.length - 1) {
+          metadata['last_message_preview'] = previewForMessage(updated);
+        }
+        final nextMetadata = _normalizeMetadataForWrite(
+          metadata,
+          sessionId: sessionId,
+        );
+        await _writeJsonFile(metadataFile, nextMetadata);
+        return nextMetadata['total_usage'] as Map<String, dynamic>?;
+      }
+      return null;
+    });
+  }
+
+  static Map<String, dynamic> _addUsage(
+    dynamic total,
+    dynamic usage, {
+    int sign = 1,
+  }) {
+    final base = total is Map ? total : const {};
+    final added = usage is Map ? usage : const {};
+    return {
+      for (final key in const [
+        'prompt_tokens',
+        'completion_tokens',
+        'cached_tokens',
+        // Same base as the totals above, or the cache rate shown would be the
+        // last turn's over the whole conversation's tokens.
+        'effective_prompt_tokens',
+        'cached_tokens_for_rate',
+        'total_tokens',
+      ])
+        key: _intValue(base[key]) + sign * _intValue(added[key]),
+      'total_cost': _doubleValue(base['total_cost']) +
+          sign * _doubleValue(added['total_cost']),
+    };
   }
 
   Future<bool> hasUserMessageForTurn(

@@ -24,13 +24,6 @@ class BottomPrimaryActionBar extends StatelessWidget {
         decoration: const BoxDecoration(
           color: AppColors.cardBackground,
           border: Border(top: BorderSide(color: AppColors.divider)),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.shadowLight,
-              blurRadius: 16,
-              offset: Offset(0, -4),
-            ),
-          ],
         ),
         child: SizedBox(
           width: double.infinity,
