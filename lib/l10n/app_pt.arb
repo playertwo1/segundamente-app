@@ -2864,5 +2864,17 @@
   "personaEdit": "Editar persona",
   "personaDelete": "Excluir persona",
   "personaChoose": "Escolher uma persona",
-  "personasEmptyBody": "Personas leem seus registros por ângulos diferentes e conversam com você."
+  "personasEmptyBody": "Personas leem seus registros por ângulos diferentes e conversam com você.",
+  "calendarKindRecord": "Registro",
+  "calendarKindTask": "Tarefa",
+  "calendarKindTaskDone": "Feita",
+  "calendarDayRecords": "{count, plural, =1{1 registro} other{{count} registros}}",
+  "@calendarDayRecords": {"placeholders": {"count": {"type": "int"}}},
+  "calendarDayOpenTasks": "{count, plural, =1{1 tarefa aberta} other{{count} tarefas abertas}}",
+  "@calendarDayOpenTasks": {"placeholders": {"count": {"type": "int"}}},
+  "calendarLegend": "O sol cresce com os registros do dia; um ponto marca tarefa aberta.",
+  "calendarNothingOnDate": "Nada em {date}",
+  "@calendarNothingOnDate": {"placeholders": {"date": {}}},
+  "calendarTasksLoadError": "Não foi possível carregar suas tarefas.",
+  "agendaTitle": "Agenda"
 }

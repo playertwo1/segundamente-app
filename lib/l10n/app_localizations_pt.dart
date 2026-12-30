@@ -7044,4 +7044,51 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get personasEmptyBody =>
       'Personas leem seus registros por ângulos diferentes e conversam com você.';
+
+  @override
+  String get calendarKindRecord => 'Registro';
+
+  @override
+  String get calendarKindTask => 'Tarefa';
+
+  @override
+  String get calendarKindTaskDone => 'Feita';
+
+  @override
+  String calendarDayRecords(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registros',
+      one: '1 registro',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String calendarDayOpenTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tarefas abertas',
+      one: '1 tarefa aberta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get calendarLegend =>
+      'O sol cresce com os registros do dia; um ponto marca tarefa aberta.';
+
+  @override
+  String calendarNothingOnDate(Object date) {
+    return 'Nada em $date';
+  }
+
+  @override
+  String get calendarTasksLoadError =>
+      'Não foi possível carregar suas tarefas.';
+
+  @override
+  String get agendaTitle => 'Agenda';
 }

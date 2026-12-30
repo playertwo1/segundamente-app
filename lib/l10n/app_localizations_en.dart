@@ -6970,4 +6970,50 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get personasEmptyBody =>
       'Personas read your records from different angles and talk with you.';
+
+  @override
+  String get calendarKindRecord => 'Record';
+
+  @override
+  String get calendarKindTask => 'Task';
+
+  @override
+  String get calendarKindTaskDone => 'Done';
+
+  @override
+  String calendarDayRecords(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count records',
+      one: '1 record',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String calendarDayOpenTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count open tasks',
+      one: '1 open task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get calendarLegend =>
+      'The sun grows with the records of the day; a dot marks an open task.';
+
+  @override
+  String calendarNothingOnDate(Object date) {
+    return 'Nothing on $date';
+  }
+
+  @override
+  String get calendarTasksLoadError => 'Couldn\'t load your tasks.';
+
+  @override
+  String get agendaTitle => 'Calendar';
 }

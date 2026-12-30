@@ -2873,5 +2873,17 @@
   "personaEdit": "Edit persona",
   "personaDelete": "Delete persona",
   "personaChoose": "Choose a persona",
-  "personasEmptyBody": "Personas read your records from different angles and talk with you."
+  "personasEmptyBody": "Personas read your records from different angles and talk with you.",
+  "calendarKindRecord": "Record",
+  "calendarKindTask": "Task",
+  "calendarKindTaskDone": "Done",
+  "calendarDayRecords": "{count, plural, =1{1 record} other{{count} records}}",
+  "@calendarDayRecords": {"placeholders": {"count": {"type": "int"}}},
+  "calendarDayOpenTasks": "{count, plural, =1{1 open task} other{{count} open tasks}}",
+  "@calendarDayOpenTasks": {"placeholders": {"count": {"type": "int"}}},
+  "calendarLegend": "The sun grows with the records of the day; a dot marks an open task.",
+  "calendarNothingOnDate": "Nothing on {date}",
+  "@calendarNothingOnDate": {"placeholders": {"date": {}}},
+  "calendarTasksLoadError": "Couldn't load your tasks.",
+  "agendaTitle": "Calendar"
 }

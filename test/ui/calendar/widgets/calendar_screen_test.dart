@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/calendar_model.dart';
+import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/models/user_stats_model.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/calendar/view_models/calendar_viewmodel.dart';
@@ -35,19 +36,25 @@ void main() {
     expect(activityLevel(-1), 0);
   });
 
-  testWidgets('month grid shades each day by activity and keeps selection',
+  testWidgets('the sun grows with the records and a dot marks an open task',
       (tester) async {
     final initial = DateTime(2026, 11, 15);
     final counts = {4: 1, 5: 2, 6: 3, 7: 4, 8: 5, 9: 9};
-    final router = _FakeRouter([
-      for (final e in counts.entries)
-        CalendarDay(
-          timestamp:
-              DateTime(2026, 11, e.key, 12).millisecondsSinceEpoch ~/ 1000,
-          total: e.value,
-          cards: const [],
-        ),
-    ]);
+    final router = _FakeRouter(
+      [
+        for (final e in counts.entries)
+          CalendarDay(
+            timestamp:
+                DateTime(2026, 11, e.key, 12).millisecondsSinceEpoch ~/ 1000,
+            total: e.value,
+            cards: const [],
+          ),
+      ],
+      todos: [
+        _todo('a', dueDate: '2026-11-08'),
+        _todo('b', dueDate: '2026-11-03')
+      ],
+    );
     final vm = CalendarViewModel(router: router, initialDate: initial);
     await vm.fetchMonthData(initial);
 
@@ -57,40 +64,126 @@ void main() {
         child: CalendarScreen(initialDate: initial, viewModel: vm),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    BoxDecoration circle(int day) => tester
-        .widgetList<Container>(find.byType(Container))
-        .where((c) => c.child is Text && (c.child! as Text).data == '$day')
-        .single
-        .decoration! as BoxDecoration;
-    Color? fill(int day) => circle(day).color;
+    double sun(int day) =>
+        tester.getSize(find.byKey(ValueKey('calendar_sun_$day'))).width;
+    expect(find.byKey(const ValueKey('calendar_sun_3')), findsNothing);
+    final sizes = [4, 5, 6, 8].map(sun).toList();
+    expect(sizes, [...sizes]..sort());
+    expect(sizes.toSet(), hasLength(4));
+    expect(sun(6), sun(7)); // 3 and 4 records share a level
+    expect(sun(8), sun(9)); // 5 and 9 records share a level
 
-    expect(fill(3), isNull);
-    final alphas = [4, 5, 6, 8].map((d) => fill(d)!.a).toList();
-    expect(alphas, [...alphas]..sort());
-    expect(alphas.toSet(), hasLength(4));
-    expect(fill(6)!.a, fill(7)!.a); // 3 and 4 cards share a level
-    expect(fill(8)!.a, fill(9)!.a); // 5 and 9 cards share a level
+    expect(find.byKey(const ValueKey('calendar_task_dot_3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('calendar_task_dot_8')), findsOneWidget);
+    expect(find.byKey(const ValueKey('calendar_task_dot_9')), findsNothing);
 
     // The selected day is solid amber with dark text.
-    expect(fill(15), AppColors.primary);
-    final selectedText = tester.widget<Text>(find.text('15'));
-    expect(selectedText.style?.color, AppColors.background);
+    final selected = tester
+        .widgetList<Container>(find.byType(Container))
+        .where((c) => c.child is Text && (c.child! as Text).data == '15')
+        .single;
+    expect((selected.decoration! as BoxDecoration).color, AppColors.primary);
+    expect(
+      tester.widget<Text>(find.text('15')).style?.color,
+      AppColors.background,
+    );
 
-    // Activity text no longer uses the off-palette indigo.
-    final style = tester.widget<Text>(find.text('8').first).style;
-    expect(style?.color, isNot(const Color(0xFF4338CA)));
-
-    // Each day is a labelled button with its count.
+    // Each day is a labelled button that says the numbers in words.
     final handle = tester.ensureSemantics();
     expect(
       tester.getSemantics(find.byWidgetPredicate(
-        (w) => w is Semantics && (w.properties.label ?? '').endsWith(', 5'),
+        (w) =>
+            w is Semantics &&
+            (w.properties.label ?? '')
+                .endsWith(', 5 registros, 1 tarefa aberta'),
       )),
       isSemantics(isButton: true, hasTapAction: true),
     );
     handle.dispose();
+  });
+
+  testWidgets('the day lists tasks and records and says what each one is',
+      (tester) async {
+    final date = DateTime(2026, 8, 31);
+    final router = _FakeRouter(
+      [
+        CalendarDay(
+          timestamp: DateTime(2026, 8, 31, 12).millisecondsSinceEpoch ~/ 1000,
+          total: 1,
+          cards: [
+            CalendarCard(
+              id: 'card-1',
+              timestamp:
+                  DateTime(2026, 8, 31, 9, 30).millisecondsSinceEpoch ~/ 1000,
+              tags: const [],
+              title: 'Caminhada no parque',
+              location: '',
+            ),
+          ],
+        ),
+      ],
+      todos: [
+        _todo('noite', dueDate: '2026-08-31', dueTime: '18:00'),
+        _todo('sem hora', dueDate: '2026-08-31'),
+        _todo('feita', doneAt: DateTime(2026, 8, 31, 8, 15)),
+        _todo('outro dia', dueDate: '2026-09-01'),
+      ],
+    );
+    final vm = CalendarViewModel(router: router, initialDate: date);
+    await vm.fetchMonthData(date);
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _buildTestApp(
+        locale: const Locale('pt'),
+        child: CalendarScreen(initialDate: date, viewModel: vm),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final tops = [
+      for (final title in ['sem hora', 'feita', 'Caminhada no parque', 'noite'])
+        tester.getTopLeft(find.text(title)).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    expect(find.text('outro dia'), findsNothing);
+    expect(find.text('18:00'), findsOneWidget);
+    expect(find.text('08:15'), findsOneWidget);
+    expect(find.text('Tarefa'), findsNWidgets(2));
+    expect(find.text('Feita'), findsOneWidget);
+    expect(find.text('Registro'), findsOneWidget);
+  });
+
+  testWidgets('a task failure keeps the records and offers a retry',
+      (tester) async {
+    final date = DateTime(2026, 8, 31);
+    final router = _FakeRouter(const [])..todosFail = true;
+    final vm = CalendarViewModel(router: router, initialDate: date);
+    await vm.fetchMonthData(date);
+    await tester.pumpWidget(
+      _buildTestApp(
+        locale: const Locale('pt'),
+        child: CalendarScreen(initialDate: date, viewModel: vm),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final retry = find.byKey(const ValueKey('calendar_tasks_retry_button'));
+    await tester.scrollUntilVisible(
+      retry,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    // Not knowing the tasks is not the same as an empty day.
+    expect(find.textContaining('Nada em'), findsNothing);
+
+    router.todosFail = false;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(retry, findsNothing);
+    expect(find.textContaining('Nada em'), findsOneWidget);
   });
 
   group('6-row month grid dynamic height', () {
@@ -493,7 +586,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Neste dia'), findsOneWidget);
+      // The day scrolls with the month instead of being squeezed under it.
+      await _scrollToDay(tester, find.text('Neste dia'));
+      expect(tester.takeException(), isNull);
       expect(find.text('Há 1 ano'), findsOneWidget);
       expect(find.text('Corrida matinal no parque'), findsOneWidget);
     });
@@ -768,7 +863,7 @@ void main() {
       );
       expect(
         find.text(
-          UserStorage.l10n.noRecordsOnDate('15 de ago.'),
+          UserStorage.l10n.calendarNothingOnDate('15 de ago.'),
         ),
         findsNothing,
       );
@@ -822,14 +917,26 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text("Couldn't load journaling stats"), findsOneWidget);
-      expect(
+      expect(find.text('Retry'), findsOneWidget);
+      await _scrollToDay(
+        tester,
         find.text("Couldn't load entries for this month."),
+      );
+      expect(
+        find.byKey(const ValueKey('calendar_month_retry_button')),
         findsOneWidget,
       );
-      expect(find.text('Retry'), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
     });
   });
 }
+
+Future<void> _scrollToDay(WidgetTester tester, Finder target) =>
+    tester.scrollUntilVisible(
+      target,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
 
 Widget _buildTestApp({
   required Locale locale,
@@ -855,6 +962,23 @@ Widget _buildTestApp({
   );
 }
 
+TodoItem _todo(
+  String text, {
+  String? dueDate,
+  String? dueTime,
+  DateTime? doneAt,
+}) =>
+    TodoItem(
+      id: text,
+      text: text,
+      due: '',
+      dueDate: dueDate,
+      dueTime: dueTime,
+      done: doneAt != null,
+      createdAt: '2026-08-01T00:00:00Z',
+      doneAt: doneAt?.toUtc().toIso8601String(),
+    );
+
 class _FakeRouter implements MemexRouter {
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
@@ -865,7 +989,17 @@ class _FakeRouter implements MemexRouter {
     this.statsSnapshot,
     this.calendarDataHandler,
     this.userStatsHandler,
+    this.todos = const [],
   });
+
+  final List<TodoItem> todos;
+  bool todosFail = false;
+
+  @override
+  Future<Result<List<TodoItem>>> loadTodos({
+    bool includeDeleted = false,
+  }) async =>
+      todosFail ? Error(Exception('todo failed')) : Ok(todos);
 
   final List<CalendarDay> days;
   final List<OnThisDayCard> onThisDayCards;

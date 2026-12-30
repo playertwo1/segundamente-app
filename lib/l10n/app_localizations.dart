@@ -12127,6 +12127,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Personas read your records from different angles and talk with you.'**
   String get personasEmptyBody;
+
+  /// No description provided for @calendarKindRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get calendarKindRecord;
+
+  /// No description provided for @calendarKindTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get calendarKindTask;
+
+  /// No description provided for @calendarKindTaskDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get calendarKindTaskDone;
+
+  /// No description provided for @calendarDayRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 record} other{{count} records}}'**
+  String calendarDayRecords(int count);
+
+  /// No description provided for @calendarDayOpenTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 open task} other{{count} open tasks}}'**
+  String calendarDayOpenTasks(int count);
+
+  /// No description provided for @calendarLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'The sun grows with the records of the day; a dot marks an open task.'**
+  String get calendarLegend;
+
+  /// No description provided for @calendarNothingOnDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing on {date}'**
+  String calendarNothingOnDate(Object date);
+
+  /// No description provided for @calendarTasksLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your tasks.'**
+  String get calendarTasksLoadError;
+
+  /// No description provided for @agendaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get agendaTitle;
 }
 
 class _AppLocalizationsDelegate

@@ -35,18 +35,17 @@ class GoogleAgendaSection extends StatelessWidget {
     return Material(
       color: AppColors.background,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Divider(height: 1, color: AppColors.divider),
-            const SizedBox(height: 12),
             Text(
               l10n.googleAgendaTitle,
               key: const ValueKey('google_agenda_title'),
               style: const TextStyle(
                 color: AppColors.textPrimary,
-                fontWeight: FontWeight.w700,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
               ),
             ),
             if (showAccount) ...[
@@ -56,7 +55,7 @@ class GoogleAgendaSection extends StatelessWidget {
                 key: const ValueKey('google_agenda_account'),
                 style: const TextStyle(
                   color: AppColors.textSecondary,
-                  fontSize: 12,
+                  fontSize: 14,
                 ),
               ),
             ],
@@ -65,7 +64,10 @@ class GoogleAgendaSection extends StatelessWidget {
               Text(
                 message,
                 key: const ValueKey('google_agenda_message'),
-                style: const TextStyle(color: AppColors.textTertiary),
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ],
             if (snapshot.showEvents)

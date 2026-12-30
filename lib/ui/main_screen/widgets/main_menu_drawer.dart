@@ -94,7 +94,7 @@ class MainMenuDrawer extends StatelessWidget {
             ),
             _MenuItem(
               icon: Icons.calendar_today_outlined,
-              label: l10n.calendar,
+              label: l10n.agendaTitle,
               onTap: close(onOpenCalendar),
             ),
             _GroupHeader(label: l10n.horizonteDrawerGroupLibrary),

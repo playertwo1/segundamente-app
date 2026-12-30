@@ -57,7 +57,7 @@ void main() {
       (tester) async {
     expect(await openAndTap(tester, 'Linha do tempo'), ['tab0']);
     expect(await openAndTap(tester, 'Conhecimento'), ['tab1']);
-    expect(await openAndTap(tester, 'Calendário'), ['calendar']);
+    expect(await openAndTap(tester, 'Agenda'), ['calendar']);
     expect(await openAndTap(tester, 'Mapa'), ['map']);
     expect(await openAndTap(tester, 'Tags'), ['tags']);
     expect(await openAndTap(tester, 'Tópicos e projetos'), ['topics']);
