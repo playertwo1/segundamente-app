@@ -23,12 +23,6 @@ class SnapshotCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.cardBackground,
           borderRadius: BorderRadius.circular(24),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0D111827),
-              blurRadius: 24,
-            ),
-          ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -65,7 +59,7 @@ class SnapshotCard extends StatelessWidget {
                       height: 30,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
-                        color: const Color(0xCC000000),
+                        color: AppColors.background.withValues(alpha: 0.8),
                         borderRadius: BorderRadius.circular(15),
                       ),
                       child: Row(
@@ -82,7 +76,7 @@ class SnapshotCard extends StatelessWidget {
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
-                              color: Colors.white,
+                              color: AppColors.textPrimary,
                               letterSpacing: 0,
                               height: 18 / 12,
                             ),

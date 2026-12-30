@@ -1256,7 +1256,7 @@ class _ChatBackground extends StatelessWidget {
       children: [
         Positioned.fill(child: LocalImage(url: bgPath, fit: BoxFit.cover)),
         const Positioned.fill(
-          child: ColoredBox(color: Color(0xC6000000)),
+          child: ColoredBox(color: AppColors.personaChatBackdropScrim),
         ),
       ],
     );

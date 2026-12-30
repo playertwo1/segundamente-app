@@ -160,7 +160,7 @@ class _TaskCardState extends State<TaskCard> {
                 const Icon(
                   Icons.priority_high,
                   size: 16,
-                  color: Color(0xFFF43F5E),
+                  color: AppColors.danger,
                 ),
             ],
           ),

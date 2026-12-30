@@ -8,7 +8,6 @@ class TimelineTheme {
 
   static const colors = _Colors();
   static const typography = _Typography();
-  static const shadows = _Shadows();
 }
 
 class _Colors {
@@ -24,7 +23,6 @@ class _Colors {
   Color get background => AppColors.background;
   Color get backgroundSecondary => AppColors.background;
   Color get cardBackground => AppColors.cardBackground;
-  Color get glassBorder => Colors.white;
 }
 
 class _Typography {
@@ -48,11 +46,4 @@ class _Typography {
         height: 1.0,
         letterSpacing: -1.0,
       );
-}
-
-class _Shadows {
-  const _Shadows();
-
-  BoxShadow get card => AppShadows.card;
-  BoxShadow get float => AppShadows.floating;
 }

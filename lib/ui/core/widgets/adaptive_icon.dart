@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:memex/domain/models/tag_model.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/utils/icon_map.dart';
 
 /// Adaptive icon widget that supports SVG and Emoji
@@ -15,7 +16,7 @@ class AdaptiveIcon extends StatelessWidget {
     required this.icon,
     this.iconType,
     this.size = 12,
-    this.color = Colors.black,
+    this.color = AppColors.textPrimary,
   });
 
   @override

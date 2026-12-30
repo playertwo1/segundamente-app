@@ -931,6 +931,7 @@ class UserStorage {
   static const String _keyFallbackOrder = 'llm_fallback_order';
 
   static const String _keyLinkPreview = 'link_preview_enabled';
+  static const String _keyPersonaExtraTurns = 'persona_extra_turns';
   static const String _keySemanticSearchEnabled = 'semantic_search_enabled';
   static const String _keyTodoShortcutSettings = 'todo_shortcut_settings';
   static const String _keyActiveAssistantSettings = 'active_assistant_settings';
@@ -969,11 +970,10 @@ class UserStorage {
           defaults.stalledReminderEnabled && legacy.stalledReminderEnabled,
       personaSuggestionsEnabled: defaults.personaSuggestionsEnabled &&
           legacy.personaSuggestionsEnabled,
-      maxPersonaSuggestionsPerDay:
-          legacy.maxPersonaSuggestionsPerDay <
-                  defaults.maxPersonaSuggestionsPerDay
-              ? legacy.maxPersonaSuggestionsPerDay
-              : defaults.maxPersonaSuggestionsPerDay,
+      maxPersonaSuggestionsPerDay: legacy.maxPersonaSuggestionsPerDay <
+              defaults.maxPersonaSuggestionsPerDay
+          ? legacy.maxPersonaSuggestionsPerDay
+          : defaults.maxPersonaSuggestionsPerDay,
       quietHoursEnabled: defaults.quietHoursEnabled || legacy.quietHoursEnabled,
       silencedUntilIso: legacy.silencedUntilIso,
       consecutiveDismissals:
@@ -1279,6 +1279,25 @@ class UserStorage {
   static Future<void> setLinkPreviewEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyLinkPreview, enabled);
+  }
+
+  /// Extra model calls a main-chat turn may spend on personas that join late
+  /// or answer back (D-101). 0, the default, keeps every turn in one call.
+  static const personaExtraTurnOptions = [0, 1, 3, 5];
+
+  static Future<int> getPersonaExtraTurns() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final value = prefs.getInt(_keyPersonaExtraTurns) ?? 0;
+      return personaExtraTurnOptions.contains(value) ? value : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static Future<void> setPersonaExtraTurns(int turns) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyPersonaExtraTurns, turns);
   }
 
   /// Whether local semantic search is on. Off by default.

@@ -108,7 +108,7 @@ class InsightSummaryCard extends StatelessWidget {
                 context, l10n.sectionNewInsights, added, AppColors.success),
           if (updated.isNotEmpty)
             _buildListSection(context, l10n.sectionUpdatedInsights, updated,
-                const Color(0xFF3B82F6)),
+                AppColors.primary),
         ],
       ),
     );

@@ -560,13 +560,6 @@ class _DataStoragePageState extends State<DataStoragePage> {
               color: selected ? AppColors.primary : AppColors.divider,
               width: selected ? 2 : 1,
             ),
-            boxShadow: const [
-              BoxShadow(
-                color: AppColors.shadowLight,
-                blurRadius: 16,
-                offset: Offset(0, 2),
-              ),
-            ],
           ),
           child: Row(
             children: [
