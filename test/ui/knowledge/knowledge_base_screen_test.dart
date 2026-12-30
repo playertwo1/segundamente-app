@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
+import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/ui/knowledge/view_models/knowledge_base_viewmodel.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge_base_screen.dart';
@@ -304,10 +307,147 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('refreshes pinned section after pinning inside a folder',
+      (tester) async {
+    configureBundledGoogleFonts();
+    final router = _PinFakeRouter(
+      directoryItems: {
+        'Projects': [
+          {
+            'name': 'Sprint.md',
+            'path': 'Projects/Sprint.md',
+            'is_directory': false,
+            'is_ai_generated': false,
+          },
+        ],
+      },
+    );
+    final viewModel = KnowledgeBaseViewModel(router: router)
+      ..categoryCounts = {
+        'Projects': 1,
+        'Areas': 0,
+        'Resources': 0,
+        'Archives': 0,
+      };
+    addTearDown(viewModel.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: KnowledgeBaseScreen(viewModel: viewModel)),
+    );
+    await tester.runAsync(() => GoogleFonts.pendingFonts());
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('pinned_doc_Projects/Sprint.md')),
+      findsNothing,
+    );
+
+    await tester.tap(find.text(UserStorage.l10n.pkmCategoryProject));
+    await tester.runAsync(() => GoogleFonts.pendingFonts());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sprint.md'), findsOneWidget);
+    await tester.tap(find.byTooltip(UserStorage.l10n.pinDocument));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(AppBackButton));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(UserStorage.l10n.pinnedDocuments.toUpperCase()),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('pinned_doc_Projects/Sprint.md')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('refreshes pinned section after pinning inside file reader',
+      (tester) async {
+    configureBundledGoogleFonts();
+    final router = _PinFakeRouter(
+      fileContents: {
+        'Projects/Roadmap.md': '# Roadmap\n\nConteúdo.',
+      },
+    );
+    final viewModel = KnowledgeBaseViewModel(router: router)
+      ..categoryCounts = {
+        'Projects': 1,
+        'Areas': 0,
+        'Resources': 0,
+        'Archives': 0,
+      }
+      ..recentFiles = [
+        {
+          'name': 'Roadmap.md',
+          'path': 'Projects/Roadmap.md',
+          'is_directory': false,
+          'is_ai_generated': false,
+        },
+      ];
+    addTearDown(viewModel.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: KnowledgeBaseScreen(viewModel: viewModel)),
+    );
+    await tester.runAsync(() => GoogleFonts.pendingFonts());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Roadmap.md'));
+    await tester.runAsync(() => GoogleFonts.pendingFonts());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('knowledge_file_pin_button')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip(UserStorage.l10n.lockBack));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('pinned_doc_Projects/Roadmap.md')),
+      findsOneWidget,
+    );
+  });
 }
 
 class _PinFakeRouter implements MemexRouter {
+  _PinFakeRouter({
+    this.directoryItems = const {},
+    this.fileContents = const {},
+  });
+
+  final Map<String, List<Map<String, dynamic>>> directoryItems;
+  final Map<String, String> fileContents;
   final Set<String> pinned = {};
+
+  @override
+  Future<Result<Map<String, dynamic>>> listPkmDirectory({String? path}) async =>
+      Ok({'items': directoryItems[path] ?? const []});
+
+  @override
+  Future<Result<Map<String, int>>> countPkmItems(List<String> paths) async =>
+      const Ok({});
+
+  @override
+  Future<Map<String, dynamic>> readPkmFile(String filePath) async => {
+        'content': fileContents[filePath] ?? '# $filePath\n\nConteúdo.',
+      };
+
+  @override
+  Future<Result<List<Map<String, dynamic>>>> getPinnedPkmFiles() async => Ok(
+        pinned
+            .map(
+              (p) => {
+                'name': p.split('/').last,
+                'path': p,
+                'is_directory': false,
+                'is_ai_generated': false,
+              },
+            )
+            .toList(),
+      );
 
   @override
   Future<Result<List<String>>> setPkmFilePinned(

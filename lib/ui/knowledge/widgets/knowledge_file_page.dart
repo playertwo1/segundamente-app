@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
+import 'package:memex/ui/knowledge/view_models/knowledge_base_viewmodel.dart';
 import 'package:memex/ui/timeline/widgets/timeline_card_detail_screen.dart';
 import 'package:memex/ui/core/cards/templates/classic_card.dart';
 import 'package:path/path.dart' as path;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:memex/utils/logger.dart';
+import 'package:memex/utils/result.dart';
 import 'package:memex/utils/share_service.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -41,6 +43,8 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
   bool _loadFailed = false;
   bool _isLoadingCards = false;
   bool _isDownloading = false;
+  bool _isPinned = false;
+  bool _isTogglingPin = false;
 
   @override
   void initState() {
@@ -63,16 +67,38 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
       // 2. Parse fact_ids
       final ids = _extractFactIds(content);
 
+      // 3. Check pinned state
+      final normalizedPath = normalizePkmFileKey(widget.filePath);
+      var isPinned = _isPinned;
+      try {
+        final pinnedResult = await _memexRouter.getPinnedPkmFiles();
+        isPinned = pinnedResult.when(
+          onOk: (pinnedFiles) => pinnedFiles.any(
+            (file) =>
+                normalizePkmFileKey(file['path']?.toString() ?? '') ==
+                normalizedPath,
+          ),
+          onError: (e, st) {
+            _logger.warning('Failed to load pinned PKM files', e, st);
+            return _isPinned;
+          },
+        );
+      } catch (e, st) {
+        _logger.warning(
+            'Failed to check pinned state for $normalizedPath', e, st);
+      }
+
       if (mounted) {
         setState(() {
           _content = content;
           _factIds = ids;
+          _isPinned = isPinned;
           _loadFailed = false;
           _isLoading = false;
         });
       }
 
-      // 3. Fetch cards if any
+      // 4. Fetch cards if any
       if (ids.isNotEmpty) {
         _fetchSourceCards(ids);
       }
@@ -87,6 +113,40 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
           _loadFailed = true;
           _isLoading = false;
         });
+      }
+    }
+  }
+
+  Future<void> _togglePin() async {
+    if (_isLoading || _loadFailed || _isTogglingPin) return;
+    final key = normalizePkmFileKey(widget.filePath);
+    if (key.isEmpty) return;
+
+    final nextPinned = !_isPinned;
+    if (mounted) {
+      setState(() => _isTogglingPin = true);
+    }
+    try {
+      final result = await _memexRouter.setPkmFilePinned(
+        key,
+        pinned: nextPinned,
+      );
+      result.when(
+        onOk: (_) {
+          if (mounted) {
+            setState(() => _isPinned = nextPinned);
+          }
+        },
+        onError: (e, st) {
+          _logger.warning('Failed to update pin state for $key', e, st);
+          if (mounted) {
+            ToastHelper.showError(context, e);
+          }
+        },
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isTogglingPin = false);
       }
     }
   }
@@ -240,6 +300,24 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
       ),
       subtitle:
           hideLoadedChrome ? null : l10n.knowledgeReaderMeta(_readingMinutes),
+      actions: hideLoadedChrome
+          ? const []
+          : [
+              IconButton(
+                key: const ValueKey('knowledge_file_pin_button'),
+                onPressed: _isTogglingPin ? null : _togglePin,
+                tooltip: _isPinned ? l10n.unpinDocument : l10n.pinDocument,
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
+                icon: Icon(
+                  _isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                  size: 22,
+                  color: _isPinned ? AppColors.primary : AppColors.textPrimary,
+                ),
+              ),
+            ],
       bottom: hideLoadedChrome
           ? null
           : TextButton.icon(

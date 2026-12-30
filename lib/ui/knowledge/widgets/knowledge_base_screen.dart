@@ -192,6 +192,8 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
                     item: file,
                     isPinned: true,
                     onTogglePin: () => vm.togglePin(file),
+                    onReturn: () => vm.refreshPinnedFiles(),
+                    router: vm.router,
                   ),
                 )
                 .toList(),
@@ -246,12 +248,20 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
             subtitle: UserStorage.l10n.markdownFileType,
             leading: const Icon(Icons.description_outlined),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => KnowledgeFilePage(filePath: path),
-              ),
-            ),
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => KnowledgeFilePage(
+                    filePath: path,
+                    router: vm.router,
+                  ),
+                ),
+              );
+              if (mounted) {
+                await vm.refreshPinnedFiles();
+              }
+            },
           );
         }),
       ],
@@ -326,6 +336,8 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
                 item: file,
                 isPinned: vm.isPinned(file['path']?.toString()),
                 onTogglePin: () => vm.togglePin(file),
+                onReturn: () => vm.refreshPinnedFiles(),
+                router: vm.router,
               ),
             ),
       ],
@@ -390,19 +402,30 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
               item: file,
               isPinned: vm.isPinned(file['path']?.toString()),
               onTogglePin: () => vm.togglePin(file),
+              onReturn: () => vm.refreshPinnedFiles(),
+              router: vm.router,
             ),
           )
           .toList(),
     );
   }
 
-  void _navigateToFolder(BuildContext context, {required String path}) {
-    Navigator.push(
+  Future<void> _navigateToFolder(
+    BuildContext context, {
+    required String path,
+  }) async {
+    await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => KnowledgeDirectoryPage(path: path),
+      MaterialPageRoute<void>(
+        builder: (_) => KnowledgeDirectoryPage(
+          path: path,
+          router: widget.viewModel.router,
+        ),
       ),
     );
+    if (mounted) {
+      await widget.viewModel.refreshPinnedFiles();
+    }
   }
 }
 
