@@ -2849,5 +2849,13 @@
   "conversationDeleted": "Conversation deleted",
   "moreActions": "More actions",
   "undoAction": "Undo",
-  "conversationsLoadFailed": "Your conversations couldn't be opened now."
+  "conversationsLoadFailed": "Your conversations couldn't be opened now.",
+  "chatEmptyTitle": "What do you want to think about?",
+  "chatEmptyBody": "I can read your journal, tasks and memory.",
+  "chatStarterOverdue": "Which overdue tasks should I sort out first?",
+  "chatStarterPlanToday": "Help me plan today with my open tasks",
+  "chatStarterToday": "What stands out in what I recorded today?",
+  "chatStarterWeek": "What did my records show this week?",
+  "technicalDetails": "Technical details",
+  "chatInputHint": "Ask or tell me something"
 }

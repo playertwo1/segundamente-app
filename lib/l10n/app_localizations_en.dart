@@ -6891,4 +6891,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get conversationsLoadFailed =>
       'Your conversations couldn\'t be opened now.';
+
+  @override
+  String get chatEmptyTitle => 'What do you want to think about?';
+
+  @override
+  String get chatEmptyBody => 'I can read your journal, tasks and memory.';
+
+  @override
+  String get chatStarterOverdue =>
+      'Which overdue tasks should I sort out first?';
+
+  @override
+  String get chatStarterPlanToday => 'Help me plan today with my open tasks';
+
+  @override
+  String get chatStarterToday => 'What stands out in what I recorded today?';
+
+  @override
+  String get chatStarterWeek => 'What did my records show this week?';
+
+  @override
+  String get technicalDetails => 'Technical details';
+
+  @override
+  String get chatInputHint => 'Ask or tell me something';
 }

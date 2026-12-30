@@ -11989,6 +11989,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your conversations couldn\'t be opened now.'**
   String get conversationsLoadFailed;
+
+  /// No description provided for @chatEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you want to think about?'**
+  String get chatEmptyTitle;
+
+  /// No description provided for @chatEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'I can read your journal, tasks and memory.'**
+  String get chatEmptyBody;
+
+  /// No description provided for @chatStarterOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Which overdue tasks should I sort out first?'**
+  String get chatStarterOverdue;
+
+  /// No description provided for @chatStarterPlanToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Help me plan today with my open tasks'**
+  String get chatStarterPlanToday;
+
+  /// No description provided for @chatStarterToday.
+  ///
+  /// In en, this message translates to:
+  /// **'What stands out in what I recorded today?'**
+  String get chatStarterToday;
+
+  /// No description provided for @chatStarterWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'What did my records show this week?'**
+  String get chatStarterWeek;
+
+  /// No description provided for @technicalDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical details'**
+  String get technicalDetails;
+
+  /// No description provided for @chatInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask or tell me something'**
+  String get chatInputHint;
 }
 
 class _AppLocalizationsDelegate

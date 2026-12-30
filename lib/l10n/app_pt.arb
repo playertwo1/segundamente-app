@@ -2840,5 +2840,13 @@
   "conversationDeleted": "Conversa apagada",
   "moreActions": "Mais ações",
   "undoAction": "Desfazer",
-  "conversationsLoadFailed": "Não foi possível abrir suas conversas agora."
+  "conversationsLoadFailed": "Não foi possível abrir suas conversas agora.",
+  "chatEmptyTitle": "Sobre o que você quer pensar?",
+  "chatEmptyBody": "Posso ler o diário, as tarefas e a memória.",
+  "chatStarterOverdue": "Quais tarefas atrasadas resolvo primeiro?",
+  "chatStarterPlanToday": "Me ajude a planejar hoje com as tarefas abertas",
+  "chatStarterToday": "O que se destaca no que registrei hoje?",
+  "chatStarterWeek": "O que meus registros mostraram nesta semana?",
+  "technicalDetails": "Detalhes técnicos",
+  "chatInputHint": "Pergunte ou conte algo"
 }

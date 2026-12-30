@@ -134,7 +134,8 @@ class _SessionReportScreenState extends State<SessionReportScreen> {
                         format: format,
                         itemIds: itemIds,
                       );
-                      if (!mounted || !context.mounted || result.isError) return;
+                      if (!mounted || !context.mounted || result.isError)
+                        return;
                       try {
                         await ShareService.shareExistingFile(
                           context,

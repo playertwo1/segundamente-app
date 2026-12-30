@@ -28,6 +28,7 @@ import 'package:memex/data/services/local_asset_server.dart';
 import 'package:memex/data/services/system_action_service.dart';
 import 'package:memex/db/app_database.dart';
 import 'package:memex/domain/models/llm_config.dart';
+import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/models/todo_proposal.dart';
 import 'package:memex/domain/models/todo_shortcut_settings.dart';
@@ -956,40 +957,32 @@ void main() {
   });
 
   group('AgentChatDialog full-screen affordance', () {
-    testWidgets('starts as a bottom sheet with a full-screen action', (
-      tester,
-    ) async {
+    double dialogHeight(WidgetTester tester) => tester
+        .getSize(find.byKey(const ValueKey('agent_chat_dialog_container')))
+        .height;
+
+    testWidgets('starts full screen, with the past conversations one tap away',
+        (tester) async {
       await _pumpDialog(tester);
 
-      expect(find.text(UserStorage.l10n.aiInputHint), findsWidgets);
+      expect(find.text(UserStorage.l10n.chatInputHint), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
-      expect(find.byTooltip(UserStorage.l10n.chatHistory), findsNothing);
-      expect(
-        find.byTooltip(UserStorage.l10n.enterFullScreenTooltip),
-        findsOneWidget,
-      );
-      expect(find.byIcon(Icons.open_in_full), findsOneWidget);
       expect(find.byTooltip(UserStorage.l10n.close), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('super_agent_run_mode_chip')),
-        findsNothing,
+        find.byKey(const ValueKey('agent_chat_history_button')),
+        findsOneWidget,
       );
-
+      // The active mode is written next to the field.
+      expect(find.text(UserStorage.l10n.agentChat.runModeAuto), findsOneWidget);
+      expect(dialogHeight(tester), 800);
       final container = tester.widget<AnimatedContainer>(
         find.byKey(const ValueKey('agent_chat_dialog_container')),
       );
-      final decoration = container.decoration! as BoxDecoration;
-
       expect(
-        tester
-            .getSize(find.byKey(const ValueKey('agent_chat_dialog_container')))
-            .height,
-        600,
+        (container.decoration! as BoxDecoration).borderRadius,
+        BorderRadius.zero,
       );
-      expect(
-        decoration.borderRadius,
-        const BorderRadius.vertical(top: Radius.circular(32)),
-      );
+      expect(container.foregroundDecoration, isNull);
     });
 
     testWidgets('keeps the keyboard sheet below the top safe area', (
@@ -1007,6 +1000,7 @@ void main() {
           viewInsets: EdgeInsets.only(bottom: keyboardInset),
         ),
       );
+      await _toggleFullScreen(tester);
 
       final dialogRect = tester.getRect(
         find.byKey(const ValueKey('agent_chat_dialog_container')),
@@ -1015,60 +1009,23 @@ void main() {
       expect(dialogRect.bottom, viewportSize.height - keyboardInset);
     });
 
-    testWidgets('expands to full screen and restores the sheet', (
-      tester,
-    ) async {
+    testWidgets('shrinks to a sheet and goes back to full screen',
+        (tester) async {
       await _pumpDialog(tester);
+      await _toggleFullScreen(tester);
 
-      await tester.tap(
-        find.byKey(const ValueKey('agent_chat_fullscreen_toggle')),
-      );
-      await tester.pumpAndSettle();
-
-      var container = tester.widget<AnimatedContainer>(
+      expect(dialogHeight(tester), 600);
+      final container = tester.widget<AnimatedContainer>(
         find.byKey(const ValueKey('agent_chat_dialog_container')),
       );
-      var decoration = container.decoration! as BoxDecoration;
-
       expect(
-        tester
-            .getSize(find.byKey(const ValueKey('agent_chat_dialog_container')))
-            .height,
-        800,
-      );
-      expect(decoration.borderRadius, BorderRadius.zero);
-      expect(
-        find.byTooltip(UserStorage.l10n.exitFullScreenTooltip),
-        findsOneWidget,
-      );
-      expect(find.byIcon(Icons.close_fullscreen), findsOneWidget);
-      expect(find.byType(TextField), findsOneWidget);
-
-      await tester.tap(
-        find.byKey(const ValueKey('agent_chat_fullscreen_toggle')),
-      );
-      await tester.pumpAndSettle();
-
-      container = tester.widget<AnimatedContainer>(
-        find.byKey(const ValueKey('agent_chat_dialog_container')),
-      );
-      decoration = container.decoration! as BoxDecoration;
-
-      expect(
-        tester
-            .getSize(find.byKey(const ValueKey('agent_chat_dialog_container')))
-            .height,
-        600,
-      );
-      expect(
-        decoration.borderRadius,
+        (container.decoration! as BoxDecoration).borderRadius,
         const BorderRadius.vertical(top: Radius.circular(32)),
       );
-      expect(
-        find.byTooltip(UserStorage.l10n.enterFullScreenTooltip),
-        findsOneWidget,
-      );
-      expect(find.byIcon(Icons.open_in_full), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+
+      await _toggleFullScreen(tester);
+      expect(dialogHeight(tester), 800);
     });
 
     testWidgets('does not show a loading logo while opening a session', (
@@ -1126,6 +1083,12 @@ void main() {
       expect(find.text(tokenText), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('agent_chat_process_toggle')));
+      await _settle(tester);
+      expect(find.text('Inspecting the plan'), findsNothing);
+      expect(find.text(tokenText), findsNothing);
+
+      await tester
+          .tap(find.byKey(const ValueKey('agent_chat_technical_toggle')));
       await tester.pump();
 
       expect(find.text(UserStorage.l10n.agentChat.thinking), findsOneWidget);
@@ -1200,47 +1163,100 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(
-          find.byKey(const ValueKey('agent_chat_fullscreen_toggle')),
+          find.byKey(const ValueKey('agent_chat_more_button')),
           findsOneWidget,
         );
         expect(find.byTooltip(UserStorage.l10n.close), findsOneWidget);
       },
     );
 
-    testWidgets('super agent entry hides chat controls and uses send input', (
-      tester,
-    ) async {
+    testWidgets('send appears only when there is something to send',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      final send = find.byKey(const ValueKey('super_agent_publish_button'));
       await _pumpDialog(tester);
 
-      expect(find.byTooltip(UserStorage.l10n.chatHistory), findsNothing);
-      expect(find.byIcon(Icons.mic), findsNothing);
       expect(
         find.byKey(const ValueKey('super_agent_attach_button')),
         findsOneWidget,
       );
+      expect(send, findsNothing);
+
+      await tester.enterText(find.byType(TextField), '   ');
+      await tester.pump();
+      expect(send, findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'Hello');
+      await tester.pump();
+      expect(send, findsOneWidget);
+      expect(find.bySemanticsLabel(UserStorage.l10n.sendLabel), findsOneWidget);
+      // The microphone stays, so a dictation can go on from typed text.
       expect(
-        find.byKey(const ValueKey('super_agent_publish_button')),
+        find.byKey(const ValueKey('super_agent_mic_button')),
         findsOneWidget,
       );
-      expect(find.text(UserStorage.l10n.sendLabel), findsOneWidget);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      handle.dispose();
     });
 
-    testWidgets('send is amber with dark text when it can submit',
+    testWidgets('send is amber with a dark icon when it can submit',
         (tester) async {
-      await _pumpDialog(tester);
+      await _pumpDialog(
+        tester,
+        dialog: const AgentChatDialog(initialDraftText: 'Hello'),
+      );
 
+      final send = find.byKey(const ValueKey('super_agent_publish_button'));
       final fill = (tester
               .widget<AnimatedContainer>(find.descendant(
-                of: find.byKey(const ValueKey('super_agent_publish_button')),
+                of: send,
                 matching: find.byType(AnimatedContainer),
               ))
               .decoration as BoxDecoration)
           .color;
-      final text =
-          tester.widget<Text>(find.text(UserStorage.l10n.sendLabel)).style!;
+      final icon = tester.widget<Icon>(
+        find.descendant(of: send, matching: find.byType(Icon)),
+      );
 
       expect(fill, AppColors.primary);
-      expect(text.color, AppColors.onPrimary);
+      expect(icon.color, AppColors.onPrimary);
+    });
+
+    testWidgets('the chosen mode is written down and remembered',
+        (tester) async {
+      final copy = UserStorage.l10n.agentChat;
+      await _pumpDialog(tester);
+      await tester.tap(find.byKey(const ValueKey('super_agent_run_mode_chip')));
+      await tester.pumpAndSettle();
+      expect(find.text(copy.runModeConfirmDescription), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('run_mode_option_confirm')));
+      await tester.pumpAndSettle();
+      expect(find.text(copy.runModeAskFirst), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await _pumpDialog(tester);
+      expect(find.text(copy.runModeAskFirst), findsOneWidget);
+    });
+
+    testWidgets('the empty chat offers starters from the day and sends them',
+        (tester) async {
+      final router = _StarterRouter();
+      await _pumpDialogFrame(
+        tester,
+        dialog: AgentChatDialog(routerForTesting: router),
+      );
+      await _settle(tester);
+
+      expect(find.text(UserStorage.l10n.chatEmptyTitle), findsOneWidget);
+      final starter = find.byKey(const ValueKey('chat_starter_overdueTasks'));
+      expect(starter, findsOneWidget);
+      expect(router.sent, isEmpty);
+
+      await tester.tap(starter);
+      await _settle(tester);
+      expect(router.sent, [UserStorage.l10n.chatStarterOverdue]);
+      expect(find.text(UserStorage.l10n.chatEmptyTitle), findsNothing);
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('renders a legacy schedule artifact without a dead link', (
@@ -1444,45 +1460,18 @@ void main() {
       expect(page.filePath, 'Projects/memex.md');
     });
 
-    testWidgets('keeps super agent header actions tight to the right edge', (
-      tester,
-    ) async {
-      const viewportSize = Size(390, 800);
-      await _pumpDialog(
-        tester,
-        viewportSize: viewportSize,
-      );
+    testWidgets('header keeps back at the start and the menu at the end',
+        (tester) async {
+      await _pumpDialog(tester);
 
-      final dialogRect = tester.getRect(
-        find.byKey(const ValueKey('agent_chat_dialog_container')),
-      );
-      final fullscreenButtonRect = tester.getRect(
-        find.byKey(const ValueKey('agent_chat_fullscreen_toggle')),
-      );
-      final closeButtonFinder =
-          find.byKey(const ValueKey('agent_chat_close_button'));
-      final closeButtonRect = tester.getRect(closeButtonFinder);
-      final closeIconRect = tester.getRect(
-        find.descendant(
-          of: closeButtonFinder,
-          matching: find.byIcon(Icons.close),
-        ),
-      );
-
-      expect(dialogRect.width, moreOrLessEquals(viewportSize.width));
-      expect(closeButtonRect.size, const Size.square(48));
-      expect(fullscreenButtonRect.size, const Size.square(48));
-      expect(
-        dialogRect.right - closeButtonRect.right,
-        moreOrLessEquals(4),
-      );
-      expect(
-        viewportSize.width - closeButtonRect.right,
-        moreOrLessEquals(4),
-      );
-      expect(closeIconRect.right, greaterThan(dialogRect.right - 20));
-      expect(closeIconRect.right, greaterThan(viewportSize.width - 20));
-      expect(closeButtonRect.left - fullscreenButtonRect.right, 0);
+      final back =
+          tester.getRect(find.byKey(const ValueKey('agent_chat_close_button')));
+      final more =
+          tester.getRect(find.byKey(const ValueKey('agent_chat_more_button')));
+      expect(back.size, const Size.square(48));
+      expect(more.size, const Size.square(48));
+      expect(back.left, moreOrLessEquals(4));
+      expect(390 - more.right, moreOrLessEquals(4));
     });
 
     testWidgets(
@@ -2052,6 +2041,22 @@ void main() {
           }
         }
 
+        final processLine = find.byKey(
+          const ValueKey('agent_chat_process_toggle'),
+        );
+        // What the assistant did is an open line, not a card.
+        expect(
+          tester
+              .widgetList<Container>(find.ancestor(
+                of: processLine,
+                matching: find.byType(Container),
+              ))
+              .map((container) => container.decoration)
+              .whereType<BoxDecoration>()
+              .where((decoration) => decoration.border != null),
+          isEmpty,
+        );
+        await _toggleFullScreen(tester);
         final sheetContainer = tester.widget<AnimatedContainer>(
           find.byKey(const ValueKey('agent_chat_dialog_container')),
         );
@@ -2061,17 +2066,6 @@ void main() {
           sheetForegroundDecoration.border,
           Border.all(color: AppColors.divider),
         );
-
-        final processCard = tester.widget<Container>(
-          find
-              .ancestor(
-                of: find.byKey(const ValueKey('agent_chat_process_toggle')),
-                matching: find.byType(Container),
-              )
-              .first,
-        );
-        final processDecoration = processCard.decoration! as BoxDecoration;
-        expect(processDecoration.border, Border.all(color: AppColors.divider));
 
         final artifactTitle = find.text('Schedule presentation');
         expect(artifactTitle, findsOneWidget);
@@ -2111,6 +2105,20 @@ Future<void> _pumpDialog(
   await tester.pumpAndSettle();
 }
 
+Future<void> _toggleFullScreen(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('agent_chat_more_button')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('agent_chat_fullscreen_toggle')));
+  await tester.pumpAndSettle();
+}
+
+/// For screens where something keeps moving, like the working indicator.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 Future<void> _tapGalleryFromMenu(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('super_agent_attach_button')));
   await tester.pumpAndSettle();
@@ -2140,6 +2148,45 @@ Future<void> _pumpDialogFrame(
     ),
   );
   await tester.pump();
+}
+
+class _StarterRouter extends Fake implements MemexRouter {
+  final sent = <String>[];
+
+  @override
+  Future<Result<List<TodoItem>>> loadTodos({
+    bool includeDeleted = false,
+  }) async =>
+      const Ok([
+        TodoItem(
+          id: 'late',
+          text: 'Late',
+          due: '',
+          dueDate: '2020-01-01',
+          done: false,
+          createdAt: '2020-01-01T00:00:00Z',
+        ),
+      ]);
+
+  @override
+  Future<Result<List<TimelineCardModel>>> fetchTimelineCards({
+    int page = 1,
+    int limit = 20,
+    List<String>? tags,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    bool favoritesOnly = false,
+  }) async =>
+      const Ok([]);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #sendMessage) {
+      sent.add(invocation.positionalArguments.first as String);
+      return const Stream<ChatEvent>.empty();
+    }
+    return super.noSuchMethod(invocation);
+  }
 }
 
 class _TodoProposalRouter implements MemexRouter {
