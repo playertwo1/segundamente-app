@@ -345,5 +345,53 @@ void main() {
     expect(replyPrompt, contains(pilotPersonaVoiceRules.trim()));
     expect(replyPrompt, contains('cut into an unchallenged premise'));
     expect(replyPrompt, isNot(contains('One dry line is not enough')));
+
+    // Audit fix #1: main chat scopes pilot personas to pilotPersonaVoiceRules
+    // instead of saying central Conversation Voice rules also apply.
+    expect(
+      orderAB,
+      contains('instead of the central reply\'s `# Conversation Voice` rules'),
+    );
+    expect(
+      orderAB,
+      isNot(contains(
+          'The Conversation Voice rules that apply to your main reply also apply')),
+    );
+
+    // Audit fix #2 & #3: comment channel removes Rule 4 warmth/celebration
+    // contradiction and replaces old default persona/examples inside AGENTS.md
+    // in-memory without duplicating or losing custom notes.
+    final oldAgentsMd = '''
+# AGENTS.md
+${amigo.persona}
+
+## Style Examples
+${amigo.mesExample}
+
+## Custom User Note
+Keep this note intact.
+''';
+    final commentWithAgentsMd = CommentAgentSkill(
+      character: amigo,
+      factId: '2026/12/29.md#ts_1',
+      workingDirectory: tempDir.path,
+      userId: 'f21_vc',
+      userName: 'Alex',
+      forceReply: true,
+      agentsMd: oldAgentsMd,
+      pilotVoiceEnabled: true,
+      languageCode: 'pt',
+    ).systemPrompt;
+    expect(commentWithAgentsMd,
+        isNot(contains('In good news, be glad with them')));
+    expect(commentWithAgentsMd, isNot(contains('gently disagree')));
+    expect(commentWithAgentsMd, contains('disagree directly'));
+    expect(commentWithAgentsMd, contains('Keep this note intact.'));
+    expect(commentWithAgentsMd, isNot(contains(amigo.persona.trim())));
+    expect(commentWithAgentsMd, isNot(contains(amigo.mesExample!.trim())));
+    expect(
+      commentWithAgentsMd,
+      contains('described in `<persona_agents_md>` below.'),
+    );
   });
 }

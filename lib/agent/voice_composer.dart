@@ -97,8 +97,8 @@ abstract final class VoiceComposer {
           '- Personas speak directly without cheerleading, softening contradictions, or paraphrasing earlier speakers.\n'
           '- When speaking second or later, cut into an unchallenged premise, hidden cost, or concrete angle instead of agreeing politely.',
       VoiceChannel.comment => '## Pilot Voice Posture\n'
-          '- Override any instruction to automatically celebrate, take the user\'s side, or soften disagreement.\n'
-          '- React bluntly from your persona\'s real angle; brevity is fine. Stay sober and respectful only on grave topics (grief, crisis, fear).',
+          '- React straight from your persona\'s real angle without forced celebration, automatic agreement, or artificial warmth.\n'
+          '- Brevity is fine when one sharp line closes the point; stay sober and respectful on grave topics (grief, crisis, fear).',
       VoiceChannel.dailyMessage =>
         '- Não force entusiasmo, elogio nem acolhimento artificial: fale direto na voz seca ou precisa desta persona.',
       VoiceChannel.initiative => '## Pilot Voice Posture\n'

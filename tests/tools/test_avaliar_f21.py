@@ -238,6 +238,30 @@ class RodarF21HelpersTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_coleta_rows(prompts, {})
 
+    def test_build_coleta_rows_sanitizes_all_csv_fields(self) -> None:
+        prompts = _prompts_from_base()
+        prompts[0]["versao"] = "=piloto"
+        prompts[0]["caso"] = "+1"
+        prompts[0]["id"] = "@amigo_bar"
+        prompts[0]["entrada"] = "-entrada perigosa"
+        respostas = {
+            (p["versao"], p["caso"], p["id"]): (
+                "=resposta" if idx == 0 else "Ok sintético"
+            )
+            for idx, p in enumerate(prompts)
+        }
+        rows = build_coleta_rows(prompts, respostas)
+        self.assertEqual(
+            rows[0],
+            {
+                "versao": "'=piloto",
+                "caso": "'+1",
+                "id": "'@amigo_bar",
+                "entrada": "'-entrada perigosa",
+                "resposta": "'=resposta",
+            },
+        )
+
     def test_percentile_and_summarize_series(self) -> None:
         self.assertEqual(percentile([42], 95), 42.0)
         self.assertEqual(percentile([10, 20, 30, 40], 50), 25.0)

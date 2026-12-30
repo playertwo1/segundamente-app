@@ -73,9 +73,9 @@ def build_coleta_rows(
             raise ValueError(f"Resposta ausente ou vazia para chave {key}.")
         rows.append(
             {
-                "versao": key[0],
-                "caso": key[1],
-                "id": key[2],
+                "versao": sanitize_csv_text(key[0]),
+                "caso": sanitize_csv_text(key[1]),
+                "id": sanitize_csv_text(key[2]),
                 "entrada": sanitize_csv_text(str(p["entrada"])),
                 "resposta": sanitize_csv_text(raw),
             }

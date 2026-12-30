@@ -157,7 +157,7 @@ void main() {
   });
 
   group('SettingsRegistry completeness', () {
-    test('registers all 29 settings with unique IDs and zero Chinese keywords',
+    test('registers all 30 settings with unique IDs and zero Chinese keywords',
         () async {
       await setLocale('pt');
       final allRegistered = SettingsRegistry.itemsForEnvironment(
@@ -166,10 +166,10 @@ void main() {
         enableMemexModelService: true,
       );
 
-      expect(allRegistered.length, 29);
+      expect(allRegistered.length, 30);
 
       final ids = allRegistered.map((item) => item.id).toSet();
-      expect(ids.length, 29);
+      expect(ids.length, 30);
 
       for (final item in allRegistered) {
         expect(

@@ -76,6 +76,12 @@ class CommentAgentSkill extends Skill {
           enabled: pilotVoiceEnabled,
           languageCode: languageCode,
         );
+    final effectiveAgentsMd = _applyPilotOverlayToAgentsMd(
+      agentsMd: agentsMd,
+      original: character,
+      effective: effectiveCharacter,
+      pilotActive: pilotActive,
+    );
     final personaBuffer = StringBuffer();
     if (effectiveCharacter != null) {
       final charName = effectiveCharacter.name;
@@ -86,7 +92,7 @@ class CommentAgentSkill extends Skill {
       // AGENTS.md usually carries the same profile; sending it twice only
       // costs tokens on every comment.
       personaBuffer.writeln(
-        _alreadyIn(agentsMd, effectiveCharacter.persona)
+        _alreadyIn(effectiveAgentsMd, effectiveCharacter.persona)
             ? '### Persona: described in `<persona_agents_md>` below.'
             : '### Persona: \n${m(effectiveCharacter.persona)}',
       );
@@ -106,6 +112,7 @@ class CommentAgentSkill extends Skill {
       UserStorage.l10n.commentLanguageInstruction,
       forceReply: forceReply,
       voiceRules: voiceRules,
+      pilotVoiceActive: pilotActive,
     );
 
     final b = StringBuffer();
@@ -163,7 +170,7 @@ class CommentAgentSkill extends Skill {
         'sharp follow-up, or reply directly to another persona when relevant.',
       );
 
-      final trimmedAgentsMd = agentsMd?.trim();
+      final trimmedAgentsMd = effectiveAgentsMd?.trim();
       if (trimmedAgentsMd != null && trimmedAgentsMd.isNotEmpty) {
         b.writeln('');
         b.writeln('<persona_agents_md>');
@@ -216,7 +223,7 @@ class CommentAgentSkill extends Skill {
     if (effectiveCharacter != null &&
         effectiveCharacter.mesExample != null &&
         effectiveCharacter.mesExample!.trim().isNotEmpty &&
-        !_alreadyIn(agentsMd, effectiveCharacter.mesExample!)) {
+        !_alreadyIn(effectiveAgentsMd, effectiveCharacter.mesExample!)) {
       final charName = effectiveCharacter.name;
       b.writeln('');
       b.writeln('## Style Examples');
@@ -246,6 +253,41 @@ class CommentAgentSkill extends Skill {
     }
 
     return b.toString();
+  }
+
+  /// Keeps an in-memory `AGENTS.md` consistent with the F21 pilot overlay so
+  /// old default persona text/examples stored on disk never mix with or
+  /// duplicate the pilot profile. Custom user notes in `AGENTS.md` stay intact.
+  static String? _applyPilotOverlayToAgentsMd({
+    required String? agentsMd,
+    required CharacterModel? original,
+    required CharacterModel? effective,
+    required bool pilotActive,
+  }) {
+    if (!pilotActive ||
+        agentsMd == null ||
+        agentsMd.trim().isEmpty ||
+        original == null ||
+        effective == null) {
+      return agentsMd;
+    }
+    var updated = agentsMd;
+    final oldPersona = original.persona.trim();
+    final newPersona = effective.persona.trim();
+    if (oldPersona.isNotEmpty &&
+        oldPersona != newPersona &&
+        updated.contains(oldPersona)) {
+      updated = updated.replaceAll(oldPersona, newPersona);
+    }
+    final oldExamples = original.mesExample?.trim() ?? '';
+    final newExamples = effective.mesExample?.trim() ?? '';
+    if (oldExamples.isNotEmpty &&
+        newExamples.isNotEmpty &&
+        oldExamples != newExamples &&
+        updated.contains(oldExamples)) {
+      updated = updated.replaceAll(oldExamples, newExamples);
+    }
+    return updated;
   }
 
   static List<Tool> _buildTools({
