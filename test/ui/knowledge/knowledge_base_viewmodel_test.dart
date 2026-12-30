@@ -71,6 +71,28 @@ void main() {
     expect(viewModel.isPinned('Resources/Note.md'), isFalse);
     expect(viewModel.pinnedFiles.map((f) => f['path']), ['Projects/Pinned.md']);
   });
+
+  test('normalizePkmFileKey normalizes separators and leading dot-slash', () {
+    expect(
+        normalizePkmFileKey(r' ./Projects\Roadmap.md '), 'Projects/Roadmap.md');
+    expect(normalizePkmFileKey('././Areas/Health.md'), 'Areas/Health.md');
+  });
+
+  test('refreshPinnedFiles updates pinnedFiles without clearing other data',
+      () async {
+    final router = _FakeRouter();
+    final viewModel = KnowledgeBaseViewModel(router: router);
+    addTearDown(viewModel.dispose);
+
+    await viewModel.fetchData();
+    expect(viewModel.pinnedFiles, isEmpty);
+
+    await router.setPkmFilePinned('Resources/Guia.md', pinned: true);
+    await viewModel.refreshPinnedFiles();
+
+    expect(viewModel.pinnedFiles.map((f) => f['path']), ['Resources/Guia.md']);
+    expect(viewModel.resourcesFiles.single['path'], 'Resources/Guia.md');
+  });
 }
 
 class _FakeRouter implements MemexRouter {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge_file_page.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:path/path.dart' as path;
@@ -9,12 +10,16 @@ class KnowledgeFileCard extends StatelessWidget {
   final Map<String, dynamic> item;
   final bool isPinned;
   final VoidCallback? onTogglePin;
+  final VoidCallback? onReturn;
+  final MemexRouter? router;
 
   const KnowledgeFileCard({
     super.key,
     required this.item,
     this.isPinned = false,
     this.onTogglePin,
+    this.onReturn,
+    this.router,
   });
 
   @override
@@ -24,14 +29,18 @@ class KnowledgeFileCard extends StatelessWidget {
     final bool isAiGenerated = item['is_ai_generated'] ?? true;
 
     return GestureDetector(
-      onTap: () {
+      onTap: () async {
         if (isMd) {
-          Navigator.push(
+          await Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => KnowledgeFilePage(filePath: item['path']),
+            MaterialPageRoute<void>(
+              builder: (_) => KnowledgeFilePage(
+                filePath: item['path'],
+                router: router,
+              ),
             ),
           );
+          onReturn?.call();
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(UserStorage.l10n.onlyMarkdownPreview)),

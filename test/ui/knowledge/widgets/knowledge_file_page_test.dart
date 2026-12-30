@@ -13,14 +13,24 @@ class _FakeRouter implements MemexRouter {
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
 
-  _FakeRouter(this.content) : _responses = null;
+  _FakeRouter(
+    this.content, {
+    List<Map<String, dynamic>>? initialPinned,
+    this.failSetPinned = false,
+  })  : _responses = null,
+        pinnedFiles =
+            List<Map<String, dynamic>>.from(initialPinned ?? const []);
 
   _FakeRouter.sequence(List<Object> responses)
       : content = '',
-        _responses = responses;
+        _responses = responses,
+        failSetPinned = false,
+        pinnedFiles = [];
 
   final String content;
   final List<Object>? _responses;
+  final List<Map<String, dynamic>> pinnedFiles;
+  final bool failSetPinned;
   int readCalls = 0;
 
   @override
@@ -28,13 +38,39 @@ class _FakeRouter implements MemexRouter {
     readCalls++;
     final responses = _responses;
     if (responses != null) {
-      final index =
-          readCalls - 1 < responses.length ? readCalls - 1 : responses.length - 1;
+      final index = readCalls - 1 < responses.length
+          ? readCalls - 1
+          : responses.length - 1;
       final item = responses[index];
       if (item is Exception) throw item;
       return {'content': item as String};
     }
     return {'content': content};
+  }
+
+  @override
+  Future<Result<List<Map<String, dynamic>>>> getPinnedPkmFiles() async =>
+      Ok(List<Map<String, dynamic>>.from(pinnedFiles));
+
+  @override
+  Future<Result<List<String>>> setPkmFilePinned(
+    String relativePath, {
+    required bool pinned,
+  }) async {
+    if (failSetPinned) {
+      return Error(Exception('pin failed'));
+    }
+    if (pinned) {
+      pinnedFiles.removeWhere((item) => item['path'] == relativePath);
+      pinnedFiles.insert(0, {
+        'name': relativePath.split('/').last,
+        'path': relativePath,
+        'is_directory': false,
+      });
+    } else {
+      pinnedFiles.removeWhere((item) => item['path'] == relativePath);
+    }
+    return Ok(pinnedFiles.map((item) => item['path'] as String).toList());
   }
 
   @override
@@ -124,8 +160,7 @@ void main() {
       findsNothing,
     );
 
-    final retryButton =
-        find.widgetWithText(TextButton, UserStorage.l10n.retry);
+    final retryButton = find.widgetWithText(TextButton, UserStorage.l10n.retry);
     expect(retryButton, findsOneWidget);
     expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
     expect(
@@ -165,5 +200,64 @@ void main() {
 
     expect(router.readCalls, 2);
     expect(find.textContaining('Recuperado por gesto.'), findsOneWidget);
+  });
+
+  testWidgets('permite fixar e desafixar arquivo no leitor e esconde em erro',
+      (tester) async {
+    final router = _FakeRouter.sequence([
+      Exception('RAW_READ_ERR'),
+      '# Guia de estudo\n\nConteúdo do guia.',
+    ]);
+
+    await pump(tester, router);
+
+    expect(
+      find.byKey(const ValueKey('knowledge_file_pin_button')),
+      findsNothing,
+    );
+
+    await tester.tap(find.widgetWithText(TextButton, UserStorage.l10n.retry));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final pinButton = find.byKey(const ValueKey('knowledge_file_pin_button'));
+    expect(pinButton, findsOneWidget);
+    expect(find.byTooltip(UserStorage.l10n.pinDocument), findsOneWidget);
+
+    await tester.tap(pinButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip(UserStorage.l10n.unpinDocument), findsOneWidget);
+    expect(
+      router.pinnedFiles.map((f) => f['path']),
+      ['Guias/primeiros-passos.md'],
+    );
+
+    await tester.tap(pinButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip(UserStorage.l10n.pinDocument), findsOneWidget);
+    expect(router.pinnedFiles, isEmpty);
+  });
+
+  testWidgets('mantém estado anterior quando setPkmFilePinned falha no leitor',
+      (tester) async {
+    final router = _FakeRouter(
+      '# Guia\n\nTexto.',
+      initialPinned: [
+        {'name': 'primeiros-passos.md', 'path': r'./Guias\primeiros-passos.md'},
+      ],
+      failSetPinned: true,
+    );
+
+    await pump(tester, router);
+
+    expect(find.byTooltip(UserStorage.l10n.unpinDocument), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('knowledge_file_pin_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip(UserStorage.l10n.unpinDocument), findsOneWidget);
+    expect(find.byType(SnackBar), findsOneWidget);
   });
 }

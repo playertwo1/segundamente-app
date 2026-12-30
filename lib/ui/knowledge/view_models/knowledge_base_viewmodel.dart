@@ -65,11 +65,21 @@ List<Map<String, dynamic>> rootFilesFromListing(
   return files;
 }
 
+/// Normalizes a PKM relative path so comparisons ignore separators and `./`.
+String normalizePkmFileKey(String raw) {
+  var normalized = raw.trim().replaceAll('\\', '/');
+  while (normalized.startsWith('./')) {
+    normalized = normalized.substring(2);
+  }
+  return normalized;
+}
+
 /// ViewModel for the Knowledge base page. Holds recent files, category counts.
 class KnowledgeBaseViewModel extends ChangeNotifier {
   KnowledgeBaseViewModel({required MemexRouter router}) : _router = router;
 
   final MemexRouter _router;
+  MemexRouter get router => _router;
 
   bool isLoading = false;
   bool _hasLoaded = false;
@@ -86,26 +96,29 @@ class KnowledgeBaseViewModel extends ChangeNotifier {
 
   int countItems(String category) => categoryCounts[category] ?? 0;
 
-  String _normalizeKey(String raw) {
-    var normalized = raw.trim().replaceAll('\\', '/');
-    while (normalized.startsWith('./')) {
-      normalized = normalized.substring(2);
-    }
-    return normalized;
-  }
-
   bool isPinned(String? filePath) {
     if (filePath == null || filePath.trim().isEmpty) return false;
-    final key = _normalizeKey(filePath);
+    final key = normalizePkmFileKey(filePath);
     return pinnedFiles.any(
-      (file) => _normalizeKey(file['path']?.toString() ?? '') == key,
+      (file) => normalizePkmFileKey(file['path']?.toString() ?? '') == key,
+    );
+  }
+
+  Future<void> refreshPinnedFiles() async {
+    final pinnedResult = await _router.getPinnedPkmFiles();
+    pinnedResult.when(
+      onOk: (p) {
+        pinnedFiles = p;
+        notifyListeners();
+      },
+      onError: (_, __) {},
     );
   }
 
   Future<void> togglePin(Map<String, dynamic> file) async {
     final rawPath = file['path']?.toString() ?? '';
     if (rawPath.trim().isEmpty) return;
-    final key = _normalizeKey(rawPath);
+    final key = normalizePkmFileKey(rawPath);
     final nextPinned = !isPinned(key);
 
     final result = await _router.setPkmFilePinned(key, pinned: nextPinned);
@@ -119,12 +132,14 @@ class KnowledgeBaseViewModel extends ChangeNotifier {
               'is_directory': false,
             },
             ...pinnedFiles.where(
-              (f) => _normalizeKey(f['path']?.toString() ?? '') != key,
+              (f) => normalizePkmFileKey(f['path']?.toString() ?? '') != key,
             ),
           ];
         } else {
           pinnedFiles = pinnedFiles
-              .where((f) => _normalizeKey(f['path']?.toString() ?? '') != key)
+              .where(
+                (f) => normalizePkmFileKey(f['path']?.toString() ?? '') != key,
+              )
               .toList();
         }
         notifyListeners();
