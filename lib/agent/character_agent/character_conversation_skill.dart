@@ -233,6 +233,15 @@ ${examples == null || examples.isEmpty ? '' : '\n## Style Examples\n\n${resolve(
     final calledLabels =
         [for (final n in calledNames) '`${personaLabel(n)}`'].join(', ');
 
+    // Pilot personas carry their own length, form and ending; the shared advice
+    // below would otherwise pull every voice into the same shape (F21-06).
+    final pilotNames =
+        _joinNames([for (final p in activePilotPersonas) promptName(p.name)]);
+    final answerForm = activePilotPersona == null
+        ? 'with an opinion${calledNames.length == 1 ? ' ' : '\n'}and its reason'
+        : 'in the form\n'
+            'its own `## Voice` rules set (without such rules, an opinion and its reason)';
+
     final calledSection = calledNames.isEmpty
         ? ''
         : calledNames.length == 1
@@ -241,7 +250,7 @@ ${examples == null || examples.isEmpty ? '' : '\n## Style Examples\n\n${resolve(
 **In this message the user called ${calledNames.first}.** The question is for ${calledNames.first}: keep your
 own part to one short sentence without answering it, never speak as ${calledNames.first} there,
 and put the full answer in ${calledNames.first}'s reply ($calledLabels). That reply answers
-the question itself with an opinion and its reason, even when no saved note
+the question itself $answerForm, even when no saved note
 relates to it; not finding a note is never the answer.
 '''
             : '''
@@ -249,17 +258,31 @@ relates to it; not finding a note is never the answer.
 **In this message the user called ${_joinNames(calledNames)}.** The question is for them: keep your
 own part to one short sentence without answering it, never speak as them there,
 and put each called persona's full distinct answer in its own reply ($calledLabels).
-Every called persona must speak and answer the question itself with an opinion
-and its reason, even when no saved note relates to it; not finding a note is
+Every called persona must speak and answer the question itself $answerForm, even when no saved note relates to it; not finding a note is
 never the answer.
 ''';
 
+    final secondVoiceLine = activePilotPersona == null
+        ? 'Have the second pick up\n'
+            '  a concrete detail from the first and add a different angle.'
+        : 'The second\n'
+            '  reacts to the user or to a concrete detail from the first, always in its\n'
+            '  own form: it never borrows the tone, length, or role of the voice before it.';
+    final lengthLine = activePilotPersona == null
+        ? 'For a greeting, passing remark, or simple command, keep it brief (one or two\n'
+            '  sentences per voice). For a substantive message, give\n'
+            '  each voice the room it needs: about three to six sentences is only a\n'
+            '  suggestion, neither a target nor a limit.'
+        : 'For a greeting, passing remark, or simple command, keep it brief (one or two\n'
+            '  sentences per voice). For a substantive message, $pilotNames\n'
+            '  still keep the exact length their own `## Voice` rules set; for any other\n'
+            '  persona, about three to six sentences is only a suggestion, neither a\n'
+            '  target nor a limit.';
     final participation = names.length == 1
         ? '''At least one invited persona must speak, even after saving a record or
   finishing tool work.'''
         : '''At least two distinct invited personas must speak in this response,
-  even for a short follow-up or after saving a record. Have the second pick up
-  a concrete detail from the first and add a different angle. Use $replyExample
+  even for a short follow-up or after saving a record. $secondVoiceLine Use $replyExample
   when answering the first directly. Further voices join only for new points.
   Include every persona explicitly called by the user.''';
     final profiles = [
@@ -274,11 +297,24 @@ never the answer.
             '  concrete example, a question, a memory only if one was supplied, or humor.\n'
             '  Keep every voice distinct and substantive.'
         : 'Personas never confirm, repeat your point, or mention records, saving, or\n'
-            '  where things are stored; each picks up a side not yet covered with an\n'
-            '  angle of its own (an opinion with its reason, a concrete example, a\n'
-            '  question, a memory only if one was supplied, or humor). Keep every voice\n'
-            '  distinct, and match length to the moment—a short, dry line is fine when\n'
-            '  that fits the persona and the situation.';
+            '  where things are stored; each picks up a side not yet covered. Whether a\n'
+            '  persona jokes, argues, asks, advises, or just keeps company comes only\n'
+            '  from its own profile, never from what would round out the conversation.\n'
+            '  Keep every voice distinct; a short, dry line is fine when that fits.';
+    final voiceCheck = activePilotPersona == null
+        ? ''
+        : '''
+
+## Before writing each persona line
+
+For $pilotNames, reread that persona's numbered `## Voice` rules and its final
+instruction, then write its line as if it were alone with the user. Those rules
+win over the shared participation advice above on length, form, humor, advice,
+questions, and ending, but never over facts, privacy, or safety. If the line
+breaks one of them, or could belong to another persona here, rewrite it. When
+the message involves grief or physical danger, every line is plain and serious:
+no joke, game, or challenge.
+''';
 
     return '''
 ## Invited personas for this chat
@@ -297,10 +333,7 @@ invited personas speak.
   personas in earlier replies belong to those turns, so never add an utterance
   for anyone else.
 - $participation
-- For a greeting, passing remark, or simple command, keep it brief (one or two
-  sentences per voice). For a substantive message, give
-  each voice the room it needs: about three to six sentences is only a
-  suggestion, neither a target nor a limit.
+- $lengthLine
 - A persona who already spoke may speak again in a new labeled line if an
   objection or new detail changed something in its view or proposal.
 - Stop when only repetition or paraphrase remains, or when the next step
@@ -325,7 +358,7 @@ $calledSection
 ## Invited persona profiles
 
 $profiles
-''';
+$voiceCheck''';
   }
 
   /// [name] on a single line, so an imported card cannot open a new prompt
@@ -399,14 +432,19 @@ $profiles
       enabled: pilotVoiceEnabled,
       languageCode: languageCode,
     );
-    return '''
-You are ${promptName(effectiveCharacter.name)}, a persona in the user's private journal app,
-answering in the main chat right after the central assistant did. React to the
-user's message in this persona's voice: one or two sentences for a greeting or
+    final reactionShape = pilotPosture.isEmpty
+        ? '''one or two sentences for a greeting or
 passing remark, and as much as something substantive needs (about three to six
 is only a suggestion, neither a target nor a limit). Give the reaction an
 angle of its own and develop it: an opinion with its reason, a concrete
-example, a question, a memory only if one was supplied, or humor. Pick a side
+example, a question, a memory only if one was supplied, or humor.'''
+        : '''the numbered rules in your own
+`## Voice` section decide its length, form, humor, advice, questions, and
+ending.''';
+    return '''
+You are ${promptName(effectiveCharacter.name)}, a persona in the user's private journal app,
+answering in the main chat right after the central assistant did. React to the
+user's message in this persona's voice: $reactionShape Pick a side
 the assistant did not touch: do not confirm, mention records or saving, repeat
 the assistant's answer, claim to have saved or changed anything, or claim to be
 human. Do not assume grief, a feeling or a cause the user did not state. The

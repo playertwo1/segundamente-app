@@ -369,7 +369,9 @@ void main() {
     for (final prompt in [orderAB, orderBA]) {
       expect(prompt, contains('**Amigo de bar:**'));
       expect(prompt, contains('**Advogado do diabo:**'));
-      expect(prompt, contains('cut into an unchallenged premise'));
+      expect(prompt, contains('stay in your own role'));
+      // The devil's-advocate posture used to be asked of every second voice.
+      expect(prompt, isNot(contains('cut into an unchallenged premise')));
     }
     expect(
       orderAB.indexOf('### Amigo de bar'),
@@ -389,7 +391,7 @@ void main() {
       languageCode: 'pt',
     );
     expect(replyPrompt, contains(pilotPersonaVoiceRules.trim()));
-    expect(replyPrompt, contains('cut into an unchallenged premise'));
+    expect(replyPrompt, contains('stay in your own role'));
     expect(replyPrompt, isNot(contains('One dry line is not enough')));
 
     // Audit fix #1: main chat scopes pilot personas to pilotPersonaVoiceRules
@@ -406,6 +408,92 @@ void main() {
     expect(
         orderAB, isNot(contains('Keep every voice distinct and substantive.')));
     expect(orderAB, contains('a short, dry line is fine'));
+
+    // F21-06: in a group, each pilot persona keeps its own numbered rules
+    // instead of the shared "opinion, question or humor" menu and length.
+    String flat(String text) => text.replaceAll(RegExp(r'\s+'), ' ');
+    for (final prompt in [orderAB, orderBA]) {
+      expect(prompt, isNot(contains('or humor)')));
+      expect(prompt, isNot(contains('add a different angle')));
+      expect(
+          flat(prompt),
+          contains(
+              'still keep the exact length their own `## Voice` rules set'));
+      expect(
+        prompt.lastIndexOf('</character_profile>'),
+        lessThan(prompt.indexOf('## Before writing each persona line')),
+      );
+      expect(
+          flat(prompt), contains('but never over facts, privacy, or safety'));
+    }
+    expect(flat(orderAB), contains('no joke, game, or challenge'));
+    expect(orderAB, contains('For Amigo de bar and Advogado do diabo, reread'));
+
+    // A persona outside the pilot keeps the flexible length and is not named.
+    final mixed = CharacterConversationSkill.buildMainChatParticipationPrompt(
+      [advogado, personas['socio_tecnico']!],
+      userName: 'Alex',
+      pilotVoiceEnabled: true,
+      languageCode: 'pt',
+    );
+    expect(mixed, contains('For Advogado do diabo, reread'));
+    expect(flat(mixed), contains('for any other persona, about three to six'));
+
+    for (final called in [
+      {'advogado_diabo'},
+      {'amigo_bar', 'advogado_diabo'},
+    ]) {
+      String calledPrompt(bool on) =>
+          flat(CharacterConversationSkill.buildMainChatParticipationPrompt(
+            [amigo, advogado],
+            userName: 'Alex',
+            calledPersonaIds: called,
+            pilotVoiceEnabled: on,
+            languageCode: 'pt',
+          ));
+      expect(calledPrompt(true),
+          contains('itself in the form its own `## Voice` rules set'));
+      expect(calledPrompt(false),
+          contains('itself with an opinion and its reason, even when'));
+      expect(calledPrompt(false), isNot(contains('Before writing each')));
+      expect(calledPrompt(false), contains('add a different angle'));
+    }
+
+    // The short extra calls (missing voice and follow-up) follow the same rule.
+    for (final on in [true, false]) {
+      final missing =
+          flat(CharacterConversationSkill.buildMissingChatReplyPrompt(
+        advogado,
+        UserStorage.l10n.chatLanguageInstruction,
+        pilotVoiceEnabled: on,
+        languageCode: 'pt',
+      ));
+      final followUp = flat(buildDiscussionReplySystemPrompt(
+        character: advogado,
+        languageInstruction: UserStorage.l10n.commentLanguageInstruction,
+        reason: InviteReason.coverage,
+        pilotVoiceEnabled: on,
+        languageCode: 'pt',
+      ));
+      for (final prompt in [missing, followUp]) {
+        expect(prompt.contains('numbered rules in your own `## Voice` section'),
+            on);
+        expect(prompt.toLowerCase().contains('about three to six'), !on);
+      }
+    }
+
+    // Physical danger is grave too: the challenge persona once joked about
+    // driving after drinking.
+    expect(pilotPersonaVoiceRules, contains('driving after drinking'));
+    final provocador = VoiceComposer.resolveCharacter(
+      personas['provocador_criativo']!,
+      enabled: true,
+      languageCode: 'pt',
+    );
+    expect(provocador.persona, contains('perigo físico'));
+    // On the S25 it read its own instruction aloud ("a regra absurda é…").
+    expect(provocador.persona, contains('sem chamá-la de "regra"'));
+    expect(provocador.postHistoryInstructions, contains('perigo físico'));
 
     // Audit fix #2 & #3: comment channel removes Rule 3/4 fullness & warmth
     // contradictions and replaces unmodified default persona/examples sections
