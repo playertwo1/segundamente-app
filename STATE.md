@@ -35,6 +35,7 @@ Este arquivo guarda só o estado atual, a próxima ação e as evidências recen
 
 ## Próxima ação
 
+- **Release 1.0.40+176:** gerar e assinar o APK `global` no computador do dono, a partir da `main`, e então criar a tag. [Notas](docs/releases/v1.0.40.md).
 - **F5V-05:** instalar a versão da PR #147 no S25 e conferir cada tela com texto ampliado, TalkBack, movimento reduzido e fluidez a 120 Hz.
 - **F20-07:** completar o [roteiro no S25](docs/testes/F20-conversa-coletiva-s25.md), incluindo continuidade curta, atalho de outra perspectiva e interrupção com réplicas habilitadas.
 0. **Conferir a mensagem real da persona no S25 (1.0.35 instalada), às 9h de 2026-12-25:** o aviso da persona chegou às 9:33 de 2026-12-24 (previsto 9h), com texto genérico. Corrigido na D-096. Conferir no histórico qual mensagem foi, o tom do texto e o toque; se passar, marcar a F19-05 como DONE e arquivar a F19.
