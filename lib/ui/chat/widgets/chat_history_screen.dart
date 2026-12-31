@@ -63,12 +63,13 @@ class ChatHistoryScreen extends StatefulWidget {
 }
 
 class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
-  final _searchController = TextEditingController();
+  late final TextEditingController _searchController;
   String? _openSessionId;
 
   @override
   void initState() {
     super.initState();
+    _searchController = TextEditingController(text: widget.viewModel.query);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       widget.viewModel.loadPersonas().ignore();

@@ -14,6 +14,7 @@ class _FakeRouter extends Fake implements MemexRouter {
   final deleted = <String>[];
   bool failDeletion = false;
   bool failLoad = false;
+  List<Map<String, dynamic>>? sessionsOverride;
 
   @override
   Future<Result<List<Map<String, dynamic>>>> fetchChatSessions({
@@ -21,6 +22,7 @@ class _FakeRouter extends Fake implements MemexRouter {
     int? limit,
   }) async {
     if (failLoad) return Error(StateError('disk'), StackTrace.empty);
+    if (sessionsOverride != null) return Ok(sessionsOverride!);
     return const Ok([
       {
         'session_id': 'a',
@@ -103,6 +105,79 @@ void main() {
     await tester.enterText(find.byType(TextField), 'zzz');
     await settle(tester);
     expect(find.text(UserStorage.l10n.conversationsNoMatch), findsOneWidget);
+  });
+
+  testWidgets('search matches Portuguese accents and clears via clear button',
+      (tester) async {
+    router.sessionsOverride = const [
+      {
+        'session_id': 'pt1',
+        'title': 'Reunião semanal',
+        'last_message_preview': 'Definir próximos passos',
+      },
+      {
+        'session_id': 'pt2',
+        'title': 'Cafe da manha',
+        'last_message_preview': 'Revisar ação do projeto',
+      },
+    ];
+    await pump(tester);
+    expect(find.byKey(const ValueKey('editorial_search_clear')), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'reuniao');
+    await settle(tester);
+    expect(find.text('Reunião semanal'), findsOneWidget);
+    expect(find.text('Cafe da manha'), findsNothing);
+    expect(
+        find.byKey(const ValueKey('editorial_search_clear')), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'acao');
+    await settle(tester);
+    expect(find.text('Reunião semanal'), findsNothing);
+    expect(find.text('Cafe da manha'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('editorial_search_clear')));
+    await settle(tester);
+    expect(find.text('Reunião semanal'), findsOneWidget);
+    expect(find.text('Cafe da manha'), findsOneWidget);
+    expect(find.byKey(const ValueKey('editorial_search_clear')), findsNothing);
+  });
+
+  testWidgets('deleting a conversation while filtered keeps the search active',
+      (tester) async {
+    await pump(tester);
+    await tester.enterText(find.byType(TextField), 'plan');
+    await settle(tester);
+    expect(find.text('Weekly plan'), findsOneWidget);
+    expect(find.text('Reading list'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('conversation_actions_a')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('delete_session_a')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+
+    expect(find.text('Weekly plan'), findsNothing);
+    expect(find.text('Reading list'), findsNothing);
+    expect(find.text(UserStorage.l10n.conversationsNoMatch), findsOneWidget);
+
+    await tester.tap(find.text(UserStorage.l10n.undoAction));
+    await settle(tester);
+    expect(find.text('Weekly plan'), findsOneWidget);
+    expect(find.text('Reading list'), findsNothing);
+  });
+
+  testWidgets('meets target size and label guidelines with search clear button',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester);
+    await tester.enterText(find.byType(TextField), 'plan');
+    await settle(tester);
+    expect(
+        find.byKey(const ValueKey('editorial_search_clear')), findsOneWidget);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
   });
 
   testWidgets('shows who spoke and says read-only in words', (tester) async {

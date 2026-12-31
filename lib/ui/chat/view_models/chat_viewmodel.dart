@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/utils/result.dart';
+import 'package:memex/utils/text_folding.dart';
 
 /// ViewModel for the Chat history page. Holds session list and delegates to [MemexRouter].
 class ChatViewModel extends ChangeNotifier {
@@ -29,15 +30,15 @@ class ChatViewModel extends ChangeNotifier {
 
   /// Sessions that match [query] and are not waiting to be deleted.
   List<Map<String, dynamic>> get visibleSessions {
-    final needle = query.trim().toLowerCase();
+    final needle = foldText(query.trim());
     return [
       for (final session in sessions)
         if (!_pendingDeletion.contains(session['session_id']) &&
             (needle.isEmpty ||
-                '${session['title'] ?? ''}\n'
-                        '${session['last_message_preview'] ?? ''}'
-                    .toLowerCase()
-                    .contains(needle)))
+                foldText(
+                  '${session['title'] ?? ''}\n'
+                  '${session['last_message_preview'] ?? ''}',
+                ).contains(needle)))
           session,
     ];
   }

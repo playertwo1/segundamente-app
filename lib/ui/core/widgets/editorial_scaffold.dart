@@ -252,21 +252,44 @@ class EditorialSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      onChanged: onChanged,
-      textInputAction: TextInputAction.search,
-      style: const TextStyle(fontSize: 16, color: AppColors.textPrimary),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: AppColors.textSecondary),
-        filled: true,
-        fillColor: HorizonteTokens.surfaceRaised,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-        enabledBorder: _border(Colors.transparent),
-        focusedBorder: _border(HorizonteTokens.copperSoft),
-      ),
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        return TextField(
+          controller: controller,
+          onChanged: onChanged,
+          textInputAction: TextInputAction.search,
+          style: const TextStyle(fontSize: 16, color: AppColors.textPrimary),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: const TextStyle(color: AppColors.textSecondary),
+            filled: true,
+            fillColor: HorizonteTokens.surfaceRaised,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+            suffixIcon: value.text.isEmpty
+                ? null
+                : IconButton(
+                    key: const ValueKey('editorial_search_clear'),
+                    tooltip: UserStorage.l10n.globalSearchClearQuery,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    icon: const Icon(
+                      Icons.close,
+                      color: AppColors.textSecondary,
+                    ),
+                    onPressed: () {
+                      controller.clear();
+                      onChanged('');
+                    },
+                  ),
+            enabledBorder: _border(Colors.transparent),
+            focusedBorder: _border(HorizonteTokens.copperSoft),
+          ),
+        );
+      },
     );
   }
 
