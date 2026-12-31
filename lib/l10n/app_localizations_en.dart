@@ -1134,32 +1134,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pkmCategoryProject => 'Project';
 
   @override
-  String get pkmCategoryProjectSubtitle => 'Short-term · Goals · Deadlines';
+  String get pkmCategoryProjectSubtitle => 'What has a goal and an end date.';
 
   @override
   String get pkmCategoryArea => 'Area';
 
   @override
-  String get pkmCategoryAreaSubtitle =>
-      'Long-term · Responsibility · Standards';
+  String get pkmCategoryAreaSubtitle => 'What you look after all the time.';
 
   @override
   String get pkmCategoryResource => 'Resource';
 
   @override
-  String get pkmCategoryResourceSubtitle => 'Interests · Inspiration · Reserve';
+  String get pkmCategoryResourceSubtitle =>
+      'Subjects you like or may use later.';
 
   @override
   String get pkmCategoryArchive => 'Archive';
 
   @override
-  String get pkmCategoryArchiveSubtitle => 'Done · Dormant · Reference';
+  String get pkmCategoryArchiveSubtitle => 'What is finished or on pause.';
 
   @override
   String get recentChanges => 'Recent changes';
 
   @override
-  String get noRecentChangesInThreeDays => 'No changes in the last 3 days';
+  String get noRecentChangesInThreeDays => 'Nothing kept here yet';
 
   @override
   String get unpinned => 'Unpinned';
@@ -7115,4 +7115,90 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get systemAuthorizationSubtitle =>
       'Notifications, microphone, photos and health';
+
+  @override
+  String get memoryRecentSection => 'Learned recently';
+
+  @override
+  String memoryOriginRecord(Object date) {
+    return 'From the entry of $date';
+  }
+
+  @override
+  String get memoryOriginRecordNoDate => 'From an entry';
+
+  @override
+  String memoryOriginConversation(Object date) {
+    return 'From a conversation on $date';
+  }
+
+  @override
+  String memoryOriginLearned(Object date) {
+    return 'Learned on $date';
+  }
+
+  @override
+  String get memoryOriginProfile => 'Summary of several entries';
+
+  @override
+  String get memoryDeclared => 'Corrected by you';
+
+  @override
+  String get memorySeeSource => 'See source';
+
+  @override
+  String get memoryCorrect => 'Correct';
+
+  @override
+  String get memoryForget => 'Forget';
+
+  @override
+  String get memoryForgotten => 'Memory forgotten';
+
+  @override
+  String get memoryChangeFailed => 'Could not change the memory. Try again.';
+
+  @override
+  String get memoryUpdateTitle => 'Your profile was rewritten';
+
+  @override
+  String memoryUpdateSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines changed. See and choose.',
+      one: '1 line changed. See and choose.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get memoryUpdateBefore => 'Before';
+
+  @override
+  String get memoryUpdateAfter => 'Now';
+
+  @override
+  String get memoryUpdateBecause => 'Because you recorded';
+
+  @override
+  String get memoryUpdateKeepNew => 'Keep the new one';
+
+  @override
+  String get memoryUpdateKeepOld => 'Go back to the previous one';
+
+  @override
+  String get memoryEmptyBody =>
+      'Nothing remembered yet. What lasts from your entries will appear here.';
+
+  @override
+  String knowledgeChangedOn(Object date) {
+    return 'Changed on $date';
+  }
+
+  @override
+  String get knowledgeSeeRecord => 'See the latest entry behind it';
+
+  @override
+  String get knowledgeFolders => 'Folders';
 }

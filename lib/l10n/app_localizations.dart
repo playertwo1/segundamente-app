@@ -2052,7 +2052,7 @@ abstract class AppLocalizations {
   /// No description provided for @pkmCategoryProjectSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Short-term · Goals · Deadlines'**
+  /// **'What has a goal and an end date.'**
   String get pkmCategoryProjectSubtitle;
 
   /// No description provided for @pkmCategoryArea.
@@ -2064,7 +2064,7 @@ abstract class AppLocalizations {
   /// No description provided for @pkmCategoryAreaSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Long-term · Responsibility · Standards'**
+  /// **'What you look after all the time.'**
   String get pkmCategoryAreaSubtitle;
 
   /// No description provided for @pkmCategoryResource.
@@ -2076,7 +2076,7 @@ abstract class AppLocalizations {
   /// No description provided for @pkmCategoryResourceSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Interests · Inspiration · Reserve'**
+  /// **'Subjects you like or may use later.'**
   String get pkmCategoryResourceSubtitle;
 
   /// No description provided for @pkmCategoryArchive.
@@ -2088,7 +2088,7 @@ abstract class AppLocalizations {
   /// No description provided for @pkmCategoryArchiveSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Done · Dormant · Reference'**
+  /// **'What is finished or on pause.'**
   String get pkmCategoryArchiveSubtitle;
 
   /// No description provided for @recentChanges.
@@ -2100,7 +2100,7 @@ abstract class AppLocalizations {
   /// No description provided for @noRecentChangesInThreeDays.
   ///
   /// In en, this message translates to:
-  /// **'No changes in the last 3 days'**
+  /// **'Nothing kept here yet'**
   String get noRecentChangesInThreeDays;
 
   /// No description provided for @unpinned.
@@ -12349,6 +12349,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notifications, microphone, photos and health'**
   String get systemAuthorizationSubtitle;
+
+  /// No description provided for @memoryRecentSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Learned recently'**
+  String get memoryRecentSection;
+
+  /// No description provided for @memoryOriginRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'From the entry of {date}'**
+  String memoryOriginRecord(Object date);
+
+  /// No description provided for @memoryOriginRecordNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'From an entry'**
+  String get memoryOriginRecordNoDate;
+
+  /// No description provided for @memoryOriginConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'From a conversation on {date}'**
+  String memoryOriginConversation(Object date);
+
+  /// No description provided for @memoryOriginLearned.
+  ///
+  /// In en, this message translates to:
+  /// **'Learned on {date}'**
+  String memoryOriginLearned(Object date);
+
+  /// No description provided for @memoryOriginProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary of several entries'**
+  String get memoryOriginProfile;
+
+  /// No description provided for @memoryDeclared.
+  ///
+  /// In en, this message translates to:
+  /// **'Corrected by you'**
+  String get memoryDeclared;
+
+  /// No description provided for @memorySeeSource.
+  ///
+  /// In en, this message translates to:
+  /// **'See source'**
+  String get memorySeeSource;
+
+  /// No description provided for @memoryCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get memoryCorrect;
+
+  /// No description provided for @memoryForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget'**
+  String get memoryForget;
+
+  /// No description provided for @memoryForgotten.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory forgotten'**
+  String get memoryForgotten;
+
+  /// No description provided for @memoryChangeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change the memory. Try again.'**
+  String get memoryChangeFailed;
+
+  /// No description provided for @memoryUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile was rewritten'**
+  String get memoryUpdateTitle;
+
+  /// No description provided for @memoryUpdateSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 line changed. See and choose.} other{{count} lines changed. See and choose.}}'**
+  String memoryUpdateSummary(int count);
+
+  /// No description provided for @memoryUpdateBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get memoryUpdateBefore;
+
+  /// No description provided for @memoryUpdateAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get memoryUpdateAfter;
+
+  /// No description provided for @memoryUpdateBecause.
+  ///
+  /// In en, this message translates to:
+  /// **'Because you recorded'**
+  String get memoryUpdateBecause;
+
+  /// No description provided for @memoryUpdateKeepNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the new one'**
+  String get memoryUpdateKeepNew;
+
+  /// No description provided for @memoryUpdateKeepOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to the previous one'**
+  String get memoryUpdateKeepOld;
+
+  /// No description provided for @memoryEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing remembered yet. What lasts from your entries will appear here.'**
+  String get memoryEmptyBody;
+
+  /// No description provided for @knowledgeChangedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed on {date}'**
+  String knowledgeChangedOn(Object date);
+
+  /// No description provided for @knowledgeSeeRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'See the latest entry behind it'**
+  String get knowledgeSeeRecord;
+
+  /// No description provided for @knowledgeFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get knowledgeFolders;
 }
 
 class _AppLocalizationsDelegate

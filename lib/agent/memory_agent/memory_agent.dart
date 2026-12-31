@@ -13,6 +13,7 @@ class MemoryAgent {
     required ModelConfig modelConfig,
     required String userId,
     required String bufferedContent,
+    Set<String> sourceFactIds = const {},
   }) async {
     final memoryManagement = await MemoryManagement.createDefault(
       userId: userId,
@@ -69,7 +70,9 @@ If a batch contains only casual chat, tasks, or temporary context, **DO NOT call
 - If valid attributes exist: Call `append_memories` with the extracted facts in the **User's Language**.
 ''';
 
-    final tools = memoryManagement.buildMemoryManagementTools();
+    final tools = memoryManagement.buildMemoryManagementTools(
+      sourceFactIds: sourceFactIds,
+    );
 
     // State initialization
     final state = await loadOrCreateAgentState(sessionId, {'userId': userId});

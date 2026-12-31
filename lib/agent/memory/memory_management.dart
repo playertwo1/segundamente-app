@@ -1,14 +1,13 @@
-import 'dart:convert';
-import 'dart:io';
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:memex/domain/models/agent_definitions.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/data/services/file_system_service.dart';
+import 'package:memex/data/services/user_memory_store.dart';
 import 'package:memex/utils/time_context.dart';
 import 'package:memex/utils/user_storage.dart';
-import 'package:path/path.dart' as p;
 
 import 'package:logging/logging.dart';
 
@@ -50,87 +49,17 @@ class MemoryManagement {
     );
   }
 
-  // Static lock map to handle concurrency across different MemoryManagement instances
-  static final Map<String, Future<void>> _locks = {};
+  late final UserMemoryStore _store =
+      UserMemoryStore(userId: userId, fileSystem: fileSystem);
 
-  Future<T> _withLock<T>(String key, Future<T> Function() operation) async {
-    while (_locks.containsKey(key)) {
-      await _locks[key]!;
-    }
-
-    final completer = Completer<void>();
-    _locks[key] = completer.future;
-
-    try {
-      return await operation();
-    } finally {
-      completer.complete();
-      _locks.remove(key);
-    }
-  }
-
-  Future<T> _runWithMemoryLock<T>(Future<T> Function() operation) async {
-    final path = _getMemoryPath();
-    return _withLock(path, operation);
-  }
-
-  String _getMemoryPath() {
-    return p.join(fileSystem.getSystemPath(userId), 'memory', 'memory.json');
-  }
-
-  Map<String, dynamic> _emptyMemory() => {
-        "user_id": userId,
-        "last_updated": DateTime.now().toIso8601String(),
-        "next_mem_id": 101,
-        "archived_memory": "",
-        "recent_buffer": [],
-      };
-
-  /// Reads the stored memory. A read error propagates, so a caller never
-  /// writes an empty memory over a file it could not read. Unparseable
-  /// content is moved aside before starting over.
-  Future<Map<String, dynamic>> _loadMemory() async {
-    final path = _getMemoryPath();
-    final file = File(path);
-    if (!await file.exists()) return _emptyMemory();
-
-    final bytes = await file.readAsBytes();
-    if (bytes.isEmpty) return _emptyMemory();
-    try {
-      return jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
-    } catch (e, st) {
-      final kept = '$path.corrupt-${DateTime.now().microsecondsSinceEpoch}';
-      _logger.severe('Unreadable memory.json kept as ${p.basename(kept)}',
-          e.runtimeType, st);
-      await file.rename(kept);
-      return _emptyMemory();
-    }
-  }
-
-  Future<void> _writeMemory(Map<String, dynamic> memory) async {
-    final path = _getMemoryPath();
-    final file = File(path);
-    if (!await file.parent.exists()) {
-      await file.parent.create(recursive: true);
-    }
-
-    // Update timestamp
-    memory['last_updated'] = DateTime.now().toIso8601String();
-
-    const encoder = JsonEncoder.withIndent('  ');
-    final temporary =
-        File('$path.${DateTime.now().microsecondsSinceEpoch}.tmp');
-    try {
-      await temporary.writeAsString(encoder.convert(memory), flush: true);
-      await temporary.rename(path);
-    } finally {
-      if (await temporary.exists()) await temporary.delete();
-    }
-  }
-
-  Future<String> appendMemories(List<String> memories) async {
-    return _runWithMemoryLock(() async {
-      var mem = await _loadMemory();
+  /// [sources] has the record behind each item of [memories], in the same
+  /// order; null where there is none.
+  Future<String> appendMemories(
+    List<String> memories, {
+    List<String?> sources = const [],
+  }) async {
+    return _store.locked(() async {
+      var mem = await _store.load();
       final buffer = (mem['recent_buffer'] as List?)
               ?.map((e) => Map<String, dynamic>.from(e))
               .toList() ??
@@ -139,8 +68,9 @@ class MemoryManagement {
       int nextId = (mem['next_mem_id'] as int?) ?? 101;
       final addedIds = <String>[];
 
-      for (final memory in memories) {
+      for (final (index, memory) in memories.indexed) {
         final m = memory.trim();
+        final source = index < sources.length ? sources[index] : null;
         if (m.isEmpty) continue;
 
         final memoryId = "mem_$nextId";
@@ -150,6 +80,7 @@ class MemoryManagement {
           "memory_id": memoryId,
           "content": m,
           "source_agent": sourceAgent,
+          if (source != null) "source_fact_id": source,
           "created_at": DateTime.now().toIso8601String(),
         };
 
@@ -172,12 +103,16 @@ class MemoryManagement {
         }
       }
 
-      await _writeMemory(mem);
+      await _store.write(mem);
       return resultMsg;
     });
   }
 
-  List<Tool> buildMemoryManagementTools() {
+  /// With [sourceFactIds], the tool also asks which of those records each
+  /// memory came from. An id outside the list is dropped, never stored.
+  List<Tool> buildMemoryManagementTools({
+    Set<String> sourceFactIds = const {},
+  }) {
     return [
       Tool(
         name: 'append_memories',
@@ -194,14 +129,46 @@ class MemoryManagement {
                 'type': 'string',
               },
             },
+            if (sourceFactIds.isNotEmpty)
+              'source_fact_ids': {
+                'type': 'array',
+                'description':
+                    'The ID of the user fact each memory came from, in the same order and with the same length as `memories`. Copy the ID exactly; use an empty string when a memory comes from more than one fact.',
+                'items': {
+                  'type': 'string',
+                },
+              },
           },
-          'required': ['memories'],
+          'required': [
+            'memories',
+            if (sourceFactIds.isNotEmpty) 'source_fact_ids',
+          ],
         },
-        executable: (List<dynamic> memories) async {
-          return appendMemories(memories.whereType<String>().toList());
+        executable: (List<dynamic> memories, [List<dynamic>? sources]) async {
+          final texts = memories.whereType<String>().toList();
+          return appendMemories(
+            texts,
+            sources: [
+              for (var i = 0; i < texts.length; i++)
+                _knownSource(sourceFactIds, sources, texts.length, i),
+            ],
+          );
         },
       ),
     ];
+  }
+
+  static String? _knownSource(
+    Set<String> known,
+    List<dynamic>? sources,
+    int memories,
+    int index,
+  ) {
+    if (known.length == 1) return known.single;
+    // A list of another length cannot be matched to the memories.
+    if (sources == null || sources.length != memories) return null;
+    final id = sources[index];
+    return id is String && known.contains(id.trim()) ? id.trim() : null;
   }
 
   Future<Map<String, dynamic>> _summarizeMemory(
@@ -215,7 +182,6 @@ class MemoryManagement {
     if (buffer.isEmpty) return memory;
 
     final itemsToConsolidate = buffer;
-    final itemsToKeep = <Map<String, dynamic>>[];
 
     if (itemsToConsolidate.isEmpty) return memory;
 
@@ -225,6 +191,13 @@ class MemoryManagement {
     for (final item in itemsToConsolidate) {
       itemsBuffer.writeln('- [${item['created_at']}] ${item['content']}');
     }
+
+    // Wording the person chose; the store also puts it back if it is dropped.
+    final written = [
+      ...(memory['declared_lines'] as List? ?? const []).whereType<String>(),
+      for (final item in itemsToConsolidate)
+        if (item['declared'] == true) '${item['content']}',
+    ];
 
     final prompt = '''Role: You are an expert **User Profile Builder**.
 Task: Synthesize "Short-term Memories" into a cohesive "User Profile".
@@ -238,7 +211,10 @@ ${archived.isEmpty ? '(Empty - Initialize new)' : archived}
 
 ## New Information Buffer:
 ${itemsBuffer.toString()}
-
+${written.isEmpty ? '' : '''
+## Written By The User (each must appear as its own bullet, word for word):
+${written.map((line) => '- $line').join('\n')}
+'''}
 ## Processing Rules (STRICT):
 
 1.  **Profiling over Logging (CRITICAL)**:
@@ -250,6 +226,7 @@ ${itemsBuffer.toString()}
 2.  **Aggressive Merging (Summary)**:
     -   **Combine Related Items**: If the buffer has 5 entries about "Router setup", summarize them into **ONE** bullet point defining the user's network setup.
     -   **Update Status**: If new info contradicts old info (e.g., location changed), **overwrite** the old info. Keep only the latest state.
+    -   **Keep Untouched Lines**: Copy lines that the new information does not affect word for word.
     -   **Discard Noise**: Remove specific timestamps, one-off transaction IDs, and transient emotions.
 
 3.  **Language Consistency**:
@@ -330,8 +307,11 @@ Output ONLY the condensed Markdown.
       final newArchived = rawOutput;
 
       if (newArchived.isNotEmpty) {
-        memory['archived_memory'] = newArchived;
-        memory['recent_buffer'] = itemsToKeep;
+        UserMemoryStore.applyNewProfile(
+          memory,
+          newArchived,
+          itemsToConsolidate,
+        );
       }
     } catch (e) {
       _logger.severe('Memory consolidation failed: $e');
@@ -440,10 +420,10 @@ You have access to the user's long-term memory context as **reference material o
   }
 
   Future<String> buildMemoryPrompt() async {
-    return _runWithMemoryLock(() async {
+    return _store.locked(() async {
       final Map<String, dynamic> mem;
       try {
-        mem = await _loadMemory();
+        mem = await _store.load();
       } on FileSystemException catch (e, st) {
         // Answer without memory this turn; the file stays untouched.
         _logger.warning('Could not read memory.json', e, st);

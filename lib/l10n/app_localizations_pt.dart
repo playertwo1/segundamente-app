@@ -1149,32 +1149,32 @@ class AppLocalizationsPt extends AppLocalizations {
   String get pkmCategoryProject => 'Projetos';
 
   @override
-  String get pkmCategoryProjectSubtitle => 'Curto prazo · Metas · Prazos';
+  String get pkmCategoryProjectSubtitle => 'O que tem meta e data para acabar.';
 
   @override
   String get pkmCategoryArea => 'Áreas';
 
   @override
-  String get pkmCategoryAreaSubtitle =>
-      'Longo prazo · Responsabilidade · Padrões';
+  String get pkmCategoryAreaSubtitle => 'O que você cuida o tempo todo.';
 
   @override
   String get pkmCategoryResource => 'Recursos';
 
   @override
-  String get pkmCategoryResourceSubtitle => 'Interesses · Inspiração · Reserva';
+  String get pkmCategoryResourceSubtitle =>
+      'Assuntos de que você gosta ou pode usar depois.';
 
   @override
   String get pkmCategoryArchive => 'Arquivo';
 
   @override
-  String get pkmCategoryArchiveSubtitle => 'Concluído · Dormente · Referência';
+  String get pkmCategoryArchiveSubtitle => 'O que terminou ou está parado.';
 
   @override
   String get recentChanges => 'Mudanças recentes';
 
   @override
-  String get noRecentChangesInThreeDays => 'Sem mudanças nos últimos 3 dias';
+  String get noRecentChangesInThreeDays => 'Nada guardado aqui ainda';
 
   @override
   String get unpinned => 'Desafixado';
@@ -7192,4 +7192,91 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get systemAuthorizationSubtitle =>
       'Notificações, microfone, fotos e saúde';
+
+  @override
+  String get memoryRecentSection => 'Aprendido há pouco';
+
+  @override
+  String memoryOriginRecord(Object date) {
+    return 'Do registro de $date';
+  }
+
+  @override
+  String get memoryOriginRecordNoDate => 'De um registro';
+
+  @override
+  String memoryOriginConversation(Object date) {
+    return 'De uma conversa em $date';
+  }
+
+  @override
+  String memoryOriginLearned(Object date) {
+    return 'Aprendido em $date';
+  }
+
+  @override
+  String get memoryOriginProfile => 'Resumo de vários registros';
+
+  @override
+  String get memoryDeclared => 'Corrigido por você';
+
+  @override
+  String get memorySeeSource => 'Ver origem';
+
+  @override
+  String get memoryCorrect => 'Corrigir';
+
+  @override
+  String get memoryForget => 'Esquecer';
+
+  @override
+  String get memoryForgotten => 'Lembrança esquecida';
+
+  @override
+  String get memoryChangeFailed =>
+      'Não foi possível mudar a lembrança. Tente de novo.';
+
+  @override
+  String get memoryUpdateTitle => 'Seu perfil foi reescrito';
+
+  @override
+  String memoryUpdateSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count linhas mudaram. Veja e escolha.',
+      one: '1 linha mudou. Veja e escolha.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get memoryUpdateBefore => 'Antes';
+
+  @override
+  String get memoryUpdateAfter => 'Agora';
+
+  @override
+  String get memoryUpdateBecause => 'Porque você registrou';
+
+  @override
+  String get memoryUpdateKeepNew => 'Ficar com o novo';
+
+  @override
+  String get memoryUpdateKeepOld => 'Voltar ao anterior';
+
+  @override
+  String get memoryEmptyBody =>
+      'Nada lembrado ainda. O que for duradouro nos seus registros aparece aqui.';
+
+  @override
+  String knowledgeChangedOn(Object date) {
+    return 'Mudou em $date';
+  }
+
+  @override
+  String get knowledgeSeeRecord => 'Ver o registro mais recente dele';
+
+  @override
+  String get knowledgeFolders => 'Pastas';
 }

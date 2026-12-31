@@ -193,6 +193,7 @@ class MemorySyncService {
       modelConfig: resources.modelConfig,
       userId: userId,
       bufferedContent: buffer.toString(),
+      sourceFactIds: {for (final fact in batch) fact['id'] as String},
     );
   }
 
