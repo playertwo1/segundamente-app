@@ -43,7 +43,7 @@ Método nativo Android, revisão estática de [PersonaDailyMessageSettingsCard](
 
 ### F14-04 — Localizar a primeira etapa que falhou
 
-**Estado:** `NOT_RUN` (autorizada pelo dono em 2026-12-20; diagnóstico físico no S25 pendente, apenas emuladores disponíveis). Roteiro em [docs/testes/F14-personas-s25.md](../testes/F14-personas-s25.md).
+**Estado:** `DONE` para a mensagem diária (2026-12-31): o agendamento estava certo, mas o Android segurou a tarefa do WorkManager porque o app estava no grupo de pouco uso, e a mensagem das 9h só saiu às 16:27:07, ao abrir o app. Correção na D-109. Iniciativa espontânea em segundo plano: `NOT_RUN`. Roteiro em [docs/testes/F14-personas-s25.md](../testes/F14-personas-s25.md).
 
 Comparar a versão instalada com a revisão investigada. Em perfil sintético, registrar por tentativa a origem, horário previsto, execução, decisão de falar, gravação, tentativa de publicação e presença na bandeja. Usar identificador temporário sem texto, nome ou ID pessoal. Rodar o aviso de teste como controle. Se ele chegar, continuar até uma mensagem automática. Aceite exige identificar a primeira divergência por fluxo ou marcar a etapa sem evidência como NOT_RUN.
 
@@ -73,7 +73,7 @@ Após 05–07, reproduzir com o canal compartilhado bloqueado e depois liberado.
 
 ### F14-09 — Comprovar a entrega no Galaxy S25 Ultra
 
-**Estado:** `NOT_RUN` (apenas emuladores disponíveis; Galaxy S25 Ultra desconectado).
+**Estado:** `NOT_RUN`. Com a D-109, o S25 tem o alarme armado para 2027-01-01 09:00 (conferido em `dumpsys alarm`); falta ver a mensagem chegar sem abrir o app e repetir após reinício.
 
 Após 08, usar dados sintéticos e registrar versão, estado da bateria, permissões, canal, horários previsto e observado e resultado PASS/FAIL/NOT_RUN por cenário. Testar a diária com tela bloqueada e app em segundo plano, repetir após reinício sem abrir o app e observar o ciclo seguinte. Para iniciativa, acompanhar uma decisão real de envio em segundo plano. Silêncio deliberado deixa a entrega NOT_RUN. Separar remoção dos recentes de parada forçada. Confirmar bandeja, toque, histórico e ausência de duplicatas com o dono. Aviso manual, retorno do plugin e histórico isolado não fecham o aceite.
 

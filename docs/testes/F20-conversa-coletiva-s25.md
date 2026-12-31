@@ -1,6 +1,6 @@
 # F20-07 — Conversa coletiva no S25
 
-Estado: `IN_PROGRESS`. Usa APK assinado instalado por cima (`adb install -r`), sem limpar dados. As mensagens abaixo são sintéticas. Só remover uma conversa dedicada de teste, nunca o histórico do dono.
+Estado: `DONE` em 31/12/2026. Usa APK assinado instalado por cima (`adb install -r`), sem limpar dados. As mensagens abaixo são sintéticas. Só remover uma conversa dedicada de teste, nunca o histórico do dono.
 
 **29/12/2026 · S25 Ultra, 1.0.39-f20+175, Wi-Fi.** Passos 11 e 13 conferidos no chat principal. Na primeira parte do 12, uma mensagem fictícia sobre um sarau recebeu duas falas espontâneas, com nomes e retratos distintos. A segunda reagiu à primeira. A conversa existente e o cartão fictício foram preservados. Configuração de falas extras não inspecionada. Resposta curta do passo 12, passos 1 a 10 e 14 e comparação de tokens continuam NOT_RUN no aparelho.
 
@@ -22,3 +22,14 @@ Estado: `IN_PROGRESS`. Usa APK assinado instalado por cima (`adb install -r`), s
 | 14 | Tocar em “Ouvir outro ponto de vista” e conferir a linha do tempo | O atalho não gera cartão nem atualização de documento |
 
 Anotar tokens dos passos 2 e 6 para comparar o custo das falas extras.
+
+## Resultado de 31/12/2026
+
+S25 Ultra, 1.0.40+176, modelo real, mensagens sintéticas.
+
+| Passos | Resultado |
+|---|---|
+| 1 a 9 | PASS. Uma voz na saudação, duas no assunto aberto, só a chamada quando pedida, dispensa respeitada, quatro vozes com réplicas e parada sozinha, Parar sem fala depois, outra mensagem no meio e reabertura sem repetição |
+| 10 | FAIL no commit `10882763` ("Não consegui preparar o cartão de confirmação"). Corrigido e PASS: uma proposta, gravada só após confirmar |
+| 11 a 14 | PASS |
+| Tokens dos passos 2 e 6 | `NOT_RUN`: as estatísticas do app não separam os turnos do chat principal |

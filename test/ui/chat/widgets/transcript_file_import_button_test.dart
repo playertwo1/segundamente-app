@@ -211,6 +211,7 @@ void main() {
     saving.complete(true);
     await tester.pumpAndSettle();
     expect(find.text(UserStorage.l10n.viewActivity), findsOneWidget);
+    expect(tester.widget<SnackBar>(find.byType(SnackBar)).persist, isFalse);
 
     await tester.tap(find.text(UserStorage.l10n.viewActivity));
     expect(activityOpens, 1);

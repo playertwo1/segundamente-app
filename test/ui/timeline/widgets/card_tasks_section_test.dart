@@ -220,6 +220,16 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('the added notice leaves by itself', (tester) async {
+    await _setUp(tester);
+    await tester.tap(find.text('Adicionar 2 ao Todo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Desfazer'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pumpAndSettle();
+    expect(find.text('Desfazer'), findsNothing);
+  });
+
   testWidgets('Agora não hides the block and remembers the choice',
       (tester) async {
     final (:router, :vm) = await _setUp(tester);

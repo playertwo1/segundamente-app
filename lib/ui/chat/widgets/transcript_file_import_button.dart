@@ -126,6 +126,7 @@ Future<void> importTranscriptFiles(
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(UserStorage.l10n.dataImportSuccess),
+          persist: false,
           action: SnackBarAction(
             label: UserStorage.l10n.viewActivity,
             onPressed: onViewActivity,

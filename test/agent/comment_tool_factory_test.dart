@@ -12,6 +12,8 @@ import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test/test.dart';
 
+import '../helpers/tool_dispatch.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -215,16 +217,16 @@ void main() {
         characterId: characterId,
       ).buildTodoProposalTool();
 
-      await Function.apply(tool.executable!, [
-        'Posso deixar isso como tarefa para você revisar.',
-        'Enviar relatório',
-        'ambiguous',
-        'unspecified',
-        null,
-        'sexta',
-        null,
-        null,
-      ]);
+      await callTool<dynamic>(tool, {
+        'content': 'Posso deixar isso como tarefa para você revisar.',
+        'title': 'Enviar relatório',
+        'date_state': 'ambiguous',
+        'due_date': '',
+        'date_phrase': 'sexta',
+        'time_state': 'unspecified',
+        'due_time': '',
+        'time_phrase': '',
+      });
 
       final latest = await _latestComment(userId, cardId);
       expect(latest.content, contains('revisar'));

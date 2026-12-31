@@ -93,6 +93,7 @@ class ToastHelper {
         ],
       ),
       action: action,
+      persist: false,
       duration: Duration(seconds: action != null ? 5 : 3),
       backgroundColor: const Color(0xFF334155), // dark blue-grey background
       behavior: SnackBarBehavior.floating,

@@ -69,11 +69,11 @@ Conferir:
 | 6 | Coletiva — ordem A → B | Duas vozes iguais (conselho e pergunta) | OK | PASS | Cinco vozes distintas em duplas (D-108). Ressalva: Escuta fez pergunta em algumas respostas e o Amigo deu um conselho leve |
 | 7 | Coletiva — ordem B → A | `NOT_RUN` | OK | PASS (só ligada) | Escuta antes do Advogado; autoria correta |
 | 8 | Coletiva — recarga (ordem, nomes, retratos) | `NOT_RUN` | OK | PASS (só ligada) | Mesma ordem e nomes após reabrir o app; retratos não comparados |
-| 9 | Coletiva — Parar / Ouvir outro ponto de vista | `NOT_RUN` | Outro ponto de vista OK; Parar inconclusivo | PARCIAL | A resposta terminou antes do toque em Parar |
-| 10 | Comentário em registro sintético | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
-| 11 | Iniciativa — botão "Testar aviso" | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
-| 12 | Iniciativa — disparo agendado ao vivo | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | Marcar `NOT_RUN` se não ocorrer na janela |
-| 13 | Modo offline / erro de provedor | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 9 | Coletiva — Parar / Ouvir outro ponto de vista | `NOT_RUN` | OK | PASS (só ligada) | Parar no meio da troca: a barra some e nada chega depois |
+| 10 | Comentário em registro sintético | `NOT_RUN` | OK | PASS (só ligada) | O Advogado chamado contraria em duas frases, sem inventar fato |
+| 11 | Iniciativa — botão "Testar aviso" | `NOT_RUN` | OK | PASS (só ligada) | Um aviso no canal `persona_messages`, com texto neutro (o teste não tem mensagem) |
+| 12 | Iniciativa — disparo agendado ao vivo | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | A diária das 9h só saiu às 16:27, ao abrir o app; corrigido pela D-109, falta ver o disparo |
+| 13 | Modo offline / erro de provedor | `NOT_RUN` | OK | PASS (só ligada) | Sem rede: aviso claro, "Tentar novamente" responde uma vez, com a mesma voz. Erro de provedor `NOT_RUN` |
 | 14 | Reversão (desligar chave preserva histórico) | OK | OK | PASS | Desligada e religada; conversa preservada |
 
 ## Critério de aceite (F21-06)

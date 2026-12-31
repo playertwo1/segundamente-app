@@ -20,6 +20,8 @@ import 'package:memex/domain/models/card_model.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/tool_dispatch.dart';
+
 /// Phase 2: the generic SuperAgent child-worker runtime. These tests cover the
 /// deterministic wiring (tool profile → base tools) and the run → structured
 /// result extraction path, using a scripted LLM client (no live model).
@@ -127,14 +129,14 @@ void main() {
 
       final readTool =
           (agent.tools ?? const []).singleWhere((t) => t.name == 'Read');
-      final pkmResult = await _callTool<String>(readTool, {
+      final pkmResult = await callTool<String>(readTool, {
         'file_path': '/PKM/note.md',
       });
       expect(pkmResult, contains('pkm note'));
 
       final writeTool =
           (agent.tools ?? const []).singleWhere((t) => t.name == 'Write');
-      await _callTool<dynamic>(writeTool, {
+      await callTool<dynamic>(writeTool, {
         'file_path': '/PKM/new.md',
         'content': 'new pkm note',
       });
@@ -143,17 +145,17 @@ void main() {
 
       final lsTool =
           (agent.tools ?? const []).singleWhere((t) => t.name == 'LS');
-      final rootList = await _callTool<String>(lsTool, {'path': '/'});
+      final rootList = await callTool<String>(lsTool, {'path': '/'});
       expect(rootList, contains('PKM'));
       expect(rootList, isNot(contains('Cards')));
       expect(rootList, isNot(contains('card.yaml')));
 
-      final pkmList = await _callTool<String>(lsTool, {'path': '/PKM'});
+      final pkmList = await callTool<String>(lsTool, {'path': '/PKM'});
       expect(pkmList, contains('note.md'));
       expect(pkmList, contains('new.md'));
 
       expect(
-        () => _callTool<String>(lsTool, {'path': '/Cards'}),
+        () => callTool<String>(lsTool, {'path': '/Cards'}),
         throwsA(
           isA<ApiException>().having(
             (e) => e.toString(),
@@ -165,7 +167,7 @@ void main() {
 
       final globTool =
           (agent.tools ?? const []).singleWhere((t) => t.name == 'Glob');
-      final globResult = await _callTool<String>(globTool, {
+      final globResult = await callTool<String>(globTool, {
         'pattern': '**/*',
       });
       expect(globResult, contains('PKM'));
@@ -174,7 +176,7 @@ void main() {
       expect(globResult, isNot(contains('card.yaml')));
 
       expect(
-        () => _callTool<String>(globTool, {
+        () => callTool<String>(globTool, {
           'pattern': '**/*',
           'path': '/Cards',
         }),
@@ -189,7 +191,7 @@ void main() {
 
       final grepTool =
           (agent.tools ?? const []).singleWhere((t) => t.name == 'Grep');
-      final grepResult = await _callTool<String>(grepTool, {
+      final grepResult = await callTool<String>(grepTool, {
         'pattern': 'pkm|secret',
         'output_mode': 'content',
       });
@@ -198,7 +200,7 @@ void main() {
       expect(grepResult, isNot(contains('Cards')));
 
       expect(
-        () => _callTool<String>(grepTool, {
+        () => callTool<String>(grepTool, {
           'pattern': 'secret',
           'path': '/Cards',
           'output_mode': 'content',
@@ -213,7 +215,7 @@ void main() {
       );
 
       expect(
-        () => _callTool<String>(readTool, {
+        () => callTool<String>(readTool, {
           'file_path': '/Cards/card.yaml',
         }),
         throwsA(
@@ -1145,64 +1147,6 @@ void main() {
       expect(_text(result), isNot(contains('child=')));
     });
   });
-}
-
-Future<T> _callTool<T>(Tool tool, Map<String, dynamic> args) async {
-  final result = _invokeTool(tool, args);
-  if (result is Future) {
-    return await result as T;
-  }
-  return result as T;
-}
-
-dynamic _invokeTool(Tool tool, Map<String, dynamic> args) {
-  if (tool.parameterMode == ToolParameterMode.object) {
-    return tool.executable!(args);
-  }
-
-  final positionalArgs = <dynamic>[];
-  final namedArgs = <Symbol, dynamic>{};
-  final properties = tool.parameters['properties'];
-  if (properties is! Map) {
-    return Function.apply(tool.executable!, positionalArgs, namedArgs);
-  }
-
-  for (final entry in properties.entries) {
-    final key = entry.key.toString();
-    if (args.containsKey(key)) {
-      final value = _castToolValue(args[key], entry.value);
-      if (tool.namedParameters.contains(key)) {
-        namedArgs[Symbol(key)] = value;
-      } else {
-        positionalArgs.add(value);
-      }
-    } else if (!tool.namedParameters.contains(key)) {
-      positionalArgs.add(null);
-    }
-  }
-
-  return Function.apply(tool.executable!, positionalArgs, namedArgs);
-}
-
-dynamic _castToolValue(dynamic value, dynamic schema) {
-  if (schema is! Map) return value;
-  final type = schema['type'];
-  if (type == 'array' && value is List) {
-    final itemType = schema['items'] is Map ? schema['items']['type'] : null;
-    if (itemType == 'string') return value.cast<String>();
-    if (itemType == 'integer') {
-      return value.map((e) => (e as num).toInt()).toList();
-    }
-    if (itemType == 'number') {
-      return value.map((e) => (e as num).toDouble()).toList();
-    }
-    if (itemType == 'boolean') return value.cast<bool>();
-  } else if (type == 'integer' && value is num) {
-    return value.toInt();
-  } else if (type == 'number' && value is num) {
-    return value.toDouble();
-  }
-  return value;
 }
 
 Future<Map> _readJsonWhenStable(File file) async {

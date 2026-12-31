@@ -444,6 +444,14 @@ void main() {
         );
         expect(find.byType(InkCheckmark), findsOneWidget);
         expect(find.text('Desfazer conclusão'), findsOneWidget);
+        expect(
+          tester
+              .widget<SnackBar>(
+                find.byKey(const ValueKey('todo_completed_snackbar_done1')),
+              )
+              .persist,
+          isFalse,
+        );
 
         await tester.tap(find.text('Desfazer conclusão'));
         await tester.pumpAndSettle();

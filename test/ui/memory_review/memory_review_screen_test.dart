@@ -50,20 +50,28 @@ void main() {
     expect(row, findsOneWidget);
     expect(find.descendant(of: row, matching: find.textContaining('Suggested')),
         findsOneWidget);
-    expect(find.descendant(of: row, matching: find.textContaining('Source: Sample task list')),
+    expect(
+        find.descendant(
+            of: row, matching: find.textContaining('Source: Sample task list')),
         findsOneWidget);
-    expect(find.descendant(of: row, matching: find.textContaining('Why: Created tasks')),
+    expect(
+        find.descendant(
+            of: row, matching: find.textContaining('Why: Created tasks')),
         findsOneWidget);
-    expect(find.descendant(of: row, matching: find.textContaining('05/12')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.textContaining('05/12')),
+        findsOneWidget);
   });
 
-  testWidgets('a contradicting suggestion shows what the person declared', (tester) async {
+  testWidgets('a contradicting suggestion shows what the person declared',
+      (tester) async {
     await pump(tester);
     expect(find.byKey(const Key('conflict-s1')), findsOneWidget);
-    expect(find.textContaining('Prefer short answers in the morning.'), findsWidgets);
+    expect(find.textContaining('Prefer short answers in the morning.'),
+        findsWidgets);
   });
 
-  testWidgets('a suggestion without evidence cannot be accepted', (tester) async {
+  testWidgets('a suggestion without evidence cannot be accepted',
+      (tester) async {
     await pump(tester);
     expect(find.byKey(const Key('accept-s3')), findsNothing);
     expect(find.byKey(const Key('discard-s3')), findsOneWidget);
@@ -80,7 +88,8 @@ void main() {
     interactions++;
     await tester.pumpAndSettle();
     // 2: type the correction.
-    await tester.enterText(find.byKey(const Key('edit-field')), 'Prefer detailed answers.');
+    await tester.enterText(
+        find.byKey(const Key('edit-field')), 'Prefer detailed answers.');
     interactions++;
     // 3: save.
     await tester.tap(find.byKey(const Key('edit-save')));
@@ -88,7 +97,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump();
     expect(interactions, lessThanOrEqualTo(3));
-    expect(vm.itemsFor(null).firstWhere((i) => i.id == 'd1').text, 'Prefer detailed answers.');
+    expect(vm.itemsFor(null).firstWhere((i) => i.id == 'd1').text,
+        'Prefer detailed answers.');
     expect(
       find.descendant(
         of: find.byKey(const Key('item-d1')),
@@ -109,6 +119,16 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('item-s2')), findsOneWidget);
     expect(vm.canUndo, isFalse);
+  });
+
+  testWidgets('the undo notice leaves by itself', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('discard-s2')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('no duplicates after reopening the screen', (tester) async {
@@ -149,8 +169,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     final vm = await pump(tester);
-    final originalText =
-        vm.itemsFor(null).firstWhere((i) => i.id == 'd1').text;
+    final originalText = vm.itemsFor(null).firstWhere((i) => i.id == 'd1').text;
     await tester.tap(find.byKey(const Key('edit-d1')));
     await tester.pumpAndSettle();
 
