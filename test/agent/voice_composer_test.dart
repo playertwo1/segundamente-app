@@ -306,10 +306,10 @@ void main() {
     expect(pilotPersonaVoiceRules, contains("this persona's own `## Voice`"));
     const ownRule = {
       'amigo_bar': 'Uma frase só',
-      'advogado_diabo': 'a primeira frase já é a objeção',
+      'advogado_diabo': 'contraria abertamente o que a pessoa concluiu',
       'escuta_atenta': 'até doze palavras',
       'calmo_crise': 'com verbo de ordem',
-      'provocador_criativo': 'cena visual impossível',
+      'provocador_criativo': 'algo esquisito, possível e inofensivo',
     };
     final prompts = {
       for (final id in ownRule.keys)
