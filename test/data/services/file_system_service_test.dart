@@ -107,6 +107,21 @@ void main() {
       },
     );
 
+    test('names the newest record cited in the file', () async {
+      await writePkmFile(
+        'cited.md',
+        'A <!-- fact_id: 2026/01/20.md#ts_9 -->\n'
+            'B <!-- fact_id: 2026/01/20.md#ts_10 -->\n'
+            'C <!-- fact_id: 2025/12/31.md#ts_50 -->',
+      );
+      await writePkmFile('plain.md', 'No record here');
+
+      final result = await FileSystemService.instance.getRecentPkmFiles(userId);
+      final byName = {for (final file in result) file['name']: file};
+      expect(byName['cited.md']!['latest_fact_id'], '2026/01/20.md#ts_10');
+      expect(byName['plain.md']!.containsKey('latest_fact_id'), isFalse);
+    });
+
     test(
       'orders results by modified descending, applies limit, and preserves schema',
       () async {

@@ -7,7 +7,6 @@ import 'package:memex/ui/knowledge/widgets/knowledge_search_delegate.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'knowledge_directory_page.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
-import 'package:memex/ui/core/widgets/memex_brand_title.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
@@ -55,48 +54,25 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
       listenable: widget.viewModel,
       builder: (context, _) {
         final vm = widget.viewModel;
-        return Scaffold(
-          backgroundColor: HorizonteTokens.bg,
-          appBar: AppBar(
-            leading: widget.onMenuTap == null
-                ? null
-                : IconButton(
-                    onPressed: widget.onMenuTap,
-                    tooltip: UserStorage.l10n.navMenu,
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
-                    icon: const Icon(Icons.menu, color: HorizonteTokens.ivory),
-                  ),
-            automaticallyImplyLeading: false,
-            title: const MemexBrandTitle(),
-            backgroundColor: HorizonteTokens.bg,
-            surfaceTintColor: HorizonteTokens.bg,
-            elevation: 0,
-            centerTitle: false,
-            actions: [
-              IconButton(
-                tooltip: UserStorage.l10n.searchKnowledgeBase,
-                constraints: const BoxConstraints(
-                  minWidth: 48,
-                  minHeight: 48,
-                ),
-                onPressed: () {
-                  showSearch(
-                    context: context,
-                    delegate: KnowledgeSearchDelegate(),
-                  );
-                },
-                icon: const Icon(
-                  Icons.search,
-                  color: HorizonteTokens.muted,
-                  size: 24,
-                ),
+        return EditorialScaffold(
+          title: UserStorage.l10n.navKnowledge,
+          showBack: Navigator.of(context).canPop(),
+          actions: [
+            IconButton(
+              tooltip: UserStorage.l10n.searchKnowledgeBase,
+              onPressed: () => showSearch(
+                context: context,
+                delegate: KnowledgeSearchDelegate(),
               ),
-              const SizedBox(width: 4),
-            ],
-          ),
+              icon: const Icon(Icons.search, color: AppColors.textPrimary),
+            ),
+            if (widget.onMenuTap case final openMenu?)
+              IconButton(
+                tooltip: UserStorage.l10n.navMenu,
+                onPressed: openMenu,
+                icon: const Icon(Icons.menu, color: AppColors.textPrimary),
+              ),
+          ],
           body: RefreshIndicator(
             onRefresh: () => vm.fetchData(),
             child: vm.isLoading
@@ -110,64 +86,56 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
                 : SingleChildScrollView(
                     controller: _scrollController,
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    padding: const EdgeInsets.only(bottom: 32),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildGuidesSection(context, vm),
-                        if (vm.pinnedFiles.isNotEmpty) ...[
-                          _buildPinnedSection(vm),
-                          const SizedBox(height: 16),
-                        ],
-                        EditorialRow(
-                          title: UserStorage.l10n.mediaLibraryTitle,
-                          subtitle: UserStorage.l10n.mediaLibrarySubtitle,
-                          leading: const Icon(Icons.perm_media_outlined),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => context.push(AppRoutes.mediaLibrary),
-                        ),
+                        EditorialSectionLabel(UserStorage.l10n.recentChanges),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: _buildParaGrid(context, vm),
+                          child: _buildRecentChangesList(vm),
                         ),
-                        if (vm.showLumenNotesEntry)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: _KnowledgeListRow(
-                              key: const ValueKey('knowledge_lumen_notes_row'),
-                              icon: Icons.notes_outlined,
-                              title: UserStorage.l10n.lumenNotesTitle,
-                              count: vm.lumenNotesCount,
-                              onTap: () async {
-                                await context.push(AppRoutes.lumenNotes);
-                                if (mounted) {
-                                  await vm.fetchData();
-                                }
-                              },
-                            ),
-                          ),
-                        if (vm.additionalRootFolders.isNotEmpty ||
-                            vm.rootLevelFiles.isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: _buildAdditionalRootItems(context, vm),
-                          ),
-                        ],
-                        const SizedBox(height: 32),
+                        if (vm.pinnedFiles.isNotEmpty) _buildPinnedSection(vm),
+                        EditorialSectionLabel(
+                          UserStorage.l10n.knowledgeFolders,
+                        ),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 20),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _buildRecentChangesHeader(),
-                              const SizedBox(height: 8),
-                              _buildRecentChangesList(vm),
+                              _buildParaGrid(context, vm),
+                              _buildAdditionalRootItems(context, vm),
+                              if (vm.showLumenNotesEntry)
+                                _KnowledgeListRow(
+                                  key: const ValueKey(
+                                    'knowledge_lumen_notes_row',
+                                  ),
+                                  icon: Icons.notes_outlined,
+                                  title: UserStorage.l10n.lumenNotesTitle,
+                                  count: vm.lumenNotesCount,
+                                  onTap: () async {
+                                    await context.push(AppRoutes.lumenNotes);
+                                    if (mounted) await vm.fetchData();
+                                  },
+                                ),
                             ],
                           ),
                         ),
-                        const SizedBox(
-                            height: 160), // Bottom padding for nav bar
+                        EditorialRow(
+                          title: UserStorage.l10n.mediaLibraryTitle,
+                          subtitle: UserStorage.l10n.mediaLibrarySubtitle,
+                          leading: const Icon(
+                            Icons.perm_media_outlined,
+                            color: AppColors.textSecondary,
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right,
+                            size: 20,
+                            color: AppColors.textSecondary,
+                          ),
+                          onTap: () => context.push(AppRoutes.mediaLibrary),
+                        ),
+                        _buildGuidesSection(context, vm),
                       ],
                     ),
                   ),
@@ -368,30 +336,18 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
     );
   }
 
-  Widget _buildRecentChangesHeader() {
-    return Text(
-      UserStorage.l10n.recentChanges.toUpperCase(),
-      style: const TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 1.2,
-        color: AppColors.textSecondary,
-      ),
-    );
-  }
-
   Widget _buildRecentChangesList(KnowledgeBaseViewModel vm) {
     // Only files already listed under GUIAS are hidden here.
     final guidePaths = _guideFiles(vm).map((f) => f['path']).toSet();
     final recentFiles =
         vm.recentFiles.where((file) => !guidePaths.contains(file['path']));
     if (recentFiles.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        alignment: Alignment.center,
-        child: Text(UserStorage.l10n.noRecentChangesInThreeDays,
-            style:
-                const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          UserStorage.l10n.noRecentChangesInThreeDays,
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+        ),
       );
     }
 
@@ -469,9 +425,7 @@ class _KnowledgeListRow extends StatelessWidget {
             : Text(
                 subtitle!,
                 style:
-                    const TextStyle(fontSize: 12, color: HorizonteTokens.muted),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                    const TextStyle(fontSize: 14, color: HorizonteTokens.muted),
               ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -479,13 +433,17 @@ class _KnowledgeListRow extends StatelessWidget {
             Text(
               '$count',
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 color: HorizonteTokens.muted,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_right, color: HorizonteTokens.copper),
+            const Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: HorizonteTokens.muted,
+            ),
           ],
         ),
         onTap: onTap,

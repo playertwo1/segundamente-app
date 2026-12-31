@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
-import 'package:memex/ui/core/widgets/back_button.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/ui/knowledge/view_models/knowledge_base_viewmodel.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge_base_screen.dart';
@@ -188,6 +187,38 @@ void main() {
     expect(find.text(UserStorage.l10n.noGuidesSaved), findsNothing);
   });
 
+  testWidgets('what changed comes first, with its date and its record',
+      (tester) async {
+    final viewModel = KnowledgeBaseViewModel(router: MemexRouter())
+      ..recentFiles = [
+        {
+          'name': 'Horta.md',
+          'path': 'Areas/Horta.md',
+          'modified': DateTime(2026, 1, 20, 8).millisecondsSinceEpoch,
+          'latest_fact_id': '2026/01/20.md#ts_5',
+        },
+        {
+          'name': 'Solta.md',
+          'path': 'Solta.md',
+          'modified': DateTime(2026, 1, 19, 8).millisecondsSinceEpoch,
+        },
+      ];
+    addTearDown(viewModel.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: KnowledgeBaseScreen(viewModel: viewModel)),
+    );
+
+    final l10n = UserStorage.l10n;
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('Horta.md'), lessThan(top(l10n.knowledgeFolders)));
+    expect(top(l10n.knowledgeFolders), lessThan(top(l10n.pkmCategoryArea)));
+    expect(find.text(l10n.knowledgeChangedOn('20/01/2026')), findsOneWidget);
+    expect(find.text(l10n.pkmCategoryAreaSubtitle), findsOneWidget);
+    // Only the file that cites a record offers to open one.
+    expect(find.byTooltip(l10n.knowledgeSeeRecord), findsOneWidget);
+    expect(find.text(l10n.aiGeneratedLabel), findsNothing);
+  });
+
   testWidgets('recent files named like a guide stay listed outside GUIAS',
       (tester) async {
     final viewModel = KnowledgeBaseViewModel(router: MemexRouter())
@@ -351,7 +382,7 @@ void main() {
     await tester.tap(find.byTooltip(UserStorage.l10n.pinDocument));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(AppBackButton));
+    await tester.tap(find.byTooltip(UserStorage.l10n.lockBack));
     await tester.pumpAndSettle();
 
     expect(

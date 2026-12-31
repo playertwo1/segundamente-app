@@ -2926,10 +2926,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     unawaited(knowledgeViewModel.ensureLoaded());
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (routeContext) => KnowledgeBaseScreen(
+        builder: (_) => KnowledgeBaseScreen(
           key: _knowledgeBaseKey,
           viewModel: knowledgeViewModel,
-          onMenuTap: () => Navigator.of(routeContext).maybePop(),
         ),
       ),
     );
