@@ -304,14 +304,14 @@ void main() {
 
     // Overview
     expectFlatAmoledCards();
-    final statCardContainer = tester
-        .widgetList<Container>(find.byType(Container))
-        .where((c) =>
+    // Open rows with a thin divider, not filled cards (DESIGN.md).
+    final statRows = tester.widgetList<Container>(find.byType(Container)).where(
+        (c) =>
             c.decoration is BoxDecoration &&
-            (c.decoration as BoxDecoration).color == AppColors.cardBackground &&
+            (c.decoration as BoxDecoration).color == null &&
             (c.decoration as BoxDecoration).border ==
-                Border.all(color: AppColors.divider, width: 1));
-    expect(statCardContainer, isNotEmpty);
+                const Border(bottom: BorderSide(color: AppColors.divider)));
+    expect(statRows, isNotEmpty);
 
     // Daily
     await tester.tap(find.text(UserStorage.l10n.daily));

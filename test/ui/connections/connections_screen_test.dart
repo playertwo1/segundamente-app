@@ -35,26 +35,32 @@ void main() {
       );
       await tester.pumpWidget(_wrapScreen(viewModel: vm));
 
-      expect(find.byKey(const ValueKey<String>('conn_index_view')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('conn_tile_outlook')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('conn_tile_gmail')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('conn_index_view')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('conn_tile_outlook')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('conn_tile_gmail')),
+          findsOneWidget);
       expect(
         find.byKey(const ValueKey<String>('conn_tile_googleDrive')),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey<String>('conn_tile_github')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('conn_tile_github')),
+          findsOneWidget);
       expect(
         find.byKey(const ValueKey<String>('conn_tile_googleCalendar')),
         findsOneWidget,
       );
     });
 
-    testWidgets('08-05 Gmail deny and connect with PrivacyCurtain (08-01/08-02)',
+    testWidgets(
+        '08-05 Gmail deny and connect with PrivacyCurtain (08-01/08-02)',
         (tester) async {
       final vm = ConnectionsViewModel(
         service: ExternalConnectionsService.fake(clock: () => fixedNow),
       );
-      await tester.pumpWidget(_wrapScreen(viewModel: vm, disableAnimations: true));
+      await tester
+          .pumpWidget(_wrapScreen(viewModel: vm, disableAnimations: true));
 
       await tester.tap(find.byKey(const ValueKey<String>('conn_tile_gmail')));
       await tester.pumpAndSettle();
@@ -62,10 +68,12 @@ void main() {
       // Deny consent first.
       await tester.tap(find.byKey(const ValueKey<String>('conn_deny_gmail')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey<String>('conn_failure_denied')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('conn_failure_denied')),
+          findsOneWidget);
 
       // Connect explicitly.
-      await tester.tap(find.byKey(const ValueKey<String>('conn_connect_gmail')));
+      await tester
+          .tap(find.byKey(const ValueKey<String>('conn_connect_gmail')));
       await tester.pumpAndSettle();
       expect(find.text('Acesso concedido'), findsOneWidget);
 
@@ -84,10 +92,14 @@ void main() {
     });
 
     testWidgets('08-03 Drive picker links an additional file', (tester) async {
+      // Phone height: the large title takes one more line than the old bar.
+      tester.view.physicalSize = const Size(2400, 2300);
+      addTearDown(tester.view.reset);
       final vm = ConnectionsViewModel(
         service: ExternalConnectionsService.fake(clock: () => fixedNow),
       );
-      await tester.pumpWidget(_wrapScreen(viewModel: vm, disableAnimations: true));
+      await tester
+          .pumpWidget(_wrapScreen(viewModel: vm, disableAnimations: true));
 
       await tester
           .tap(find.byKey(const ValueKey<String>('conn_tile_googleDrive')));
@@ -118,10 +130,14 @@ void main() {
     testWidgets(
         '08-04 GitHub repo selector and 08-09 task proposal confirmation + duplicate guard',
         (tester) async {
+      // Phone height: the large title takes one more line than the old bar.
+      tester.view.physicalSize = const Size(2400, 2300);
+      addTearDown(tester.view.reset);
       final vm = ConnectionsViewModel(
         service: ExternalConnectionsService.fake(clock: () => fixedNow),
       );
-      await tester.pumpWidget(_wrapScreen(viewModel: vm, disableAnimations: true));
+      await tester
+          .pumpWidget(_wrapScreen(viewModel: vm, disableAnimations: true));
 
       await tester.tap(find.byKey(const ValueKey<String>('conn_tile_github')));
       await tester.pumpAndSettle();
@@ -130,7 +146,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Toggle second repository.
-      await tester.tap(find.byKey(const ValueKey<String>('github_repo_repo-2')));
+      await tester
+          .tap(find.byKey(const ValueKey<String>('github_repo_repo-2')));
       await tester.pumpAndSettle();
       expect(
         vm
@@ -148,6 +165,8 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(proposeBtn);
+      await tester.pumpAndSettle();
       await tester.tap(proposeBtn);
       await tester.pumpAndSettle();
       expect(
@@ -185,7 +204,8 @@ void main() {
       expect(confirmBtn.onPressed, isNull);
     });
 
-    testWidgets('08-07 disconnect shows LockLatch and preserves confirmed tasks',
+    testWidgets(
+        '08-07 disconnect shows LockLatch and preserves confirmed tasks',
         (tester) async {
       final vm = ConnectionsViewModel(
         service: ExternalConnectionsService.fake(clock: () => fixedNow),
@@ -197,7 +217,8 @@ void main() {
       vm.confirmPendingProposal();
       vm.selectProvider(ConnectionProvider.outlook);
 
-      await tester.pumpWidget(_wrapScreen(viewModel: vm, disableAnimations: true));
+      await tester
+          .pumpWidget(_wrapScreen(viewModel: vm, disableAnimations: true));
 
       await tester
           .tap(find.byKey(const ValueKey<String>('conn_open_disconnect_btn')));
@@ -225,7 +246,8 @@ void main() {
       final vm = ConnectionsViewModel(
         service: ExternalConnectionsService.fake(clock: () => fixedNow),
       );
-      await tester.pumpWidget(_wrapScreen(viewModel: vm, disableAnimations: true));
+      await tester
+          .pumpWidget(_wrapScreen(viewModel: vm, disableAnimations: true));
 
       await tester
           .tap(find.byKey(const ValueKey<String>('conn_tile_googleCalendar')));
@@ -275,7 +297,8 @@ void main() {
       await vm.connect(ConnectionProvider.outlook, grantConsent: true);
       vm.selectProvider(ConnectionProvider.outlook);
 
-      await tester.pumpWidget(_wrapScreen(viewModel: vm, disableAnimations: true));
+      await tester
+          .pumpWidget(_wrapScreen(viewModel: vm, disableAnimations: true));
 
       expect(find.text('Item removido na origem'), findsOneWidget);
       final btn = tester.widget<OutlinedButton>(

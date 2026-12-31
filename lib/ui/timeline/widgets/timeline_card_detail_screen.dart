@@ -1,51 +1,51 @@
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show listEquals;
+
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import 'package:memex/domain/models/card_model.dart';
-import 'package:memex/routing/routes.dart';
 import 'package:intl/intl.dart';
-import 'package:memex/domain/models/document_request.dart';
-import 'package:memex/utils/result.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
-import 'package:memex/ui/thread_document/widgets/thread_document_prompts.dart';
-import 'package:memex/ui/thread_document/widgets/thread_documents_section.dart';
-import 'package:memex/ui/timeline/widgets/location_picker_page.dart';
-import 'package:memex/ui/timeline/widgets/comment_chat_bubble.dart';
-import 'package:memex/ui/timeline/widgets/comment_thread_entries.dart';
-import 'package:memex/ui/calendar/view_models/calendar_viewmodel.dart';
-import 'package:provider/provider.dart';
-
-import 'package:flutter/gestures.dart';
-import 'package:memex/domain/models/card_detail_model.dart';
-import 'package:memex/data/repositories/memex_router.dart';
-import 'package:memex/utils/toast_helper.dart';
-import 'package:memex/utils/time_context.dart';
-import 'package:memex/utils/user_storage.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:memex/ui/timeline/widgets/timeline/asset_header_gallery.dart';
-import 'package:memex/ui/core/widgets/local_image.dart';
-import 'package:memex/ui/todo/view_models/todo_proposal_viewmodel.dart';
-import 'package:memex/ui/todo/widgets/todo_proposal_card.dart';
-import 'package:memex/domain/use_cases/card_task_extractor.dart';
-import 'package:memex/ui/timeline/view_models/card_tasks_viewmodel.dart';
-import 'package:memex/ui/timeline/widgets/card_tasks_section.dart';
-
-import 'package:memex/ui/chat/widgets/open_super_agent_dialog.dart';
-import 'package:memex/ui/chat/widgets/reference_asset_formatter.dart';
+import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/demo_service.dart';
 import 'package:memex/data/services/event_bus_service.dart';
-import 'package:memex/ui/timeline/widgets/timeline_asset_gallery_dialog.dart';
-import 'package:memex/ui/core/widgets/character_avatar.dart';
+import 'package:memex/domain/models/card_detail_model.dart';
+import 'package:memex/domain/models/card_model.dart';
+import 'package:memex/domain/models/document_request.dart';
+import 'package:memex/domain/use_cases/card_task_extractor.dart';
+import 'package:memex/routing/routes.dart';
+import 'package:memex/ui/calendar/view_models/calendar_viewmodel.dart';
+import 'package:memex/ui/character/view_models/persona_chat_viewmodel.dart';
+import 'package:memex/ui/character/widgets/persona_chat_screen.dart';
+import 'package:memex/ui/chat/widgets/open_super_agent_dialog.dart';
+import 'package:memex/ui/chat/widgets/reference_asset_formatter.dart';
+import 'package:memex/ui/core/cards/native_card_factory.dart';
 import 'package:memex/ui/core/cards/style/timeline_theme.dart';
 import 'package:memex/ui/core/themes/design_system.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
-import 'package:memex/ui/character/widgets/persona_chat_screen.dart';
-import 'package:memex/ui/character/view_models/persona_chat_viewmodel.dart';
+import 'package:memex/ui/core/widgets/character_avatar.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/core/widgets/local_image.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/thread_document/widgets/thread_document_prompts.dart';
+import 'package:memex/ui/thread_document/widgets/thread_documents_section.dart';
+import 'package:memex/ui/timeline/view_models/card_tasks_viewmodel.dart';
+import 'package:memex/ui/timeline/widgets/card_tasks_section.dart';
+import 'package:memex/ui/timeline/widgets/comment_chat_bubble.dart';
+import 'package:memex/ui/timeline/widgets/comment_thread_entries.dart';
+import 'package:memex/ui/timeline/widgets/location_picker_page.dart';
+import 'package:memex/ui/timeline/widgets/timeline/asset_header_gallery.dart';
+import 'package:memex/ui/timeline/widgets/timeline_asset_gallery_dialog.dart';
+import 'package:memex/ui/todo/view_models/todo_proposal_viewmodel.dart';
+import 'package:memex/ui/todo/widgets/todo_proposal_card.dart';
+import 'package:memex/utils/result.dart';
 import 'package:memex/utils/share_service.dart';
-import 'package:memex/ui/core/cards/native_card_factory.dart';
+import 'package:memex/utils/time_context.dart';
+import 'package:memex/utils/toast_helper.dart';
+import 'package:memex/utils/user_storage.dart';
+import 'package:provider/provider.dart';
 
 @visibleForTesting
 bool shouldShowCardAddress(String address) =>
@@ -632,7 +632,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
-                            _detail!.address.toUpperCase(),
+                            _detail!.address,
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
@@ -1086,7 +1086,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
 
     if (_errorMessage != null) {
       return Scaffold(
-        appBar: AppBar(title: Text(UserStorage.l10n.detail)),
+        appBar: EditorialAppBar(title: UserStorage.l10n.detail),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

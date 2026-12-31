@@ -4,6 +4,7 @@ import 'package:memex/domain/models/session_report_export.dart';
 import 'package:memex/domain/models/thread_document.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/thread_document/view_models/thread_document_viewmodel.dart';
 import 'package:memex/utils/share_service.dart';
@@ -115,13 +116,8 @@ class _ThreadDocumentScreenState extends State<ThreadDocumentScreen> {
         final doc = vm.doc;
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
-            title: Text(
-              doc?.title ?? l10n.threadDocsSection,
-              style: HorizonteTokens.displayStyle(fontSize: 20),
-            ),
+          appBar: EditorialAppBar(
+            title: doc?.title ?? l10n.threadDocsSection,
             actions: [
               if (doc != null)
                 IconButton(

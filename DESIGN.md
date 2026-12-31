@@ -38,6 +38,8 @@ O app é uma paisagem ao longo do dia. A luz acompanha a hora, o conteúdo fica 
 
 ## Espaço e forma
 
+- Telas internas usam `EditorialScaffold` ou, quando têm abas ou `Scaffold` próprio, `EditorialAppBar`: voltar e ações em cima, título grande à esquerda embaixo. Mapa, visor de fotos, leitor de QR, pagamento e buscas mantêm a barra compacta.
+- Avisos curtos usam a superfície elevada com ícone cobre, cinza ou de erro; nunca fundo azul ou verde.
 - Margem lateral de 24 dp, listas abertas com divisores finos. Cartão só para o que pede decisão (confirmação de mudança) e nas exceções já aceitas.
 - Raio: 28 dp em pílulas e campos, 24 dp em folhas e cartões de decisão.
 - Alvo de toque de pelo menos 48 dp, mesmo quando o glifo é pequeno.

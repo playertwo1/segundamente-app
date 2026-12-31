@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/cards/native_widget_factory.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
-import 'package:memex/ui/core/widgets/back_button.dart';
-import 'package:memex/ui/core/themes/app_colors.dart';
 
 @visibleForTesting
 String insightTemplateBuildError(String templateId) =>
@@ -17,19 +18,8 @@ class InsightTemplateGalleryPage extends StatelessWidget {
     final items = UserStorage.l10n.insightTemplateGalleryItems;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          UserStorage.l10n.insightTemplateGalleryTitle,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        centerTitle: true,
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        elevation: 0,
+      appBar: EditorialAppBar(
+        title: UserStorage.l10n.insightTemplateGalleryTitle,
         leading: const AppBackButton(),
       ),
       backgroundColor: AppColors.background,

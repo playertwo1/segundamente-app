@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
-import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/reminder_diagnosis.dart';
+import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/settings/view_models/persona_weekly_metrics_viewmodel.dart';
 import 'package:memex/ui/settings/widgets/persona_weekly_metrics_page.dart';
 import 'package:memex/utils/logger.dart';
@@ -148,8 +149,8 @@ class _ReminderDiagnosisPageState extends State<ReminderDiagnosisPage>
     final l10n = UserStorage.l10n;
     final diagnosis = _diagnosis;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.reminderDiagnosisTitle),
+      appBar: EditorialAppBar(
+        title: l10n.reminderDiagnosisTitle,
         actions: [
           IconButton(
             key: const ValueKey('reminder_refresh'),

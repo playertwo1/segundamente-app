@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:memex/domain/models/lumen_pairing.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_palco_patterns.dart';
 import 'package:memex/ui/lumen/view_models/lumen_pairing_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -172,11 +173,8 @@ class _LumenPairingPageState extends State<LumenPairingPage> {
     final l10n = UserStorage.l10n;
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(l10n.lumenPairingTitle),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        foregroundColor: AppColors.textPrimary,
+      appBar: EditorialAppBar(
+        title: l10n.lumenPairingTitle,
       ),
       body: ListenableBuilder(
         listenable: _viewModel,
@@ -252,10 +250,12 @@ class _LumenPairingPageState extends State<LumenPairingPage> {
               if (vm.infoMessage != null) ...[
                 _InlineBanner(
                   message: vm.infoMessage!,
-                  color: vm.infoMessage == l10n.lumenPairingUnlinkedLocalOnlyWarning
+                  color: vm.infoMessage ==
+                          l10n.lumenPairingUnlinkedLocalOnlyWarning
                       ? AppColors.warning
                       : AppColors.success,
-                  icon: vm.infoMessage == l10n.lumenPairingUnlinkedLocalOnlyWarning
+                  icon: vm.infoMessage ==
+                          l10n.lumenPairingUnlinkedLocalOnlyWarning
                       ? Icons.warning_amber_rounded
                       : Icons.check_circle_outline,
                 ),

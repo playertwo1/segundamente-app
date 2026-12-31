@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:memex/data/services/api_exception.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 
 /// Helper class for showing toast notifications
@@ -56,52 +58,69 @@ class ToastHelper {
     key.currentState?.showSnackBar(_buildInfoSnackBar(message));
   }
 
-  static SnackBar _buildInfoSnackBar(String message) {
+  static SnackBar _buildInfoSnackBar(String message) => _buildNoticeSnackBar(
+      message, Icons.info_outline, AppColors.textSecondary);
+
+  static SnackBar _buildSuccessSnackBar(String message) =>
+      _buildNoticeSnackBar(message, Icons.check, AppColors.primary);
+
+  static SnackBar _buildNoticeSnackBar(
+    String message,
+    IconData icon,
+    Color iconColor,
+  ) {
     return SnackBar(
-      content: Text(message),
+      content: Row(
+        children: [
+          Icon(icon, color: iconColor, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              message,
+              style:
+                  const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+            ),
+          ),
+        ],
+      ),
       duration: const Duration(seconds: 2),
-      backgroundColor: Colors.blue.shade600,
+      backgroundColor: HorizonteTokens.surfaceRaised,
       behavior: SnackBarBehavior.floating,
       margin: const EdgeInsets.all(16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: _shape,
     );
   }
 
-  static SnackBar _buildSuccessSnackBar(String message) {
-    return SnackBar(
-      content: Text(message),
-      duration: const Duration(seconds: 2),
-      backgroundColor: Colors.green.shade600,
-      behavior: SnackBarBehavior.floating,
-      margin: const EdgeInsets.all(16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-    );
-  }
+  static final _shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(16),
+    side: const BorderSide(color: AppColors.divider),
+  );
 
   static SnackBar _buildErrorSnackBar(dynamic error, {SnackBarAction? action}) {
     return SnackBar(
       content: Row(
         children: [
-          const Icon(Icons.error_outline, color: Colors.red, size: 20),
+          const Icon(Icons.error_outline, color: AppColors.danger, size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               formatErrorMessage(error),
-              style: const TextStyle(color: Colors.white, fontSize: 14),
+              style:
+                  const TextStyle(color: AppColors.textPrimary, fontSize: 14),
             ),
           ),
         ],
       ),
       action: action,
       duration: Duration(seconds: action != null ? 5 : 3),
-      backgroundColor: const Color(0xFF334155), // dark blue-grey background
+      backgroundColor: HorizonteTokens.surfaceRaised,
       behavior: SnackBarBehavior.floating,
       margin: const EdgeInsets.only(
         left: 16,
         right: 16,
         bottom: 130, // above submit button to avoid overlap
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: _shape,
     );
   }
 

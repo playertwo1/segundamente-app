@@ -113,6 +113,97 @@ class EditorialScaffold extends StatelessWidget {
   }
 }
 
+/// Header of [EditorialScaffold] for screens that keep their own [Scaffold]:
+/// back arrow and actions on top, large serif title below, then an optional
+/// [bottom] such as tabs. The title stays on one line: it shrinks when it does
+/// not fit and is cut only when it is far too long, so the height is fixed.
+class EditorialAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const EditorialAppBar({
+    super.key,
+    required this.title,
+    this.leading,
+    this.actions,
+    this.bottom,
+    this.toolbar,
+    this.automaticallyImplyLeading = true,
+  });
+
+  /// Null hides the title line, e.g. while [toolbar] holds a search field.
+  final String? title;
+  final Widget? toolbar;
+  final Widget? leading;
+  final List<Widget>? actions;
+  final PreferredSizeWidget? bottom;
+  final bool automaticallyImplyLeading;
+
+  static const double _titleHeight = 56;
+
+  Size get _bottomSize => Size.fromHeight(
+        (title == null ? 0 : _titleHeight) +
+            (bottom?.preferredSize.height ?? 0),
+      );
+
+  @override
+  Size get preferredSize =>
+      Size.fromHeight(kToolbarHeight + _bottomSize.height);
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      backgroundColor: AppColors.background,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      automaticallyImplyLeading: automaticallyImplyLeading,
+      leading: leading,
+      title: toolbar,
+      actions: actions,
+      bottom: PreferredSize(
+        preferredSize: _bottomSize,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (title != null) _title(title!),
+            if (bottom != null) bottom!,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _title(String text) {
+    return SizedBox(
+      height: _titleHeight,
+      width: double.infinity,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        child: LayoutBuilder(
+          builder: (context, constraints) => FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth * 1.6),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: HorizonteTokens.displayStyle(
+                    fontSize: 32,
+                    height: 1.12,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Small copper label that opens a group of rows.
 class EditorialSectionLabel extends StatelessWidget {
   const EditorialSectionLabel(

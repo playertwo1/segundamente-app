@@ -3,6 +3,7 @@ import 'package:memex/domain/models/topic.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/topics/view_models/topics_viewmodel.dart';
@@ -46,13 +47,8 @@ class _TopicsScreenState extends State<TopicsScreen> {
         final vm = widget.viewModel;
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: Text(
-              l10n.topicsTitle,
-              style: HorizonteTokens.displayStyle(fontSize: 22),
-            ),
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
+          appBar: EditorialAppBar(
+            title: l10n.topicsTitle,
             leading: const AppBackButton(),
             actions: [
               IconButton(
@@ -178,13 +174,8 @@ class _TopicDetail extends StatelessWidget {
         }
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: Text(
-              topic.name,
-              style: HorizonteTokens.displayStyle(fontSize: 22),
-            ),
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
+          appBar: EditorialAppBar(
+            title: topic.name,
             leading: const AppBackButton(),
             actions: [
               IconButton(

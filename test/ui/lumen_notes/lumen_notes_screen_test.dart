@@ -50,6 +50,9 @@ void main() {
 
   testWidgets('renders notes sorted by start desc and opens read-only detail',
       (tester) async {
+    // Phone height: the large title takes one more line than the old bar.
+    tester.view.physicalSize = const Size(2400, 2300);
+    addTearDown(tester.view.reset);
     final olderNote = makeNote(
       id: 'note-1',
       title: 'Planejamento antigo',
@@ -178,6 +181,9 @@ void main() {
   testWidgets(
       'displays comments, falls back orphan reply to top level, and sends user reply',
       (tester) async {
+    // Phone height: the large title takes one more line than the old bar.
+    tester.view.physicalSize = const Size(2400, 2300);
+    addTearDown(tester.view.reset);
     final note = makeNote(
       id: 'note-cmt-1',
       title: 'Revisão de arquitetura',

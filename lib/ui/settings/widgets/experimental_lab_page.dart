@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:memex/data/repositories/memex_router.dart';
-import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/utils/user_storage.dart';
 
 class ExperimentalLabPage extends StatelessWidget {
   const ExperimentalLabPage({
@@ -18,14 +18,8 @@ class ExperimentalLabPage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(
-          l10n.experimentalLab,
-          style: HorizonteTokens.displayStyle(fontSize: 22),
-        ),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        elevation: 0,
+      appBar: EditorialAppBar(
+        title: l10n.experimentalLab,
       ),
       body: SafeArea(
         child: ListView(

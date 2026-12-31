@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:memex/data/repositories/memex_router.dart';
-import 'package:memex/utils/user_storage.dart';
-import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
-import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/token_usage_utils.dart';
+import 'package:memex/utils/user_storage.dart';
 
 typedef ModelStatsUsagesLoader = Future<List<Map<String, dynamic>>> Function({
   DateTime? startDate,
@@ -360,14 +361,8 @@ class _ModelStatsPageState extends State<ModelStatsPage>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(
-          UserStorage.l10n.modelUsageStats,
-          style: HorizonteTokens.displayStyle(fontSize: 22),
-        ),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        elevation: 0,
+      appBar: EditorialAppBar(
+        title: UserStorage.l10n.modelUsageStats,
         actions: [
           IconButton(
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -529,12 +524,9 @@ class _ModelStatsPageState extends State<ModelStatsPage>
         final cost = itemData['total_cost'] as double? ?? 0.0;
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.cardBackground,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.divider, width: 1),
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.divider)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -641,12 +633,9 @@ class _ModelStatsPageState extends State<ModelStatsPage>
               .compareTo(models[a]?['total_tokens'] as int? ?? 0));
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.cardBackground,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.divider, width: 1),
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.divider)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1238,11 +1227,9 @@ class _ModelStatsPageState extends State<ModelStatsPage>
 
   Widget _buildStatCard(String title, String value, Color color) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.divider, width: 1),
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

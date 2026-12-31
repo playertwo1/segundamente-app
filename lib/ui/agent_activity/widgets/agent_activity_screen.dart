@@ -315,13 +315,11 @@ class _ActivityRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  (failed
-                          ? l10n.activitySectionFailed
-                          : l10n.activitySectionRunning)
-                      .toUpperCase(),
+                  failed
+                      ? l10n.activitySectionFailed
+                      : l10n.activitySectionRunning,
                   style: TextStyle(
                     fontSize: 13,
-                    letterSpacing: 1,
                     color:
                         failed ? HorizonteTokens.copper : HorizonteTokens.muted,
                   ),

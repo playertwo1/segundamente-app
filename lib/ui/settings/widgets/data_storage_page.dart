@@ -1,17 +1,18 @@
 import 'dart:async';
 import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/backup_service.dart';
-import 'package:memex/utils/logger.dart';
-import 'package:memex/utils/user_storage.dart';
-import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
-import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/main.dart' show rootShellKey;
 import 'package:memex/ui/core/themes/app_colors.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/utils/logger.dart';
+import 'package:memex/utils/toast_helper.dart';
+import 'package:memex/utils/user_storage.dart';
 
 /// Page to choose data storage.
 /// Android: app storage or custom folder.
@@ -397,13 +398,8 @@ class _DataStoragePageState extends State<DataStoragePage> {
       canPop: !_isSwitching,
       child: Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: Text(
-            l10n.dataStorage,
-            style: HorizonteTokens.displayStyle(fontSize: 22),
-          ),
-          backgroundColor: AppColors.background,
-          surfaceTintColor: AppColors.background,
+        appBar: EditorialAppBar(
+          title: l10n.dataStorage,
           leading: _isSwitching && canPopRoute
               ? IconButton(
                   key: const ValueKey('data-storage-back-button'),

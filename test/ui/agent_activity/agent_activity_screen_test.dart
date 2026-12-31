@@ -43,8 +43,7 @@ Task _task(String id, String status, {String type = 'add_task', int? at}) =>
 
 void main() {
   final fixedNow = DateTime(2026, 11, 4, 10, 0, 12);
-  final startSeconds =
-      DateTime(2026, 11, 4, 10).millisecondsSinceEpoch ~/ 1000;
+  final startSeconds = DateTime(2026, 11, 4, 10).millisecondsSinceEpoch ~/ 1000;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'language': 'pt'});
@@ -81,10 +80,10 @@ void main() {
 
     expect(find.text('Atividade em segundo plano'), findsOneWidget);
     expect(find.text('Atualizada agora'), findsOneWidget);
-    expect(find.text('EM EXECUÇÃO'), findsOneWidget);
+    expect(find.text('Em execução'), findsOneWidget);
     expect(find.text('Organizar registro'), findsOneWidget);
     expect(find.text('iniciado há 12 s'), findsOneWidget);
-    expect(find.text('COM ERRO'), findsOneWidget);
+    expect(find.text('Com erro'), findsOneWidget);
     expect(find.text('Gerar comentário'), findsOneWidget);
     expect(find.text('Não foi possível concluir.'), findsOneWidget);
     expect(find.byType(EventTrailIndicator), findsNWidgets(2));

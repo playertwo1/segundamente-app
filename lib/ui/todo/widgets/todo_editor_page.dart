@@ -12,6 +12,7 @@ import 'package:memex/domain/use_cases/complete_todo_task.dart';
 import 'package:memex/domain/use_cases/todo_schedule_calculator.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
@@ -374,23 +375,13 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
       },
       child: Scaffold(
         backgroundColor: HorizonteTokens.bg,
-        appBar: AppBar(
+        appBar: EditorialAppBar(
           automaticallyImplyLeading: false,
-          backgroundColor: HorizonteTokens.bg,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          title: Text(
-            proposal != null
-                ? l10n.todoProposalReviewTitle
-                : widget.item == null
-                    ? l10n.todoNewTask
-                    : l10n.todoEdit,
-            style: HorizonteTokens.displayStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
+          title: proposal != null
+              ? l10n.todoProposalReviewTitle
+              : widget.item == null
+                  ? l10n.todoNewTask
+                  : l10n.todoEdit,
         ),
         body: SingleChildScrollView(
           key: const ValueKey('todo_editor_scroll'),
@@ -1860,19 +1851,8 @@ class _TodoAlertPageState extends State<_TodoAlertPage> {
     final amountMax = _hours ? 23 : 59;
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          l10n.todoAlertPageTitle,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-        ),
+      appBar: EditorialAppBar(
+        title: l10n.todoAlertPageTitle,
         actions: [
           if (_custom)
             TextButton(

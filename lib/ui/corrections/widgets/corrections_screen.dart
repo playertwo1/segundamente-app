@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/corrections/view_models/corrections_viewmodel.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_palco_patterns.dart';
@@ -46,18 +47,12 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
       listenable: widget.viewModel,
       builder: (context, _) {
         final vm = widget.viewModel;
-        final safePreviewIndex = vm.rows.isEmpty
-            ? 0
-            : _previewIndex.clamp(0, vm.rows.length - 1);
+        final safePreviewIndex =
+            vm.rows.isEmpty ? 0 : _previewIndex.clamp(0, vm.rows.length - 1);
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: Text(
-              l10n.correctionsTitle,
-              style: HorizonteTokens.displayStyle(fontSize: 22),
-            ),
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
+          appBar: EditorialAppBar(
+            title: l10n.correctionsTitle,
             leading: const AppBackButton(),
           ),
           body: vm.isLoading
@@ -128,7 +123,9 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
                                   vm.rows[i].segmentId,
                                   style: const TextStyle(
                                     color: AppColors.textSecondary,
-                                    fontFeatures: [FontFeature.tabularFigures()],
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures()
+                                    ],
                                   ),
                                 ),
                                 onChanged: (_) {

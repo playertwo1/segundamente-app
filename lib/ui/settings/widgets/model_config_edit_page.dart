@@ -1,22 +1,24 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
-import 'package:memex/domain/models/llm_config.dart';
-import 'package:memex/domain/models/model_catalog.dart';
+import 'package:memex/config/app_config.dart';
 import 'package:memex/data/repositories/memex_router.dart';
-import 'package:memex/utils/user_storage.dart';
-import 'package:memex/data/services/openai_auth_service.dart';
-import 'package:memex/data/services/gemini_auth_service.dart';
 import 'package:memex/data/services/claude_auth_service.dart';
+import 'package:memex/data/services/gemini_auth_service.dart';
 import 'package:memex/data/services/model_list_service.dart';
 import 'package:memex/data/services/model_test_service.dart';
-import 'package:memex/utils/toast_helper.dart';
-import 'package:memex/ui/core/widgets/searchable_dropdown.dart';
-import 'package:memex/config/app_config.dart';
+import 'package:memex/data/services/openai_auth_service.dart';
+import 'package:memex/domain/models/llm_config.dart';
+import 'package:memex/domain/models/model_catalog.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/core/widgets/searchable_dropdown.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/settings/widgets/bottom_primary_action_bar.dart';
 import 'package:memex/ui/settings/widgets/model_capability_matrix_view.dart';
+import 'package:memex/utils/toast_helper.dart';
+import 'package:memex/utils/user_storage.dart';
 
 class ModelConfigEditPage extends StatefulWidget {
   final LLMConfig? config;
@@ -1589,17 +1591,12 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
       child: Scaffold(
         backgroundColor: AppColors.background,
         resizeToAvoidBottomInset: true,
-        appBar: AppBar(
-          backgroundColor: AppColors.background,
-          surfaceTintColor: AppColors.background,
-          title: Text(
-            widget.config == null
-                ? (widget.duplicateSource != null
-                    ? UserStorage.l10n.duplicateConfiguration
-                    : UserStorage.l10n.addConfiguration)
-                : UserStorage.l10n.editConfiguration,
-            style: HorizonteTokens.displayStyle(fontSize: 20),
-          ),
+        appBar: EditorialAppBar(
+          title: widget.config == null
+              ? (widget.duplicateSource != null
+                  ? UserStorage.l10n.duplicateConfiguration
+                  : UserStorage.l10n.addConfiguration)
+              : UserStorage.l10n.editConfiguration,
           actions: widget.simpleSetupMode
               ? null
               : [

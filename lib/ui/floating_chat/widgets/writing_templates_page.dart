@@ -5,6 +5,7 @@ import 'package:memex/data/services/writing_template_service.dart';
 import 'package:memex/domain/models/writing_template.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -174,14 +175,12 @@ class _WritingTemplatesPageState extends State<WritingTemplatesPage> {
                 else
                   for (final template in _customTemplates) ...[
                     _buildTemplateCard(template),
-                    const SizedBox(height: 10),
                   ],
                 const SizedBox(height: 16),
                 _buildSectionHeader(l10n.writingTemplatesBuiltInSection),
                 const SizedBox(height: 8),
                 for (final template in _builtInTemplates) ...[
                   _buildTemplateCard(template),
-                  const SizedBox(height: 10),
                 ],
               ],
             ),
@@ -251,10 +250,9 @@ class _WritingTemplatesPageState extends State<WritingTemplatesPage> {
       child: Text(
         title,
         style: const TextStyle(
-          fontSize: 13,
+          fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: AppColors.textSecondary,
-          letterSpacing: 0.2,
+          color: HorizonteTokens.copperSoft,
         ),
       ),
     );
@@ -262,12 +260,7 @@ class _WritingTemplatesPageState extends State<WritingTemplatesPage> {
 
   Widget _buildEmptyCustomCard(dynamic l10n) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.divider),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Text(
         l10n.writingTemplatesEmptyCustom,
         style: const TextStyle(
@@ -289,21 +282,17 @@ class _WritingTemplatesPageState extends State<WritingTemplatesPage> {
         .join(' · ');
 
     return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.divider),
-      ),
+      color: AppColors.background,
+      shape: const Border(bottom: BorderSide(color: AppColors.divider)),
       child: InkWell(
         key: ValueKey('writing_template_card_${template.id}'),
-        borderRadius: BorderRadius.circular(14),
         onTap: widget.onSelectTemplate != null
             ? () => _handleSelect(template)
             : (template.isBuiltIn
                 ? null
                 : () => _openEditor(existing: template)),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

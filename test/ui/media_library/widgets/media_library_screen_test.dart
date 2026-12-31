@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/media_library_item.dart';
 import 'package:memex/ui/media_library/view_models/media_library_viewmodel.dart';
@@ -162,6 +163,13 @@ void main() {
     // Switch to Photos filter -> 3-column SliverGrid grouped by month.
     await tester.tap(find.text('Photos (3)'));
     await tester.pump();
+
+    // Selected label must stay readable on the copper fill.
+    final chip = tester.widget<ChoiceChip>(
+      find.widgetWithText(ChoiceChip, 'Photos (3)'),
+    );
+    expect(chip.selectedColor, AppColors.primary);
+    expect(chip.labelStyle!.color, AppColors.onPrimary);
 
     expect(find.byType(ListTile), findsNothing);
     expect(find.byType(SliverGrid), findsNWidgets(2));

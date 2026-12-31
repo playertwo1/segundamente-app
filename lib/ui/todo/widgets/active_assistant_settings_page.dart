@@ -4,6 +4,7 @@ import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/app_time_picker.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/utils/user_storage.dart';
 
 class ActiveAssistantSettingsPage extends StatefulWidget {
@@ -140,10 +141,8 @@ class _ActiveAssistantSettingsPageState
     final l10n = UserStorage.l10n;
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(l10n.activeAssistantSettingsTitle),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
+      appBar: EditorialAppBar(
+        title: l10n.activeAssistantSettingsTitle,
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

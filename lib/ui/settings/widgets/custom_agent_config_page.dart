@@ -5,12 +5,12 @@ import 'package:memex/data/services/global_event_bus.dart';
 import 'package:memex/domain/models/custom_agent_config.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/domain/models/system_event.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
-import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
-import 'package:memex/ui/core/widgets/editorial_state_view.dart';
-import 'package:memex/ui/core/themes/app_colors.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 class CustomAgentConfigPage extends StatefulWidget {
   final CustomAgentConfigService? configService;
@@ -157,13 +157,8 @@ class _CustomAgentConfigPageState extends State<CustomAgentConfigPage> {
     final l10n = UserStorage.l10n;
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(
-          l10n.customAgents,
-          style: HorizonteTokens.displayStyle(fontSize: 22),
-        ),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
+      appBar: EditorialAppBar(
+        title: l10n.customAgents,
         actions: [
           IconButton(
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -193,9 +188,13 @@ class _CustomAgentConfigPageState extends State<CustomAgentConfigPage> {
                       itemCount: _configs.length,
                       itemBuilder: (context, index) {
                         final c = _configs[index];
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 12),
+                        return DecoratedBox(
+                          decoration: const BoxDecoration(
+                            border: Border(
+                                bottom: BorderSide(color: AppColors.divider)),
+                          ),
                           child: ListTile(
+                            contentPadding: EdgeInsets.zero,
                             title: Text(c.agentName),
                             subtitle: Text(
                               '${c.hostAgentType.name} · ${c.eventType} · '
@@ -549,10 +548,8 @@ class _CustomAgentEditPageState extends State<_CustomAgentEditPage> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(_isEditing ? l10n.editAgent : l10n.newAgent),
-          backgroundColor: AppColors.background,
-          surfaceTintColor: AppColors.background,
+        appBar: EditorialAppBar(
+          title: _isEditing ? l10n.editAgent : l10n.newAgent,
           actions: [
             TextButton(onPressed: _save, child: Text(l10n.save)),
           ],

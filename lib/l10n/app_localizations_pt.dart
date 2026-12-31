@@ -1459,7 +1459,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get timelineTemplateGalleryTitle => 'Modelos de cartões de timeline';
 
   @override
-  String get timelineFilterAll => 'TODOS';
+  String get timelineFilterAll => 'Todos';
 
   @override
   String get timelineFilterFavorites => 'Favoritos';
@@ -5426,7 +5426,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String activeAssistantSummaryBanner(int count) {
-    return '$count aviso(s) do assistente';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count avisos do assistente',
+      one: '1 aviso do assistente',
+    );
+    return '$_temp0';
   }
 
   @override

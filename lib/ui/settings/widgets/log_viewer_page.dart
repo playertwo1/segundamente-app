@@ -1,13 +1,15 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:memex/data/services/file_logger_service.dart';
-import 'package:memex/utils/user_storage.dart';
-import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_gestos.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/utils/user_storage.dart';
 
 class LogViewerPage extends StatefulWidget {
   const LogViewerPage({super.key});
@@ -221,10 +223,9 @@ class _LogViewerPageState extends State<LogViewerPage> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        title: _isSearching
+      appBar: EditorialAppBar(
+        title: _isSearching ? null : UserStorage.l10n.logViewer,
+        toolbar: _isSearching
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
@@ -234,10 +235,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                 ),
                 style: const TextStyle(color: AppColors.textPrimary),
               )
-            : Text(
-                UserStorage.l10n.logViewer,
-                style: HorizonteTokens.displayStyle(fontSize: 22),
-              ),
+            : null,
         actions: [
           IconButton(
             key: const ValueKey('log_viewer_privacy_toggle'),

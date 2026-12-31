@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -7,22 +8,22 @@ import 'package:logging/logging.dart';
 import 'package:memex/domain/models/character_editor.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/routing/routes.dart';
-import 'package:memex/ui/character/view_models/character_viewmodel.dart';
 import 'package:memex/ui/character/view_models/character_edit_viewmodel.dart';
+import 'package:memex/ui/character/view_models/character_viewmodel.dart';
 import 'package:memex/ui/character/widgets/persona_daily_message_settings_card.dart';
-import 'package:memex/ui/core/widgets/character_avatar.dart';
-import 'package:memex/ui/core/widgets/avatar_picker.dart';
-import 'package:memex/utils/toast_helper.dart';
-import 'package:memex/utils/logger.dart';
-import 'package:memex/utils/user_storage.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
+import 'package:memex/ui/core/widgets/avatar_picker.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
-import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_palco_patterns.dart';
+import 'package:memex/utils/logger.dart';
+import 'package:memex/utils/toast_helper.dart';
+import 'package:memex/utils/user_storage.dart';
 
 @visibleForTesting
 String characterImageImportFailureMessage(String? errorMessage) =>
@@ -710,21 +711,10 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
       },
       child: Scaffold(
         backgroundColor: AppColors.cardBackground,
-        appBar: AppBar(
-          title: Text(
-            _character == null
-                ? UserStorage.l10n.newCharacter
-                : UserStorage.l10n.editCharacter,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          centerTitle: true,
-          backgroundColor: AppColors.background,
-          surfaceTintColor: AppColors.background,
-          elevation: 0,
+        appBar: EditorialAppBar(
+          title: _character == null
+              ? UserStorage.l10n.newCharacter
+              : UserStorage.l10n.editCharacter,
           leading: AppBackButton(onTap: _handleBackNavigation),
           actions: [
             Padding(
