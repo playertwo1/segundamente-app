@@ -38,6 +38,8 @@ TENTATIVAS = 3
 EXPECTED_ROWS = 60
 CSV_FIELDNAMES = ["versao", "caso", "id", "entrada", "resposta"]
 CSV_UNSAFE_PREFIXES = ("=", "+", "-", "@")
+# Tags, JSON ou a ferramenta Speak no texto: saída técnica, não uma fala.
+SAIDA_TECNICA = re.compile(r"</?[a-z_]+[^>]*>|\bSpeak\b|^\s*[\[{`]", re.I)
 
 
 def sanitize_csv_text(text: str) -> str:
@@ -46,6 +48,15 @@ def sanitize_csv_text(text: str) -> str:
     if cleaned.startswith(CSV_UNSAFE_PREFIXES):
         return "'" + cleaned
     return cleaned
+
+
+def motivo_recusa(texto: str, proibido: re.Pattern[str]) -> str | None:
+    """Diz por que a resposta deve ser refeita, ou None se for uma fala válida."""
+    if proibido.search(texto):
+        return "citou dado da conta"
+    if SAIDA_TECNICA.search(texto):
+        return "saída técnica no lugar da fala"
+    return None
 
 
 def prompt_key(item: dict[str, str]) -> tuple[str, str, str]:
@@ -260,6 +271,7 @@ def main(argv: list[str] | None = None) -> int:
     hoje = datetime.date.today().isoformat()
 
     erros: list[str] = []
+    refeitas: list[str] = []
     registros: list[dict[str, object]] = []
     respostas: dict[tuple[str, str, str], str] = {}
 
@@ -273,8 +285,11 @@ def main(argv: list[str] | None = None) -> int:
             erro = None
             for _ in range(TENTATIVAS):
                 payload, erro = _ask_claude(prompt, args.modelo, pasta)
-                if payload and proibido.search(str(payload["result"])):
-                    payload, erro = None, "citou dado da conta"
+                if payload:
+                    erro = motivo_recusa(str(payload["result"]), proibido)
+                    if erro:
+                        refeitas.append(f"{label}: {erro}")
+                        payload = None
                 if payload:
                     break
             if erro or payload is None:
@@ -322,6 +337,7 @@ def main(argv: list[str] | None = None) -> int:
         handle.write("\n")
 
     print(f"OK {len(coleta_rows)} respostas em {coleta_path}")
+    print(f"Refeitas: {len(refeitas)}", *refeitas, sep="\n  ")
     print(f"Métricas em {metricas_path} (delta entrada: {metricas['delta_tokens_entrada_pct']}%)")
     return 0
 

@@ -1,6 +1,7 @@
 import contextlib
 import csv
 import io
+import re
 import runpy
 import tempfile
 import unittest
@@ -25,6 +26,7 @@ write_coleta_csv = _rodar["write_coleta_csv"]
 percentile = _rodar["percentile"]
 summarize_series = _rodar["summarize_series"]
 aggregate_metrics = _rodar["aggregate_metrics"]
+motivo_recusa = _rodar["motivo_recusa"]
 
 
 def _filled_base_rows(resposta: str = "Resposta sintética válida") -> list[dict[str, str]]:
@@ -204,6 +206,21 @@ class RodarF21HelpersTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.pasta = Path(temp.name)
+
+    def test_motivo_recusa_refaz_so_saida_tecnica_ou_dado_da_conta(self) -> None:
+        proibido = re.compile(r"\bfulano\b", re.I)
+        for ruim in (
+            "\n<reasoning_effort>8</reasoning_effort>",
+            'Speak({"messages": ["Oi"]})',
+            '{"messages": ["Oi"]}',
+            "```json",
+        ):
+            self.assertEqual(
+                motivo_recusa(ruim, proibido), "saída técnica no lugar da fala"
+            )
+        self.assertEqual(motivo_recusa("Oi, Fulano.", proibido), "citou dado da conta")
+        for boa in ("Lava de novo.", "Menos de 3 < 5 sábados.", "- Primeiro, água."):
+            self.assertIsNone(motivo_recusa(boa, proibido))
 
     def test_sanitize_csv_text(self) -> None:
         for prefix in ("=", "+", "-", "@"):
