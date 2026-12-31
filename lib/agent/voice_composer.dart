@@ -19,11 +19,12 @@ enum VoiceChannel {
 
 /// Pure, reversible voice composer for the F21 pilot (D-103).
 ///
-/// Off by default ([enabled] == `false`). When disabled, outside the 5 pilot
+/// On by default for the user (D-107), who can turn it off in Settings. When
+/// disabled, outside the 5 pilot
 /// IDs, or outside PT-BR, every method falls back cleanly to the incumbent
 /// prompt and character profile without side effects.
 abstract final class VoiceComposer {
-  /// In-memory mirror of the device-local pilot flag (`false` by default).
+  /// In-memory mirror of the device-local pilot flag; `false` only until hydrated.
   /// Hydrated from [UserStorage.isPersonaVoicePilotEnabled] and toggled via
   /// [UserStorage.setPersonaVoicePilotEnabled].
   static bool enabled = false;

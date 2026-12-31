@@ -1,6 +1,7 @@
 # F21-06 — Validação física das vozes no Galaxy S25 Ultra
 
-Estado: `BLOCKED` (aguarda fechamento de `F21-05` / CP1).
+Estado: `READY` (D-106). A chave vem **ligada** por padrão (D-107): desligue-a nas
+Configurações para a linha de base e ligue de novo ao terminar.
 
 Este roteiro compara o comportamento do app no **Galaxy S25 Ultra** com a chave
 do piloto de vozes **desligada** (linha de base) vs. **ligada** nos 4 canais da

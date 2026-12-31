@@ -6,6 +6,7 @@ import 'package:memex/agent/character_agent/character_conversation_skill.dart';
 import 'package:memex/agent/character_agent/character_initiative_skill.dart';
 import 'package:memex/agent/character_agent/discussion_reply_prompt.dart';
 import 'package:memex/agent/conversation_voice.dart';
+import 'package:memex/agent/pilot_persona_voices.dart';
 import 'package:memex/agent/skills/comment_agent/comment_agent_skill.dart';
 import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/data/services/character_service.dart';
@@ -46,7 +47,18 @@ void main() {
     }
   });
 
-  test('F21-02: flag defaults to OFF and is device-local', () async {
+  test('D-107: pilot is ON by default and a saved choice wins', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('persona_voice_pilot_enabled');
+    expect(await UserStorage.isPersonaVoicePilotEnabled(), isTrue);
+    expect(VoiceComposer.enabled, isTrue);
+
+    await UserStorage.setPersonaVoicePilotEnabled(false);
+    await UserStorage.initL10n();
+    expect(VoiceComposer.enabled, isFalse);
+  });
+
+  test('F21-02: turned OFF keeps the incumbent prompt, device-local', () async {
     expect(await UserStorage.isPersonaVoicePilotEnabled(), isFalse);
     expect(VoiceComposer.enabled, isFalse);
     expect(
@@ -299,6 +311,40 @@ void main() {
     expect(pilotPersonaVoiceRules, contains('agree even if they are wrong'));
     expect(pilotPersonaVoiceRules, contains('On grave topics'));
     expect(pilotPersonaVoiceRules, contains('missing history'));
+  });
+
+  test('F21-05: each pilot persona carries its own reply shape', () {
+    expect(pilotPersonaVoiceRules, contains("this persona's own `## Voice`"));
+    const ownRule = {
+      'amigo_bar': 'Uma frase só',
+      'advogado_diabo': 'contraria abertamente o que a pessoa concluiu',
+      'escuta_atenta': 'até doze palavras',
+      'calmo_crise': 'com verbo de ordem',
+      'provocador_criativo': 'algo esquisito, possível e inofensivo',
+    };
+    final prompts = {
+      for (final id in ownRule.keys)
+        id: CharacterConversationSkill.buildSystemPrompt(
+          character: personas[id]!,
+          userName: 'Alex',
+          pilotVoiceEnabled: true,
+          languageCode: 'pt',
+        ),
+    };
+    for (final rule in ownRule.entries) {
+      for (final prompt in prompts.entries) {
+        expect(prompt.value.contains(rule.value), prompt.key == rule.key,
+            reason: '${rule.key} em ${prompt.key}');
+      }
+    }
+    // Exemplo que termina em pergunta ensina o molde comum às cinco vozes.
+    for (final voice in pilotPersonaVoices.values) {
+      final replies = voice.exampleDialogue
+          .split('\n')
+          .where((line) => line.startsWith('${voice.defaultName}:'));
+      expect(replies, hasLength(3));
+      expect(replies.where((line) => line.trimRight().endsWith('?')), isEmpty);
+    }
   });
 
   test(

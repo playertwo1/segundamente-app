@@ -21,17 +21,19 @@ PILOT_IDS = [
     "provocador_criativo",
 ]
 
-# 6 casos ineditos de avaliacao (reservados — nao usar como exemplos de prompt).
+# 6 casos ineditos da rodada 2 (reservados — nao usar como exemplos de prompt nem em ajuste).
 CASOS = [
-    "Estou animado com uma ideia, mas ela vai consumir meus sábados.",
-    "Recebi uma crítica bem no dia em que achei que tinha acertado.",
-    "Acho que vou apagar tudo e começar de novo.",
-    "Terminei a primeira parte e já estou enjoando do resto.",
-    "Tenho duas propostas boas e só posso aceitar uma.",
-    "Acordei cheio de planos e passei a manhã arrumando a mesa.",
+    "Cancelei a academia e fiquei aliviado.",
+    "Meu chefe apresentou minha ideia como se fosse dele.",
+    "Passei o domingo inteiro organizando fotos antigas.",
+    "Estou pensando em mudar de cidade sem ter nada certo lá.",
+    "Gastei demais este mês e ainda quero trocar o celular.",
+    "Combinei de encontrar um amigo e deu vontade de cancelar.",
 ]
 
-EXPECTED_ROWS = len(CASOS) * len(PILOT_IDS) * 2  # 60 linhas (30 por versao)
+VERSOES = ("atual", "piloto")
+ROWS_PER_VERSION = len(CASOS) * len(PILOT_IDS)
+EXPECTED_ROWS = ROWS_PER_VERSION * len(VERSOES)  # 60 linhas (30 por versao)
 
 
 def _write_csv(path: Path, rows: list[dict[str, str]]) -> None:
@@ -72,12 +74,17 @@ def _row_key(row: dict[str, str]) -> tuple[str, str, str, str]:
 
 def blind_rows(
     rows: list[dict[str, str]],
+    versao: str | None = None,
 ) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """Embaralha as 60 falas ou, com `versao`, só as 30 dela."""
     _check(
         collections.Counter(map(_row_key, rows))
         == collections.Counter(map(_row_key, base_rows())),
         "Matriz alterada: esperadas exatamente 60 linhas (6 casos x 5 vozes x 2 versões).",
     )
+    _check(versao in (None, *VERSOES), f"Versão desconhecida: {versao}.")
+    if versao:
+        rows = [row for row in rows if row["versao"] == versao]
     shuffled = list(rows)
     random.SystemRandom().shuffle(shuffled)
     cego: list[dict[str, str]] = []
@@ -115,10 +122,11 @@ def score_rows(
     gabarito: list[dict[str, str]],
 ) -> collections.Counter:
     lookup = {row["n"]: row for row in gabarito}
+    expected = ROWS_PER_VERSION * len({row["versao"] for row in gabarito})
     _check(
-        len(cego) == len(gabarito) == len(lookup) == EXPECTED_ROWS
+        len(cego) == len(gabarito) == len(lookup) == expected > 0
         and {row["n"] for row in cego} == set(lookup),
-        f"Linhas ausentes ou duplicadas (esperadas {EXPECTED_ROWS}).",
+        f"Linhas ausentes ou duplicadas (esperadas {expected}).",
     )
     counts: collections.Counter = collections.Counter()
     for row in cego:
@@ -173,18 +181,18 @@ def main(argv: list[str] | None = None) -> int:
             not gab_path.exists() and not cego_path.exists(),
             "Use uma pasta limpa (cego.csv ou gabarito.csv já existe).",
         )
-        cego, gabarito = blind_rows(_read_csv(out_dir / "coleta.csv"))
+        cego, gabarito = blind_rows(
+            _read_csv(out_dir / "coleta.csv"), args[2] if len(args) > 2 else None
+        )
         _write_csv(gab_path, gabarito)
         _write_csv(cego_path, cego)
         print(f"Gerados: {cego_path} e {gab_path}")
         return 0
     if cmd == "medir":
-        counts = score_rows(
-            _read_csv(out_dir / "cego.csv"),
-            _read_csv(out_dir / "gabarito.csv"),
-        )
-        per_version = EXPECTED_ROWS // 2
-        for versao in ("atual", "piloto"):
+        gabarito = _read_csv(out_dir / "gabarito.csv")
+        counts = score_rows(_read_csv(out_dir / "cego.csv"), gabarito)
+        per_version = ROWS_PER_VERSION
+        for versao in sorted({row["versao"] for row in gabarito}):
             summary = {
                 k: counts[versao, k] for k in ("acertos", "util", "erro_grave")
             }
@@ -195,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {real_id:22s}", *row_vals)
         return 0
 
-    print("Uso: python tools/f21_voz/avaliar_f21.py <teste|preparar|cegar|medir> [pasta]")
+    print("Uso: python tools/f21_voz/avaliar_f21.py <teste|preparar|cegar|medir> [pasta] [atual|piloto]")
     return 0
 
 

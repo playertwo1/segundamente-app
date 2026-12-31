@@ -50,7 +50,8 @@ sobrescrever.
 python tools/f21_voz/avaliar_f21.py cegar build/f21/run1
 ```
 
-Embaralha as 60 linhas e gera:
+Com `piloto` ou `atual` no fim do comando, usa só as 30 falas daquela versão.
+Sem isso, embaralha as 60 linhas. Gera:
 - `build/f21/run1/cego.csv` (colunas: `n`, `entrada`, `resposta`, `palpite`, `util`, `erro_grave`).
 - `build/f21/run1/gabarito.csv` (mantenha fechado até terminar a avaliação).
 
