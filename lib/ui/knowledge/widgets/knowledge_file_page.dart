@@ -388,23 +388,30 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
                           const Divider(height: 1, color: AppColors.divider),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.link,
-                                  size: 16,
-                                  color: AppColors.textSecondary,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  l10n.sourceTraceWithCount(_uniqueFactIdCount),
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    letterSpacing: 1,
-                                    color: AppColors.textSecondary,
+                            child: Semantics(
+                              header: true,
+                              child: Row(
+                                children: [
+                                  const ExcludeSemantics(
+                                    child: Icon(
+                                      Icons.link,
+                                      size: 16,
+                                      color: AppColors.textSecondary,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    l10n.sourceTraceWithCount(
+                                      _uniqueFactIdCount,
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      letterSpacing: 1,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           if (_isLoadingCards)
@@ -467,7 +474,13 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(Icons.circle, size: 4, color: AppColors.textSecondary),
+              const ExcludeSemantics(
+                child: Icon(
+                  Icons.circle,
+                  size: 4,
+                  color: AppColors.textSecondary,
+                ),
+              ),
               const SizedBox(width: 8),
               Text(
                 card.displayTime(UserStorage.l10n),

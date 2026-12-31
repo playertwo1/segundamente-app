@@ -128,12 +128,15 @@ class EditorialSectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.fromLTRB(horizontalPadding, 20, horizontalPadding, 8),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: HorizonteTokens.copperSoft,
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: HorizonteTokens.copperSoft,
+          ),
         ),
       ),
     );

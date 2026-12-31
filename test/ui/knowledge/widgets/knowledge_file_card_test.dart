@@ -93,4 +93,37 @@ void main() {
       semantics.dispose();
     }
   });
+
+  testWidgets('KnowledgeFileCard disables pin button while isPinning is true',
+      (tester) async {
+    var pinTaps = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: KnowledgeFileCard(
+            item: const {
+              'name': 'Resumo.md',
+              'path': 'Projects/Resumo.md',
+              'is_ai_generated': false,
+            },
+            isPinned: false,
+            isPinning: true,
+            onTogglePin: () => pinTaps++,
+          ),
+        ),
+      ),
+    );
+
+    final pinButton = find.ancestor(
+      of: find.byTooltip(UserStorage.l10n.pinDocument),
+      matching: find.byType(IconButton),
+    );
+    expect(pinButton, findsOneWidget);
+    expect(tester.widget<IconButton>(pinButton).onPressed, isNull);
+
+    await tester.tap(pinButton);
+    await tester.pump();
+    expect(pinTaps, 0);
+  });
 }

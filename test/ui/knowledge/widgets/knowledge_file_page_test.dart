@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:memex/data/repositories/memex_router.dart';
+import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge_file_page.dart';
@@ -17,6 +19,7 @@ class _FakeRouter implements MemexRouter {
     this.content, {
     List<Map<String, dynamic>>? initialPinned,
     this.failSetPinned = false,
+    this.sourceCards = const [],
   })  : _responses = null,
         pinnedFiles =
             List<Map<String, dynamic>>.from(initialPinned ?? const []);
@@ -25,12 +28,14 @@ class _FakeRouter implements MemexRouter {
       : content = '',
         _responses = responses,
         failSetPinned = false,
+        sourceCards = const [],
         pinnedFiles = [];
 
   final String content;
   final List<Object>? _responses;
   final List<Map<String, dynamic>> pinnedFiles;
   final bool failSetPinned;
+  final List<TimelineCardModel> sourceCards;
   int readCalls = 0;
 
   @override
@@ -74,11 +79,18 @@ class _FakeRouter implements MemexRouter {
   }
 
   @override
+  Future<List<TimelineCardModel>> fetchCardByIds(List<String> ids) async =>
+      sourceCards;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
-  setUpAll(configureBundledGoogleFonts);
+  setUpAll(() async {
+    configureBundledGoogleFonts();
+    await initializeDateFormatting('pt');
+  });
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'language': 'pt'});
@@ -259,5 +271,63 @@ void main() {
 
     expect(find.byTooltip(UserStorage.l10n.unpinDocument), findsOneWidget);
     expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  testWidgets(
+      'Source Trace expõe header semantics, ExcludeSemantics nos ícones decorativos e metadados >= 12sp',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final card = TimelineCardModel(
+        id: 'fact-1',
+        timestamp: DateTime(2026, 1, 20, 14, 30),
+        tags: const [],
+        status: 'completed',
+        uiConfigs: const [],
+        rawText: 'Nota original capturada.',
+      );
+      final router = _FakeRouter(
+        '# Documento com fonte\n\nTexto citado. <!-- fact_id: fact-1 -->\n',
+        sourceCards: [card],
+      );
+
+      await pump(tester, router);
+      await tester.pumpAndSettle();
+
+      final sourceHeadingText = UserStorage.l10n.sourceTraceWithCount(1);
+      final headingFinder = find.text(sourceHeadingText);
+      expect(headingFinder, findsOneWidget);
+      expect(
+        tester.getSemantics(headingFinder).flagsCollection.isHeader,
+        isTrue,
+      );
+
+      expect(
+        find.ancestor(
+          of: find.byIcon(Icons.link),
+          matching: find.byType(ExcludeSemantics),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(
+          of: find.byIcon(Icons.circle),
+          matching: find.byType(ExcludeSemantics),
+        ),
+        findsOneWidget,
+      );
+
+      final originalInputText = tester.widget<Text>(
+        find.text(UserStorage.l10n.originalInput),
+      );
+      expect(originalInputText.style?.fontSize, greaterThanOrEqualTo(12));
+
+      final displayTimeText = tester.widget<Text>(
+        find.text(card.displayTime(UserStorage.l10n)),
+      );
+      expect(displayTimeText.style?.fontSize, greaterThanOrEqualTo(12));
+    } finally {
+      semantics.dispose();
+    }
   });
 }
