@@ -42,6 +42,8 @@ void main() {
     SharedPreferences.setMockInitialValues({'language': 'pt'});
     await UserStorage.initL10n();
     await UserStorage.setLocale(const Locale('pt'));
+    // The baseline is the incumbent tone; the pilot is on by default (D-107).
+    await UserStorage.setPersonaVoicePilotEnabled(false);
     final temp = await Directory.systemTemp.createTemp('f21_export_');
     addTearDown(() => temp.delete(recursive: true));
     await FileSystemService.init(temp.path);

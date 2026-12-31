@@ -53,6 +53,7 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 | D-104 | 2026-12-30 | Horizonte vivo: paisagem, barra em pílula, Gelasio e contrato de movimento | ACCEPTED |
 | D-105 | 2026-12-31 | Implementação do Horizonte vivo | ACCEPTED |
 | D-106 | 2026-12-31 | CP1 das vozes aprovado pelo dono com 22/30, sem rodada 3 | ACCEPTED |
+| D-107 | 2026-12-31 | Vozes distintas ligadas por padrão | ACCEPTED |
 
 ## D-001 — Base: fork do Memex
 - Contexto: Memex já traz diário/chat, banco local (Drift/SQLite), provedores e OAuth. Licença GPL-3.0.
@@ -715,3 +716,9 @@ A abertura usa a chamada principal. Se faltarem falas, cabe **uma** tentativa de
 - **Vale:** a F21-05 fecha por decisão do dono, não por ter atingido a meta. A F21-06 (S25) fica liberada.
 - **Alterações incluídas:** `advogado_diabo` contraria a conclusão na primeira frase e não dá dica; `provocador_criativo` dá um desafio esquisito e inofensivo, em vez de narrar uma cena.
 - **Limite:** esses dois perfis novos não passaram por prova cega (`NOT_RUN`). A chave do piloto continua desligada por padrão; ligar para todos e a F21-07 seguem dependendo do S25 e de decisão do dono.
+
+## D-107 — Vozes distintas ligadas por padrão (2026-12-31)
+
+**ACCEPTED.** O dono pediu: "Já coloque o tom novo ligado". Substitui o "desligada por padrão" da D-103 e da D-106.
+- **Vale:** quem nunca mexeu na chave passa a usar o tom novo nas 5 personas do piloto, em português. Uma escolha já salva continua valendo, e a chave segue nas Configurações para voltar ao tom anterior.
+- **Limite:** foi ligado antes da conferência no S25 (F21-06, `NOT_RUN`). A expansão às outras 10 personas e ao inglês (F21-07) continua `BLOCKED`.

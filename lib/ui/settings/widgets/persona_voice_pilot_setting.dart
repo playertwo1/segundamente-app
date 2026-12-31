@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/utils/user_storage.dart';
 
 /// Device-local reversible switch for the F21 persona voice pilot (D-103).
@@ -12,7 +13,7 @@ class PersonaVoicePilotSetting extends StatefulWidget {
 }
 
 class _PersonaVoicePilotSettingState extends State<PersonaVoicePilotSetting> {
-  bool _enabled = false;
+  bool _enabled = VoiceComposer.enabled;
 
   @override
   void initState() {

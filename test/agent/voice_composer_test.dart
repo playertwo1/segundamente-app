@@ -47,7 +47,18 @@ void main() {
     }
   });
 
-  test('F21-02: flag defaults to OFF and is device-local', () async {
+  test('D-107: pilot is ON by default and a saved choice wins', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('persona_voice_pilot_enabled');
+    expect(await UserStorage.isPersonaVoicePilotEnabled(), isTrue);
+    expect(VoiceComposer.enabled, isTrue);
+
+    await UserStorage.setPersonaVoicePilotEnabled(false);
+    await UserStorage.initL10n();
+    expect(VoiceComposer.enabled, isFalse);
+  });
+
+  test('F21-02: turned OFF keeps the incumbent prompt, device-local', () async {
     expect(await UserStorage.isPersonaVoicePilotEnabled(), isFalse);
     expect(VoiceComposer.enabled, isFalse);
     expect(

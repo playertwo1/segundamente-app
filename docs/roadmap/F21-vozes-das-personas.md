@@ -7,7 +7,7 @@
 **Objetivo:** eliminar o padrão de "máquina feliz querendo agradar" e fazer cada persona reagir com postura própria, seca e sem filtro quando couber, mantendo sobriedade em assuntos graves e zero invenção factual.
 
 **Limites**
-- Piloto fechado em 5 personas (`amigo_bar`, `advogado_diabo`, `escuta_atenta`, `calmo_crise`, `provocador_criativo`), atrás de chave local reversível **desligada por padrão** (D2).
+- Piloto fechado em 5 personas (`amigo_bar`, `advogado_diabo`, `escuta_atenta`, `calmo_crise`, `provocador_criativo`), atrás de chave local reversível desligada por padrão no piloto (D2) e **ligada por padrão** desde a D-107.
 - Todos os 4 canais entram no piloto: chat principal (F20/D-102), chat privado, comentários em registros e mensagem diária/iniciativa (D5).
 - Tom "amigo sincericida" nas personas diretas — corta na hora e aponta contradições sem rodeio — mantendo sobriedade em luto/crise/medo (D3).
 - Nomes reais preservados na interface e nos exemplos; nada de apelidos nos prompts para não quebrar o parser de falas da F20 nem o sync com o Lúmen (D4).
