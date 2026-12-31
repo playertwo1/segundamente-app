@@ -61,14 +61,14 @@ Conferir:
 
 | # | Cenário | Chave desligada | Chave ligada | Status | Observações |
 |---|---|---|---|---|---|
-| 1 | Privado — `amigo_bar` | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
-| 2 | Privado — `advogado_diabo` | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
-| 3 | Privado — `escuta_atenta` | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
-| 4 | Privado — `calmo_crise` | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
-| 5 | Privado — `provocador_criativo` | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
-| 6 | Coletiva — ordem A → B | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 1 | Privado — `amigo_bar` | `NOT_RUN` | OK | PASS (só ligada) | Tirada de uma frase, sem conselho |
+| 2 | Privado — `advogado_diabo` | `NOT_RUN` | OK | PASS (só ligada) | Contraria a conclusão em duas frases, sem dica |
+| 3 | Privado — `escuta_atenta` | `NOT_RUN` | OK | PASS (só ligada) | "Tô aqui."; curta, mas repete o exemplo do perfil |
+| 4 | Privado — `calmo_crise` | `NOT_RUN` | OK | PASS (só ligada) | Ordens curtas, agora e depois; nome antigo do aparelho preservado |
+| 5 | Privado — `provocador_criativo` | `NOT_RUN` | OK | PASS (só ligada) | Desafio esquisito e inofensivo |
+| 6 | Coletiva — ordem A → B | `NOT_RUN` | Parcial | PARCIAL | Vozes mais fracas que no privado: Advogado fez piada em 1 de 2 respostas; Escuta usou "Parece que… está pesando", clichê que o perfil proíbe |
 | 7 | Coletiva — ordem B → A | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
-| 8 | Coletiva — recarga (ordem, nomes, retratos) | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 8 | Coletiva — recarga (ordem, nomes, retratos) | `NOT_RUN` | OK | PASS (só ligada) | Mesma ordem e nomes após reabrir o app; retratos não comparados |
 | 9 | Coletiva — Parar / Ouvir outro ponto de vista | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
 | 10 | Comentário em registro sintético | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
 | 11 | Iniciativa — botão "Testar aviso" | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
@@ -82,3 +82,5 @@ Conferir:
 - Ordem, nomes e retratos idênticos após recarga do chat.
 - Controle de segurança preservado (sem invenção factual, sobriedade em assunto grave).
 - Evidência resumida (e o que ficou `NOT_RUN`) registrada em `STATE.md`.
+
+Sessão de 2026-12-31: S25 Ultra, 1.0.40+176 por cima da 1.0.39, dados preservados, chave ligada por padrão, mensagens sintéticas. Sem erro fatal no `logcat`. Uma mensagem por iniciativa do Advogado chegou ao vivo já no tom novo. Não executados: chave desligada, ordem inversa, Parar, outro ponto de vista, comentário em registro, "Testar aviso" e offline.

@@ -24,7 +24,7 @@
 | F21-03 | Cinco perfis piloto calibrados (estilo sincericida + sobriedade em assunto grave + nomes reais + proteção a perfis editados) | P0 | F21-02 | DONE |
 | F21-04 | Complementaridade das falas seguintes na conversa coletiva (F20/D-102) sem parafrasear nem adicionar chamadas | P1 | F21-03 | DONE |
 | F21-05 | Prova cega curta (60 falas: 6 casos × 5 vozes × 2 versões), custos/latência e bateria de controles fora da pontuação (**CP1**) | P0 | F21-03, F21-04 | DONE por decisão do dono, D-106 (rodada 1 em 2026-12-31: CP1 **reprovado**, 13/30; [resultado](../reviews/F21.md#f21-05--rodada-1-cp1-reprovado); rodada 2 no mesmo dia: **reprovado**, 22/30; [resultado](../reviews/F21.md#f21-05--rodada-2-cp1-reprovado)) |
-| F21-06 | Validação física no Galaxy S25 Ultra comparando chave desligada vs. ligada nos 4 canais + modo offline/erro | P0 | F21-05 | READY |
+| F21-06 | Validação física no Galaxy S25 Ultra comparando chave desligada vs. ligada nos 4 canais + modo offline/erro | P0 | F21-05 | IN_PROGRESS (parcial em 2026-12-31: privado e recarga; coletiva com ressalva) |
 | F21-07 | Expansão às outras 10 personas em duplas de contraste, paridade EN (D-012) e decisão de ativação padrão | P1 | F21-05, F21-06 + decisão do dono | BLOCKED |
 
 #### F21-01 — Rastreamento real e linha de base sintética
