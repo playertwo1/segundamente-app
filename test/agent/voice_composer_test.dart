@@ -491,6 +491,8 @@ void main() {
       languageCode: 'pt',
     );
     expect(provocador.persona, contains('perigo físico'));
+    // On the S25 it read its own instruction aloud ("a regra absurda é…").
+    expect(provocador.persona, contains('sem chamá-la de "regra"'));
     expect(provocador.postHistoryInstructions, contains('perigo físico'));
 
     // Audit fix #2 & #3: comment channel removes Rule 3/4 fullness & warmth
