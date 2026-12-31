@@ -1,18 +1,13 @@
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/ui/memory/widgets/memory_screen.dart';
 
 void main() {
-  test('formats UTC instants in local time', () {
-    final formatted = formatMemoryListDate('2026-01-02T15:04:00.000Z');
-    final local = DateTime.parse('2026-01-02T15:04:00.000Z').toLocal();
+  test('shows the local day, with the year', () {
+    final date = DateTime.utc(2026, 1, 2, 15, 4);
+    final local = date.toLocal();
     expect(
-      formatted,
-      '${local.month}/${local.day} ${local.hour}:${local.minute.toString().padLeft(2, '0')}',
+      formatMemoryDate(date),
+      '${local.day.toString().padLeft(2, '0')}/01/2026',
     );
-  });
-
-  test('returns empty for missing or invalid values', () {
-    expect(formatMemoryListDate(null), '');
-    expect(formatMemoryListDate('not-a-date'), '');
   });
 }

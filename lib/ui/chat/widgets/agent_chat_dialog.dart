@@ -61,6 +61,9 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/utils/token_usage_utils.dart';
 import 'package:memex/utils/time_context.dart';
 import 'package:memex/ui/chat/chat_event_batcher.dart';
+import 'package:memex/ui/chat/view_models/chat_starters.dart';
+import 'package:memex/ui/chat/widgets/agent_work_summary.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/chat/view_models/photo_attachments_viewmodel.dart';
 import 'package:memex/ui/chat/view_models/voice_dictation_viewmodel.dart';
 import 'package:memex/ui/chat/widgets/selected_photo_attachment.dart';
@@ -260,6 +263,9 @@ class ProcessItem extends ChatDisplayItem {
   @override
   final DateTime timestamp;
   bool isExpanded;
+
+  /// Reasoning, tool calls and tokens are open.
+  bool showsTechnical = false;
   bool isFinished;
   bool needsAttention;
   ProcessItem({
@@ -604,8 +610,6 @@ class AgentChatDialog extends StatefulWidget {
 
 class _AgentChatDialogState extends State<AgentChatDialog>
     with SingleTickerProviderStateMixin {
-  static const bool _showRunModeSelector = false;
-
   final Logger _logger = getLogger('AgentChatDialog');
 
   // Services
@@ -644,7 +648,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   /// question; null when the turn is the last one.
   ChatDisplayItem? _streamAnchor;
   ChatTokenUsageEvent? _lastTokenUsage;
-  bool _isFullScreen = false;
+  late bool _isFullScreen = widget.floatingHost == null;
+  List<ChatStarter> _starters = const [];
   AgentRunMode _runMode = AgentRunMode.auto;
   bool get _isQuickQuery =>
       widget.isQuickQuery ||
@@ -734,6 +739,10 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     _settledItems.addAll(_items);
     _personas = widget.personasForTesting ?? const [];
     if (widget.personasForTesting == null) unawaited(_loadPersonas());
+    unawaited(_loadRunMode());
+    if (_items.isEmpty && widget.floatingHost == null) {
+      unawaited(_loadStarters());
+    }
     _isLoadingAgent = widget.initialIsLoadingAgent;
     _lastTokenUsage = widget.initialTokenUsage;
     final initialDraftText = widget.initialDraftText;
@@ -949,6 +958,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         _settledItems.addAll(historyItems);
         _lastTokenUsage = restoredUsage;
         _isQuickQuerySession = isQuickQuerySession;
+        // A read-only conversation goes on read-only until the person changes it.
+        if (isQuickQuerySession) _runMode = AgentRunMode.readOnly;
         _olderHistoryCursor = sessionData['older_cursor'] as String?;
         _hasMoreHistory =
             sessionData['has_more_messages'] == true && messagesData.isNotEmpty;
@@ -2410,7 +2421,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         child: Text(
           formatSuperAgentTimeDivider(timestamp),
           style: const TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             color: HorizonteTokens.muted,
             height: 1.2,
           ),
@@ -2492,10 +2503,12 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   width: double.infinity,
                   height: dialogHeight,
                   decoration: BoxDecoration(
-                    color: AppColors.cardBackground,
+                    color: _isFullScreen
+                        ? HorizonteTokens.bg
+                        : AppColors.cardBackground,
                     borderRadius: borderRadius,
                   ),
-                  foregroundDecoration: fillsWindow
+                  foregroundDecoration: fillsWindow || _isFullScreen
                       ? null
                       : BoxDecoration(
                           borderRadius: borderRadius,
@@ -2514,8 +2527,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                               excludeFromSemantics: true,
                               behavior: HitTestBehavior.translucent,
                               onTap: _messageFocusNode.unfocus,
-                              child: Container(
-                                color: AppColors.cardBackground,
+                              child: SizedBox.expand(
                                 child: _items.isEmpty
                                     ? _isLoading
                                         ? const SizedBox.expand()
@@ -2597,7 +2609,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             child: Text(
               UserStorage.l10n.referenceWithTitle(title),
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w500,
               ),
@@ -2611,23 +2623,87 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const HorizonteOrbitMark(),
-          const SizedBox(height: 14),
-          Text(
-            UserStorage.l10n.aiInputHint,
-            style: const TextStyle(
-              color: AppColors.textTertiary,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+    final l10n = UserStorage.l10n;
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: math.max(0, constraints.maxHeight - 40),
           ),
-        ],
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.chatEmptyTitle,
+                  style: HorizonteTokens.displayStyle(
+                    fontSize: 34,
+                    height: 1.12,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.chatEmptyBody,
+                style: const TextStyle(
+                  fontSize: 16,
+                  height: 1.45,
+                  color: HorizonteTokens.muted,
+                ),
+              ),
+              if (_starters.isNotEmpty) const SizedBox(height: 18),
+              for (final starter in _starters) _buildStarter(starter),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStarter(ChatStarter starter) {
+    final l10n = UserStorage.l10n;
+    final text = switch (starter) {
+      ChatStarter.overdueTasks => l10n.chatStarterOverdue,
+      ChatStarter.planToday => l10n.chatStarterPlanToday,
+      ChatStarter.dayInRecords => l10n.chatStarterToday,
+      ChatStarter.reviewWeek => l10n.chatStarterWeek,
+    };
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: ValueKey('chat_starter_${starter.name}'),
+        // What is already typed or attached stays in the field.
+        onTap: () => _sendMessage(text, clearComposer: false),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: HorizonteTokens.divider)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  text,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    height: 1.3,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: HorizonteTokens.muted,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -2635,82 +2711,96 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   Widget _buildHeader() {
     final host = widget.floatingHost;
     if (host != null) return _buildFloatingHeader(host);
-    final actions = <Widget>[
-      if (_currentSessionId != null)
-        _buildHeaderIconButton(
-          key: const ValueKey('agent_chat_refresh_state_button'),
-          tooltip: UserStorage.l10n.refreshSuperAgentStateTooltip,
-          icon: Icons.refresh_rounded,
-          onPressed: _handleRefreshAgentState,
-        ),
-      _buildHeaderIconButton(
-        key: const ValueKey('agent_chat_fullscreen_toggle'),
-        tooltip: _isFullScreen
-            ? UserStorage.l10n.exitFullScreenTooltip
-            : UserStorage.l10n.enterFullScreenTooltip,
-        icon: _isFullScreen ? Icons.close_fullscreen : Icons.open_in_full,
-        onPressed: () {
-          setState(() {
-            _isFullScreen = !_isFullScreen;
-          });
-          _scrollToBottom();
-        },
-      ),
-      _buildHeaderIconButton(
-        key: const ValueKey('agent_chat_close_button'),
-        tooltip: UserStorage.l10n.close,
-        icon: Icons.close,
-        iconSize: 20,
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-    ];
-    final reservedActionWidth = actions.length * 48.0 + 8;
-
+    final l10n = UserStorage.l10n;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsetsDirectional.only(
-        start: 16,
-        end: 4,
-        top: 10,
-        bottom: 10,
-      ),
-      decoration: const BoxDecoration(
-        color: HorizonteTokens.bg,
-        border: Border(bottom: BorderSide(color: HorizonteTokens.divider)),
-      ),
-      child: SizedBox(
-        height: 48,
-        child: Stack(
-          children: [
-            PositionedDirectional(
-              start: 0,
-              end: reservedActionWidth,
-              top: 0,
-              bottom: 0,
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      'Segunda Mente',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HorizonteTokens.displayStyle(fontSize: 21),
-                    ),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      color: _isFullScreen ? HorizonteTokens.bg : null,
+      child: Row(
+        children: [
+          _buildHeaderIconButton(
+            key: const ValueKey('agent_chat_close_button'),
+            tooltip: l10n.close,
+            icon: _isFullScreen ? Icons.arrow_back : Icons.close,
+            iconSize: 24,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    'Segunda Mente',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: HorizonteTokens.displayStyle(fontSize: 21),
                   ),
-                  const SizedBox(width: 4),
-                  _buildHeaderOrbit(),
-                ],
-              ),
+                ),
+                _buildHeaderOrbit(),
+              ],
             ),
-            PositionedDirectional(
-              top: 0,
-              end: 0,
-              bottom: 0,
-              child: Row(mainAxisSize: MainAxisSize.min, children: actions),
-            ),
-          ],
-        ),
+          ),
+          _buildHeaderIconButton(
+            key: const ValueKey('agent_chat_history_button'),
+            tooltip: l10n.conversationsTitle,
+            icon: Icons.history,
+            iconSize: 22,
+            onPressed: () => context.push(AppRoutes.chatHistory),
+          ),
+          _buildHeaderMenu(),
+        ],
       ),
+    );
+  }
+
+  Widget _buildHeaderMenu() {
+    final l10n = UserStorage.l10n;
+    PopupMenuItem<VoidCallback> item(
+      String key,
+      IconData icon,
+      String label,
+      VoidCallback run,
+    ) =>
+        PopupMenuItem(
+          key: ValueKey(key),
+          value: run,
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: HorizonteTokens.muted),
+              const SizedBox(width: 12),
+              Flexible(child: Text(label)),
+            ],
+          ),
+        );
+    return PopupMenuButton<VoidCallback>(
+      key: const ValueKey('agent_chat_more_button'),
+      tooltip: l10n.moreActions,
+      color: HorizonteTokens.surfaceRaised,
+      icon: const Icon(Icons.more_vert, size: 22, color: HorizonteTokens.muted),
+      popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      onSelected: (run) => run(),
+      itemBuilder: (_) => [
+        if (_currentSessionId != null)
+          item(
+            'agent_chat_refresh_state_button',
+            Icons.refresh_rounded,
+            l10n.refreshSuperAgentStateTooltip,
+            _handleRefreshAgentState,
+          ),
+        item(
+          'agent_chat_fullscreen_toggle',
+          _isFullScreen ? Icons.close_fullscreen : Icons.open_in_full,
+          _isFullScreen
+              ? l10n.exitFullScreenTooltip
+              : l10n.enterFullScreenTooltip,
+          () {
+            setState(() => _isFullScreen = !_isFullScreen);
+            _scrollToBottom();
+          },
+        ),
+      ],
     );
   }
 
@@ -2813,6 +2903,42 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         child: HorizonteOrbitMark(isActive: _isStreaming || _isLoadingAgent),
       ),
     );
+  }
+
+  Future<void> _loadRunMode() async {
+    final mode =
+        AgentRunMode.fromWire(await UserStorage.getSuperAgentRunMode());
+    if (!mounted || _isQuickQuerySession || mode == _runMode) return;
+    setState(() => _runMode = mode);
+  }
+
+  /// Starters are a convenience: without them the question alone is enough.
+  Future<void> _loadStarters() async {
+    try {
+      final now = DateTime.now();
+      final todos = await _router.loadTodos();
+      final recent = await _router.fetchTimelineCards(
+        limit: 1,
+        dateFrom: DateTime(now.year, now.month, now.day - 6),
+      );
+      final last = switch (recent) {
+        Ok(:final value) => value.firstOrNull,
+        Error() => null,
+      };
+      final starters = chatStartersFor(
+        todos: switch (todos) {
+          Ok(:final value) => value,
+          Error() => const []
+        },
+        hasRecords: last != null,
+        hasRecordToday:
+            last != null && DateUtils.isSameDay(last.timestamp.toLocal(), now),
+        now: now,
+      );
+      if (mounted) setState(() => _starters = starters);
+    } catch (e) {
+      _logger.info('Conversation starters unavailable: $e');
+    }
   }
 
   Future<void> _loadPersonas() async {
@@ -2962,11 +3088,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
 
   Widget _buildSuperAgentInput() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      decoration: const BoxDecoration(
-        color: AppColors.cardBackground,
-        border: Border(top: BorderSide(color: AppColors.background)),
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2980,7 +3102,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                     ? UserStorage.l10n.preparingSelectedPhotos
                     : UserStorage.l10n.selectedPhotosPreparationFailed,
                 style: const TextStyle(
-                    fontSize: 12, color: AppColors.textSecondary),
+                    fontSize: 13, color: AppColors.textSecondary),
               ),
             ),
           if (_selectedImages.isNotEmpty ||
@@ -3030,153 +3152,153 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             ),
             const SizedBox(height: 10),
           ],
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-            decoration: BoxDecoration(
-              color: HorizonteTokens.surface,
-              border: Border.all(color: HorizonteTokens.divider),
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListenableBuilder(
-                  listenable: _voice,
-                  builder: (context, _) {
-                    if (!_voice.isBusy) return const SizedBox.shrink();
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.fiber_manual_record,
-                            size: 12,
-                            color: AppColors.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              key: const ValueKey('super_agent_voice_status'),
-                              _voice.isRecording
-                                  ? UserStorage.l10n.voiceRecording
-                                  : UserStorage.l10n.voiceTranscribing,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                TextField(
-                  controller: _messageController,
-                  focusNode: _messageFocusNode,
-                  minLines: 1,
-                  maxLines: 5,
-                  textInputAction: TextInputAction.newline,
-                  decoration: InputDecoration(
-                    hintText: UserStorage.l10n.aiInputHint,
-                    hintStyle: const TextStyle(
-                      color: AppColors.textTertiary,
-                      fontSize: 15,
-                    ),
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                  ),
-                ),
-                const ContentNoticeCaption(),
-                const SizedBox(height: 8),
-                Row(
+          ListenableBuilder(
+            listenable: _voice,
+            builder: (context, _) {
+              if (!_voice.isBusy) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(
                   children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Wrap(
-                          spacing: 12,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            _buildInputIconButton(
-                              key: const ValueKey('super_agent_attach_button'),
-                              icon: Icons.add,
-                              label: UserStorage.l10n.addAttachment,
-                              onTap: _showAttachMenu,
-                            ),
-                            _buildMicButton(),
-                            if (AppConfig.enableDuplexVoice)
-                              _buildInputIconButton(
-                                key: const ValueKey(
-                                  'super_agent_duplex_voice_button',
-                                ),
-                                icon: Icons.graphic_eq,
-                                label: UserStorage.l10n.duplexOpen,
-                                onTap: () => Navigator.of(context).push(
-                                  DuplexVoiceScreen.route(router: _router),
-                                ),
-                              ),
-                            if (_showRunModeSelector) _buildRunModeChip(),
-                          ],
-                        ),
-                      ),
+                    const Icon(
+                      Icons.fiber_manual_record,
+                      size: 12,
+                      color: AppColors.primary,
                     ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      key: superAgentDemoPublishTargetKey(
-                        DemoService.instance.currentStep,
-                      ),
-                      child: GestureDetector(
-                        key: const ValueKey('super_agent_publish_button'),
-                        onTap: _canSubmitAttachments
-                            ? _handleSuperAgentSubmit
-                            : null,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          constraints: const BoxConstraints(minHeight: 48),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 11,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _canSubmitAttachments
-                                ? AppColors.primary
-                                : AppColors.iconBgLight,
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                UserStorage.l10n.sendLabel,
-                                style: TextStyle(
-                                  color: _canSubmitAttachments
-                                      ? AppColors.onPrimary
-                                      : AppColors.textTertiary,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Icon(
-                                Icons.arrow_upward,
-                                size: 17,
-                                color: _canSubmitAttachments
-                                    ? AppColors.onPrimary
-                                    : AppColors.textTertiary,
-                              ),
-                            ],
-                          ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        key: const ValueKey('super_agent_voice_status'),
+                        _voice.isRecording
+                            ? UserStorage.l10n.voiceRecording
+                            : UserStorage.l10n.voiceTranscribing,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ),
                   ],
                 ),
+              );
+            },
+          ),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: HorizonteTokens.surfaceRaised,
+              borderRadius: BorderRadius.circular(30),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                _buildInputIconButton(
+                  key: const ValueKey('super_agent_attach_button'),
+                  icon: Icons.add,
+                  label: UserStorage.l10n.addAttachment,
+                  onTap: _showAttachMenu,
+                ),
+                Expanded(
+                  child: TextField(
+                    controller: _messageController,
+                    focusNode: _messageFocusNode,
+                    minLines: 1,
+                    maxLines: 5,
+                    textInputAction: TextInputAction.newline,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      height: 1.4,
+                      color: AppColors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: UserStorage.l10n.chatInputHint,
+                      hintMaxLines: 1,
+                      hintStyle: const TextStyle(
+                        color: AppColors.textTertiary,
+                        fontSize: 16,
+                      ),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 13,
+                      ),
+                    ),
+                  ),
+                ),
+                _buildMicButton(),
+                ListenableBuilder(
+                  listenable: _messageController,
+                  builder: (context, _) => _buildSendButton(),
+                ),
               ],
             ),
           ),
+          Row(
+            children: [
+              Flexible(child: _buildRunModeButton()),
+              if (AppConfig.enableDuplexVoice)
+                _buildInputIconButton(
+                  key: const ValueKey('super_agent_duplex_voice_button'),
+                  icon: Icons.graphic_eq,
+                  label: UserStorage.l10n.duplexOpen,
+                  onTap: () => Navigator.of(context).push(
+                    DuplexVoiceScreen.route(router: _router),
+                  ),
+                ),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12),
+            child: ContentNoticeCaption(),
+          ),
         ],
+      ),
+    );
+  }
+
+  /// Shown only when there is something to send. The first-use demo points at
+  /// it, so it stays on screen while the demo runs.
+  Widget _buildSendButton() {
+    final demoKey = superAgentDemoPublishTargetKey(
+      DemoService.instance.currentStep,
+    );
+    final hasContent = _messageController.text.trim().isNotEmpty ||
+        _selectedImages.isNotEmpty ||
+        _attachedFiles.isNotEmpty ||
+        (_galleryAttachments?.items.isNotEmpty ?? false);
+    if (!hasContent && demoKey == null) return const SizedBox.shrink();
+    final onTap = _canSubmitAttachments ? _handleSuperAgentSubmit : null;
+    return SizedBox(
+      key: demoKey,
+      child: Semantics(
+        button: true,
+        enabled: onTap != null,
+        label: UserStorage.l10n.sendLabel,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: const ValueKey('super_agent_publish_button'),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : HorizonteTokens.tabDuration,
+            width: 48,
+            height: 48,
+            margin: const EdgeInsetsDirectional.only(start: 4),
+            decoration: BoxDecoration(
+              color: onTap != null ? AppColors.primary : AppColors.iconBgLight,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.arrow_upward,
+              size: 22,
+              color:
+                  onTap != null ? AppColors.onPrimary : AppColors.textTertiary,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -3217,54 +3339,37 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   }
 
   void _selectRunMode(AgentRunMode mode) {
-    setState(() => _runMode = mode);
+    setState(() {
+      _runMode = mode;
+      _isQuickQuerySession = mode == AgentRunMode.readOnly;
+    });
     UserStorage.setSuperAgentRunMode(mode.wireName);
   }
 
-  Widget _buildRunModeChip() {
-    return GestureDetector(
+  /// The active mode in words, next to the field (DESIGN.md).
+  Widget _buildRunModeButton() {
+    return TextButton(
       key: const ValueKey('super_agent_run_mode_chip'),
-      onTap: _showRunModePicker,
-      child: Container(
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(21),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              _runModeIcon(_runMode),
-              size: 15,
-              color: _runMode == AgentRunMode.auto
-                  ? AppColors.textSecondary
-                  : AppColors.primary,
+      style: TextButton.styleFrom(
+        foregroundColor: HorizonteTokens.copperSoft,
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+      ),
+      onPressed: _showRunModePicker,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(_runModeIcon(_runMode), size: 16),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              _runModeLabel(_runMode),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
             ),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                _runModeLabel(_runMode),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: _runMode == AgentRunMode.auto
-                      ? AppColors.textSecondary
-                      : AppColors.primary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 2),
-            const Icon(
-              Icons.unfold_more,
-              size: 13,
-              color: AppColors.textTertiary,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -3273,12 +3378,13 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.cardBackground,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetContext) {
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -3286,11 +3392,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               children: [
                 Text(
                   _agentChat.runModeTitle,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: HorizonteTokens.displayStyle(fontSize: 23),
                 ),
                 const SizedBox(height: 12),
                 for (final mode in AgentRunMode.values)
@@ -3336,7 +3438,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                                 Text(
                                   _runModeLabel(mode),
                                   style: const TextStyle(
-                                    fontSize: 13.5,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.textPrimary,
                                   ),
@@ -3345,7 +3447,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                                 Text(
                                   _runModeDescription(mode),
                                   style: const TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 14,
                                     color: AppColors.textSecondary,
                                     height: 1.35,
                                   ),
@@ -3589,7 +3691,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 Text(
                   hint,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -3780,7 +3882,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 child: Text(
                   _artifactSectionTitle(artifacts.length),
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textTertiary,
                     letterSpacing: 0,
@@ -3840,9 +3942,14 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 maxWidth: MediaQuery.of(context).size.width * 0.75,
               ),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 color: AppColors.chatOwnBubble,
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadiusDirectional.only(
+                  topStart: Radius.circular(22),
+                  topEnd: Radius.circular(4),
+                  bottomStart: Radius.circular(22),
+                  bottomEnd: Radius.circular(22),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -3878,7 +3985,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                                     ref['title'] ?? 'Reference',
                                     style: const TextStyle(
                                       color: AppColors.textSecondary,
-                                      fontSize: 11,
+                                      fontSize: 13,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -3897,9 +4004,9 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   SelectableText(
                     item.text,
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 16,
                       color: AppColors.textPrimary,
-                      height: 1.5,
+                      height: 1.45,
                     ),
                   ),
                 ],
@@ -3972,121 +4079,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         ),
       );
     } else if (item is ProcessItem) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.cardBackground,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.divider),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    InkWell(
-                      key: const ValueKey('agent_chat_process_toggle'),
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: () {
-                        setState(() {
-                          item.isExpanded = !item.isExpanded;
-                        });
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                _buildProcessStatusGlyph(item),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _processTitle(item),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          color: AppColors.textPrimary,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 0,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        _processSubtitle(item),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: AppColors.textTertiary,
-                                          height: 1.25,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                _buildProcessStatePill(item),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  item.isExpanded
-                                      ? Icons.keyboard_arrow_up_rounded
-                                      : Icons.keyboard_arrow_down_rounded,
-                                  size: 20,
-                                  color: AppColors.textTertiary,
-                                ),
-                              ],
-                            ),
-                            if (item.toolCalls.isNotEmpty &&
-                                (!item.isFinished || item.isExpanded)) ...[
-                              const SizedBox(height: 10),
-                              _buildToolSummaryChips(item),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (item.isExpanded)
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                        decoration: const BoxDecoration(
-                          border: Border(
-                            top: BorderSide(color: AppColors.surface),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (item.thinkingItems.isNotEmpty) ...[
-                              const SizedBox(height: 12),
-                              ...item.thinkingItems.map(_buildThinkingItem),
-                            ],
-                            if (item.toolCalls.isNotEmpty)
-                              _buildToolTraceList(item.toolCalls),
-                            if (_lastTokenUsage != null) ...[
-                              const SizedBox(height: 12),
-                              _buildTokenUsageDisplay(),
-                            ],
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
+      return _buildProcessItem(item);
     } else if (item is ErrorItem) {
       return _buildErrorItem(item);
     } else if (item is ApprovalRequestItem) {
@@ -4335,7 +4328,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 13,
                       color: AppColors.textSecondary,
                       height: 1.4,
                     ),
@@ -4348,7 +4341,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 13,
                           color: AppColors.textTertiary,
                           height: 1.35,
                         ),
@@ -4688,7 +4681,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 child: Text(
                   _artifactHeading(artifact),
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textSecondary,
                   ),
@@ -4703,7 +4696,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                       Text(
                         UserStorage.l10n.artifactOpen,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: accentColor,
                           height: 1,
@@ -4741,7 +4734,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
                 fontFamily: 'monospace',
@@ -4762,7 +4755,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 color: AppColors.textSecondary,
                 height: 1.45,
               ),
@@ -4787,7 +4780,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                       child: Text(
                         tag,
                         style: const TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 13,
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w600,
                         ),
@@ -4868,7 +4861,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         child: Text(
           formatSuperAgentTokenUsage(item),
           style: const TextStyle(
-            fontSize: 10,
+            fontSize: 13,
             color: AppColors.textTertiary,
             fontWeight: FontWeight.w500,
             letterSpacing: 0,
@@ -4878,152 +4871,173 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     );
   }
 
-  Widget _buildProcessStatusGlyph(ProcessItem item) {
+  /// One line in plain words about what the assistant did. It opens the steps;
+  /// tool names, reasoning and tokens stay behind "Technical details".
+  Widget _buildProcessItem(ProcessItem item) {
     final state = superAgentProcessVisualState(item);
-    final color = switch (state) {
-      SuperAgentProcessVisualState.running => AppColors.primary,
-      SuperAgentProcessVisualState.needsAttention => AppColors.danger,
-      SuperAgentProcessVisualState.done => AppColors.success,
-    };
-    return Container(
-      width: 28,
-      height: 28,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        shape: BoxShape.circle,
-      ),
-      child: Center(
-        child: state == SuperAgentProcessVisualState.running
-            ? const SizedBox(
-                width: 13,
-                height: 13,
-                child: CircularProgressIndicator(
-                  strokeWidth: 1.8,
-                  color: AppColors.primary,
-                ),
-              )
-            : Icon(
-                state == SuperAgentProcessVisualState.needsAttention
-                    ? Icons.error_outline_rounded
-                    : Icons.check_rounded,
-                size: 16,
-                color: color,
-              ),
-      ),
-    );
-  }
-
-  Widget _buildProcessStatePill(ProcessItem item) {
-    final state = superAgentProcessVisualState(item);
-    final label = switch (state) {
-      SuperAgentProcessVisualState.running => _agentChat.running,
-      SuperAgentProcessVisualState.needsAttention => _agentChat.issue,
-      SuperAgentProcessVisualState.done => _agentChat.done,
-    };
-    final color = switch (state) {
-      SuperAgentProcessVisualState.running => AppColors.primary,
-      SuperAgentProcessVisualState.needsAttention => AppColors.danger,
-      SuperAgentProcessVisualState.done => AppColors.success,
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10,
-          color: color,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0,
-        ),
-      ),
-    );
-  }
-
-  String _processTitle(ProcessItem item) {
-    final toolCount = item.allTraceCalls.length;
-    final state = superAgentProcessVisualState(item);
-    if (state == SuperAgentProcessVisualState.needsAttention) {
-      return _agentChat.actionNeedsAttention;
-    }
-    if (toolCount == 0) {
-      return state == SuperAgentProcessVisualState.done
-          ? _agentChat.reasoningComplete
-          : _agentChat.thinkingThroughRequest;
-    }
-    if (state == SuperAgentProcessVisualState.running) {
-      return _agentChat.workingThroughActions(toolCount);
-    }
-    return _agentChat.completedActions(toolCount);
-  }
-
-  String _processSubtitle(ProcessItem item) {
-    final toolCounts = _toolCounts(item.allTraceCalls);
-    if (toolCounts.isEmpty) {
-      return item.isFinished
-          ? _agentChat.internalReasoningFinished
-          : _agentChat.planningNextStep;
-    }
-    return toolCounts.entries
-        .take(4)
-        .map((entry) => '${_toolDisplayName(entry.key)} x${entry.value}')
-        .join(' · ');
-  }
-
-  Widget _buildToolSummaryChips(ProcessItem item) {
-    final entries = _toolCounts(item.allTraceCalls).entries.toList();
-    final visibleEntries = entries.take(4).toList();
-    final hiddenCount =
-        entries.skip(4).fold<int>(0, (sum, entry) => sum + entry.value);
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final entry in visibleEntries)
-          _buildToolChip(
-            icon: _toolIcon(entry.key),
-            label: entry.value == 1
-                ? _toolDisplayName(entry.key)
-                : '${_toolDisplayName(entry.key)} ${entry.value}',
-          ),
-        if (hiddenCount > 0)
-          _buildToolChip(
-            icon: Icons.more_horiz_rounded,
-            label: '+$hiddenCount',
-          ),
-      ],
-    );
-  }
-
-  Widget _buildToolChip({required IconData icon, required String label}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.divider),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+    final steps = _processSteps(item);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(icon, size: 12, color: AppColors.textSecondary),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 10,
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0,
+          Semantics(
+            button: true,
+            expanded: item.isExpanded,
+            child: InkWell(
+              key: const ValueKey('agent_chat_process_toggle'),
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => setState(() => item.isExpanded = !item.isExpanded),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 18,
+                      child: switch (state) {
+                        SuperAgentProcessVisualState.running =>
+                          CircularProgressIndicator(
+                            strokeWidth: 1.8,
+                            value: reduceMotion ? 0.7 : null,
+                            color: HorizonteTokens.copper,
+                          ),
+                        SuperAgentProcessVisualState.needsAttention =>
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            size: 18,
+                            color: AppColors.danger,
+                          ),
+                        SuperAgentProcessVisualState.done => const Icon(
+                            Icons.check_rounded,
+                            size: 18,
+                            color: HorizonteTokens.copperSoft,
+                          ),
+                      },
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        _processTitle(item),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          height: 1.35,
+                          color: HorizonteTokens.muted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: item.isExpanded ? 0.5 : 0,
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : HorizonteTokens.revealDuration,
+                      child: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 20,
+                        color: HorizonteTokens.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          EditorialReveal(
+            open: item.isExpanded,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final step in steps)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Text(
+                        step,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          height: 1.35,
+                          color: HorizonteTokens.muted,
+                        ),
+                      ),
+                    ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Semantics(
+                      expanded: item.showsTechnical,
+                      child: TextButton(
+                        key: const ValueKey('agent_chat_technical_toggle'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: HorizonteTokens.copperSoft,
+                          minimumSize: const Size(48, 48),
+                          padding: EdgeInsets.zero,
+                        ),
+                        onPressed: () => setState(
+                          () => item.showsTechnical = !item.showsTechnical,
+                        ),
+                        child: Text(UserStorage.l10n.technicalDetails),
+                      ),
+                    ),
+                  ),
+                  if (item.showsTechnical) ...[
+                    ...item.thinkingItems.map(_buildThinkingItem),
+                    if (item.toolCalls.isNotEmpty)
+                      _buildToolTraceList(item.toolCalls),
+                    if (_lastTokenUsage != null) ...[
+                      const SizedBox(height: 12),
+                      _buildTokenUsageDisplay(),
+                    ],
+                  ],
+                ],
+              ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  String _processTitle(ProcessItem item) {
+    final calls = item.allTraceCalls;
+    final state = superAgentProcessVisualState(item);
+    if (state == SuperAgentProcessVisualState.needsAttention) {
+      return _agentChat.actionNeedsAttention;
+    }
+    if (calls.isEmpty) {
+      return state == SuperAgentProcessVisualState.done
+          ? _agentChat.reasoningComplete
+          : _agentChat.thinkingThroughRequest;
+    }
+    if (state == SuperAgentProcessVisualState.running) {
+      return _agentChat.workingThroughActions(calls.length);
+    }
+    return describeAgentWork(
+          [
+            for (final call in calls)
+              if (!call.isRunning && !call.isError)
+                (toolName: call.toolName, args: call.args),
+          ],
+          _agentChat,
+        ) ??
+        _agentChat.completedActions(calls.length);
+  }
+
+  /// The known actions, once each. An unknown tool has no plain name, so it
+  /// appears only under the technical details.
+  List<String> _processSteps(ProcessItem item) {
+    final counts = <String, int>{};
+    for (final call in item.allTraceCalls) {
+      final name = _toolDisplayName(call.toolName);
+      if (name == call.toolName) continue;
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    return [
+      for (final MapEntry(:key, :value) in counts.entries)
+        value == 1 ? key : '$key ($value)',
+    ];
   }
 
   Widget _buildToolTraceList(List<ToolCallItem> tools) {
@@ -5042,7 +5056,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             child: Text(
               _agentChat.toolActivity,
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.textTertiary,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0,
@@ -5057,14 +5071,6 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         ],
       ),
     );
-  }
-
-  Map<String, int> _toolCounts(List<ToolCallItem> tools) {
-    final counts = <String, int>{};
-    for (final tool in tools) {
-      counts[tool.toolName] = (counts[tool.toolName] ?? 0) + 1;
-    }
-    return counts;
   }
 
   void _upsertTraceStart(ProcessItem process, ChatTraceStartedEvent event) {
@@ -5268,7 +5274,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               Text(
                 _agentChat.thinking,
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 13,
                   color: AppColors.textTertiary,
                   fontWeight: FontWeight.w500,
                 ),
@@ -5280,7 +5286,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             data: item.text,
             styleSheet: MarkdownStyleSheet(
               p: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.textSecondary,
                 fontStyle: FontStyle.italic,
                 height: 1.4,
@@ -5336,7 +5342,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textSecondary,
                           letterSpacing: 0,
@@ -5350,7 +5356,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 13,
                           color: AppColors.textTertiary,
                           height: 1.2,
                         ),
@@ -5362,7 +5368,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 Text(
                   _toolStatusLabel(item),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 13,
                     color: statusColor,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0,
@@ -5397,7 +5403,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   Text(
                     _agentChat.workerToolCalls,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textSecondary,
                     ),
@@ -5431,7 +5437,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   Text(
                     _agentChat.workerResult,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textSecondary,
                     ),
@@ -5440,7 +5446,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   SelectableText(
                     item.result!,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       color: AppColors.textSecondary,
                       height: 1.35,
                     ),
@@ -5450,7 +5456,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 Text(
                   _agentChat.arguments,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textSecondary,
                   ),
@@ -5459,7 +5465,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 SelectableText(
                   item.args,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     fontFamily: 'monospace',
                     color: AppColors.textSecondary,
                     height: 1.35,
@@ -5470,7 +5476,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   Text(
                     _agentChat.result,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textSecondary,
                     ),
@@ -5479,7 +5485,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   SelectableText(
                     item.result!,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       fontFamily: 'monospace',
                       color: AppColors.textSecondary,
                       height: 1.35,

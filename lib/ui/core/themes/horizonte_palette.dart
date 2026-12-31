@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 abstract final class HorizontePalette {
   static const Color bg = Color(0xFF000000);
   static const Color surface = Color(0xFF141312);
+  static const Color surfaceRaised = Color(0xFF1B1A18);
   static const Color ivory = Color(0xFFF3EEE6);
   static const Color muted = Color(0xFFAAA6A0);
   static const Color copper = Color(0xFFE99A3D);
@@ -34,4 +35,6 @@ abstract final class HorizontePalette {
   static const Color pineCool = Color(0xFF1D2627);
   static const Color pineWarm = Color(0xFF281F22);
   static const Color ripple = Color(0xFFFFFFFF);
+  static const Color night = Color(0xFF070B11);
+  static const Color star = Color(0xFFE8E2D6);
 }

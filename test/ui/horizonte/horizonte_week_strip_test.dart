@@ -80,16 +80,14 @@ void main() {
       final selectedText = tester.widget<Text>(find.text('12'));
       expect(selectedText.style?.color, AppColors.onPrimary);
 
-      final pillDecoration = tester
-          .widgetList<AnimatedContainer>(
-            find.descendant(
-              of: find.byKey(dayKey(weekDays[1])),
-              matching: find.byType(AnimatedContainer),
-            ),
-          )
-          .first
-          .decoration as BoxDecoration;
+      final pill = find.byKey(const Key('horizonte_week_pill'));
+      final pillDecoration =
+          tester.widget<DecoratedBox>(pill).decoration as BoxDecoration;
       expect(pillDecoration.color, AppColors.primary);
+      double pillX() => tester.getCenter(pill).dx;
+      double dayX(int index) =>
+          tester.getCenter(find.byKey(dayKey(weekDays[index]))).dx;
+      expect(pillX(), closeTo(dayX(1), 0.5));
 
       // Unselected day has ivory text.
       final unselectedText = tester.widget<Text>(find.text('13'));
@@ -97,7 +95,13 @@ void main() {
 
       // Tap another day and verify selection moves smoothly.
       await tester.tap(find.byKey(dayKey(weekDays[3]))); // 14
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      // The same pill slides across.
+      expect(pillX(), greaterThan(dayX(1) + 1));
+      expect(pillX(), lessThan(dayX(3) - 1));
       await tester.pumpAndSettle();
+      expect(pillX(), closeTo(dayX(3), 0.5));
 
       expect(selected, weekDays[3]);
       final newlySelectedText = tester.widget<Text>(find.text('14'));
@@ -191,6 +195,10 @@ void main() {
           await tester.pump();
           expect(tester.takeException(), isNull);
           expect(selected, day);
+          expect(
+            tester.getCenter(find.byKey(const Key('horizonte_week_pill'))).dx,
+            closeTo(tester.getCenter(find.byKey(dayKey(day))).dx, 0.5),
+          );
         }
 
         // Verify animation duration collapses to zero when disableAnimations=true.

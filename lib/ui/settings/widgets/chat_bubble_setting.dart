@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:memex/data/services/floating_chat_service.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -105,14 +106,10 @@ class _ChatBubbleSettingState extends State<ChatBubbleSetting> {
         SwitchListTile(
           key: const ValueKey('chat-bubble-switch'),
           contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-          secondary: Icon(
-            Icons.chat_bubble_outline,
-            color: theme.colorScheme.primary,
-          ),
           title: Text(l10n.chatBubbleTitle, style: theme.textTheme.titleMedium),
           subtitle: Text(
             description,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
@@ -122,13 +119,13 @@ class _ChatBubbleSettingState extends State<ChatBubbleSetting> {
         ),
         if (needsSettings)
           Padding(
-            padding: const EdgeInsetsDirectional.only(start: 64),
+            padding: const EdgeInsetsDirectional.only(start: 8),
             child: TextButton(
               onPressed: _busy ? null : _openSettings,
               child: Text(l10n.chatBubbleOpenSettings),
             ),
           ),
-        const Divider(),
+        const Divider(height: 1, color: AppColors.divider),
       ],
     );
   }

@@ -13,7 +13,11 @@ class HorizonteBottomNavBar extends StatelessWidget {
     super.key,
     required this.currentIndex,
     required this.onTap,
+    this.trailing,
   });
+
+  /// Main action, always at the same place beside the tabs.
+  final Widget? trailing;
 
   static const int todayIndex = 0;
   static const int tasksIndex = 1;
@@ -68,27 +72,69 @@ class HorizonteBottomNavBar extends StatelessWidget {
       color: backgroundColor,
       child: SafeArea(
         top: false,
-        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Container(
-          decoration: BoxDecoration(
-            color: pillColor,
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(color: dividerColor, width: 1),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: Row(
-            children: [
-              for (final item in items)
-                Expanded(
-                  child: _NavButton(
-                    item: item,
-                    selected: currentIndex == item.index,
-                    disableAnimations: disableAnimations,
-                    onTap: () => onTap(item.index),
-                  ),
+        minimum: EdgeInsets.fromLTRB(16, 8, trailing == null ? 16 : 8, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: pillColor,
+                  borderRadius: BorderRadius.circular(32),
+                  border: Border.all(color: dividerColor, width: 1),
                 ),
-            ],
-          ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Stack(
+                  children: [
+                    Row(
+                      children: [
+                        for (final item in items)
+                          Expanded(
+                            child: _NavButton(
+                              item: item,
+                              selected: currentIndex == item.index,
+                              disableAnimations: disableAnimations,
+                              onTap: () => onTap(item.index),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Positioned(
+                      top: 4,
+                      left: 0,
+                      right: 0,
+                      child: IgnorePointer(
+                        child: AnimatedAlign(
+                          key: const Key('horizonte_nav_indicator'),
+                          duration: disableAnimations
+                              ? Duration.zero
+                              : HorizonteTokens.actionDuration,
+                          curve: Curves.easeOutCubic,
+                          alignment: AlignmentDirectional(
+                            -1 + 2 * currentIndex / (items.length - 1),
+                            0,
+                          ),
+                          child: FractionallySizedBox(
+                            widthFactor: 1 / items.length,
+                            child: Center(
+                              child: Container(
+                                width: 20,
+                                height: 2.5,
+                                decoration: BoxDecoration(
+                                  color: activeColor,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (trailing != null) trailing!,
+          ],
         ),
       ),
     );
@@ -129,9 +175,8 @@ class _NavButton extends StatelessWidget {
     final color = selected
         ? HorizonteBottomNavBar.activeColor
         : HorizonteBottomNavBar.inactiveColor;
-    final duration = disableAnimations
-        ? Duration.zero
-        : HorizonteTokens.tabDuration;
+    final duration =
+        disableAnimations ? Duration.zero : HorizonteTokens.tabDuration;
 
     return Semantics(
       selected: selected,
@@ -153,19 +198,8 @@ class _NavButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                AnimatedContainer(
-                  duration: duration,
-                  curve: Curves.easeOutCubic,
-                  width: selected ? 20 : 0,
-                  height: 2.5,
-                  margin: const EdgeInsets.only(bottom: 4),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? HorizonteBottomNavBar.activeColor
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+                // Room for the indicator that slides between the tabs.
+                const SizedBox(height: 6.5),
                 AnimatedScale(
                   scale: selected ? 1.0 : 0.94,
                   duration: duration,
@@ -184,7 +218,7 @@ class _NavButton extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: color,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     letterSpacing: 0.15,
                     height: 1.2,

@@ -252,7 +252,7 @@ class _AgentConfigListPageState extends State<AgentConfigListPage> {
                         Text(
                           '$_defaultModelPrefix: ${effectiveConfig.key} / ${effectiveConfig.modelId}',
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             color: AppColors.textTertiary,
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -310,7 +310,7 @@ class _AgentConfigListPageState extends State<AgentConfigListPage> {
                                       child: Text(
                                         _visionBadgeText,
                                         style: const TextStyle(
-                                          fontSize: 10,
+                                          fontSize: 13,
                                           color: AppColors.success,
                                           fontWeight: FontWeight.w600,
                                         ),

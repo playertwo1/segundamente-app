@@ -9,7 +9,7 @@ import 'package:memex/ui/horizonte/widgets/event_trail_indicator.dart';
 import 'package:memex/ui/horizonte/widgets/horizonte_header.dart';
 import 'package:memex/utils/user_storage.dart';
 
-enum InboxFilter { unread, personas, pc }
+enum InboxFilter { all, unread, personas, pc }
 
 /// Lightweight display item for [InboxTabScreen].
 class HorizonteInboxItem {
@@ -23,6 +23,10 @@ class HorizonteInboxItem {
     this.evidenceLabels = const <String>[],
     this.evidenceCenterLabel,
     this.onTap,
+    this.leading,
+    this.time,
+    this.content,
+    this.dismissible = true,
   });
 
   final String id;
@@ -34,6 +38,17 @@ class HorizonteInboxItem {
   final List<String> evidenceLabels;
   final String? evidenceCenterLabel;
   final VoidCallback? onTap;
+
+  /// Portrait of who sent it.
+  final Widget? leading;
+  final String? time;
+
+  /// Drawn in place of the title, for an item that is answered right here.
+  /// The subtitle still says where it came from.
+  final Widget? content;
+
+  /// False when the item only leaves once it is read or answered.
+  final bool dismissible;
 }
 
 /// "Caixa" tab matching reference `04-02.png` in the Horizonte AMOLED style.
@@ -66,7 +81,7 @@ class InboxTabScreen extends StatefulWidget {
 class _InboxTabScreenState extends State<InboxTabScreen> {
   final TextEditingController _searchController = TextEditingController();
   final Set<String> _dismissedIds = <String>{};
-  InboxFilter _filter = InboxFilter.unread;
+  InboxFilter _filter = InboxFilter.all;
   String _query = '';
   String? _lastDismissedId;
   String? _lastDismissedTitle;
@@ -142,7 +157,9 @@ class _InboxTabScreenState extends State<InboxTabScreen> {
           ? 'Salvo localmente · leitura não confirmada'
           : 'Saved locally · read not confirmed';
     }
-    return isPt ? 'Etapa observada: ${run.stage.name}' : 'Observed stage: ${run.stage.name}';
+    return isPt
+        ? 'Etapa observada: ${run.stage.name}'
+        : 'Observed stage: ${run.stage.name}';
   }
 
   List<HorizonteInboxItem> _combinedItems(BuildContext context) {
@@ -173,7 +190,7 @@ class _InboxTabScreenState extends State<InboxTabScreen> {
     final normalizedQuery = _query.trim().toLowerCase();
     return _combinedItems(context).where((item) {
       if (_dismissedIds.contains(item.id)) return false;
-      if (item.category != _filter) return false;
+      if (_filter != InboxFilter.all && item.category != _filter) return false;
       if (normalizedQuery.isEmpty) return true;
       return item.title.toLowerCase().contains(normalizedQuery) ||
           item.subtitle.toLowerCase().contains(normalizedQuery);
@@ -201,7 +218,11 @@ class _InboxTabScreenState extends State<InboxTabScreen> {
   Widget _buildBody(BuildContext context) {
     final l10n = AppLocalizations.of(context) ?? UserStorage.l10n;
     final isPt = _isPt(context);
+    final waiting = _combinedItems(context)
+        .where((item) => !_dismissedIds.contains(item.id))
+        .length;
     final emptyLabel = switch (_filter) {
+      InboxFilter.all => l10n.inboxEmptyAll,
       InboxFilter.unread => l10n.horizonteInboxEmptyUnread,
       InboxFilter.personas => l10n.horizonteInboxEmptyPersonas,
       InboxFilter.pc => l10n.horizonteInboxEmptyPc,
@@ -214,8 +235,8 @@ class _InboxTabScreenState extends State<InboxTabScreen> {
       body: Column(
         children: [
           HorizonteHeader(
-            onMenuTap:
-                widget.onMenuTap ?? () => Scaffold.maybeOf(context)?.openDrawer(),
+            onMenuTap: widget.onMenuTap ??
+                () => Scaffold.maybeOf(context)?.openDrawer(),
             onSearchTap: widget.onOpenSearch,
             onOrbitTap: widget.onOrbitTap,
             isOrbitActive: widget.isOrbitActive,
@@ -229,12 +250,23 @@ class _InboxTabScreenState extends State<InboxTabScreen> {
                   child: Text(
                     l10n.navInbox,
                     style: HorizonteTokens.displayStyle(
-                      fontSize: 34,
+                      fontSize: 38,
                       letterSpacing: -0.5,
                       height: 1.12,
                     ),
                   ),
                 ),
+                if (waiting > 0) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.inboxWaiting(waiting),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: HorizonteTokens.muted,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Container(
                   height: 48,
@@ -297,6 +329,13 @@ class _InboxTabScreenState extends State<InboxTabScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    _FilterChip(
+                      key: const Key('horizonte_inbox_filter_all'),
+                      label: l10n.inboxFilterAll,
+                      selected: _filter == InboxFilter.all,
+                      onSelected: () =>
+                          setState(() => _filter = InboxFilter.all),
+                    ),
                     _FilterChip(
                       key: const Key('horizonte_inbox_filter_unread'),
                       label: l10n.horizonteInboxFilterUnread,
@@ -379,18 +418,6 @@ class _InboxTabScreenState extends State<InboxTabScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 32),
                           child: Column(
                             children: [
-                              Icon(
-                                switch (_filter) {
-                                  InboxFilter.unread =>
-                                    Icons.mail_outline_rounded,
-                                  InboxFilter.personas =>
-                                    Icons.auto_awesome_outlined,
-                                  InboxFilter.pc => Icons.laptop_outlined,
-                                },
-                                color: HorizonteTokens.copper,
-                                size: 32,
-                              ),
-                              const SizedBox(height: 16),
                               Text(
                                 emptyLabel,
                                 textAlign: TextAlign.center,
@@ -460,6 +487,27 @@ class _InboxItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stages = item.stages;
+    if (item.content case final content?) {
+      return Padding(
+        key: ValueKey<String>('horizonte_inbox_item_${item.id}'),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              item.subtitle,
+              style: const TextStyle(
+                color: HorizonteTokens.muted,
+                fontSize: 14,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 4),
+            content,
+          ],
+        ),
+      );
+    }
     return InkWell(
       key: ValueKey<String>('horizonte_inbox_item_${item.id}'),
       onTap: item.onTap,
@@ -471,6 +519,10 @@ class _InboxItemRow extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (item.leading case final leading?) ...[
+                  leading,
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -488,6 +540,8 @@ class _InboxItemRow extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         item.subtitle,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: HorizonteTokens.muted,
                           fontSize: 14,
@@ -497,18 +551,30 @@ class _InboxItemRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  key: ValueKey<String>('horizonte_inbox_dismiss_${item.id}'),
-                  tooltip: isPt ? 'Dispensar' : 'Dismiss',
-                  onPressed: onDismiss,
-                  constraints:
-                      const BoxConstraints(minWidth: 48, minHeight: 48),
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: HorizonteTokens.muted,
-                    size: 18,
+                if (item.time case final time?)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 12),
+                    child: Text(
+                      time,
+                      style: const TextStyle(
+                        color: HorizonteTokens.muted,
+                        fontSize: 13,
+                      ),
+                    ),
                   ),
-                ),
+                if (item.dismissible)
+                  IconButton(
+                    key: ValueKey<String>('horizonte_inbox_dismiss_${item.id}'),
+                    tooltip: isPt ? 'Dispensar' : 'Dismiss',
+                    onPressed: onDismiss,
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: HorizonteTokens.muted,
+                      size: 18,
+                    ),
+                  ),
               ],
             ),
             if (stages != null) ...[
@@ -556,7 +622,7 @@ class _FilterChip extends StatelessWidget {
       backgroundColor: HorizonteTokens.surface,
       selectedColor: HorizonteTokens.copper,
       shape: const StadiumBorder(),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       side: BorderSide(
         color: selected ? HorizonteTokens.copper : HorizonteTokens.divider,
       ),

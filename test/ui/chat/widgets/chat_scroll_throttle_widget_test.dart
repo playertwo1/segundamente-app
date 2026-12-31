@@ -112,6 +112,8 @@ void main() {
     await chat.showHistory(tester);
     chat.elapsed = const Duration(milliseconds: 100);
 
+    await tester.tap(find.byKey(const ValueKey('agent_chat_more_button')));
+    await tester.pumpAndSettle();
     await tester
         .tap(find.byKey(const ValueKey('agent_chat_fullscreen_toggle')));
     await tester.pumpAndSettle();

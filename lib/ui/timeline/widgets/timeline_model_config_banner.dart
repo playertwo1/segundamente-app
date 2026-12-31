@@ -129,7 +129,7 @@ class _TimelineModelConfigBannerState extends State<TimelineModelConfigBanner>
                         Text(
                           UserStorage.l10n.modelNotConfiguredBanner,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             color:
                                 AppColors.textSecondary.withValues(alpha: 0.9),
                             height: 1.3,

@@ -510,7 +510,7 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
           child: Text(
             label,
             style: const TextStyle(
-              fontSize: 10,
+              fontSize: 13,
               color: _personaTextSecondary,
             ),
           ),
@@ -807,7 +807,7 @@ class PersonaChatEmptyState extends StatelessWidget {
                       tags!,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 13,
                         height: 15 / 11,
                         color: _personaTextSecondary,
                       ),
@@ -1117,7 +1117,7 @@ class _RelevanceChip extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 13,
                   color: foregroundColor,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 ),
@@ -1145,7 +1145,7 @@ class _MessageTime extends StatelessWidget {
         child: Text(
           time,
           style: const TextStyle(
-            fontSize: 9,
+            fontSize: 13,
             height: 13 / 9,
             color: _personaTextQuiet,
           ),
@@ -1631,7 +1631,7 @@ class _CharacterSwitcherSheet extends StatelessWidget {
                         ? Text(
                             char.tags.join(' · '),
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               color: _personaTextSecondary,
                             ),
                             maxLines: 1,

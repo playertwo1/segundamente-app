@@ -345,7 +345,7 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
                             Text(
                               UserStorage.l10n.chooseAvatar,
                               style: GoogleFonts.inter(
-                                fontSize: 12,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w500,
                                 color: AppColors.textSecondary,
                               ),
@@ -477,7 +477,9 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
 
                     // ── Primary Action: Continue (local-first without forcing AI) ──
                     ElevatedButton(
-                      onPressed: isBusy ? null : () => _handleSubmit(skipAiSetup: true),
+                      onPressed: isBusy
+                          ? null
+                          : () => _handleSubmit(skipAiSetup: true),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: HorizonteTokens.copperSoft,
                         foregroundColor: HorizonteTokens.inkDark,
@@ -509,7 +511,7 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
                     Text(
                       UserStorage.l10n.horizonteSetupLocalHint,
                       style: GoogleFonts.inter(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: AppColors.textSecondary,
                       ),
                       textAlign: TextAlign.center,
@@ -549,7 +551,7 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
                           child: Text(
                             UserStorage.l10n.orDivider,
                             style: GoogleFonts.inter(
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: FontWeight.w500,
                               color: AppColors.textTertiary,
                             ),

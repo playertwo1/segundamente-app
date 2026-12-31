@@ -417,13 +417,17 @@ class _JournalingStatsScreenState extends State<JournalingStatsScreen> {
                 ),
               ),
             ),
-            Text(
-              isWeekly
-                  ? l10n.journalingStatsActivityWeeklySubtitle
-                  : l10n.journalingStatsActivityDailySubtitle,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textTertiary,
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                isWeekly
+                    ? l10n.journalingStatsActivityWeeklySubtitle
+                    : l10n.journalingStatsActivityDailySubtitle,
+                textAlign: TextAlign.end,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textTertiary,
+                ),
               ),
             ),
           ],
@@ -475,7 +479,7 @@ class _JournalingStatsScreenState extends State<JournalingStatsScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: AppColors.textTertiary,
                   ),
                 ),
@@ -489,7 +493,7 @@ class _JournalingStatsScreenState extends State<JournalingStatsScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       color: AppColors.textTertiary,
                     ),
                   ),
@@ -622,7 +626,7 @@ class _EditorialMetricCell extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             color: AppColors.textSecondary,
           ),
         ),

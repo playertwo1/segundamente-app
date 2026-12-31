@@ -6,9 +6,8 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/ui/knowledge/view_models/knowledge_base_viewmodel.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge/knowledge_file_card.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
-import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 
@@ -196,21 +195,8 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
-    return Scaffold(
-      backgroundColor: HorizonteTokens.bg,
-      appBar: AppBar(
-        title: Text(
-          widget.path,
-          style: HorizonteTokens.displayStyle(
-            fontSize: 22,
-            color: HorizonteTokens.ivory,
-          ),
-        ),
-        centerTitle: false,
-        backgroundColor: HorizonteTokens.bg,
-        elevation: 0,
-        leading: const AppBackButton(),
-      ),
+    return EditorialScaffold(
+      title: _title,
       body: _isLoading && _files.isEmpty && _folders.isEmpty
           ? const Center(child: AgentLogoLoading())
           : RefreshIndicator(
@@ -235,8 +221,33 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
     );
   }
 
+  /// The four fixed folders have a name in the language of the person.
+  String get _title {
+    final l10n = UserStorage.l10n;
+    return switch (widget.path) {
+      'Projects' => l10n.pkmCategoryProject,
+      'Areas' => l10n.pkmCategoryArea,
+      'Resources' => l10n.pkmCategoryResource,
+      'Archives' => l10n.pkmCategoryArchive,
+      final path => path.split(RegExp(r'[/\\]')).last,
+    };
+  }
+
   Widget _buildFolderCard(Map<String, dynamic> item) {
-    return GestureDetector(
+    return EditorialRow(
+      horizontalPadding: 0,
+      leading: const Icon(
+        Icons.folder_outlined,
+        color: AppColors.textSecondary,
+      ),
+      title: item['name'] ?? '',
+      subtitle: UserStorage.l10n
+          .knowledgeItemsCount((item['item_count'] as num?)?.toInt() ?? 0),
+      trailing: const Icon(
+        Icons.chevron_right,
+        size: 20,
+        color: AppColors.textSecondary,
+      ),
       onTap: () async {
         await Navigator.push(
           context,
@@ -251,55 +262,6 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
           await _refreshPinnedFiles();
         }
       },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(20),
-        constraints: const BoxConstraints(minHeight: 56),
-        decoration: BoxDecoration(
-          color: HorizonteTokens.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: HorizonteTokens.divider),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: HorizonteTokens.copper.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.folder_rounded,
-                color: HorizonteTokens.copper,
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(item['name'] ?? '',
-                      style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: HorizonteTokens.ivory)),
-                  const SizedBox(height: 4),
-                  Text(
-                      UserStorage.l10n.knowledgeItemsCount(
-                          (item['item_count'] as num?)?.toInt() ?? 0),
-                      style: const TextStyle(
-                          fontSize: 13,
-                          color: HorizonteTokens.muted,
-                          fontFeatures: [FontFeature.tabularFigures()])),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: HorizonteTokens.copper),
-          ],
-        ),
-      ),
     );
   }
 }

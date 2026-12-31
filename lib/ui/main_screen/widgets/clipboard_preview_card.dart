@@ -91,7 +91,7 @@ class ClipboardPreviewCard extends StatelessWidget {
                     child: Text(
                       UserStorage.l10n.clipboardPreviewUnprocessed,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: AppColors.success,
                       ),

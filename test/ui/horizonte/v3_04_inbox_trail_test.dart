@@ -32,7 +32,8 @@ void main() {
     );
   }
 
-  testWidgets('InboxTabScreen observes EngineRunRecorder and supports undo dismiss',
+  testWidgets(
+      'InboxTabScreen observes EngineRunRecorder and supports undo dismiss',
       (tester) async {
     final recorder = EngineRunRecorder();
     addTearDown(recorder.dispose);
@@ -40,7 +41,10 @@ void main() {
     await tester.pumpWidget(
       wrap(InboxTabScreen(runRecorder: recorder)),
     );
-    expect(find.text(UserStorage.l10n.horizonteInboxEmptyUnread), findsOneWidget);
+    await tester.tap(find.byKey(const Key('horizonte_inbox_filter_unread')));
+    await tester.pump();
+    expect(
+        find.text(UserStorage.l10n.horizonteInboxEmptyUnread), findsOneWidget);
 
     recorder.record(
       EngineRun(
@@ -69,7 +73,8 @@ void main() {
       find.byKey(const ValueKey('horizonte_inbox_dismiss_engine_run_run-1')),
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('horizonte_inbox_undo_banner')), findsOneWidget);
+    expect(
+        find.byKey(const Key('horizonte_inbox_undo_banner')), findsOneWidget);
     expect(find.byType(EventTrailIndicator), findsNothing);
 
     await tester.tap(find.byKey(const Key('horizonte_inbox_undo_button')));
@@ -78,7 +83,8 @@ void main() {
     expect(find.byType(EventTrailIndicator), findsOneWidget);
   });
 
-  testWidgets('InboxTabScreen routes persona and pc runs and honors reduced motion',
+  testWidgets(
+      'InboxTabScreen routes persona and pc runs and honors reduced motion',
       (tester) async {
     final recorder = EngineRunRecorder();
     addTearDown(recorder.dispose);
@@ -108,6 +114,8 @@ void main() {
     await tester.pumpWidget(
       wrap(InboxTabScreen(runRecorder: recorder), disableAnimations: true),
     );
+    await tester.tap(find.byKey(const Key('horizonte_inbox_filter_unread')));
+    await tester.pump();
     expect(find.text('persona_daily'), findsNothing);
     expect(find.text('lumen_sync'), findsNothing);
 
@@ -120,5 +128,48 @@ void main() {
     await tester.pump();
     expect(find.text('lumen_sync'), findsOneWidget);
     expect(find.textContaining('Em andamento'), findsOneWidget);
+  });
+
+  testWidgets('shows who sent it and lets an item be answered in place',
+      (tester) async {
+    var answered = false;
+    var opened = false;
+    await tester.pumpWidget(
+      wrap(
+        InboxTabScreen(
+          items: [
+            HorizonteInboxItem(
+              id: 'q',
+              title: '',
+              subtitle: 'Uma pergunta da IA',
+              category: InboxFilter.unread,
+              content: TextButton(
+                onPressed: () => answered = true,
+                child: const Text('Sim'),
+              ),
+            ),
+            HorizonteInboxItem(
+              id: 'p',
+              title: 'Mentora',
+              subtitle: 'Como foi a manhã?',
+              category: InboxFilter.personas,
+              time: '09:29',
+              dismissible: false,
+              onTap: () => opened = true,
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(find.text(UserStorage.l10n.inboxWaiting(2)), findsOneWidget);
+    expect(find.text('Uma pergunta da IA'), findsOneWidget);
+    await tester.tap(find.text('Sim'));
+    expect(answered, isTrue);
+    expect(find.text('09:29'), findsOneWidget);
+    // Reading the conversation is what takes it out of the list.
+    expect(
+        find.byKey(const ValueKey('horizonte_inbox_dismiss_p')), findsNothing);
+    await tester.tap(find.text('Mentora'));
+    expect(opened, isTrue);
   });
 }

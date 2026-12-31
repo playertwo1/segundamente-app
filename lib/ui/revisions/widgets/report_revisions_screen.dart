@@ -131,7 +131,7 @@ class _RevisionTile extends StatelessWidget {
                   fieldLabel,
                   style: const TextStyle(
                     color: AppColors.primary,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -142,7 +142,7 @@ class _RevisionTile extends StatelessWidget {
                   _formatDate(revision.at),
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -168,7 +168,8 @@ class _RevisionTile extends StatelessWidget {
               key: ValueKey('revision_split_${revision.itemId}_$index'),
               before: revision.before,
               after: revision.after,
-              beforeLabel: l10n.localeName.startsWith('pt') ? 'Antes' : 'Before',
+              beforeLabel:
+                  l10n.localeName.startsWith('pt') ? 'Antes' : 'Before',
               afterLabel: l10n.localeName.startsWith('pt') ? 'Depois' : 'After',
             ),
           ),
@@ -182,7 +183,7 @@ class _RevisionTile extends StatelessWidget {
                   '${l10n.reportRevisionReasonLabel}: ',
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -192,7 +193,7 @@ class _RevisionTile extends StatelessWidget {
                     key: ValueKey('revision_reason_${revision.itemId}_$index'),
                     style: const TextStyle(
                       color: AppColors.textPrimary,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ),

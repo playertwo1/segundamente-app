@@ -36,6 +36,8 @@ void main() {
           onOpenSavedViews: () => calls.add('views'),
           onOpenGlossary: () => calls.add('glossary'),
           onOpenMemory: () => calls.add('memory'),
+          onOpenInsights: () => calls.add('insights'),
+          onOpenPersonas: () => calls.add('personas'),
           onOpenMediaLibrary: () => calls.add('media'),
           onOpenActivity: () => calls.add('activity'),
           onOpenConnections: () => calls.add('connections'),
@@ -55,7 +57,7 @@ void main() {
       (tester) async {
     expect(await openAndTap(tester, 'Linha do tempo'), ['tab0']);
     expect(await openAndTap(tester, 'Conhecimento'), ['tab1']);
-    expect(await openAndTap(tester, 'Calendário'), ['calendar']);
+    expect(await openAndTap(tester, 'Agenda'), ['calendar']);
     expect(await openAndTap(tester, 'Mapa'), ['map']);
     expect(await openAndTap(tester, 'Tags'), ['tags']);
     expect(await openAndTap(tester, 'Tópicos e projetos'), ['topics']);
@@ -66,7 +68,9 @@ void main() {
     expect(await openAndTap(tester, 'Conexões'), ['connections']);
     expect(await openAndTap(tester, 'Atividade'), ['activity']);
     expect(await openAndTap(tester, 'Conversar'), ['chat']);
-    expect(await openAndTap(tester, 'Histórico de chat'), ['history']);
+    expect(await openAndTap(tester, 'Conversas'), ['history']);
+    expect(await openAndTap(tester, 'Insights'), ['insights']);
+    expect(await openAndTap(tester, 'Personas'), ['personas']);
     expect(await openAndTap(tester, 'Lista de tarefas'), ['todo']);
     expect(await openAndTap(tester, 'Perfil e configurações'), ['profile']);
   });

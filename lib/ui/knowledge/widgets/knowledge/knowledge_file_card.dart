@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:intl/intl.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge_file_page.dart';
+import 'package:memex/ui/timeline/widgets/timeline_card_detail_screen.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:path/path.dart' as path;
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -26,7 +28,13 @@ class KnowledgeFileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = item['name'] ?? '';
     final isMd = path.extension(name).toLowerCase() == '.md';
-    final bool isAiGenerated = item['is_ai_generated'] ?? true;
+    final modified = item['modified'];
+    // Only the recent list knows when a file changed and the record behind it.
+    final changedAt =
+        modified is int ? DateTime.fromMillisecondsSinceEpoch(modified) : null;
+    final latestFactId = item['latest_fact_id'] as String?;
+    final bool isAiGenerated =
+        changedAt == null && (item['is_ai_generated'] ?? true);
 
     return Material(
       type: MaterialType.transparency,
@@ -66,21 +74,9 @@ class KnowledgeFileCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     child: Row(
                       children: [
-                        // File icon with background
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: AppColors.iconBgLight,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Center(
-                            child: SvgPicture.asset(
-                              'assets/icons/file_doc.svg',
-                              width: 26,
-                              height: 26,
-                            ),
-                          ),
+                        const Icon(
+                          Icons.description_outlined,
+                          color: AppColors.textSecondary,
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -90,13 +86,23 @@ class KnowledgeFileCard extends StatelessWidget {
                               Text(
                                 name,
                                 style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                  height: 20 / 14,
-                                  letterSpacing: -0.15,
+                                  fontSize: 16,
+                                  height: 1.3,
                                   color: AppColors.textPrimary,
                                 ),
                               ),
+                              if (changedAt != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  UserStorage.l10n.knowledgeChangedOn(
+                                    DateFormat('dd/MM/yyyy').format(changedAt),
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
                               if (isAiGenerated) ...[
                                 const SizedBox(height: 6),
                                 Row(
@@ -110,7 +116,7 @@ class KnowledgeFileCard extends StatelessWidget {
                                     Text(
                                       UserStorage.l10n.aiGeneratedLabel,
                                       style: const TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 13,
                                         fontWeight: FontWeight.w400,
                                         height: 16 / 12,
                                         letterSpacing: -0.15,
@@ -129,6 +135,26 @@ class KnowledgeFileCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (latestFactId != null)
+              IconButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        TimelineCardDetailScreen(cardId: latestFactId),
+                  ),
+                ),
+                tooltip: UserStorage.l10n.knowledgeSeeRecord,
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
+                icon: const Icon(
+                  Icons.auto_stories_outlined,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
+              ),
             if (onTogglePin != null)
               IconButton(
                 onPressed: onTogglePin,

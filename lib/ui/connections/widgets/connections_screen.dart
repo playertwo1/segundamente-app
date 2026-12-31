@@ -292,7 +292,7 @@ class _SectionLabel extends StatelessWidget {
       label,
       style: const TextStyle(
         color: HorizonteTokens.muted,
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.4,
       ),

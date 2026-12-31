@@ -3345,5 +3345,31 @@ Future<({List<Map<String, dynamic>> files, String? errorMessage})>
 
   final limited =
       fileList.length > limit ? fileList.sublist(0, limit) : fileList;
+  for (final file in limited) {
+    final factId = _latestFactId(path.join(pkmPath, file['path'] as String));
+    if (factId != null) file['latest_fact_id'] = factId;
+  }
   return (files: limited, errorMessage: null);
+}
+
+/// The most recent record cited in a knowledge file, or null without one.
+String? _latestFactId(String filePath) {
+  final String content;
+  try {
+    content = File(filePath).readAsStringSync();
+  } catch (_) {
+    return null; // Deleted or unreadable: listed without its record.
+  }
+  String? latest;
+  (String, int)? latestKey;
+  for (final match
+      in RegExp(r'(\d{4}/\d{2}/\d{2})\.md#ts_(\d+)').allMatches(content)) {
+    final key = (match.group(1)!, int.parse(match.group(2)!));
+    final byDay = latestKey == null ? 1 : key.$1.compareTo(latestKey.$1);
+    if (byDay > 0 || (byDay == 0 && key.$2 > latestKey!.$2)) {
+      latest = match.group(0);
+      latestKey = key;
+    }
+  }
+  return latest;
 }

@@ -16,11 +16,17 @@ class HorizonteLandscapeBanner extends StatefulWidget {
     super.key,
     this.height = 176,
     this.warm = false,
+    this.borderRadius = 20,
+    this.followsFinger = false,
     DateTime? dateTime,
   }) : _dateTime = dateTime;
 
   final double height;
   final bool warm;
+  final double borderRadius;
+
+  /// Goes straight to each new hour, while a finger is moving the sun.
+  final bool followsFinger;
   final DateTime? _dateTime;
 
   @override
@@ -35,6 +41,8 @@ class _HorizonteLandscapeBannerState extends State<HorizonteLandscapeBanner>
   late double _toHourFactor;
   late double _fromWarmFactor;
   late double _toWarmFactor;
+  late double _fromNightFactor;
+  late double _toNightFactor;
   Timer? _clockTimer;
   AppLifecycleListener? _lifecycleListener;
 
@@ -46,13 +54,23 @@ class _HorizonteLandscapeBannerState extends State<HorizonteLandscapeBanner>
   static double _computeWarmFactor(DateTime now, bool warm) {
     if (warm) return 1.0;
     final fractionalHour = now.hour + now.minute / 60.0;
-    if (fractionalHour >= 16.0 && fractionalHour <= 20.0) {
-      return ((fractionalHour - 15.5) / 1.5).clamp(0.0, 1.0);
+    if (fractionalHour >= 16.0) {
+      final rise = ((fractionalHour - 15.5) / 1.5).clamp(0.0, 1.0);
+      final fall = ((21.0 - fractionalHour) / 1.5).clamp(0.0, 1.0);
+      return math.min(rise, fall);
     }
     if (fractionalHour >= 6.0 && fractionalHour <= 7.5) {
       return (1.0 - (fractionalHour - 6.0) / 1.5).clamp(0.0, 1.0) * 0.65;
     }
     return 0.0;
+  }
+
+  /// 0 by day, 1 once it is dark, with a slow change at dawn and dusk.
+  static double _computeNightFactor(DateTime now) {
+    final hour = now.hour + now.minute / 60.0;
+    final evening = ((hour - 18.8) / 1.7).clamp(0.0, 1.0);
+    final dawn = ((6.5 - hour) / 1.5).clamp(0.0, 1.0);
+    return math.max(evening, dawn);
   }
 
   @override
@@ -63,6 +81,8 @@ class _HorizonteLandscapeBannerState extends State<HorizonteLandscapeBanner>
     _toHourFactor = _fromHourFactor;
     _fromWarmFactor = _computeWarmFactor(now, widget.warm);
     _toWarmFactor = _fromWarmFactor;
+    _fromNightFactor = _computeNightFactor(now);
+    _toNightFactor = _fromNightFactor;
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 450),
@@ -93,8 +113,11 @@ class _HorizonteLandscapeBannerState extends State<HorizonteLandscapeBanner>
   void _applyTargetTime(DateTime now, bool warm) {
     final nextHourFactor = _computeHourFactor(now);
     final nextWarmFactor = _computeWarmFactor(now, warm);
+    final nextNightFactor = _computeNightFactor(now);
 
-    if (nextHourFactor == _toHourFactor && nextWarmFactor == _toWarmFactor) {
+    if (nextHourFactor == _toHourFactor &&
+        nextWarmFactor == _toWarmFactor &&
+        nextNightFactor == _toNightFactor) {
       return;
     }
 
@@ -103,10 +126,14 @@ class _HorizonteLandscapeBannerState extends State<HorizonteLandscapeBanner>
     _fromWarmFactor = _fromWarmFactor + (_toWarmFactor - _fromWarmFactor) * t;
     _toHourFactor = nextHourFactor;
     _toWarmFactor = nextWarmFactor;
+    _fromNightFactor =
+        _fromNightFactor + (_toNightFactor - _fromNightFactor) * t;
+    _toNightFactor = nextNightFactor;
 
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (widget.followsFinger || MediaQuery.disableAnimationsOf(context)) {
       _fromHourFactor = _toHourFactor;
       _fromWarmFactor = _toWarmFactor;
+      _fromNightFactor = _toNightFactor;
       _controller.value = 1.0;
     } else {
       _controller.forward(from: 0.0);
@@ -134,7 +161,7 @@ class _HorizonteLandscapeBannerState extends State<HorizonteLandscapeBanner>
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(widget.borderRadius),
       child: RepaintBoundary(
         child: SizedBox(
           width: double.infinity,
@@ -151,6 +178,8 @@ class _HorizonteLandscapeBannerState extends State<HorizonteLandscapeBanner>
                 painter: _LandscapePainter(
                   warmFactor: warmFactor,
                   hourFactor: hourFactor,
+                  nightFactor: _fromNightFactor +
+                      (_toNightFactor - _fromNightFactor) * t,
                 ),
               );
             },
@@ -165,10 +194,12 @@ class _LandscapePainter extends CustomPainter {
   const _LandscapePainter({
     required this.warmFactor,
     required this.hourFactor,
+    required this.nightFactor,
   });
 
   final double warmFactor;
   final double hourFactor;
+  final double nightFactor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -201,7 +232,14 @@ class _LandscapePainter extends CustomPainter {
       HorizontePalette.sunWarm,
       warmFactor,
     )!;
-    canvas.drawCircle(Offset(sunX, sunY), sunR, Paint()..color = sunColor);
+    // The sun goes down behind the hills as it gets dark.
+    final setting = nightFactor * h * 0.42;
+    final daylight = 1 - nightFactor;
+    canvas.drawCircle(
+      Offset(sunX, sunY + setting),
+      sunR,
+      Paint()..color = sunColor.withValues(alpha: daylight),
+    );
 
     // Tiny birds in the sky.
     final birdPaint = Paint()
@@ -280,7 +318,7 @@ class _LandscapePainter extends CustomPainter {
 
     // Sun reflections on water.
     final refPaint = Paint()
-      ..color = sunColor.withValues(alpha: 0.78)
+      ..color = sunColor.withValues(alpha: 0.78 * daylight)
       ..strokeCap = StrokeCap.round;
     for (var i = 0; i < 14; i++) {
       final t = i / 13.0;
@@ -325,10 +363,28 @@ class _LandscapePainter extends CustomPainter {
       final px = w - i * (w * 0.034) + 2;
       drawPine(px, h + 2, 52 + (i.isOdd ? 16 : 8) - i * 3, 11);
     }
+
+    if (nightFactor <= 0) return;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..color = HorizontePalette.night.withValues(alpha: 0.78 * nightFactor),
+    );
+    final starPaint = Paint()
+      ..color = HorizontePalette.star.withValues(alpha: 0.8 * nightFactor);
+    final stars = math.Random(7);
+    for (var i = 0; i < 36; i++) {
+      canvas.drawCircle(
+        Offset(stars.nextDouble() * w, stars.nextDouble() * h * 0.36),
+        0.5 + stars.nextDouble() * 0.6,
+        starPaint,
+      );
+    }
   }
 
   @override
   bool shouldRepaint(covariant _LandscapePainter oldDelegate) =>
       oldDelegate.warmFactor != warmFactor ||
-      oldDelegate.hourFactor != hourFactor;
+      oldDelegate.hourFactor != hourFactor ||
+      oldDelegate.nightFactor != nightFactor;
 }

@@ -226,7 +226,11 @@ class PersonaWheel extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelect,
     this.semanticLabel,
+    this.portraitBuilder,
   });
+
+  /// Draws the portrait of a persona; without it the initial is shown.
+  final Widget Function(int index, double size)? portraitBuilder;
 
   /// Display names of the available personas.
   final List<String> names;
@@ -268,6 +272,9 @@ class PersonaWheel extends StatelessWidget {
                 key: ValueKey<String>('persona_wheel_item_$i'),
                 name: names[i],
                 initial: _initialFor(names[i]),
+                portrait: portraitBuilder == null
+                    ? null
+                    : (size) => portraitBuilder!(i, size),
                 selected: i == selectedIndex,
                 duration: duration,
                 textTheme: textTheme,
@@ -287,6 +294,7 @@ class _PersonaWheelItem extends StatelessWidget {
     super.key,
     required this.name,
     required this.initial,
+    this.portrait,
     required this.selected,
     required this.duration,
     required this.textTheme,
@@ -295,6 +303,7 @@ class _PersonaWheelItem extends StatelessWidget {
 
   final String name;
   final String initial;
+  final Widget Function(double size)? portrait;
   final bool selected;
   final Duration duration;
   final TextTheme textTheme;
@@ -337,16 +346,17 @@ class _PersonaWheelItem extends StatelessWidget {
                       ),
                     ),
                     alignment: Alignment.center,
-                    child: Text(
-                      initial,
-                      style: textTheme.titleMedium?.copyWith(
-                        color: selected
-                            ? HorizonteTokens.copperSoft
-                            : HorizonteTokens.ivory,
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                    ),
+                    child: portrait?.call(circleSize - 5) ??
+                        Text(
+                          initial,
+                          style: textTheme.titleMedium?.copyWith(
+                            color: selected
+                                ? HorizonteTokens.copperSoft
+                                : HorizonteTokens.ivory,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
                   ),
                   const SizedBox(height: 6),
                   Text(

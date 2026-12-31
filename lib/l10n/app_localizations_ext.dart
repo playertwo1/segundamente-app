@@ -261,6 +261,14 @@ class AgentChatCopy {
     required this.toolCallCount,
     required this.workingThroughActions,
     required this.completedActions,
+    required this.workRead,
+    required this.workSearched,
+    required this.workSaved,
+    required this.workProposed,
+    required this.workRecords,
+    required this.workNotes,
+    required this.workTasks,
+    required this.workAnd,
     required this.retry,
     required this.restoreDraft,
     required this.openSettings,
@@ -335,6 +343,17 @@ class AgentChatCopy {
   final String Function(int count) toolCallCount;
   final String Function(int count) workingThroughActions;
   final String Function(int count) completedActions;
+
+  /// Pieces of the plain-language line about what the assistant did. Lower
+  /// case, because the caller joins them and capitalizes the sentence.
+  final String Function(String what) workRead;
+  final String workSearched;
+  final String Function(String what) workSaved;
+  final String Function(String what) workProposed;
+  final String Function(int count) workRecords;
+  final String Function(int count) workNotes;
+  final String Function(int count) workTasks;
+  final String workAnd;
   final String retry;
   final String restoreDraft;
   final String openSettings;

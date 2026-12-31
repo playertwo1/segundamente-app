@@ -18,7 +18,7 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 | D-014 | 2026-11-03 | Ideias do Memos: quatro entram na F6 (F6-05 a F6-08); o resto fica fora | ACCEPTED |
 | D-015 | 2026-11-03 | Login OAuth Claude (PKCE local) e Claude Sonnet/Opus 5.5 High via Google OAuth | ACCEPTED |
 | D-016 | 2026-11-03 | Ideias do Daedalus Echo: Whisper local multilíngue, extrator de tarefas robusto, recuperação por tópicos, agenda; o resto fica fora | ACCEPTED |
-| D-017 | 2026-11-03 | Direção visual móvel AMOLED, editorial e sem barra inferior persistente | ACCEPTED |
+| D-017 | 2026-11-03 | Direção visual móvel AMOLED, editorial e sem barra inferior persistente | SUPERSEDED em parte por D-104 |
 | D-018 | 2026-11-03 | Ideias do anarlog: prompts de resumo, correção conservadora, dicionário, legenda SRT/VTT e transparência dos provedores; o resto fica fora | ACCEPTED |
 | D-020 | 2026-11-03 | Mecanismo de fallback resiliente entre modelos e provedores (FallbackLLMClient) | ACCEPTED |
 | D-023 | 2026-11-04 | Sem espelho chinês no download do modelo de voz | ACCEPTED |
@@ -50,6 +50,7 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 | D-078 | 2026-11-18 | Bolha nativa nas Configurações da versão pública e refinamento de movimento e tipografia | ACCEPTED |
 | D-079 | 2026-11-19 | Widget mostra tarefas sem data nas vagas e atalhos retomam a conversa principal | ACCEPTED |
 | D-080 | 2026-11-19 | Nome público 1.0.7 e número de compilação somente para controle de atualizações | ACCEPTED |
+| D-104 | 2026-12-30 | Horizonte vivo: paisagem, barra em pílula, Gelasio e contrato de movimento | ACCEPTED |
 
 ## D-001 — Base: fork do Memex
 - Contexto: Memex já traz diário/chat, banco local (Drift/SQLite), provedores e OAuth. Licença GPL-3.0.
@@ -102,6 +103,7 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 - Descartado: copiar a arquitetura offline total. O nosso produto usa o modelo que o dono escolheu (D-002, D-004).
 
 ## D-017 — Direção visual móvel
+- **Substituída em parte pela [D-104](#d-104--horizonte-vivo-direção-visual-e-movimento-2026-12-30)** (barra inferior, tipografia, paisagem e movimento).
 - Contexto: em 2026-11-03 o dono aprovou a versão v3 das referências AMOLED após comparar com interfaces oficiais do Apple Journal, Day One e Things.
 - Decisão: usar fundo preto AMOLED, texto marfim e cinza, âmbar/cobre como acento, composição editorial com listas abertas e divisores finos, tipografia compacta com escala do sistema preservada e ícones coerentes com rótulos. A navegação global não terá barra inferior persistente; os destinos ficam no menu do cabeçalho e em ações contextuais. O chat terá acesso explícito com “Conversar” e “Conversar com a Segunda Mente”.
 - Fonte de implementação: [DESIGN.md](../DESIGN.md) e as dez pranchas em `.impeccable-mobile/references/amoled-v3-ios/`.
@@ -684,3 +686,23 @@ A abertura usa a chamada principal. Se faltarem falas, cabe **uma** tentativa de
 - **Compatibilidade:** nomes reais mantidos na interface e nos exemplos (sem apelidos), `VoiceComposer` enxuto sem classificador regex de intenção, 0 chamadas extras, aumento médio de tokens de entrada ≤ 25% e preservação integral da F20/D-101/D-102 e de perfis editados pelo dono.
 - **Portão do piloto (CP1):** prova cega curta de 60 falas (6 casos × 5 vozes × 2 versões; meta ≥ 24/30 e ≥ 4/6 por voz, utilidade ≥ base e 0 erros graves) + validação no S25. Expansão às outras 10 personas e paridade EN (D-012) ficam condicionais à aprovação de CP1 e do S25.
 - **Ordem:** commitar localmente a entrega D-102 na `feat/conversa-coletiva` e abrir `F21-01` em branch própria sem bloquear na conclusão das pendências menores da `F20-07`.
+
+## D-104 — Horizonte vivo: direção visual e movimento (2026-12-30)
+
+**ACCEPTED.** O dono viu o protótipo interativo e aprovou a direção ("Altere o design.md eu aprovo"). O contrato está no [DESIGN.md](../DESIGN.md).
+- **Muda em relação à D-017:** a barra inferior em pílula com quatro abas e o botão Capturar passam a ser oficiais, como o app já faz; Gelasio entra nos títulos ao lado da Inter; a paisagem que acompanha a hora é o único fundo com gradiente, além do eclipse do Foco e da D-075.
+- **Continua da D-017:** fundo preto, marfim, cobre, listas abertas, menu com nomes literais e acesso explícito a "Conversar".
+- **Movimento:** cada animação mostra origem, destino ou trabalho da IA. Durações e curvas ficam no DESIGN.md e em `HorizonteTokens`. Movimento reduzido vai direto ao estado final.
+- **Outras telas:** a [revisão](fases/F5V-revisao-telas.md) da conversa geral, insights e demais telas é proposta. O dono pediu a revisão, mas ainda não viu essas telas; elas podem mudar.
+- **Limite:** aprova a direção, não a implementação. A F5V segue `PAUSED` (D-050) e retomá-la exige pedido do dono. Flutter e S25: `NOT_RUN`. Retomada pela [D-105](#d-105--implementação-do-horizonte-vivo-2026-12-31).
+
+## D-105 — Implementação do Horizonte vivo (2026-12-31)
+
+**ACCEPTED.** O dono pediu: "Pode começar pelo chat geral e Conversas e depois ir avançando ate ter feito toda as telas". Isso retoma a F5V, pausada pela D-050, e aceita as propostas da [revisão das telas](fases/F5V-revisao-telas.md).
+- **Botão central:** abre a folha Capturar; antes abria a conversa. A conversa fica na folha, em Hoje e no menu. Em Tarefas, o mesmo lugar adiciona tarefa.
+- **Modo da IA:** o seletor, que existia desligado no código, volta a aparecer no campo da conversa.
+- **Apagar conversa:** some da lista na hora e oferece Desfazer; só depois disso os dados são apagados.
+- **Memória:** o perfil reescrito passa a valer e a tela pede revisão, com volta ao anterior. Foi preferido a segurar a mudança porque os agentes já leem o perfil atualizado. Linhas corrigidas pela pessoa sobrevivem aos resumos.
+- **Conclusão de tarefa:** 670 ms no lugar dos 1080 ms da D-075. Cartões, cores e gradientes da D-075 continuam.
+- **Sem dado ainda:** o filtro PC da Caixa não tem origem no app; dispensar uma tarefa na Caixa vale só até fechar o app; o texto do áudio não acende palavra por palavra, porque a transcrição não guarda os tempos.
+- **Limite:** S25, TalkBack, 120 Hz e capturas antes e depois no aparelho: `NOT_RUN`.

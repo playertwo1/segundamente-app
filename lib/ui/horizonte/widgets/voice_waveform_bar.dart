@@ -170,7 +170,7 @@ class VoiceWaveformPlaybackBar extends StatelessWidget {
                     posLabel,
                     style: const TextStyle(
                       color: HorizonteTokens.ivory,
-                      fontSize: 12,
+                      fontSize: 13,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -178,7 +178,7 @@ class VoiceWaveformPlaybackBar extends StatelessWidget {
                     durLabel,
                     style: const TextStyle(
                       color: HorizonteTokens.muted,
-                      fontSize: 12,
+                      fontSize: 13,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),

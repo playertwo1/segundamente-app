@@ -497,7 +497,7 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                                               nudge.stalledDays,
                                             ),
                                             style: const TextStyle(
-                                              fontSize: 12,
+                                              fontSize: 13,
                                               color: AppColors.textSecondary,
                                             ),
                                           ),
@@ -568,7 +568,7 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                             child: Text(
                               l10n.activeAssistantPersonaSubtitle,
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: 13,
                                 color: AppColors.textSecondary,
                               ),
                             ),
@@ -896,7 +896,7 @@ class _BriefingTaskRow extends StatelessWidget {
             Text(
               task.dueTime!,
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.textSecondary,
               ),
             ),

@@ -533,7 +533,7 @@ class _DemoProgress extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             color: AppColors.textSecondary,
           ),
         ),

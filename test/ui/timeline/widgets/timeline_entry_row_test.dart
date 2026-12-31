@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'package:memex/domain/models/card_detail_model.dart';
 import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/timeline/widgets/timeline_screen.dart';
@@ -192,5 +193,44 @@ void main() {
 
     expect(retryTaps, 1);
     expect(cardTaps, 0);
+  });
+
+  testWidgets('shows the photo large only when the card does not show it',
+      (tester) async {
+    Future<void> pump(Map<String, dynamic> data) => tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: TimelineEntryItem(
+                  card: TimelineCardModel(
+                    id: 'p1',
+                    timestamp: DateTime(2026, 5, 12, 7, 45),
+                    tags: const [],
+                    status: 'completed',
+                    assets: [
+                      AssetData(type: 'image', url: 'x/lago_800x600.jpg')
+                    ],
+                    uiConfigs: [
+                      UiConfig(templateId: 'classic_card', data: data),
+                    ],
+                  ),
+                  attachments: const [],
+                  onTap: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+
+    await pump({'content': 'Caminhada'});
+    final photo = find.byKey(const ValueKey('timeline_photo_p1'));
+    expect(photo, findsOneWidget);
+    expect(tester.getSize(photo).width, 800);
+
+    await pump({
+      'content': 'Caminhada',
+      'images': ['x/lago_800x600.jpg', 'x/pato_800x600.jpg'],
+    });
+    expect(photo, findsNothing);
   });
 }

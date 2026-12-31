@@ -678,7 +678,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                           _currentCenter.longitude.toStringAsFixed(5),
                         ),
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           color: AppColors.textSecondary,
                         ),
                         textAlign: TextAlign.center,
@@ -764,7 +764,7 @@ class _ConfirmLocationNameDialogState
           Text(
             l10n.confirmLocationNameHint,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               color: AppColors.textSecondary,
             ),
           ),

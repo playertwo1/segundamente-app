@@ -1149,32 +1149,32 @@ class AppLocalizationsPt extends AppLocalizations {
   String get pkmCategoryProject => 'Projetos';
 
   @override
-  String get pkmCategoryProjectSubtitle => 'Curto prazo · Metas · Prazos';
+  String get pkmCategoryProjectSubtitle => 'O que tem meta e data para acabar.';
 
   @override
   String get pkmCategoryArea => 'Áreas';
 
   @override
-  String get pkmCategoryAreaSubtitle =>
-      'Longo prazo · Responsabilidade · Padrões';
+  String get pkmCategoryAreaSubtitle => 'O que você cuida o tempo todo.';
 
   @override
   String get pkmCategoryResource => 'Recursos';
 
   @override
-  String get pkmCategoryResourceSubtitle => 'Interesses · Inspiração · Reserva';
+  String get pkmCategoryResourceSubtitle =>
+      'Assuntos de que você gosta ou pode usar depois.';
 
   @override
   String get pkmCategoryArchive => 'Arquivo';
 
   @override
-  String get pkmCategoryArchiveSubtitle => 'Concluído · Dormente · Referência';
+  String get pkmCategoryArchiveSubtitle => 'O que terminou ou está parado.';
 
   @override
   String get recentChanges => 'Mudanças recentes';
 
   @override
-  String get noRecentChangesInThreeDays => 'Sem mudanças nos últimos 3 dias';
+  String get noRecentChangesInThreeDays => 'Nada guardado aqui ainda';
 
   @override
   String get unpinned => 'Desafixado';
@@ -6937,4 +6937,483 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get personaVoicePilotDescription =>
       'Aplica o tom direto nas 5 personas piloto. Você pode reverter a qualquer momento.';
+
+  @override
+  String get conversationsTitle => 'Conversas';
+
+  @override
+  String get conversationsSearch => 'Buscar conversa';
+
+  @override
+  String get conversationsNoMatch => 'Nenhuma conversa com esse texto.';
+
+  @override
+  String get conversationsNew => 'Nova conversa';
+
+  @override
+  String get conversationsReadOnly => 'somente leitura';
+
+  @override
+  String get conversationDeleted => 'Conversa apagada';
+
+  @override
+  String get moreActions => 'Mais ações';
+
+  @override
+  String get undoAction => 'Desfazer';
+
+  @override
+  String get conversationsLoadFailed =>
+      'Não foi possível abrir suas conversas agora.';
+
+  @override
+  String get chatEmptyTitle => 'Sobre o que você quer pensar?';
+
+  @override
+  String get chatEmptyBody => 'Posso ler o diário, as tarefas e a memória.';
+
+  @override
+  String get chatStarterOverdue => 'Quais tarefas atrasadas resolvo primeiro?';
+
+  @override
+  String get chatStarterPlanToday =>
+      'Me ajude a planejar hoje com as tarefas abertas';
+
+  @override
+  String get chatStarterToday => 'O que se destaca no que registrei hoje?';
+
+  @override
+  String get chatStarterWeek => 'O que meus registros mostraram nesta semana?';
+
+  @override
+  String get technicalDetails => 'Detalhes técnicos';
+
+  @override
+  String get chatInputHint => 'Pergunte ou conte algo';
+
+  @override
+  String get insightsTitle => 'Insights';
+
+  @override
+  String insightBasedOn(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registros',
+      one: '1 registro',
+    );
+    return 'Baseado em $_temp0';
+  }
+
+  @override
+  String get insightWhereFrom => 'De onde veio';
+
+  @override
+  String get insightUnpin => 'Desafixar';
+
+  @override
+  String get insightPin => 'Fixar';
+
+  @override
+  String get insightNotHelpful => 'Não ajuda';
+
+  @override
+  String get insightDiscuss => 'Conversar sobre isto';
+
+  @override
+  String get insightUntitledRecord => 'Registro sem título';
+
+  @override
+  String get horizonteDrawerGroupGoTo => 'Ir para';
+
+  @override
+  String get personasMenu => 'Personas';
+
+  @override
+  String get personaJoinsConversations => 'Participa das conversas';
+
+  @override
+  String get personaEdit => 'Editar persona';
+
+  @override
+  String get personaDelete => 'Excluir persona';
+
+  @override
+  String get personaChoose => 'Escolher uma persona';
+
+  @override
+  String get personasEmptyBody =>
+      'Personas leem seus registros por ângulos diferentes e conversam com você.';
+
+  @override
+  String get calendarKindRecord => 'Registro';
+
+  @override
+  String get calendarKindTask => 'Tarefa';
+
+  @override
+  String get calendarKindTaskDone => 'Feita';
+
+  @override
+  String calendarDayRecords(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registros',
+      one: '1 registro',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String calendarDayOpenTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tarefas abertas',
+      one: '1 tarefa aberta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get calendarLegend =>
+      'O sol cresce com os registros do dia; um ponto marca tarefa aberta.';
+
+  @override
+  String calendarNothingOnDate(Object date) {
+    return 'Nada em $date';
+  }
+
+  @override
+  String get calendarTasksLoadError =>
+      'Não foi possível carregar suas tarefas.';
+
+  @override
+  String get agendaTitle => 'Agenda';
+
+  @override
+  String get settingsGroupModel => 'Inteligência artificial';
+
+  @override
+  String get settingsGroupPersonas => 'Personas e comentários';
+
+  @override
+  String get settingsGroupJournal => 'Diário';
+
+  @override
+  String get settingsGroupTasks => 'Tarefas e assistente';
+
+  @override
+  String get settingsGroupVoice => 'Voz e transcrição';
+
+  @override
+  String get settingsGroupPrivacy => 'Busca, privacidade e permissões';
+
+  @override
+  String get settingsGroupData => 'Dados e backup';
+
+  @override
+  String get settingsGroupLumen => 'Lumen no computador';
+
+  @override
+  String get settingsGroupGeneral => 'Idioma e aplicativo';
+
+  @override
+  String get settingsGroupAdvanced => 'Avançado';
+
+  @override
+  String get settingsAdvancedSummary => 'Laboratório, diagnósticos e consumo';
+
+  @override
+  String get settingsStateNoModel => 'Nenhum modelo configurado';
+
+  @override
+  String settingsStatePersonas(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personas participam das conversas',
+      one: '1 persona participa das conversas',
+      zero: 'Nenhuma persona participa das conversas',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStateReminderOn(Object time) {
+    return 'Lembrete às $time';
+  }
+
+  @override
+  String get settingsStateReminderOff => 'Lembrete desligado';
+
+  @override
+  String get settingsStateTranscriptionLocal => 'Transcreve neste aparelho';
+
+  @override
+  String get settingsStateTranscriptionCloud =>
+      'Transcreve com o serviço configurado';
+
+  @override
+  String get settingsStateSearchMeaning => 'Busca por significado ligada';
+
+  @override
+  String get settingsStateSearchWords => 'Busca por palavras';
+
+  @override
+  String get settingsStatePermissionMissing => 'Falta uma permissão';
+
+  @override
+  String settingsStateBackupLast(Object date) {
+    return 'Último backup automático em $date';
+  }
+
+  @override
+  String get settingsStateBackupPending =>
+      'Backup automático ligado, nenhum feito ainda';
+
+  @override
+  String get settingsStateBackupOff => 'Backup automático desligado';
+
+  @override
+  String get settingsStateLumenPaired => 'Pareado';
+
+  @override
+  String get settingsStateLumenNotPaired => 'Não pareado';
+
+  @override
+  String get settingsChangePhoto => 'Trocar foto';
+
+  @override
+  String get settingsDebugSummary =>
+      'Registros técnicos, tarefas, agentes e consumo de modelos';
+
+  @override
+  String get systemAuthorizationSubtitle =>
+      'Notificações, microfone, fotos e saúde';
+
+  @override
+  String get memoryRecentSection => 'Aprendido há pouco';
+
+  @override
+  String memoryOriginRecord(Object date) {
+    return 'Do registro de $date';
+  }
+
+  @override
+  String get memoryOriginRecordNoDate => 'De um registro';
+
+  @override
+  String memoryOriginConversation(Object date) {
+    return 'De uma conversa em $date';
+  }
+
+  @override
+  String memoryOriginLearned(Object date) {
+    return 'Aprendido em $date';
+  }
+
+  @override
+  String get memoryOriginProfile => 'Resumo de vários registros';
+
+  @override
+  String get memoryDeclared => 'Corrigido por você';
+
+  @override
+  String get memorySeeSource => 'Ver origem';
+
+  @override
+  String get memoryCorrect => 'Corrigir';
+
+  @override
+  String get memoryForget => 'Esquecer';
+
+  @override
+  String get memoryForgotten => 'Lembrança esquecida';
+
+  @override
+  String get memoryChangeFailed =>
+      'Não foi possível mudar a lembrança. Tente de novo.';
+
+  @override
+  String get memoryUpdateTitle => 'Seu perfil foi reescrito';
+
+  @override
+  String memoryUpdateSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count linhas mudaram. Veja e escolha.',
+      one: '1 linha mudou. Veja e escolha.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get memoryUpdateBefore => 'Antes';
+
+  @override
+  String get memoryUpdateAfter => 'Agora';
+
+  @override
+  String get memoryUpdateBecause => 'Porque você registrou';
+
+  @override
+  String get memoryUpdateKeepNew => 'Ficar com o novo';
+
+  @override
+  String get memoryUpdateKeepOld => 'Voltar ao anterior';
+
+  @override
+  String get memoryEmptyBody =>
+      'Nada lembrado ainda. O que for duradouro nos seus registros aparece aqui.';
+
+  @override
+  String knowledgeChangedOn(Object date) {
+    return 'Mudou em $date';
+  }
+
+  @override
+  String get knowledgeSeeRecord => 'Ver o registro mais recente dele';
+
+  @override
+  String get knowledgeFolders => 'Pastas';
+
+  @override
+  String todayTasksSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Faltam $count tarefas hoje.',
+      one: 'Falta 1 tarefa hoje.',
+      zero: 'Nada marcado para hoje.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todayEntriesSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registros guardados.',
+      one: '1 registro guardado.',
+      zero: 'Nenhum registro ainda.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todayOverdue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count atrasadas',
+      one: '1 atrasada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todayAfterTime(Object time) {
+    return 'A seguir, depois das $time';
+  }
+
+  @override
+  String get todayNothingAfter => 'Nada marcado';
+
+  @override
+  String get todayRestIsYours => 'O resto do dia é seu.';
+
+  @override
+  String get todayBackToNow => 'Voltar para agora';
+
+  @override
+  String get todayHappened => 'O que aconteceu';
+
+  @override
+  String get todayTalk => 'Conversar com a Segunda Mente';
+
+  @override
+  String get todayTalkHint => 'Pergunte sobre o seu dia ou seus registros';
+
+  @override
+  String get focusStart => 'Focar nesta tarefa';
+
+  @override
+  String get focusTitle => 'Foco';
+
+  @override
+  String get focusPause => 'Pausar';
+
+  @override
+  String get focusResume => 'Retomar';
+
+  @override
+  String get focusExit => 'Sair do foco';
+
+  @override
+  String get focusDone => 'Concluir tarefa';
+
+  @override
+  String get focusOver => 'O tempo acabou. Conclua ou continue.';
+
+  @override
+  String get focusMore => 'Mais 5 minutos';
+
+  @override
+  String focusRemaining(Object time) {
+    return 'Faltam $time';
+  }
+
+  @override
+  String get inboxFilterAll => 'Todos';
+
+  @override
+  String get inboxEmptyAll => 'Nada esperando por você.';
+
+  @override
+  String inboxWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count itens esperando por você.',
+      one: '1 item esperando por você.',
+      zero: 'Nada esperando por você.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inboxOriginQuestion => 'Uma pergunta da IA';
+
+  @override
+  String get inboxOriginProposal => 'A IA sugere, você decide';
+
+  @override
+  String get inboxOriginComment => 'Novidade em um registro seu';
+
+  @override
+  String inboxOverdueTask(Object date) {
+    return 'Tarefa atrasada · $date';
+  }
+
+  @override
+  String get inboxPhotoOrAction => 'Mandou algo novo';
+
+  @override
+  String get captureTalk => 'Conversar com a Segunda Mente';
+
+  @override
+  String get entryEditTime => 'Mudar data e hora';
+
+  @override
+  String get entryEditPlace => 'Mudar local';
+
+  @override
+  String get entryConversation => 'Conversa';
+
+  @override
+  String get entryPhoto => 'Foto do registro';
 }

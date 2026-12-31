@@ -68,7 +68,8 @@ void main() {
       expect(find.text(l10n.horizonteActivityPausedTitle), findsOneWidget);
       expect(find.text(l10n.horizonteActivityResume), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('horizonte_activity_resume_button')));
+      await tester
+          .tap(find.byKey(const Key('horizonte_activity_resume_button')));
       await tester.pumpAndSettle();
       expect(resumed, isTrue);
     });
@@ -99,7 +100,8 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.textContaining('%'), findsNothing);
-      await tester.tap(find.byKey(const Key('horizonte_activity_pause_button')));
+      await tester
+          .tap(find.byKey(const Key('horizonte_activity_pause_button')));
       await tester.pumpAndSettle();
       expect(paused, isTrue);
 
@@ -194,9 +196,46 @@ void main() {
 
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('horizonte_capture_open_shortcuts')));
+      await tester
+          .tap(find.byKey(const Key('horizonte_capture_open_shortcuts')));
       await tester.pumpAndSettle();
       expect(result, HorizonteCaptureAction.openShortcuts);
+    });
+
+    testWidgets('every choice can be reached on a small screen with large text',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      HorizonteCaptureAction? result;
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2,
+            maxScaleFactor: 2,
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  result = await showHorizonteCaptureSheet(context: context);
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final talk = find.byKey(const Key('horizonte_capture_talk'));
+      await tester.ensureVisible(talk);
+      await tester.pumpAndSettle();
+      await tester.tap(talk);
+      await tester.pumpAndSettle();
+      expect(result, HorizonteCaptureAction.talk);
     });
   });
 
@@ -237,21 +276,24 @@ void main() {
         await tester.tap(find.text('record'));
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('horizonte_voice_stop_button')), findsOneWidget);
+        expect(find.byKey(const Key('horizonte_voice_stop_button')),
+            findsOneWidget);
         controller.add(Uint8List(320));
         await tester.tap(find.byKey(const Key('horizonte_voice_stop_button')));
         await tester.pumpAndSettle();
 
         // Must stay in review phase and NOT auto-return/send.
         expect(reviewed, isNull);
-        expect(find.byKey(const Key('horizonte_voice_review_field')), findsOneWidget);
+        expect(find.byKey(const Key('horizonte_voice_review_field')),
+            findsOneWidget);
         expect(find.text('texto transcrito'), findsOneWidget);
 
         await tester.enterText(
           find.byKey(const Key('horizonte_voice_review_field')),
           'texto revisado',
         );
-        await tester.tap(find.byKey(const Key('horizonte_voice_continue_button')));
+        await tester
+            .tap(find.byKey(const Key('horizonte_voice_continue_button')));
         await tester.pumpAndSettle();
         expect(reviewed, 'texto revisado');
       },
@@ -267,17 +309,21 @@ void main() {
           wrap(
             TodayTabScreen(
               now: DateTime(2026, 5, 12, 9, 30),
-              nextTaskTitle: 'Revisar a pauta',
-              nextTaskMeta: '10:30',
-              latestEntryTitle: 'Caminhada no parque',
-              latestEntryMeta: 'Diário',
+              tasks: const [
+                TodayTask(title: 'Revisar a pauta', meta: '10:30', hour: 10.5),
+              ],
+              entries: [
+                TodayEntry(
+                  title: 'Caminhada no parque',
+                  meta: 'Diário',
+                  onOpen: (_) => calls.add('latest'),
+                ),
+              ],
               onOpenJournal: () => calls.add('journal'),
-              onOpenLatestEntry: () => calls.add('latest'),
               onOpenTasks: () => calls.add('tasks'),
               onOpenCalendar: () => calls.add('calendar'),
               onOrbitTap: () => calls.add('orbit'),
-              onCapture: () => calls.add('capture'),
-              onOpenShortcuts: () => calls.add('shortcuts'),
+              onOpenChat: () => calls.add('chat'),
             ),
           ),
         );
@@ -285,36 +331,39 @@ void main() {
         expect(find.text('Revisar a pauta'), findsOneWidget);
         expect(find.text('Caminhada no parque'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('horizonte_today_shortcut_journal')));
-        final captureBtn = find.byKey(const Key('horizonte_today_capture_button'));
-        await tester.scrollUntilVisible(
-          captureBtn,
-          120,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(captureBtn);
-        final shortcutsBtn =
-            find.byKey(const Key('horizonte_today_shortcuts_button'));
-        await tester.ensureVisible(shortcutsBtn);
-        await tester.tap(shortcutsBtn);
         await tester.tap(find.bySemanticsLabel('Horizonte'));
+        final journal =
+            find.byKey(const Key('horizonte_today_shortcut_journal'));
+        await tester.scrollUntilVisible(journal, 120);
+        await tester.ensureVisible(journal);
+        await tester.tap(journal);
+        final chat = find.byKey(const Key('horizonte_today_chat'));
+        await tester.scrollUntilVisible(chat, 120);
+        await tester.ensureVisible(chat);
+        await tester.tap(chat);
         await tester.pump();
-        expect(calls, ['latest', 'capture', 'shortcuts', 'orbit']);
+        expect(calls, ['orbit', 'latest', 'chat']);
+        await tester.drag(find.byType(ListView), const Offset(0, 2000));
+        await tester.pumpAndSettle();
 
         // Toggle interactive daylight explorer without changing device clock.
-        expect(find.byKey(const Key('horizonte_last_light_slider')), findsNothing);
+        expect(
+            find.byKey(const Key('horizonte_last_light_slider')), findsNothing);
         final banner = find.byKey(const Key('horizonte_last_light_banner'));
         await tester.ensureVisible(banner);
         await tester.tap(banner);
         await tester.pump();
-        expect(find.byKey(const Key('horizonte_last_light_slider')), findsOneWidget);
+        expect(find.byKey(const Key('horizonte_last_light_slider')),
+            findsOneWidget);
         expect(find.text('09:30'), findsOneWidget);
         await tester.tap(find.byKey(const Key('horizonte_last_light_close')));
         await tester.pump();
-        expect(find.byKey(const Key('horizonte_last_light_slider')), findsNothing);
+        expect(
+            find.byKey(const Key('horizonte_last_light_slider')), findsNothing);
 
         // Toggle EclipseFocusView and restore on exit.
-        final focusToggle = find.byKey(const Key('horizonte_today_focus_toggle'));
+        final focusToggle =
+            find.byKey(const Key('horizonte_today_focus_toggle'));
         await tester.ensureVisible(focusToggle);
         await tester.tap(focusToggle);
         await tester.pumpAndSettle();
@@ -342,17 +391,17 @@ void main() {
             child: wrap(
               TodayTabScreen(
                 now: DateTime(2026, 5, 12, 9, 30),
-                nextTaskTitle: 'Revisar a pauta',
-                nextTaskMeta: '10:30',
-                latestEntryTitle: 'Caminhada no parque',
-                latestEntryMeta: 'Diário',
+                tasks: const [
+                  TodayTask(
+                    title: 'Revisar a pauta',
+                    meta: '10:30',
+                    hour: 10.5,
+                  ),
+                ],
                 onOpenJournal: () {},
-                onOpenLatestEntry: () {},
                 onOpenTasks: () {},
                 onOpenCalendar: () {},
                 onOrbitTap: () {},
-                onCapture: () {},
-                onOpenShortcuts: () {},
               ),
             ),
           ),
@@ -361,7 +410,8 @@ void main() {
         await tester.tap(find.byKey(const Key('horizonte_last_light_banner')));
         await tester.pump();
 
-        final sliderFinder = find.byKey(const Key('horizonte_last_light_slider'));
+        final sliderFinder =
+            find.byKey(const Key('horizonte_last_light_slider'));
         expect(sliderFinder, findsOneWidget);
         expect(find.text('09:30'), findsOneWidget);
 
@@ -392,7 +442,7 @@ void main() {
         wrap(
           TodayTabScreen(
             now: DateTime(2026, 5, 12, 9, 30),
-            nextTaskTitle: 'Revisar a pauta',
+            tasks: const [TodayTask(title: 'Revisar a pauta')],
             overdueCount: 2,
             onOpenJournal: () {},
             onOpenTasks: () {},
@@ -401,9 +451,10 @@ void main() {
         ),
       );
 
-      expect(find.byKey(const Key('horizonte_today_overdue_count')), findsOneWidget);
+      expect(find.byKey(const Key('horizonte_today_overdue_count')),
+          findsOneWidget);
       expect(
-        find.text(UserStorage.l10n.activeAssistantStalledMany(2)),
+        find.text(UserStorage.l10n.todayOverdue(2)),
         findsOneWidget,
       );
     });
@@ -438,7 +489,8 @@ void main() {
       expect(selected, isA<QuickTaskSelection>());
     });
 
-    testWidgets('RadialMenu renders accessible list button and honors reduced motion',
+    testWidgets(
+        'RadialMenu renders accessible list button and honors reduced motion',
         (tester) async {
       var listOpened = false;
       await tester.pumpWidget(
@@ -510,7 +562,8 @@ void main() {
       expect(find.text(l10n.horizonteDrawerGroupAccount), findsOneWidget);
     });
 
-    testWidgets('marks Todo selected when isTodoSelected is true without highlighting Knowledge',
+    testWidgets(
+        'marks Todo selected when isTodoSelected is true without highlighting Knowledge',
         (tester) async {
       tester.view.physicalSize = const Size(800, 1800);
       tester.view.devicePixelRatio = 1;

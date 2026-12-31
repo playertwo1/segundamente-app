@@ -361,6 +361,7 @@ void main() {
     Future<String?> Function(ImageSource source)? pickPhoto,
     bool disableAnimations = false,
     bool settle = true,
+    VoidCallback? onMenuTap,
   }) async {
     tester.view.physicalSize = viewport;
     tester.view.devicePixelRatio = 1;
@@ -399,7 +400,7 @@ void main() {
               .copyWith(disableAnimations: disableAnimations),
           child: child!,
         ),
-        home: TodoScreen(viewModel: viewModel),
+        home: TodoScreen(viewModel: viewModel, onMenuTap: onMenuTap),
       ),
     );
     if (settle) {
@@ -417,6 +418,24 @@ void main() {
     await tester.tap(find.text(UserStorage.l10n.todoTabAll));
     await tester.pumpAndSettle();
     expect(find.text(UserStorage.l10n.todoEmptyAll), findsOneWidget);
+  });
+
+  testWidgets('as a main tab, the menu opens and the title is not cut',
+      (tester) async {
+    var menus = 0;
+    await pump(tester, [], viewport: const Size(320, 700));
+    expect(find.byKey(const ValueKey('todo_menu')), findsNothing);
+
+    await pump(
+      tester,
+      [],
+      viewport: const Size(320, 700),
+      onMenuTap: () => menus++,
+    );
+    await tester.tap(find.byKey(const ValueKey('todo_menu')));
+    expect(menus, 1);
+    expect(find.byKey(const ValueKey('todo_open_search')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('shows a load error separately from an empty list', (
@@ -2310,6 +2329,20 @@ void main() {
       await tester.tap(find.widgetWithText(Tab, UserStorage.l10n.todoTabAll));
       await tester.pumpAndSettle();
       expect(inAllSection('completed', 'Ligar'), findsOneWidget);
+    });
+
+    testWidgets('the completed card is gone in 670 ms', (tester) async {
+      await pump(tester, [_item('t1', 'Ligar', due: '2026-11-13')]);
+      await tester.tap(find.byKey(const ValueKey('todo_done_t1')));
+      await tester.pump();
+      // The check shows first, at full height.
+      await tester.pump(const Duration(milliseconds: 300));
+      final card = find.byKey(const ValueKey('todo_card_t1'));
+      expect(card, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(inTodaySection('untimed', 'Ligar'), findsNothing);
+      await tester.pumpAndSettle();
     });
 
     testWidgets('reduced motion: the completed card only fades out in 150 ms',

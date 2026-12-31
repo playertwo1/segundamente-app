@@ -184,7 +184,7 @@ class _StageNode extends StatelessWidget {
             : Text(
                 '${index + 1}',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: lit
                       ? HorizonteGestosColors.inkOnCopper
@@ -482,7 +482,7 @@ class _ConstellationLinksPainter extends CustomPainter {
         text: centerLabel,
         style: const TextStyle(
           color: HorizonteGestosColors.inkOnCopper,
-          fontSize: 12,
+          fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
       ),

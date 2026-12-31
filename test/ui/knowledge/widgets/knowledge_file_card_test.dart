@@ -32,7 +32,7 @@ void main() {
   });
 
   testWidgets(
-      'KnowledgeFileCard uses InkWell with button semantics, 12px AI badge, and independent pin button',
+      'KnowledgeFileCard uses InkWell with button semantics, 13px AI badge, and independent pin button',
       (tester) async {
     final semantics = tester.ensureSemantics();
     try {
@@ -58,11 +58,11 @@ void main() {
         ),
       );
 
-      // AI-generated label uses 12px fontSize with height 16 / 12.
+      // AI-generated label uses the 13sp minimum with height 16 / 12.
       final aiLabel = tester.widget<Text>(
         find.text(UserStorage.l10n.aiGeneratedLabel),
       );
-      expect(aiLabel.style?.fontSize, 12);
+      expect(aiLabel.style?.fontSize, 13);
       expect(aiLabel.style?.height, closeTo(16 / 12, 0.001));
 
       // Row uses Material + InkWell + Semantics(button: true).

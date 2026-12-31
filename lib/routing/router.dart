@@ -59,6 +59,8 @@ import 'package:memex/ui/floating_chat/view_models/floating_todo_complete_viewmo
 import 'package:memex/ui/floating_chat/widgets/floating_todo_add_screen.dart';
 import 'package:memex/ui/floating_chat/widgets/floating_todo_complete_screen.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
+import 'package:memex/ui/core/widgets/grow_transition.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 FloatingChatMode _floatingModeOf(
         GoRouterState state, FloatingChatMode fallback) =>
@@ -334,9 +336,21 @@ GoRouter createAppRouter(
       ),
       GoRoute(
         path: '${AppRoutes.timelineCardDetail}/:id',
-        builder: (context, state) {
-          final cardId = state.pathParameters['id'] ?? '';
-          return TimelineCardDetailScreen(cardId: cardId);
+        pageBuilder: (context, state) {
+          final screen = TimelineCardDetailScreen(
+            cardId: state.pathParameters['id'] ?? '',
+          );
+          // Opened from a row, it grows out of that row.
+          if (state.extra case final Rect origin) {
+            return CustomTransitionPage<void>(
+              key: state.pageKey,
+              transitionDuration: HorizonteTokens.growDuration,
+              reverseTransitionDuration: HorizonteTokens.pageDuration,
+              transitionsBuilder: GrowTransition.builder(origin),
+              child: screen,
+            );
+          }
+          return MaterialPage<void>(key: state.pageKey, child: screen);
         },
       ),
       GoRoute(

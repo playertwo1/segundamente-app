@@ -556,7 +556,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                         style: const TextStyle(
                           color: AppColors.danger,
                           fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -572,7 +572,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                           style: const TextStyle(
                             color: AppColors.primary,
                             fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                            fontSize: 13,
                           ),
                         ),
                       ),
@@ -672,7 +672,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                         style: const TextStyle(
                           color: AppColors.danger,
                           fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -729,7 +729,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                           child: Text(
                             modelName,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               color: AppColors.textSecondary,
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -739,7 +739,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                         Text(
                           UserStorage.l10n.callsCount(modelData['calls']),
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 13,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -749,7 +749,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                             modelData['total_tokens'] as int? ?? 0,
                           ),
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -757,7 +757,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                         Text(
                           _formatTotalCost(modelCost),
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 13,
                             color: AppColors.danger,
                             fontWeight: FontWeight.w600,
                           ),
@@ -871,7 +871,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                         ),
                         Text(timeStr,
                             style: const TextStyle(
-                                fontSize: 12, color: AppColors.textSecondary)),
+                                fontSize: 13, color: AppColors.textSecondary)),
                       ],
                     ),
                     if (record['scene_id'] != null) ...[
@@ -879,7 +879,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                       Text(
                         'ID: ${record['scene_id']}',
                         style: const TextStyle(
-                            fontSize: 10, color: AppColors.textSecondary),
+                            fontSize: 13, color: AppColors.textSecondary),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -899,7 +899,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                         Text(
                           _formatCost(recCost),
                           style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               color: AppColors.danger,
                               fontWeight: FontWeight.bold),
                         ),
@@ -912,7 +912,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                             child: Text(
                                 '${UserStorage.l10n.prompt}: ${_formatTokenCount(recPrompt)}',
                                 style: const TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 13,
                                     color: AppColors.textSecondary),
                                 overflow: TextOverflow.ellipsis)),
                         const SizedBox(width: 4),
@@ -920,7 +920,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                             child: Text(
                                 '${UserStorage.l10n.completion}: ${_formatTokenCount(recCompletion)}',
                                 style: const TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 13,
                                     color: AppColors.textSecondary),
                                 overflow: TextOverflow.ellipsis)),
                         const SizedBox(width: 4),
@@ -928,7 +928,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                             child: Text(
                                 '${UserStorage.l10n.cached}: ${_formatTokenCount(recCached)}',
                                 style: const TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 13,
                                     color: AppColors.textSecondary),
                                 overflow: TextOverflow.ellipsis)),
                         const SizedBox(width: 4),
@@ -936,7 +936,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                             child: Text(
                                 '${UserStorage.l10n.thought}: ${_formatTokenCount(recThought)}',
                                 style: const TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 13,
                                     color: AppColors.textSecondary),
                                 overflow: TextOverflow.ellipsis)),
                       ],
@@ -1064,7 +1064,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                                       const SizedBox(width: 8),
                                       Text(timeStr,
                                           style: const TextStyle(
-                                              fontSize: 12,
+                                              fontSize: 13,
                                               color: AppColors.textSecondary)),
                                     ],
                                   ),
@@ -1072,7 +1072,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                                   Text(
                                       '${UserStorage.l10n.model}: ${call['model']}',
                                       style: const TextStyle(
-                                          fontSize: 11,
+                                          fontSize: 13,
                                           color: AppColors.textSecondary),
                                       overflow: TextOverflow.ellipsis),
                                   const SizedBox(height: 8),
@@ -1083,17 +1083,17 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                                       Text(
                                           '${UserStorage.l10n.totalTokens}: ${_formatTokenCount(total)}',
                                           style: const TextStyle(
-                                              fontSize: 12,
+                                              fontSize: 13,
                                               fontWeight: FontWeight.bold)),
                                       Text(
                                           '${UserStorage.l10n.cacheRate}: $cacheRate',
                                           style: const TextStyle(
-                                              fontSize: 12,
+                                              fontSize: 13,
                                               color: AppColors.success,
                                               fontWeight: FontWeight.bold)),
                                       Text(_formatCost(totalCost),
                                           style: const TextStyle(
-                                              fontSize: 12,
+                                              fontSize: 13,
                                               color: AppColors.danger,
                                               fontWeight: FontWeight.bold)),
                                     ],
@@ -1105,7 +1105,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                                         child: Text(
                                           '${UserStorage.l10n.prompt}: ${_formatTokenCount(prompt)}\n${_formatCost(inputCost)}',
                                           style: const TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 13,
                                               color: AppColors.textSecondary),
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -1115,7 +1115,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                                         child: Text(
                                           '${UserStorage.l10n.completion}: ${_formatTokenCount(completion)}\n${_formatCost(outputCost)}',
                                           style: const TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 13,
                                               color: AppColors.textSecondary),
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -1125,7 +1125,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                                         child: Text(
                                           '${UserStorage.l10n.cached}: ${_formatTokenCount(cached)}',
                                           style: const TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 13,
                                               color: AppColors.textSecondary),
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -1135,7 +1135,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                                         child: Text(
                                           '${UserStorage.l10n.thought}: ${_formatTokenCount(thought)}',
                                           style: const TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 13,
                                               color: AppColors.textSecondary),
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -1170,10 +1170,10 @@ class _ModelStatsPageState extends State<ModelStatsPage>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('$label: ', style: TextStyle(fontSize: 10, color: color)),
+          Text('$label: ', style: TextStyle(fontSize: 13, color: color)),
           Text(value,
               style: TextStyle(
-                  fontSize: 10, fontWeight: FontWeight.bold, color: color)),
+                  fontSize: 13, fontWeight: FontWeight.bold, color: color)),
         ],
       ),
     );

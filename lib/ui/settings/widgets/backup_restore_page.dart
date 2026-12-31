@@ -577,7 +577,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -1044,7 +1044,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     return Text(
       label,
       style: const TextStyle(
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppColors.textSecondary,
       ),

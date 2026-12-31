@@ -79,7 +79,7 @@ class _TodoShortcutSettingsPageState extends State<TodoShortcutSettingsPage> {
                         color: enabled
                             ? HorizonteTokens.copperSoft
                             : HorizonteTokens.muted,
-                        fontSize: 12,
+                        fontSize: 13,
                       ),
                     ),
                     value: enabled,
@@ -187,7 +187,7 @@ class _TodoShortcutSettingsPageState extends State<TodoShortcutSettingsPage> {
           title,
           style: const TextStyle(
             color: AppColors.textTertiary,
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
         ),

@@ -251,7 +251,7 @@ class _JournalMapScreenState extends State<JournalMapScreen> {
                     ),
                     style: const TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w400,
                     ),
                   ),
@@ -470,7 +470,7 @@ class _MapPinMarker extends StatelessWidget {
                     badgeText,
                     style: const TextStyle(
                       color: AppColors.onPrimary,
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -730,7 +730,7 @@ class _LocationEntriesSheet extends StatelessWidget {
                             : '${l10n.journalMapEntriesCount(group.count)} · $coordinatesSubtitle',
                         style: const TextStyle(
                           color: AppColors.textSecondary,
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                       ),
                     ],
@@ -783,7 +783,7 @@ class _LocationEntriesSheet extends StatelessWidget {
                         dateText,
                         style: const TextStyle(
                           color: AppColors.textTertiary,
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                       ),
                       if (entry.preview != null &&

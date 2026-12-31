@@ -90,7 +90,7 @@ class ConnectionIndexTile extends StatelessWidget {
                         strings.statusLabel(connection.status),
                         style: TextStyle(
                           color: statusColor,
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -100,7 +100,7 @@ class ConnectionIndexTile extends StatelessWidget {
                           connection.maskedAccount!,
                           style: const TextStyle(
                             color: HorizonteTokens.muted,
-                            fontSize: 11,
+                            fontSize: 13,
                           ),
                         ),
                       ],
@@ -242,7 +242,7 @@ class ConnectedAccountPanel extends StatelessWidget {
                   connection.maskedAccount!,
                   style: const TextStyle(
                     color: HorizonteTokens.muted,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
             ],
@@ -286,7 +286,7 @@ class ConnectedAccountPanel extends StatelessWidget {
                     '${strings.selectedItemOnly} • ${connection.aiExtractionEnabled ? strings.aiEnabled : strings.aiDisabled}',
                     style: const TextStyle(
                       color: HorizonteTokens.muted,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -509,7 +509,7 @@ class DrivePickerSection extends StatelessWidget {
               strings.linkedFilesTitle,
               style: const TextStyle(
                 color: HorizonteTokens.copper,
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -562,7 +562,7 @@ class DrivePickerSection extends StatelessWidget {
                         file.modifiedLabel,
                         style: const TextStyle(
                           color: HorizonteTokens.muted,
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                       ),
                       onTap: () => onPickFile(file),
@@ -664,7 +664,7 @@ class GithubRepoSelectorSection extends StatelessWidget {
                             '${repo.openIssuesCount} issues • ${repo.openPrsCount} PRs',
                             style: const TextStyle(
                               color: HorizonteTokens.muted,
-                              fontSize: 12,
+                              fontSize: 13,
                             ),
                           ),
                         ],
@@ -860,7 +860,7 @@ class ExternalItemCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             item.subtitle,
-            style: const TextStyle(color: HorizonteTokens.muted, fontSize: 12),
+            style: const TextStyle(color: HorizonteTokens.muted, fontSize: 13),
           ),
           if (item.privatePreview != null) ...[
             const SizedBox(height: 10),
@@ -878,7 +878,7 @@ class ExternalItemCard extends StatelessWidget {
                   item.privatePreview!,
                   style: const TextStyle(
                     color: HorizonteTokens.ivory,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
               ),
@@ -890,7 +890,7 @@ class ExternalItemCard extends StatelessWidget {
               strings.itemRemovedBadge,
               style: const TextStyle(
                 color: HorizonteTokens.copperSoft,
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -900,7 +900,7 @@ class ExternalItemCard extends StatelessWidget {
               strings.duplicateBadge,
               style: const TextStyle(
                 color: HorizonteTokens.copper,
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -966,7 +966,7 @@ class TaskProposalReviewCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '${proposal.sourceLabel} • ${strings.proposalReviewHint}',
-            style: const TextStyle(color: HorizonteTokens.muted, fontSize: 12),
+            style: const TextStyle(color: HorizonteTokens.muted, fontSize: 13),
           ),
           if (proposal.isDuplicate) ...[
             const SizedBox(height: 8),
@@ -974,7 +974,7 @@ class TaskProposalReviewCard extends StatelessWidget {
               strings.duplicateBadge,
               style: const TextStyle(
                 color: HorizonteTokens.copperSoft,
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
             ),

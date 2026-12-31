@@ -224,8 +224,8 @@ class _AgentActivityScreenState extends State<AgentActivityScreen> {
             Icons.chevron_right,
             color: HorizonteTokens.copper,
           ),
-          onTap: widget.onBackToTimeline ??
-              () => Navigator.of(context).maybePop(),
+          onTap:
+              widget.onBackToTimeline ?? () => Navigator.of(context).maybePop(),
         ),
       ],
     );
@@ -320,11 +320,10 @@ class _ActivityRow extends StatelessWidget {
                           : l10n.activitySectionRunning)
                       .toUpperCase(),
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     letterSpacing: 1,
-                    color: failed
-                        ? HorizonteTokens.copper
-                        : HorizonteTokens.muted,
+                    color:
+                        failed ? HorizonteTokens.copper : HorizonteTokens.muted,
                   ),
                 ),
                 const SizedBox(height: 4),

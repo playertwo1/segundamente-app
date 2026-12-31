@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:memex/data/services/user_memory_store.dart';
+import 'package:memex/domain/models/user_memory.dart';
 import 'package:memex/data/services/native_photo_picker_service.dart';
 import 'package:memex/data/services/journal_map_service.dart';
 import 'package:memex/data/services/media_library_service.dart';
@@ -2235,6 +2237,15 @@ class MemexRouter {
     });
   }
 
+  Future<Result<List<PersonaUnreadThread>>> fetchUnreadPersonaThreads() {
+    return runResult(() async {
+      await _ensureInitialized();
+      final userId = await UserStorage.getUserId();
+      if (userId == null) throw StateError('No active user.');
+      return _personaChatRepository.loadUnreadThreads(userId);
+    });
+  }
+
   Future<Result<PersonaChatMessagePageModel>> fetchPersonaChatMessagePage(
     String characterId, {
     required int limit,
@@ -2486,6 +2497,27 @@ class MemexRouter {
       return {'archived_memory': '', 'recent_buffer': []};
     });
   }
+
+  Future<UserMemoryStore> _userMemoryStore() async {
+    await _ensureInitialized();
+    final userId = await UserStorage.getUserId();
+    if (userId == null) throw Exception('User ID not found');
+    return UserMemoryStore(userId: userId, fileSystem: fileSystemService);
+  }
+
+  Future<Result<void>> correctMemory(UserMemoryEntry entry, String text) =>
+      runResult(() async => (await _userMemoryStore()).correct(entry, text));
+
+  Future<Result<ForgottenMemory>> forgetMemory(UserMemoryEntry entry) =>
+      runResult(() async => (await _userMemoryStore()).forget(entry));
+
+  Future<Result<void>> restoreMemory(ForgottenMemory forgotten) =>
+      runResult(() async => (await _userMemoryStore()).restore(forgotten));
+
+  Future<Result<void>> resolveMemoryUpdate({required bool keepNew}) =>
+      runResult(
+        () async => (await _userMemoryStore()).resolveUpdate(keepNew: keepNew),
+      );
 
   Future<Result<List<Map<String, dynamic>>>> getRecentPkmFiles({
     int limit = 10,

@@ -227,7 +227,7 @@ class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
             child: Text(
               l10n.personaWeeklyMetricsRefreshError,
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.textPrimary,
                 height: 1.35,
               ),
@@ -313,7 +313,7 @@ class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
                 child: Text(
                   statusLabel,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: statusText,
                   ),
@@ -326,7 +326,7 @@ class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
             Text(
               l10n.personaWeeklyMetricsBaselineNote,
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.textSecondary,
                 height: 1.4,
               ),
@@ -344,7 +344,7 @@ class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
               baseline.feedbackEvaluations,
             ),
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               color: AppColors.textSecondary,
               height: 1.4,
             ),
@@ -353,7 +353,7 @@ class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
           Text(
             l10n.personaWeeklyMetricsPrivacyNote,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               color: AppColors.textTertiary,
               height: 1.4,
             ),
@@ -447,7 +447,7 @@ class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
           Text(
             l10n.personaWeeklyMetricsExcludesOpenOnly,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               color: AppColors.textTertiary,
             ),
           ),
@@ -527,7 +527,7 @@ class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
             Text(
               l10n.personaWeeklyMetricsNoRelevanceSamples,
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.textTertiary,
                 height: 1.4,
               ),
@@ -710,7 +710,7 @@ class _MetricRow extends StatelessWidget {
           Text(
             subvalue!,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               color: AppColors.textTertiary,
             ),
           ),

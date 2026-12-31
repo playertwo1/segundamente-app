@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/character_model.dart';
+import 'package:memex/ui/character/view_models/character_edit_viewmodel.dart';
 import 'package:memex/ui/character/view_models/character_viewmodel.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -57,19 +58,19 @@ void main() {
     expect(viewModel.errorMessage, UserStorage.l10n.unknownError);
   });
 
-  test('removes a character only after a successful delete', () async {
+  test('the editor reports a delete as done only when it succeeded', () async {
     final router = _FakeMemexRouter(characters: [character]);
-    final viewModel = CharacterViewModel(router: router);
-    await viewModel.loadCharacters();
+    final viewModel =
+        CharacterEditViewModel(router: router, character: character);
     router.deleteResult = const Ok(false);
 
-    expect(await viewModel.deleteCharacter(character), isFalse);
-    expect(viewModel.characters, [character]);
+    expect(await viewModel.delete(), isFalse);
     expect(viewModel.errorMessage, UserStorage.l10n.unknownError);
+    expect(viewModel.isDeleting, isFalse);
 
     router.deleteResult = const Ok(true);
-    expect(await viewModel.deleteCharacter(character), isTrue);
-    expect(viewModel.characters, isEmpty);
+    expect(await viewModel.delete(), isTrue);
+    expect(viewModel.errorMessage, isNull);
   });
 }
 

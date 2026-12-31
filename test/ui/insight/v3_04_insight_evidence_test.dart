@@ -7,7 +7,7 @@ import 'package:memex/domain/models/engine_run.dart';
 import 'package:memex/domain/models/insight_detail_model.dart';
 import 'package:memex/domain/models/insight_trigger.dart';
 import 'package:memex/l10n/app_localizations.dart';
-import 'package:memex/ui/horizonte/widgets/constellation_links.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/widgets/event_trail_indicator.dart';
 import 'package:memex/ui/insight/view_models/insight_viewmodel.dart';
 import 'package:memex/ui/insight/widgets/insight_detail_page.dart';
@@ -28,7 +28,8 @@ void main() {
     EventBusService.instance.clearHandlers();
   });
 
-  testWidgets('InsightScreen distinguishes no sample, no model, stale, error and trail',
+  testWidgets(
+      'InsightScreen distinguishes no sample, no model, stale, error and trail',
       (tester) async {
     final recorder = EngineRunRecorder()
       ..record(
@@ -68,8 +69,10 @@ void main() {
       at: DateTime.now(),
     );
     await tester.pumpWidget(wrap());
-    expect(find.byKey(const ValueKey('insight_state_no_sample')), findsOneWidget);
-    expect(find.byKey(const ValueKey('insight_engine_run_trail')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('insight_state_no_sample')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('insight_engine_run_trail')), findsOneWidget);
 
     vm.lastRun = InsightRunStatus(
       outcome: InsightOutcome.noModel,
@@ -77,7 +80,8 @@ void main() {
     );
     vm.notifyListeners();
     await tester.pump();
-    expect(find.byKey(const ValueKey('insight_state_no_model')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('insight_state_no_model')), findsOneWidget);
 
     vm.lastRun = InsightRunStatus(
       outcome: InsightOutcome.saved,
@@ -96,7 +100,8 @@ void main() {
     expect(find.byKey(const ValueKey('insight_state_error')), findsOneWidget);
   });
 
-  testWidgets('InsightDetailPage shows ConstellationLinks and EventTrailIndicator',
+  testWidgets(
+      'InsightDetailPage shows its records as rows and EventTrailIndicator',
       (tester) async {
     final recorder = EngineRunRecorder()
       ..record(
@@ -145,9 +150,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(ConstellationLinks), findsOneWidget);
     expect(find.byType(EventTrailIndicator), findsOneWidget);
-    expect(find.text('Caminhada no parque'), findsWidgets);
+    expect(
+      find.widgetWithText(EditorialRow, 'Caminhada no parque'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('InsightTemplateGalleryPage renders preview scope banner',

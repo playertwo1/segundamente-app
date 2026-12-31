@@ -411,7 +411,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                     l10n.globalSearchFilterActiveCount(_vm.activeFilterCount),
                     key: const ValueKey('global-search-active-filter-count'),
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: AppColors.primary,
                     ),
@@ -425,7 +425,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                     l10n.globalSearchCardOnlyFiltersHint,
                     key: const ValueKey('global-search-card-only-filters-hint'),
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       color: AppColors.textSecondary,
                     ),
                   ),

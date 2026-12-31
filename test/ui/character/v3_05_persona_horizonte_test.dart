@@ -61,11 +61,14 @@ void main() {
     await tester.pumpWidget(wrap(CharacterConfigScreen(viewModel: vm)));
     await tester.pump();
     expect(find.byType(PersonaWheel), findsOneWidget);
-    expect(find.text('Seleção local: Lia'), findsOneWidget);
+    expect(find.byKey(const ValueKey('persona_lia')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('persona_wheel_item_1')));
+    // The portrait shimmers until it loads: advance by fixed steps.
     await tester.pump();
-    expect(find.text('Seleção local: Tom'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('persona_tom')), findsOneWidget);
+    expect(find.byKey(const ValueKey('persona_lia')), findsNothing);
 
     final editVm = CharacterEditViewModel(router: router, character: lia);
     await tester.pumpWidget(wrap(CharacterEditPage(viewModel: editVm)));

@@ -35,7 +35,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:memex/ui/settings/widgets/ai_service_setup_page.dart';
 import 'package:memex/ui/settings/widgets/system_authorization_page.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
-import 'package:memex/ui/core/widgets/memex_brand_title.dart';
+import 'package:memex/ui/core/widgets/grow_transition.dart';
+import 'package:memex/ui/core/widgets/local_image.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/horizonte/widgets/horizonte_header.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/ui/character/widgets/persona_avatar_button.dart';
@@ -287,6 +289,7 @@ class TimelineScreenState extends State<TimelineScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (widget.onMenuTap == null) const SizedBox(width: 16),
           if (widget.onMenuTap != null)
             IconButton(
               key: widget.menuButtonKey,
@@ -294,13 +297,16 @@ class TimelineScreenState extends State<TimelineScreen> {
               tooltip: UserStorage.l10n.navMenu,
               icon: const Icon(Icons.menu, color: AppColors.textPrimary),
             ),
-          const Flexible(
-            child: Align(
-              alignment: Alignment.centerLeft,
+          Expanded(
+            child: Semantics(
+              header: true,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: MemexBrandTitle(),
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  UserStorage.l10n.navJournal,
+                  style: HorizonteTokens.displayStyle(fontSize: 34),
+                ),
               ),
             ),
           ),
@@ -405,12 +411,13 @@ class TimelineScreenState extends State<TimelineScreen> {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (context) => const PersonalCenterScreen(),
-                      ).then((_) {
+                      Navigator.of(context)
+                          .push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const PersonalCenterScreen(),
+                        ),
+                      )
+                          .then((_) {
                         _checkPermissionBadge();
                         _checkFitnessBanner();
                         _loadUserAvatar();
@@ -706,7 +713,7 @@ class TimelineScreenState extends State<TimelineScreen> {
       child: ListView.builder(
         controller: _scrollControllerFor(page),
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 220),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
         scrollCacheExtent: const ScrollCacheExtent.pixels(400),
         itemCount: entries.length + (vm.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
@@ -720,77 +727,81 @@ class TimelineScreenState extends State<TimelineScreen> {
           final entry = entries[index];
           final card = entry.card;
           final isDemoTarget = DemoService.instance.isDemoTargetCardId(card.id);
-          return TimelineEntryItem(
-            key: ValueKey(card.id),
-            card: card,
-            isDemoTarget: isDemoTarget,
-            attachments: vm.attachments[card.id] ?? const [],
-            onRetryTap: card.status == 'failed'
-                ? () {
-                    final toastContext = context;
-                    vm.retryCard(card.id).then((result) {
-                      result.when(
-                        onOk: (_) {},
-                        onError: (e, _) {
-                          if (toastContext.mounted) {
-                            ToastHelper.showError(toastContext, e);
-                          }
-                        },
-                      );
-                    });
-                  }
-                : card.status == 'waiting_for_network'
-                    ? () {
-                        unawaited(vm.resumeOfflineCaptures());
-                      }
-                    : null,
-            onTap: () async {
-              final isDemoTapCardStep = isDemoTarget &&
-                  DemoService.instance.currentStep == DemoStep.tapCard;
-              if (isDemoTapCardStep) {
-                DemoService.instance.suspendOverlay();
-              }
-              final Object? result;
-              var shouldAdvanceDemo = false;
-              try {
-                result = await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => TimelineCardDetailScreen(
-                      cardId: card.id,
-                      showDemoHint: isDemoTapCardStep,
-                    ),
-                  ),
-                );
-                shouldAdvanceDemo = isDemoTapCardStep;
-              } finally {
-                if (isDemoTapCardStep && !shouldAdvanceDemo) {
-                  DemoService.instance.resumeOverlay();
-                }
-              }
-              if (!mounted) {
+          return Builder(
+            key: ValueKey('timeline_row_${card.id}'),
+            builder: (rowContext) => TimelineEntryItem(
+              key: ValueKey(card.id),
+              card: card,
+              isDemoTarget: isDemoTarget,
+              attachments: vm.attachments[card.id] ?? const [],
+              onRetryTap: card.status == 'failed'
+                  ? () {
+                      final toastContext = context;
+                      vm.retryCard(card.id).then((result) {
+                        result.when(
+                          onOk: (_) {},
+                          onError: (e, _) {
+                            if (toastContext.mounted) {
+                              ToastHelper.showError(toastContext, e);
+                            }
+                          },
+                        );
+                      });
+                    }
+                  : card.status == 'waiting_for_network'
+                      ? () {
+                          unawaited(vm.resumeOfflineCaptures());
+                        }
+                      : null,
+              onTap: () async {
+                final isDemoTapCardStep = isDemoTarget &&
+                    DemoService.instance.currentStep == DemoStep.tapCard;
                 if (isDemoTapCardStep) {
+                  DemoService.instance.suspendOverlay();
+                }
+                final Object? result;
+                var shouldAdvanceDemo = false;
+                try {
+                  result = await Navigator.push(
+                    context,
+                    GrowTransition.route<Object>(
+                      rowContext,
+                      (_) => TimelineCardDetailScreen(
+                        cardId: card.id,
+                        showDemoHint: isDemoTapCardStep,
+                      ),
+                    ),
+                  );
+                  shouldAdvanceDemo = isDemoTapCardStep;
+                } finally {
+                  if (isDemoTapCardStep && !shouldAdvanceDemo) {
+                    DemoService.instance.resumeOverlay();
+                  }
+                }
+                if (!mounted) {
+                  if (isDemoTapCardStep) {
+                    DemoService.instance.resumeOverlay();
+                  }
+                  return;
+                }
+
+                // Advance demo AFTER returning from detail screen so the
+                // knowledgeTab spotlight measures the correct position.
+                if (shouldAdvanceDemo) {
+                  DemoService.instance.tryAdvance(DemoStep.tapCard);
                   DemoService.instance.resumeOverlay();
                 }
-                return;
-              }
 
-              // Advance demo AFTER returning from detail screen so the
-              // knowledgeTab spotlight measures the correct position.
-              if (shouldAdvanceDemo) {
-                DemoService.instance.tryAdvance(DemoStep.tapCard);
-                DemoService.instance.resumeOverlay();
-              }
-
-              if (result == true) {
-                vm.loadCards(refresh: true);
-              } else if (result is Map &&
-                  result['action'] == 'filter_tag' &&
-                  result['tag'] != null) {
-                vm.setActiveFilter(result['tag'] as String);
-                vm.loadCards(refresh: true);
-              }
-            },
+                if (result == true) {
+                  vm.loadCards(refresh: true);
+                } else if (result is Map &&
+                    result['action'] == 'filter_tag' &&
+                    result['tag'] != null) {
+                  vm.setActiveFilter(result['tag'] as String);
+                  vm.loadCards(refresh: true);
+                }
+              },
+            ),
           );
         },
       ),
@@ -1271,44 +1282,84 @@ class _TimelineEntryItemState extends State<TimelineEntryItem> {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              // Scales with the 13sp label (Android's text scaling is nonlinear)
-              // so "Ontem 14:38" wraps at the space; capped to keep room.
-              width: (60 * MediaQuery.textScalerOf(context).scale(13) / 13)
-                  .clamp(60, 96),
-              child: Padding(
-                padding: const EdgeInsets.only(top: 2, right: 8),
-                child: Text(
-                  card.displayTime(UserStorage.l10n),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                    fontFeatures: [FontFeature.tabularFigures()],
+            if (_leadPhoto() case final url?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: GestureDetector(
+                  key: ValueKey('timeline_photo_${card.id}'),
+                  onTap: widget.onTap,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: AspectRatio(
+                      aspectRatio: 4 / 3,
+                      child: LocalImage(
+                        url: url,
+                        fit: BoxFit.cover,
+                        semanticLabel: UserStorage.l10n.entryPhoto,
+                        errorBuilder: (_, __, ___) =>
+                            const ColoredBox(color: HorizonteTokens.surface),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (meta != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: meta,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  // Scales with the 13sp label (Android's text scaling is nonlinear)
+                  // so "Ontem 14:38" wraps at the space; capped to keep room.
+                  width: (60 * MediaQuery.textScalerOf(context).scale(13) / 13)
+                      .clamp(60, 96),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 2, right: 8),
+                    child: Text(
+                      card.displayTime(UserStorage.l10n),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ...children,
-                ],
-              ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (meta != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: meta,
+                        ),
+                      ...children,
+                    ],
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
+  }
+
+  /// The first photo of the entry, when the card itself does not show it.
+  String? _leadPhoto() {
+    if (_isClassicMode || widget.card.html != null) return null;
+    final url = widget.card.assets
+        ?.where((asset) => asset.isImage && asset.url.isNotEmpty)
+        .firstOrNull
+        ?.url;
+    if (url == null) return null;
+    final name = url.split('/').last;
+    final shown = widget.card.uiConfigs
+        .any((config) => config.data.toString().contains(name));
+    return shown ? null : url;
   }
 
   /// Processing hint, favorite indicator, or address shown above the content.
@@ -1338,8 +1389,8 @@ class _TimelineEntryItemState extends State<TimelineEntryItem> {
           child: Text(
             UserStorage.l10n.pendingAiProcessingHint,
             style: const TextStyle(
-              fontSize: 11,
-              color: AppColors.textTertiary,
+              fontSize: 13,
+              color: AppColors.textSecondary,
             ),
             overflow: TextOverflow.ellipsis,
             maxLines: 1,
@@ -1354,12 +1405,10 @@ class _TimelineEntryItemState extends State<TimelineEntryItem> {
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            card.address!.toUpperCase(),
+            card.address!,
             style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textTertiary, // Using the requested color
-              letterSpacing: 0.5,
+              fontSize: 13,
+              color: AppColors.textSecondary,
             ),
             overflow: TextOverflow.ellipsis,
             maxLines: 1,

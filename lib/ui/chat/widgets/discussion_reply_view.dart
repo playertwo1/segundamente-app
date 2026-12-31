@@ -549,7 +549,7 @@ class _ReplyingToOriginButton extends StatelessWidget {
                     child: Text(
                       label,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         height: 1.3,
                         color: HorizonteTokens.muted,
                         fontWeight: FontWeight.w500,

@@ -541,7 +541,7 @@ class _EarlyUpdateSettingsCardState extends State<EarlyUpdateSettingsCard> {
         child: Text(
           subtitle,
           style: const TextStyle(
-              fontSize: 12, color: AppColors.textSecondary, height: 1.35),
+              fontSize: 13, color: AppColors.textSecondary, height: 1.35),
         ),
       ),
       value: value,

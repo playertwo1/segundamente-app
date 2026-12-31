@@ -323,7 +323,7 @@ class _MonthSectionHeader extends StatelessWidget {
             countLabel,
             style: const TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w500,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
@@ -488,7 +488,7 @@ class _MediaRow extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(
           color: AppColors.textSecondary,
-          fontSize: 12,
+          fontSize: 13,
           fontFeatures: [FontFeature.tabularFigures()],
         ),
       ),

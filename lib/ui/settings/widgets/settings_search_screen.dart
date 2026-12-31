@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:memex/domain/models/settings_item.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/settings/view_models/settings_search_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -62,7 +63,7 @@ class _SettingsSearchScreenState extends State<SettingsSearchScreen> {
       decoration: InputDecoration(
         hintText: UserStorage.l10n.settingsSearchPlaceholder,
         hintStyle: const TextStyle(
-          color: AppColors.textTertiary,
+          color: AppColors.textSecondary,
           fontSize: 16,
         ),
         border: InputBorder.none,
@@ -83,88 +84,24 @@ class _SettingsSearchScreenState extends State<SettingsSearchScreen> {
       return _buildEmptyState();
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: results.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        return _buildResultItem(results[index]);
-      },
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.search_off,
-            size: 48,
-            color: AppColors.textTertiary.withValues(alpha: 0.5),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            UserStorage.l10n.settingsSearchEmpty,
-            style: const TextStyle(
-              fontSize: 15,
-              color: AppColors.textTertiary,
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        for (final result in results)
+          EditorialRow(
+            title: result.item.title,
+            subtitle: result.item.breadcrumb,
+            onTap: () => widget.viewModel.navigateToItem(context, result.item),
+            trailing: const Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: AppColors.textSecondary,
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 
-  Widget _buildResultItem(SettingsSearchResult result) {
-    final item = result.item;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => widget.viewModel.navigateToItem(context, item),
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.divider),
-          ),
-          child: Row(
-            children: [
-              Icon(item.icon, color: HorizonteTokens.copper, size: 22),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.breadcrumb,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textTertiary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: AppColors.textTertiary),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildEmptyState() =>
+      EditorialStateView(message: UserStorage.l10n.settingsSearchEmpty);
 }

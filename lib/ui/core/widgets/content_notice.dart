@@ -12,7 +12,7 @@ class ContentNoticeCaption extends StatelessWidget {
     return Text(
       UserStorage.l10n.contentNoticeCaption,
       key: const ValueKey('content-notice-caption'),
-      style: const TextStyle(fontSize: 12, color: AppColors.textTertiary),
+      style: const TextStyle(fontSize: 13, color: AppColors.textTertiary),
     );
   }
 }

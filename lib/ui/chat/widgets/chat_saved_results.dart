@@ -71,7 +71,7 @@ class _ChatSavedResultsState extends State<ChatSavedResults> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           height: 1.3,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textSecondary,

@@ -8,7 +8,10 @@ import 'package:memex/data/services/engine_run_recorder.dart';
 import 'package:memex/domain/models/engine_run.dart';
 import 'package:memex/domain/models/insight_trigger.dart';
 import 'package:memex/domain/models/knowledge_insight_card.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/widgets/horizonte_header.dart';
 import 'package:memex/ui/horizonte/widgets/event_trail_indicator.dart';
 import 'package:memex/ui/insight/view_models/insight_viewmodel.dart';
 import 'insight_detail_page.dart';
@@ -75,7 +78,8 @@ class _InsightScreenState extends State<InsightScreen> {
     }
   }
 
-  Future<void> _onDeleteCard(
+  /// Returns whether the insight was removed.
+  Future<bool> _onDeleteCard(
     InsightViewModel vm,
     KnowledgeInsightCard item,
   ) async {
@@ -100,12 +104,13 @@ class _InsightScreenState extends State<InsightScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true) return false;
     try {
       await vm.deleteCard(item);
       if (mounted) {
         ToastHelper.showSuccess(context, UserStorage.l10n.insightCardDeleted);
       }
+      return true;
     } catch (e) {
       if (mounted) {
         ToastHelper.showError(
@@ -113,239 +118,256 @@ class _InsightScreenState extends State<InsightScreen> {
           UserStorage.l10n.deleteFailedShort(e.toString()),
         );
       }
+      return false;
     }
   }
 
-  Widget _buildPinButton(InsightViewModel vm, KnowledgeInsightCard item) {
-    final isPinning = vm.pinningIds.contains(item.id);
-    return IconButton(
-      tooltip: item.isPinned
-          ? UserStorage.l10n.unpinned
-          : UserStorage.l10n.pinnedStyle,
-      onPressed: isPinning ? null : () => _onTogglePin(vm, item),
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      icon: isPinning
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor:
-                    AlwaysStoppedAnimation<Color>(AppColors.textPrimary),
-              ),
-            )
-          : Icon(
-              item.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
-              size: 20,
-              color:
-                  item.isPinned ? AppColors.primary : AppColors.textSecondary,
-            ),
+  Future<void> _openDetail(InsightViewModel vm, KnowledgeInsightCard item) {
+    return Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => InsightDetailPage(
+          id: item.id,
+          pinned: item.isPinned,
+          onTogglePin: () async {
+            final current =
+                vm.insights?.where((card) => card.id == item.id).firstOrNull;
+            if (current == null) return item.isPinned;
+            await vm.togglePin(current);
+            return vm.insights
+                    ?.where((card) => card.id == item.id)
+                    .firstOrNull
+                    ?.isPinned ??
+                current.isPinned;
+          },
+          onDelete: () => _onDeleteCard(vm, item),
+        ),
+      ),
     );
   }
 
-  Widget _buildActionOverlay(InsightViewModel vm, KnowledgeInsightCard item) {
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Semantics(
-              button: true,
-              label: UserStorage.l10n.close,
-              child: GestureDetector(
-                key: ValueKey('insight_overlay_backdrop_${item.id}'),
-                onTap: () => vm.setActiveCardId(null),
-                child: ColoredBox(
-                  color: AppColors.background.withValues(alpha: 0.6),
-                ),
+  /// What the insight rests on, always in words. The sample size is left out
+  /// when it is unknown: zero would read as "no evidence".
+  String _basis(KnowledgeInsightCard item) => [
+        if (item.relatedFactIds.isNotEmpty)
+          UserStorage.l10n.insightBasedOn(item.relatedFactIds.length),
+        if (item.createdAt > 0)
+          DateFormat('dd/MM').format(
+            DateTime.fromMillisecondsSinceEpoch(item.createdAt * 1000),
+          ),
+      ].join(', ');
+
+  String _titleOf(KnowledgeInsightCard item) {
+    final title = item.title?.trim() ?? '';
+    return title.isEmpty ? UserStorage.l10n.knowledgeInsight : title;
+  }
+
+  /// The first insight, whole, with its chart.
+  Widget _buildLead(InsightViewModel vm, KnowledgeInsightCard item) {
+    final basis = _basis(item);
+    // The summary card already prints the text itself.
+    final insight = item.widgetTemplate?.startsWith('summary_card') ?? false
+        ? ''
+        : item.insight?.trim() ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildItemCard(vm, item, onTap: () => _openDetail(vm, item)),
+        // Charts draw the numbers; the conclusion is told in words.
+        if (insight.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              insight,
+              style: const TextStyle(
+                fontSize: 16,
+                height: 1.45,
+                color: AppColors.textPrimary,
               ),
             ),
           ),
-          Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 140,
-                  child: TextButton.icon(
-                    onPressed: () {
-                      vm.setActiveCardId(null);
-                      vm.setReordering(true);
-                    },
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.textPrimary,
-                      minimumSize: const Size(140, 56),
-                    ),
-                    icon: const Icon(Icons.swap_vert_outlined),
-                    label: Text(UserStorage.l10n.reorderInsights),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 140,
-                  child: TextButton.icon(
-                    onPressed:
-                        vm.isDeleting ? null : () => _onDeleteCard(vm, item),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.textPrimary,
-                      minimumSize: const Size(140, 56),
-                    ),
-                    icon: vm.isDeleting
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
+        Row(
+          children: [
+            Expanded(child: _buildBasis(item, basis)),
+            _buildMoreButton(vm, item),
+          ],
+        ),
+        _buildActions(vm, item),
+      ],
+    );
+  }
+
+  /// Every other insight is an open line: the conclusion, a bit of the text
+  /// and the sample behind it.
+  Widget _buildRow(InsightViewModel vm, KnowledgeInsightCard item) {
+    final insight = item.insight?.trim() ?? '';
+    final basis = _basis(item);
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: AppColors.divider)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  child: InkWell(
+                    key: ValueKey('insight_card_tap_${item.id}'),
+                    onTap: () => _openDetail(vm, item),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 72),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _titleOf(item),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              height: 1.3,
+                              fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
-                          )
-                        : const Icon(Icons.delete_outline),
-                    label: Text(UserStorage.l10n.delete),
+                          ),
+                          if (insight.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              insight,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                height: 1.4,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                          if (basis.isNotEmpty || item.isPinned) ...[
+                            const SizedBox(height: 4),
+                            _buildBasis(item, basis),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ],
+              ),
+              _buildMoreButton(vm, item),
+            ],
+          ),
+          _buildActions(vm, item),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBasis(KnowledgeInsightCard item, String basis) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (item.isPinned) ...[
+          Icon(
+            Icons.push_pin,
+            size: 14,
+            color: AppColors.primary,
+            semanticLabel: UserStorage.l10n.pinnedStyle,
+          ),
+          const SizedBox(width: 6),
+        ],
+        Flexible(
+          child: Text(
+            basis,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
             ),
           ),
-          Positioned(
-            top: 8,
-            right: 8,
-            child: IconButton(
-              tooltip: UserStorage.l10n.cancel,
-              constraints: const BoxConstraints(
-                minWidth: 48,
-                minHeight: 48,
-              ),
-              onPressed: () => vm.setActiveCardId(null),
-              icon: const Icon(
-                Icons.close,
-                color: AppColors.textSecondary,
-              ),
-            ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMoreButton(InsightViewModel vm, KnowledgeInsightCard item) {
+    final open = vm.activeCardId == item.id;
+    return Semantics(
+      expanded: open,
+      child: IconButton(
+        key: ValueKey('insight_more_${item.id}'),
+        tooltip: UserStorage.l10n.moreActions,
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        icon: const Icon(Icons.more_horiz, color: AppColors.textSecondary),
+        onPressed: () => vm.setActiveCardId(open ? null : item.id),
+      ),
+    );
+  }
+
+  Widget _buildActions(InsightViewModel vm, KnowledgeInsightCard item) {
+    final l10n = UserStorage.l10n;
+    final style = TextButton.styleFrom(
+      foregroundColor: AppColors.textPrimary,
+      minimumSize: const Size(48, 48),
+    );
+    return EditorialReveal(
+      open: vm.activeCardId == item.id,
+      child: Wrap(
+        children: [
+          TextButton(
+            style: style,
+            onPressed: vm.pinningIds.contains(item.id)
+                ? null
+                : () => _onTogglePin(vm, item),
+            child: Text(item.isPinned ? l10n.insightUnpin : l10n.insightPin),
+          ),
+          TextButton(
+            style: style,
+            onPressed: () {
+              vm.setActiveCardId(null);
+              vm.setReordering(true);
+            },
+            child: Text(l10n.reorderInsights),
+          ),
+          TextButton(
+            style: style,
+            onPressed: vm.isDeleting ? null : () => _onDeleteCard(vm, item),
+            child: Text(l10n.delete),
           ),
         ],
       ),
     );
   }
 
-  int _insightListHeaderCount(InsightViewModel vm) {
-    var count = 0;
-    if (widget.isEmbedded) count += 1;
-    if (!widget.isEmbedded || vm.isReordering) count += 2;
-    return count;
-  }
-
-  int _insightListItemCount(InsightViewModel vm) {
-    final headerCount = _insightListHeaderCount(vm);
-    if (vm.isLoading || vm.errorMessage != null) return headerCount + 1;
-    final insights = vm.insights;
-    if (insights == null || insights.isEmpty) return headerCount + 1;
-    return headerCount + insights.length;
-  }
-
-  Widget _buildInsightListItem(
-    BuildContext context,
-    InsightViewModel vm,
-    int index,
-  ) {
-    final headerCount = _insightListHeaderCount(vm);
-    var cursor = 0;
-    if (widget.isEmbedded) {
-      if (index == cursor) return const SizedBox(height: 16);
-      cursor += 1;
-    }
-    if (!widget.isEmbedded || vm.isReordering) {
-      if (index == cursor) {
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            if (!widget.isEmbedded)
-              Text(
-                UserStorage.l10n.knowledgeInsight,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              )
-            else if (vm.isReordering)
-              const Spacer(),
-            if (vm.isReordering)
-              TextButton.icon(
-                onPressed: () => _saveSortOrder(vm),
-                icon: const Icon(Icons.check),
-                label: Text(UserStorage.l10n.completeSort),
-              ),
-          ],
-        );
-      }
-      cursor += 1;
-      if (index == cursor) return const SizedBox(height: 16);
-      cursor += 1;
-    }
-
-    if (vm.isLoading) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32.0),
-          child: CircularProgressIndicator(),
-        ),
+  Widget _buildListItem(InsightViewModel vm, int index) {
+    if (vm.isLoading && (vm.insights?.isEmpty ?? true)) {
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
       );
     }
-    if (vm.errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32.0),
-          child: Column(
-            children: [
-              Text(
-                vm.errorMessage!,
-                style: const TextStyle(
-                    fontSize: 14, color: AppColors.textTertiary),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => vm.loadData(),
-                child: Text(UserStorage.l10n.reload),
-              ),
-            ],
-          ),
-        ),
+    if (vm.errorMessage case final message?) {
+      return EditorialStateView(
+        message: message,
+        actionLabel: UserStorage.l10n.reload,
+        onAction: vm.loadData,
       );
     }
     final insights = vm.insights;
-    if (insights == null || insights.isEmpty) {
-      return _buildPreviewCards();
-    }
-    final item = insights[index - headerCount];
-    final longPressHint =
-        '${UserStorage.l10n.reorderInsights}, ${UserStorage.l10n.delete}';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Semantics(
-        container: true,
-        onLongPressHint: longPressHint,
-        child: GestureDetector(
-          key: ValueKey('insight_card_actions_${item.id}'),
-          onLongPress: () => vm.setActiveCardId(item.id),
-          child: Stack(
-            children: [
-              _buildItemCard(
-                vm,
-                item,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          InsightDetailPage.insight(insightId: item.id),
-                    ),
-                  );
-                },
-              ),
-              Positioned(top: 8, right: 8, child: _buildPinButton(vm, item)),
-              if (vm.activeCardId == item.id) _buildActionOverlay(vm, item),
-            ],
-          ),
-        ),
+    if (insights == null || insights.isEmpty) return _buildEmpty();
+    final item = insights[index];
+    return GestureDetector(
+      key: ValueKey('insight_card_actions_${item.id}'),
+      // A shortcut only: "More actions" does the same with a tap.
+      excludeFromSemantics: true,
+      onLongPress: () => vm.setActiveCardId(item.id),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: index == 0 ? 12 : 0),
+        child: index == 0 ? _buildLead(vm, item) : _buildRow(vm, item),
       ),
     );
   }
@@ -371,7 +393,7 @@ class _InsightScreenState extends State<InsightScreen> {
           child: GestureDetector(
             key: ValueKey('insight_card_tap_${item.id}'),
             onTap: onTap,
-            child: AbsorbPointer(absorbing: vm.isReordering, child: widget),
+            child: widget,
           ),
         );
       }
@@ -415,152 +437,151 @@ class _InsightScreenState extends State<InsightScreen> {
       listenable: listenable,
       builder: (context, _) {
         final vm = widget.viewModel;
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final content = Column(
-              children: [
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: vm.loadData,
-                    child: vm.isReordering
-                        ? ReorderableListView(
-                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 72),
-                            onReorderItem: (oldIndex, newIndex) =>
-                                vm.moveItem(oldIndex, newIndex),
-                            header: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    if (!widget.isEmbedded)
-                                      Text(
-                                        UserStorage.l10n.knowledgeInsight,
-                                        style: const TextStyle(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.textPrimary,
-                                        ),
-                                      )
-                                    else
-                                      const SizedBox.shrink(),
-                                    TextButton.icon(
-                                      onPressed: () => _saveSortOrder(vm),
-                                      icon: const Icon(Icons.check),
-                                      label:
-                                          Text(UserStorage.l10n.completeSort),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 24),
-                              ],
-                            ),
-                            children: (vm.insights ?? [])
-                                .map(
-                                  (item) => Container(
-                                    key: ValueKey(item.id),
-                                    margin: const EdgeInsets.only(bottom: 16),
-                                    child: Stack(
-                                      children: [
-                                        _buildItemCard(vm, item),
-                                        // Maybe drag handle?
-                                        // ReorderableListView provides drag handle by default on long press or handle.
-                                      ],
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 72),
-                            itemCount: _insightListItemCount(vm),
-                            itemBuilder: (context, index) =>
-                                _buildInsightListItem(context, vm, index),
-                          ),
-                  ),
+        final hasInsights = vm.insights?.isNotEmpty ?? false;
+        final content = Column(
+          children: [
+            Expanded(
+              child: vm.isReordering
+                  ? _buildReorderList(vm)
+                  : RefreshIndicator(
+                      onRefresh: vm.loadData,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        itemCount: vm.errorMessage == null && hasInsights
+                            ? vm.insights!.length
+                            : 1,
+                        itemBuilder: (context, index) =>
+                            _buildListItem(vm, index),
+                      ),
+                    ),
+            ),
+            if (!vm.isReordering &&
+                !vm.isLoading &&
+                vm.errorMessage == null &&
+                hasInsights)
+              Container(
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: AppColors.divider)),
                 ),
-                if (!vm.isReordering &&
-                    !vm.isLoading &&
-                    vm.errorMessage == null &&
-                    (vm.insights?.isNotEmpty ?? false))
-                  _buildAnalyzeControl(),
-              ],
-            );
-
-            // Wrap in Scaffold when not embedded
-            final wrappedContent = widget.isEmbedded
-                ? content
-                : Scaffold(
-                    backgroundColor: AppColors.background,
-                    body: SafeArea(child: content),
-                  );
-
-            return wrappedContent;
-          },
+                padding: const EdgeInsets.fromLTRB(20, 4, 8, 4),
+                child: _buildAnalyzeLine(),
+              ),
+          ],
+        );
+        if (widget.isEmbedded) return content;
+        return EditorialScaffold(
+          title: UserStorage.l10n.insightsTitle,
+          body: content,
         );
       },
     );
   }
 
-  /// The "analyze now" button (or its progress note) and the reason the last
-  /// analysis gave; used on the empty state and in the pinned footer.
-  Widget _buildAnalyzeControl() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-      child: Column(
-        children: [
-          if (widget.viewModel.analyzing)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  UserStorage.l10n.insightAnalyzing,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            )
-          else
-            OutlinedButton.icon(
-              key: const ValueKey('insight_analyze_now'),
-              onPressed: widget.viewModel.analyzeNow,
-              icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-              label: Text(UserStorage.l10n.insightAnalyzeNow),
-            ),
-          if (_runMessage() case final message?) ...[
-            const SizedBox(height: 14),
-            if (_runStateBadge(context) case final badge?) ...[
-              badge,
-              const SizedBox(height: 8),
-            ],
-            Text(
-              message,
-              key: const ValueKey('insight_last_run'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                height: 1.45,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-          if (_buildRecorderTrail(context) case final trail?) ...[
-            const SizedBox(height: 14),
-            trail,
-          ],
-        ],
+  Widget _buildReorderList(InsightViewModel vm) {
+    return ReorderableListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      onReorderItem: vm.moveItem,
+      header: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: TextButton.icon(
+          onPressed: () => _saveSortOrder(vm),
+          icon: const Icon(Icons.check),
+          label: Text(UserStorage.l10n.completeSort),
+        ),
       ),
+      children: [
+        for (final item in vm.insights ?? const <KnowledgeInsightCard>[])
+          ListTile(
+            key: ValueKey(item.id),
+            contentPadding: EdgeInsets.zero,
+            minTileHeight: 60,
+            title: Text(
+              _titleOf(item),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(
+              Icons.drag_handle,
+              color: AppColors.textSecondary,
+            ),
+          ),
+      ],
     );
   }
+
+  Widget _buildAnalyzing() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        HorizonteOrbitMark(isActive: widget.viewModel.analyzing),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Text(
+            UserStorage.l10n.insightAnalyzing,
+            style: const TextStyle(
+              fontSize: 15,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// One line at the end of the screen: how the last analysis went and the way
+  /// to ask for another.
+  Widget _buildAnalyzeLine() {
+    if (widget.viewModel.analyzing) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          heightFactor: 1,
+          child: _buildAnalyzing(),
+        ),
+      );
+    }
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: _runLines(TextAlign.start),
+          ),
+        ),
+        _buildAnalyzeButton(),
+      ],
+    );
+  }
+
+  Widget _buildAnalyzeButton() => TextButton(
+        key: const ValueKey('insight_analyze_now'),
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        onPressed: widget.viewModel.analyzeNow,
+        child: Text(UserStorage.l10n.insightAnalyzeNow),
+      );
+
+  List<Widget> _runLines(TextAlign align) => [
+        if (_runMessage() case final message?) ...[
+          if (_runStateLabel(context) case final label?) label,
+          Text(
+            message,
+            key: const ValueKey('insight_last_run'),
+            textAlign: align,
+            style: const TextStyle(
+              fontSize: 14,
+              height: 1.4,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+        if (_buildRecorderTrail(context) case final trail?) ...[
+          const SizedBox(height: 8),
+          trail,
+        ],
+      ];
 
   Widget? _buildRecorderTrail(BuildContext context) {
     final recorder = widget.runRecorder;
@@ -593,9 +614,9 @@ class _InsightScreenState extends State<InsightScreen> {
     );
   }
 
-  /// Explicit status badge distinguishing no sample, awaiting model, outdated,
+  /// Explicit status distinguishing no sample, awaiting model, outdated,
   /// and error states (never showing zero as unavailable).
-  Widget? _runStateBadge(BuildContext context) {
+  Widget? _runStateLabel(BuildContext context) {
     final run = widget.viewModel.lastRun;
     if (run == null || run.running) return null;
     final isPt = (Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt')
@@ -636,21 +657,13 @@ class _InsightScreenState extends State<InsightScreen> {
           };
 
     if (label.isEmpty) return null;
-    return Container(
+    return Text(
+      label,
       key: ValueKey<String>(keyName),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: color,
       ),
     );
   }
@@ -675,39 +688,37 @@ class _InsightScreenState extends State<InsightScreen> {
     };
   }
 
-  /// Preview cards shown when the user has no real insights yet.
-  /// Rendered with reduced opacity and a banner hint; non-interactive.
-  Widget _buildPreviewCards() {
+  Widget _buildEmpty() {
+    final l10n = UserStorage.l10n;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 32, 0, 24),
+      padding: const EdgeInsets.symmetric(vertical: 32),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.auto_awesome_outlined,
-            size: 24,
-            color: AppColors.textSecondary,
-          ),
-          const SizedBox(height: 12),
           Text(
-            UserStorage.l10n.insightEmptyTitle,
-            textAlign: TextAlign.center,
+            l10n.insightEmptyTitle,
+            style: HorizonteTokens.displayStyle(fontSize: 25, height: 1.2),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l10n.insightEmptyBody,
             style: const TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            UserStorage.l10n.insightEmptyBody,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 14,
               height: 1.45,
               color: AppColors.textSecondary,
             ),
           ),
-          _buildAnalyzeControl(),
+          const SizedBox(height: 20),
+          ..._runLines(TextAlign.start),
+          const SizedBox(height: 8),
+          if (widget.viewModel.analyzing)
+            _buildAnalyzing()
+          else
+            // Pulls the label back to the text margin.
+            Transform.translate(
+              offset: const Offset(-12, 0),
+              child: _buildAnalyzeButton(),
+            ),
         ],
       ),
     );

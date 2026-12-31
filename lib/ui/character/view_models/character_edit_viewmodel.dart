@@ -3,6 +3,7 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/character_editor.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/utils/result.dart';
+import 'package:memex/utils/user_storage.dart';
 
 class CharacterEditViewModel extends ChangeNotifier {
   CharacterEditViewModel({
@@ -17,6 +18,7 @@ class CharacterEditViewModel extends ChangeNotifier {
   List<Map<String, dynamic>> memoryEntries = [];
   bool isLoading = false;
   bool isSaving = false;
+  bool isDeleting = false;
   String? errorMessage;
 
   Future<bool> load() async {
@@ -56,6 +58,26 @@ class CharacterEditViewModel extends ChangeNotifier {
       onError: (error, _) => errorMessage = error.toString(),
     );
     isSaving = false;
+    notifyListeners();
+    return succeeded;
+  }
+
+  Future<bool> delete() async {
+    final current = character;
+    if (current == null || isDeleting) return false;
+    isDeleting = true;
+    errorMessage = null;
+    notifyListeners();
+    var succeeded = false;
+    final result = await _router.deleteCharacter(current.id);
+    result.when(
+      onOk: (deleted) {
+        succeeded = deleted;
+        if (!deleted) errorMessage = UserStorage.l10n.unknownError;
+      },
+      onError: (error, _) => errorMessage = error.toString(),
+    );
+    isDeleting = false;
     notifyListeners();
     return succeeded;
   }

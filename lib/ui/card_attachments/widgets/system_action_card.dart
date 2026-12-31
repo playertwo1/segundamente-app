@@ -472,7 +472,7 @@ class _SystemActionArtifactPlaceholder extends StatelessWidget {
                       : UserStorage.l10n.discoveredReminder,
                   style: TextStyle(
                     color: accentColor,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -503,7 +503,7 @@ class _SystemActionArtifactPlaceholder extends StatelessWidget {
             Text(
               summary!,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 color: colorScheme.onSurfaceVariant,
               ),
             ),

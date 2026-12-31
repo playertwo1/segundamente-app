@@ -17,8 +17,11 @@ class HorizonteHeader extends StatelessWidget {
     this.onSearchTap,
     this.onOrbitTap,
     this.isOrbitActive = false,
+    this.backgroundColor = HorizonteTokens.bg,
   });
 
+  /// Transparent when it sits over the landscape.
+  final Color backgroundColor;
   final VoidCallback? onMenuTap;
   final VoidCallback? onSearchTap;
   final VoidCallback? onOrbitTap;
@@ -32,7 +35,7 @@ class HorizonteHeader extends StatelessWidget {
     final l10n = AppLocalizations.of(context) ?? UserStorage.l10n;
     final topPadding = MediaQuery.paddingOf(context).top;
     return Container(
-      color: HorizonteTokens.bg,
+      color: backgroundColor,
       padding: EdgeInsets.fromLTRB(8, topPadding + 4, 8, 4),
       child: SizedBox(
         height: 48,
@@ -88,7 +91,7 @@ class HorizonteHeader extends StatelessWidget {
 
 /// The signature Horizonte sun-arc mark with 3 horizontal reflection lines.
 ///
-/// Static by default; smoothly orbits the ivory dot along the arc only when
+/// Static by default; the ivory dot sways along the arc only when
 /// [isActive] is true and animations are enabled.
 class HorizonteOrbitMark extends StatefulWidget {
   const HorizonteOrbitMark({super.key, this.isActive = false});
@@ -108,7 +111,7 @@ class _HorizonteOrbitMarkState extends State<HorizonteOrbitMark>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2400),
+      duration: HorizonteTokens.swayDuration,
     );
   }
 
@@ -128,7 +131,7 @@ class _HorizonteOrbitMarkState extends State<HorizonteOrbitMark>
     final shouldAnimate =
         widget.isActive && !MediaQuery.disableAnimationsOf(context);
     if (shouldAnimate && !_controller.isAnimating) {
-      _controller.repeat();
+      _controller.repeat(reverse: true);
     } else if (!shouldAnimate && _controller.isAnimating) {
       _controller.stop();
       _controller.value = 0.72;
@@ -150,7 +153,7 @@ class _HorizonteOrbitMarkState extends State<HorizonteOrbitMark>
         builder: (context, _) {
           final progress = (!widget.isActive || disableAnimations)
               ? 0.72
-              : _controller.value;
+              : 0.2 + 0.6 * Curves.easeInOut.transform(_controller.value);
           return CustomPaint(
             size: const Size(64, 24),
             painter: _OrbitMarkPainter(progress: progress),

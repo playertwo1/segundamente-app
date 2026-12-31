@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
-import 'package:memex/ui/core/widgets/memex_brand_title.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 
-/// Page frame of the AMOLED v3 references (15–23): back arrow, brand title,
-/// optional trailing actions, a large editorial title with an optional
-/// subtitle, the body and an optional fixed bottom bar for the main action.
+/// Page frame of the inner screens (DESIGN.md, D-104): back arrow, optional
+/// trailing actions, a large serif title with an optional subtitle, the body
+/// and an optional fixed bottom bar for the main action.
 class EditorialScaffold extends StatelessWidget {
   const EditorialScaffold({
     super.key,
@@ -56,7 +56,6 @@ class EditorialScaffold extends StatelessWidget {
                             onBack ?? () => Navigator.of(context).maybePop(),
                       ),
                     ),
-                  const MemexBrandTitle(),
                   if (actions.isNotEmpty)
                     Align(
                       alignment: Alignment.centerRight,
@@ -69,7 +68,7 @@ class EditorialScaffold extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Column(
@@ -80,11 +79,9 @@ class EditorialScaffold extends StatelessWidget {
                       child: Text(
                         title,
                         style: titleStyle ??
-                            const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                              height: 1.15,
+                            HorizonteTokens.displayStyle(
+                              fontSize: 32,
+                              height: 1.12,
                             ),
                       ),
                     ),
@@ -116,7 +113,7 @@ class EditorialScaffold extends StatelessWidget {
   }
 }
 
-/// Small uppercase label that opens a group of rows (GRANULARIDADE, GUIAS…).
+/// Small copper label that opens a group of rows.
 class EditorialSectionLabel extends StatelessWidget {
   const EditorialSectionLabel(
     this.text, {
@@ -132,12 +129,11 @@ class EditorialSectionLabel extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(horizontalPadding, 20, horizontalPadding, 8),
       child: Text(
-        text.toUpperCase(),
+        text,
         style: const TextStyle(
-          fontSize: 12,
-          letterSpacing: 1,
-          fontWeight: FontWeight.w500,
-          color: AppColors.textSecondary,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: HorizonteTokens.copperSoft,
         ),
       ),
     );
@@ -157,6 +153,7 @@ class EditorialRow extends StatelessWidget {
     this.selected = false,
     this.titleColor,
     this.divider = true,
+    this.horizontalPadding = 20,
   });
 
   final String title;
@@ -167,6 +164,7 @@ class EditorialRow extends StatelessWidget {
   final bool selected;
   final Color? titleColor;
   final bool divider;
+  final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -177,7 +175,10 @@ class EditorialRow extends StatelessWidget {
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPadding,
+            vertical: 10,
+          ),
           decoration: BoxDecoration(
             border: divider
                 ? const Border(
@@ -204,7 +205,7 @@ class EditorialRow extends StatelessWidget {
                     Text(
                       title,
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 16,
                         fontWeight: FontWeight.w500,
                         color: titleColor ?? AppColors.textPrimary,
                       ),
@@ -215,7 +216,7 @@ class EditorialRow extends StatelessWidget {
                         child: Text(
                           subtitle!,
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             color: AppColors.textSecondary,
                             height: 1.3,
                           ),
@@ -232,6 +233,75 @@ class EditorialRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Rounded search field used at the top of the inner screens.
+class EditorialSearchField extends StatelessWidget {
+  const EditorialSearchField({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      style: const TextStyle(fontSize: 16, color: AppColors.textPrimary),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: AppColors.textSecondary),
+        filled: true,
+        fillColor: HorizonteTokens.surfaceRaised,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        enabledBorder: _border(Colors.transparent),
+        focusedBorder: _border(HorizonteTokens.copperSoft),
+      ),
+    );
+  }
+
+  static OutlineInputBorder _border(Color color) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(28),
+        borderSide: BorderSide(color: color, width: 2),
+      );
+}
+
+/// Opens and closes [child] in place (DESIGN.md, Movimento). Closed content
+/// leaves the tree, so it takes no touches and no screen reader focus.
+class EditorialReveal extends StatelessWidget {
+  const EditorialReveal({super.key, required this.open, required this.child});
+
+  final bool open;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: open ? 1 : 0),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : HorizonteTokens.revealDuration,
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, value, child) => value == 0
+          ? const SizedBox(width: double.infinity)
+          : ClipRect(
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                heightFactor: value,
+                child: child,
+              ),
+            ),
     );
   }
 }

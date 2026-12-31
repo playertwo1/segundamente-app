@@ -2052,7 +2052,7 @@ abstract class AppLocalizations {
   /// No description provided for @pkmCategoryProjectSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Short-term · Goals · Deadlines'**
+  /// **'What has a goal and an end date.'**
   String get pkmCategoryProjectSubtitle;
 
   /// No description provided for @pkmCategoryArea.
@@ -2064,7 +2064,7 @@ abstract class AppLocalizations {
   /// No description provided for @pkmCategoryAreaSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Long-term · Responsibility · Standards'**
+  /// **'What you look after all the time.'**
   String get pkmCategoryAreaSubtitle;
 
   /// No description provided for @pkmCategoryResource.
@@ -2076,7 +2076,7 @@ abstract class AppLocalizations {
   /// No description provided for @pkmCategoryResourceSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Interests · Inspiration · Reserve'**
+  /// **'Subjects you like or may use later.'**
   String get pkmCategoryResourceSubtitle;
 
   /// No description provided for @pkmCategoryArchive.
@@ -2088,7 +2088,7 @@ abstract class AppLocalizations {
   /// No description provided for @pkmCategoryArchiveSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Done · Dormant · Reference'**
+  /// **'What is finished or on pause.'**
   String get pkmCategoryArchiveSubtitle;
 
   /// No description provided for @recentChanges.
@@ -2100,7 +2100,7 @@ abstract class AppLocalizations {
   /// No description provided for @noRecentChangesInThreeDays.
   ///
   /// In en, this message translates to:
-  /// **'No changes in the last 3 days'**
+  /// **'Nothing kept here yet'**
   String get noRecentChangesInThreeDays;
 
   /// No description provided for @unpinned.
@@ -11935,6 +11935,750 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Applies the direct tone to the 5 pilot personas. You can revert this at any time.'**
   String get personaVoicePilotDescription;
+
+  /// No description provided for @conversationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get conversationsTitle;
+
+  /// No description provided for @conversationsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search conversations'**
+  String get conversationsSearch;
+
+  /// No description provided for @conversationsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversation matches this search.'**
+  String get conversationsNoMatch;
+
+  /// No description provided for @conversationsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New conversation'**
+  String get conversationsNew;
+
+  /// No description provided for @conversationsReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'read-only'**
+  String get conversationsReadOnly;
+
+  /// No description provided for @conversationDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation deleted'**
+  String get conversationDeleted;
+
+  /// No description provided for @moreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get moreActions;
+
+  /// No description provided for @undoAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undoAction;
+
+  /// No description provided for @conversationsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your conversations couldn\'t be opened now.'**
+  String get conversationsLoadFailed;
+
+  /// No description provided for @chatEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you want to think about?'**
+  String get chatEmptyTitle;
+
+  /// No description provided for @chatEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'I can read your journal, tasks and memory.'**
+  String get chatEmptyBody;
+
+  /// No description provided for @chatStarterOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Which overdue tasks should I sort out first?'**
+  String get chatStarterOverdue;
+
+  /// No description provided for @chatStarterPlanToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Help me plan today with my open tasks'**
+  String get chatStarterPlanToday;
+
+  /// No description provided for @chatStarterToday.
+  ///
+  /// In en, this message translates to:
+  /// **'What stands out in what I recorded today?'**
+  String get chatStarterToday;
+
+  /// No description provided for @chatStarterWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'What did my records show this week?'**
+  String get chatStarterWeek;
+
+  /// No description provided for @technicalDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical details'**
+  String get technicalDetails;
+
+  /// No description provided for @chatInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask or tell me something'**
+  String get chatInputHint;
+
+  /// No description provided for @insightsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Insights'**
+  String get insightsTitle;
+
+  /// No description provided for @insightBasedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Based on {count, plural, =1{1 record} other{{count} records}}'**
+  String insightBasedOn(int count);
+
+  /// No description provided for @insightWhereFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Where it came from'**
+  String get insightWhereFrom;
+
+  /// No description provided for @insightUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get insightUnpin;
+
+  /// No description provided for @insightPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get insightPin;
+
+  /// No description provided for @insightNotHelpful.
+  ///
+  /// In en, this message translates to:
+  /// **'Not helpful'**
+  String get insightNotHelpful;
+
+  /// No description provided for @insightDiscuss.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk about this'**
+  String get insightDiscuss;
+
+  /// No description provided for @insightUntitledRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled record'**
+  String get insightUntitledRecord;
+
+  /// No description provided for @horizonteDrawerGroupGoTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to'**
+  String get horizonteDrawerGroupGoTo;
+
+  /// No description provided for @personasMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Personas'**
+  String get personasMenu;
+
+  /// No description provided for @personaJoinsConversations.
+  ///
+  /// In en, this message translates to:
+  /// **'Joins conversations'**
+  String get personaJoinsConversations;
+
+  /// No description provided for @personaEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit persona'**
+  String get personaEdit;
+
+  /// No description provided for @personaDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete persona'**
+  String get personaDelete;
+
+  /// No description provided for @personaChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a persona'**
+  String get personaChoose;
+
+  /// No description provided for @personasEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Personas read your records from different angles and talk with you.'**
+  String get personasEmptyBody;
+
+  /// No description provided for @calendarKindRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get calendarKindRecord;
+
+  /// No description provided for @calendarKindTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get calendarKindTask;
+
+  /// No description provided for @calendarKindTaskDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get calendarKindTaskDone;
+
+  /// No description provided for @calendarDayRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 record} other{{count} records}}'**
+  String calendarDayRecords(int count);
+
+  /// No description provided for @calendarDayOpenTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 open task} other{{count} open tasks}}'**
+  String calendarDayOpenTasks(int count);
+
+  /// No description provided for @calendarLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'The sun grows with the records of the day; a dot marks an open task.'**
+  String get calendarLegend;
+
+  /// No description provided for @calendarNothingOnDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing on {date}'**
+  String calendarNothingOnDate(Object date);
+
+  /// No description provided for @calendarTasksLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your tasks.'**
+  String get calendarTasksLoadError;
+
+  /// No description provided for @agendaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get agendaTitle;
+
+  /// No description provided for @settingsGroupModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Artificial intelligence'**
+  String get settingsGroupModel;
+
+  /// No description provided for @settingsGroupPersonas.
+  ///
+  /// In en, this message translates to:
+  /// **'Personas and comments'**
+  String get settingsGroupPersonas;
+
+  /// No description provided for @settingsGroupJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'Journal'**
+  String get settingsGroupJournal;
+
+  /// No description provided for @settingsGroupTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks and assistant'**
+  String get settingsGroupTasks;
+
+  /// No description provided for @settingsGroupVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice and transcription'**
+  String get settingsGroupVoice;
+
+  /// No description provided for @settingsGroupPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Search, privacy and permissions'**
+  String get settingsGroupPrivacy;
+
+  /// No description provided for @settingsGroupData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data and backup'**
+  String get settingsGroupData;
+
+  /// No description provided for @settingsGroupLumen.
+  ///
+  /// In en, this message translates to:
+  /// **'Lumen on the computer'**
+  String get settingsGroupLumen;
+
+  /// No description provided for @settingsGroupGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'Language and app'**
+  String get settingsGroupGeneral;
+
+  /// No description provided for @settingsGroupAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get settingsGroupAdvanced;
+
+  /// No description provided for @settingsAdvancedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Lab, diagnostics and usage'**
+  String get settingsAdvancedSummary;
+
+  /// No description provided for @settingsStateNoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'No model configured'**
+  String get settingsStateNoModel;
+
+  /// No description provided for @settingsStatePersonas.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No persona joins conversations} =1{1 persona joins conversations} other{{count} personas join conversations}}'**
+  String settingsStatePersonas(int count);
+
+  /// No description provided for @settingsStateReminderOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder at {time}'**
+  String settingsStateReminderOn(Object time);
+
+  /// No description provided for @settingsStateReminderOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder off'**
+  String get settingsStateReminderOff;
+
+  /// No description provided for @settingsStateTranscriptionLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribes on this device'**
+  String get settingsStateTranscriptionLocal;
+
+  /// No description provided for @settingsStateTranscriptionCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribes with the configured service'**
+  String get settingsStateTranscriptionCloud;
+
+  /// No description provided for @settingsStateSearchMeaning.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by meaning on'**
+  String get settingsStateSearchMeaning;
+
+  /// No description provided for @settingsStateSearchWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by words'**
+  String get settingsStateSearchWords;
+
+  /// No description provided for @settingsStatePermissionMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'A permission is missing'**
+  String get settingsStatePermissionMissing;
+
+  /// No description provided for @settingsStateBackupLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last automatic backup on {date}'**
+  String settingsStateBackupLast(Object date);
+
+  /// No description provided for @settingsStateBackupPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backup on, none done yet'**
+  String get settingsStateBackupPending;
+
+  /// No description provided for @settingsStateBackupOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backup off'**
+  String get settingsStateBackupOff;
+
+  /// No description provided for @settingsStateLumenPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired'**
+  String get settingsStateLumenPaired;
+
+  /// No description provided for @settingsStateLumenNotPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Not paired'**
+  String get settingsStateLumenNotPaired;
+
+  /// No description provided for @settingsChangePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Change photo'**
+  String get settingsChangePhoto;
+
+  /// No description provided for @settingsDebugSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs, tasks, agents and model usage'**
+  String get settingsDebugSummary;
+
+  /// No description provided for @systemAuthorizationSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications, microphone, photos and health'**
+  String get systemAuthorizationSubtitle;
+
+  /// No description provided for @memoryRecentSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Learned recently'**
+  String get memoryRecentSection;
+
+  /// No description provided for @memoryOriginRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'From the entry of {date}'**
+  String memoryOriginRecord(Object date);
+
+  /// No description provided for @memoryOriginRecordNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'From an entry'**
+  String get memoryOriginRecordNoDate;
+
+  /// No description provided for @memoryOriginConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'From a conversation on {date}'**
+  String memoryOriginConversation(Object date);
+
+  /// No description provided for @memoryOriginLearned.
+  ///
+  /// In en, this message translates to:
+  /// **'Learned on {date}'**
+  String memoryOriginLearned(Object date);
+
+  /// No description provided for @memoryOriginProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary of several entries'**
+  String get memoryOriginProfile;
+
+  /// No description provided for @memoryDeclared.
+  ///
+  /// In en, this message translates to:
+  /// **'Corrected by you'**
+  String get memoryDeclared;
+
+  /// No description provided for @memorySeeSource.
+  ///
+  /// In en, this message translates to:
+  /// **'See source'**
+  String get memorySeeSource;
+
+  /// No description provided for @memoryCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get memoryCorrect;
+
+  /// No description provided for @memoryForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget'**
+  String get memoryForget;
+
+  /// No description provided for @memoryForgotten.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory forgotten'**
+  String get memoryForgotten;
+
+  /// No description provided for @memoryChangeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change the memory. Try again.'**
+  String get memoryChangeFailed;
+
+  /// No description provided for @memoryUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile was rewritten'**
+  String get memoryUpdateTitle;
+
+  /// No description provided for @memoryUpdateSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 line changed. See and choose.} other{{count} lines changed. See and choose.}}'**
+  String memoryUpdateSummary(int count);
+
+  /// No description provided for @memoryUpdateBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get memoryUpdateBefore;
+
+  /// No description provided for @memoryUpdateAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get memoryUpdateAfter;
+
+  /// No description provided for @memoryUpdateBecause.
+  ///
+  /// In en, this message translates to:
+  /// **'Because you recorded'**
+  String get memoryUpdateBecause;
+
+  /// No description provided for @memoryUpdateKeepNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the new one'**
+  String get memoryUpdateKeepNew;
+
+  /// No description provided for @memoryUpdateKeepOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to the previous one'**
+  String get memoryUpdateKeepOld;
+
+  /// No description provided for @memoryEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing remembered yet. What lasts from your entries will appear here.'**
+  String get memoryEmptyBody;
+
+  /// No description provided for @knowledgeChangedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed on {date}'**
+  String knowledgeChangedOn(Object date);
+
+  /// No description provided for @knowledgeSeeRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'See the latest entry behind it'**
+  String get knowledgeSeeRecord;
+
+  /// No description provided for @knowledgeFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get knowledgeFolders;
+
+  /// No description provided for @todayTasksSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing due today.} =1{1 task left today.} other{{count} tasks left today.}}'**
+  String todayTasksSummary(int count);
+
+  /// No description provided for @todayEntriesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No entry yet.} =1{1 entry kept.} other{{count} entries kept.}}'**
+  String todayEntriesSummary(int count);
+
+  /// No description provided for @todayOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 overdue} other{{count} overdue}}'**
+  String todayOverdue(int count);
+
+  /// No description provided for @todayAfterTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Next, after {time}'**
+  String todayAfterTime(Object time);
+
+  /// No description provided for @todayNothingAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing scheduled'**
+  String get todayNothingAfter;
+
+  /// No description provided for @todayRestIsYours.
+  ///
+  /// In en, this message translates to:
+  /// **'The rest of the day is yours.'**
+  String get todayRestIsYours;
+
+  /// No description provided for @todayBackToNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to now'**
+  String get todayBackToNow;
+
+  /// No description provided for @todayHappened.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened'**
+  String get todayHappened;
+
+  /// No description provided for @todayTalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk to Segunda Mente'**
+  String get todayTalk;
+
+  /// No description provided for @todayTalkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask about your day or your entries'**
+  String get todayTalkHint;
+
+  /// No description provided for @focusStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus on this task'**
+  String get focusStart;
+
+  /// No description provided for @focusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus'**
+  String get focusTitle;
+
+  /// No description provided for @focusPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get focusPause;
+
+  /// No description provided for @focusResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get focusResume;
+
+  /// No description provided for @focusExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave focus'**
+  String get focusExit;
+
+  /// No description provided for @focusDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete task'**
+  String get focusDone;
+
+  /// No description provided for @focusOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Time is up. Complete it or keep going.'**
+  String get focusOver;
+
+  /// No description provided for @focusMore.
+  ///
+  /// In en, this message translates to:
+  /// **'5 more minutes'**
+  String get focusMore;
+
+  /// No description provided for @focusRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} remaining'**
+  String focusRemaining(Object time);
+
+  /// No description provided for @inboxFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get inboxFilterAll;
+
+  /// No description provided for @inboxEmptyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing waiting for you.'**
+  String get inboxEmptyAll;
+
+  /// No description provided for @inboxWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing waiting for you.} =1{1 item waiting for you.} other{{count} items waiting for you.}}'**
+  String inboxWaiting(int count);
+
+  /// No description provided for @inboxOriginQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'A question from the AI'**
+  String get inboxOriginQuestion;
+
+  /// No description provided for @inboxOriginProposal.
+  ///
+  /// In en, this message translates to:
+  /// **'The AI suggests, you decide'**
+  String get inboxOriginProposal;
+
+  /// No description provided for @inboxOriginComment.
+  ///
+  /// In en, this message translates to:
+  /// **'News in one of your entries'**
+  String get inboxOriginComment;
+
+  /// No description provided for @inboxOverdueTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue task · {date}'**
+  String inboxOverdueTask(Object date);
+
+  /// No description provided for @inboxPhotoOrAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent something new'**
+  String get inboxPhotoOrAction;
+
+  /// No description provided for @captureTalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk to Segunda Mente'**
+  String get captureTalk;
+
+  /// No description provided for @entryEditTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Change date and time'**
+  String get entryEditTime;
+
+  /// No description provided for @entryEditPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Change place'**
+  String get entryEditPlace;
+
+  /// No description provided for @entryConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get entryConversation;
+
+  /// No description provided for @entryPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo from the entry'**
+  String get entryPhoto;
 }
 
 class _AppLocalizationsDelegate

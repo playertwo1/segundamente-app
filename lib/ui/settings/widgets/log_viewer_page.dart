@@ -307,7 +307,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                               line,
                               style: TextStyle(
                                 fontFamily: 'Courier',
-                                fontSize: 12,
+                                fontSize: 13,
                                 color: _getLineColor(line),
                               ),
                             );
@@ -405,7 +405,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             Row(
               children: [
                 Text(UserStorage.l10n.autoRefresh,
-                    style: const TextStyle(fontSize: 12)),
+                    style: const TextStyle(fontSize: 13)),
                 Switch(
                   value: _autoRefresh,
                   onChanged: (val) => setState(() => _autoRefresh = val),
@@ -419,7 +419,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             Row(
               children: [
                 Text(UserStorage.l10n.lineCount,
-                    style: const TextStyle(fontSize: 12)),
+                    style: const TextStyle(fontSize: 13)),
                 DropdownButton<int>(
                   value: _lineCount,
                   isDense: true,
@@ -442,7 +442,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             Row(
               children: [
                 Text(UserStorage.l10n.logLevel,
-                    style: const TextStyle(fontSize: 12)),
+                    style: const TextStyle(fontSize: 13)),
                 DropdownButton<String>(
                   value: _levelFilter,
                   isDense: true,

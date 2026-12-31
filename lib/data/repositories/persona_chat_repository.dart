@@ -1,3 +1,4 @@
+import 'package:memex/domain/models/character_message.dart';
 import 'package:memex/data/services/character_conversation_service.dart';
 import 'package:memex/data/services/character_history_acquaintance_service.dart';
 import 'package:memex/data/services/character_service.dart';
@@ -32,6 +33,34 @@ class PersonaChatRepository {
       character: await characterFuture,
       unreadCount: await unreadCountFuture,
     );
+  }
+
+  /// Personas with unread messages, the most recent first.
+  Future<List<PersonaUnreadThread>> loadUnreadThreads(String userId) async {
+    final threads = <PersonaUnreadThread>[];
+    for (final character in await _characterService.getAllCharacters(userId)) {
+      final unread =
+          await _chatService.getUnreadCount(character.id, userId: userId);
+      if (unread == 0) continue;
+      final last =
+          await _chatService.getLastMessage(character.id, userId: userId);
+      threads.add(
+        PersonaUnreadThread(
+          character: character,
+          unreadCount: unread,
+          lastMessage: last?.messageType == PersonaChatMessageTypes.text
+              ? last?.content
+              : null,
+          lastMessageAt: last?.timestamp,
+        ),
+      );
+    }
+    final never = DateTime.fromMillisecondsSinceEpoch(0);
+    return threads
+      ..sort(
+        (a, b) =>
+            (b.lastMessageAt ?? never).compareTo(a.lastMessageAt ?? never),
+      );
   }
 
   Future<PersonaChatThreadModel> loadThread({

@@ -79,7 +79,7 @@ class TimelineFitnessBanner extends StatelessWidget {
                                 Text(
                                   UserStorage.l10n.fitnessBannerMessage,
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     color: AppColors.textSecondary
                                         .withValues(alpha: 0.9),
                                     height: 1.3,
