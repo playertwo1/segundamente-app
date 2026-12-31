@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/persona_daily_diagnostic.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
@@ -456,6 +457,7 @@ void main() {
     required _FakeWorkScheduler scheduler,
     required PersonaDailyContentGenerator contentGenerator,
     required _FakeHistoryWriter historyWriter,
+    List<CharacterModel>? characters,
     ActiveAssistantService? activeAssistantService,
     PersonaFeedbackComplianceRecorder? feedbackRecorder,
     String languageCode = 'pt',
@@ -466,7 +468,7 @@ void main() {
       workScheduler: scheduler,
       contentGenerator: contentGenerator,
       historyWriter: historyWriter,
-      characterResolver: _FakeCharacterResolver([aria, theo]),
+      characterResolver: _FakeCharacterResolver(characters ?? [aria, theo]),
       activeAssistantService: activeAssistantService ??
           ActiveAssistantService.forTesting(
             clock: clock.call,
@@ -2589,5 +2591,86 @@ void main() {
     expect(snapshotJson, isNot(contains(secretSuggestionBody)));
     expect(snapshotJson, isNot(contains('snoozed-task-1')));
     expect(snapshotJson, isNot(contains('sug-dismissed-1')));
+  });
+
+  test(
+      'passes character.id to localFallbackGreeting for F21 pilot personas on both fallback paths',
+      () async {
+    final previousPilotEnabled = VoiceComposer.enabled;
+    addTearDown(() => VoiceComposer.enabled = previousPilotEnabled);
+    VoiceComposer.enabled = true;
+
+    final amigoBar = CharacterModel(
+      id: 'amigo_bar',
+      name: 'Amigo de bar',
+      tags: const ['Humor'],
+      persona: 'Dry bar friend',
+      enabled: true,
+    );
+    final clock = _FakeClock(DateTime(2026, 12, 23, 9, 5));
+    final prefs = _InMemoryPrefsStore();
+    final notifications = _FakeNotificationBackend();
+    final scheduler = _FakeWorkScheduler();
+    final generator = _FakeContentGenerator();
+    final history = _FakeHistoryWriter();
+    final service = createService(
+      clock: clock,
+      prefs: prefs,
+      notifications: notifications,
+      scheduler: scheduler,
+      contentGenerator: generator,
+      historyWriter: history,
+      characters: [amigoBar],
+      languageCode: 'pt_BR',
+    );
+    await service.updateSettings(
+      'u1',
+      const PersonaDailyMessageSettings(
+        enabled: true,
+        characterId: 'amigo_bar',
+        hour: 9,
+        minute: 0,
+      ),
+    );
+
+    // Path 1: no candidate -> pilot-calibrated fallback greeting.
+    generator.candidate = null;
+    final day1 = await service.runScheduledCheck(userId: 'u1');
+    expect(day1, PersonaDailyRunOutcome.deliveredWithFallback);
+    expect(
+      history.saved[0].content,
+      PersonaDailyScheduler.localFallbackGreeting(
+        characterId: 'amigo_bar',
+        characterName: 'Amigo de bar',
+        languageCode: 'pt_BR',
+        date: clock.now,
+        pilotVoiceEnabled: true,
+      ),
+    );
+    expect(history.saved[0].content, isNot(contains('?')));
+
+    // Path 2: candidate exists, AI returns null -> pilot-calibrated fallback greeting.
+    clock.now = DateTime(2026, 12, 24, 9, 5);
+    generator.candidate = PersonaDailyContextCandidate(
+      factId: 'fact_pilot_fallback',
+      title: 'Note',
+      summary: 'Summary',
+      timestamp: DateTime(2026, 12, 23, 18, 0),
+    );
+    generator.aiResponse = null;
+    final day2 = await service.runScheduledCheck(userId: 'u1');
+    expect(day2, PersonaDailyRunOutcome.deliveredWithFallback);
+    expect(
+      history.saved[1].content,
+      PersonaDailyScheduler.localFallbackGreeting(
+        characterId: 'amigo_bar',
+        characterName: 'Amigo de bar',
+        languageCode: 'pt_BR',
+        date: clock.now,
+        pilotVoiceEnabled: true,
+      ),
+    );
+    expect(history.saved[1].content, isNot(contains('?')));
+    expect(history.saved[1].content, isNot(history.saved[0].content));
   });
 }
