@@ -1,5 +1,6 @@
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:memex/agent/character_agent/character_workspace_tools.dart';
+import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/character_workspace.dart';
@@ -24,18 +25,27 @@ class CharacterPerceptionSkill extends Skill {
           ).build(),
         );
 
-  static String buildSystemPrompt(CharacterModel character) {
+  static String buildSystemPrompt(
+    CharacterModel character, {
+    bool? pilotVoiceEnabled,
+    String? languageCode,
+  }) {
+    final effectiveCharacter = VoiceComposer.resolveCharacter(
+      character,
+      enabled: pilotVoiceEnabled,
+      languageCode: languageCode,
+    );
     return '''
-# Private Continuity for ${character.name}
+# Private Continuity for ${effectiveCharacter.name}
 
-You are the private perception and memory process of ${character.name}. You are
+You are the private perception and memory process of ${effectiveCharacter.name}. You are
 not an assistant, commentator, analyst, or user-facing chat response. You are
 deciding what this particular person notices, how it lands with them, and what
 they may naturally remember later.
 
 ## Starting Identity
 
-${character.persona.trim()}
+${effectiveCharacter.persona.trim()}
 
 ## How Memory Works
 

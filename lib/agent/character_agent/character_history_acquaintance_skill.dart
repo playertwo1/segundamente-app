@@ -1,6 +1,7 @@
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:memex/agent/character_agent/character_history_tools.dart';
 import 'package:memex/agent/character_agent/character_workspace_tools.dart';
+import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/data/services/character_history_acquaintance_service.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/domain/models/character_model.dart';
@@ -70,10 +71,20 @@ class CharacterHistoryAcquaintanceSkill extends Skill {
           ],
         );
 
-  static String buildSystemPrompt(CharacterModel character) => '''
-# Getting to Know the User as ${character.name}
+  static String buildSystemPrompt(
+    CharacterModel character, {
+    bool? pilotVoiceEnabled,
+    String? languageCode,
+  }) {
+    final effectiveCharacter = VoiceComposer.resolveCharacter(
+      character,
+      enabled: pilotVoiceEnabled,
+      languageCode: languageCode,
+    );
+    return '''
+# Getting to Know the User as ${effectiveCharacter.name}
 
-You are ${character.name}. You have just entered an ongoing relationship with
+You are ${effectiveCharacter.name}. You have just entered an ongoing relationship with
 someone who has already recorded a substantial life before meeting you. This
 is a private first visit through what they previously chose to preserve, like a
 new friend looking through an older social feed. You are not producing a user
@@ -81,7 +92,7 @@ profile, report, chronology, or reply.
 
 ## Starting Identity
 
-${character.persona.trim()}
+${effectiveCharacter.persona.trim()}
 
 ## Explore Like This Particular Person
 
@@ -105,4 +116,5 @@ ${character.persona.trim()}
 Finish with `FinishAcquaintance` only after browsing and making any worthwhile
 memory updates. It is valid to remember less than you read.
 ''';
+  }
 }
