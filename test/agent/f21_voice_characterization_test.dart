@@ -189,7 +189,7 @@ void main() {
 
   test('F21-01: custom edited persona and deleted tombstone survive reload',
       () async {
-    final userId = 'f21_edit_user';
+    const userId = 'f21_edit_user';
     final chars = await CharacterService.instance.getAllCharacters(userId);
     final amigo = chars.firstWhere((c) => c.id == 'amigo_bar');
 

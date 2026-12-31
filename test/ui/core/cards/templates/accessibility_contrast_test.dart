@@ -26,6 +26,33 @@ void main() {
     await UserStorage.initL10n();
   });
 
+  for (final (name, color) in [
+    ('orange', const Color(0xFFF97316)),
+    ('blue', const Color(0xFF3B82F6)),
+  ]) {
+    testWidgets('MetricCard $name theme keeps its color, readable on its tile',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MetricCard(
+              data: {'label': 'Focus', 'value': 92, 'color': name},
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.byWidgetPredicate((w) => w is Icon && w.color == color),
+        findsOneWidget,
+      );
+      expect(
+        _contrastRatio(color, AppColors.iconBgLight),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
+  }
+
   testWidgets('MetricCard purple theme achieves WCAG AA (>= 4.5:1) contrast',
       (tester) async {
     await tester.pumpWidget(
