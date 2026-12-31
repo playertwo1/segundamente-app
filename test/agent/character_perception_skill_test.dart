@@ -3,12 +3,18 @@ import 'dart:io';
 
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/agent/character_agent/character_perception_skill.dart';
+import 'package:memex/agent/pilot_persona_voices.dart';
+import 'package:memex/agent/voice_composer.dart';
+import 'package:memex/data/services/character_service.dart';
 import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/character_workspace.dart';
+import 'package:memex/utils/user_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -82,6 +88,165 @@ void main() {
       );
 
       expect(result.isError, isTrue);
+    });
+
+    group('F21 pilot persona resolution', () {
+      late Map<String, CharacterModel> ptPersonas;
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({'language': 'pt'});
+        await UserStorage.initL10n();
+        await UserStorage.setLocale(const Locale('pt'));
+        VoiceComposer.enabled = false;
+        final all = await CharacterService.instance
+            .getAllCharacters('f21_perception_user');
+        ptPersonas = {for (final c in all) c.id: c};
+      });
+
+      tearDown(() {
+        VoiceComposer.enabled = false;
+      });
+
+      test('resolves all five F21 pilot personas when enabled in PT-BR', () {
+        for (final id in VoiceComposer.pilotCharacterIds) {
+          final original = ptPersonas[id]!;
+          final resolved = VoiceComposer.resolveCharacter(
+            original,
+            enabled: true,
+            languageCode: 'pt',
+          );
+          final incumbentPrompt = CharacterPerceptionSkill.buildSystemPrompt(
+            original,
+            pilotVoiceEnabled: false,
+            languageCode: 'pt',
+          );
+          final pilotPrompt = CharacterPerceptionSkill.buildSystemPrompt(
+            original,
+            pilotVoiceEnabled: true,
+            languageCode: 'pt',
+          );
+
+          expect(pilotPrompt,
+              contains('# Private Continuity for ${original.name}'));
+          expect(
+            pilotPrompt,
+            contains(
+                'private perception and memory process of ${original.name}'),
+          );
+          expect(pilotPrompt,
+              contains(pilotPersonaVoices[id]!.personaBody.trim()));
+          expect(pilotPrompt, contains(resolved.persona.trim()));
+          expect(pilotPrompt, isNot(contains(original.persona.trim())));
+          expect(
+            pilotPrompt.length,
+            lessThanOrEqualTo((incumbentPrompt.length * 1.25).ceil()),
+            reason: 'F21 prompt overhead for $id should stay within <=25%',
+          );
+        }
+      });
+
+      test('keeps incumbent persona unchanged when disabled or in EN', () {
+        for (final id in ['advogado_diabo', 'provocador_criativo']) {
+          final original = ptPersonas[id]!;
+          final disabledPrompt = CharacterPerceptionSkill.buildSystemPrompt(
+            original,
+            pilotVoiceEnabled: false,
+            languageCode: 'pt',
+          );
+          final enPrompt = CharacterPerceptionSkill.buildSystemPrompt(
+            original,
+            pilotVoiceEnabled: true,
+            languageCode: 'en',
+          );
+
+          expect(disabledPrompt, contains(original.persona.trim()));
+          expect(
+            disabledPrompt,
+            isNot(contains(pilotPersonaVoices[id]!.personaBody.trim())),
+          );
+          expect(enPrompt, equals(disabledPrompt));
+        }
+      });
+
+      test('leaves non-pilot personas unchanged when enabled in PT-BR', () {
+        final socio = ptPersonas['socio_tecnico']!;
+        final disabledPrompt = CharacterPerceptionSkill.buildSystemPrompt(
+          socio,
+          pilotVoiceEnabled: false,
+          languageCode: 'pt',
+        );
+        final enabledPrompt = CharacterPerceptionSkill.buildSystemPrompt(
+          socio,
+          pilotVoiceEnabled: true,
+          languageCode: 'pt',
+        );
+
+        expect(enabledPrompt, equals(disabledPrompt));
+        expect(enabledPrompt, contains(socio.persona.trim()));
+      });
+
+      test('preserves user-edited custom persona text when enabled in PT-BR',
+          () {
+        final advogado = ptPersonas['advogado_diabo']!;
+        final edited = advogado.copyWith(
+          persona: 'Persona personalizada pelo usuário para memória privada.',
+        );
+        final prompt = CharacterPerceptionSkill.buildSystemPrompt(
+          edited,
+          pilotVoiceEnabled: true,
+          languageCode: 'pt',
+        );
+
+        expect(
+          prompt,
+          contains('Persona personalizada pelo usuário para memória privada.'),
+        );
+        expect(
+          prompt,
+          isNot(
+            contains(pilotPersonaVoices['advogado_diabo']!.personaBody.trim()),
+          ),
+        );
+      });
+
+      test('defaults to VoiceComposer.enabled when optional args are omitted',
+          () {
+        final advogado = ptPersonas['advogado_diabo']!;
+
+        VoiceComposer.enabled = false;
+        final baseSkill = CharacterPerceptionSkill(
+          character: advogado,
+          userId: 'wujia',
+          observation: observation,
+          workspaceService: workspaceService,
+        );
+        expect(baseSkill.systemPrompt, contains(advogado.persona.trim()));
+
+        VoiceComposer.enabled = true;
+        final pilotSkill = CharacterPerceptionSkill(
+          character: advogado,
+          userId: 'wujia',
+          observation: observation,
+          workspaceService: workspaceService,
+        );
+        expect(
+          pilotSkill.systemPrompt,
+          contains(pilotPersonaVoices['advogado_diabo']!.personaBody.trim()),
+        );
+        expect(
+          pilotSkill.systemPrompt,
+          isNot(contains(advogado.persona.trim())),
+        );
+
+        VoiceComposer.enabled = false;
+        final revertedSkill = CharacterPerceptionSkill(
+          character: advogado,
+          userId: 'wujia',
+          observation: observation,
+          workspaceService: workspaceService,
+        );
+        expect(revertedSkill.systemPrompt, equals(baseSkill.systemPrompt));
+      });
     });
   });
 }
