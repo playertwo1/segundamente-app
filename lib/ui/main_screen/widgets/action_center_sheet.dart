@@ -93,7 +93,11 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
         _hasLoadError = false;
       });
       if (items.isEmpty) {
-        _fadeController.forward();
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _fadeController.value = 1.0;
+        } else {
+          _fadeController.forward();
+        }
       } else {
         _fadeController.reset();
       }
@@ -239,9 +243,7 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
     final l10n = UserStorage.l10n;
     final attachmentCount = _hasLoadError ? 0 : (_items?.length ?? 0);
     final hasItems = attachmentCount > 0;
-    final itemCount = attachmentCount;
     final hasMultipleTypes = !_hasLoadError && _countByType().length > 1;
-    final hasDismissibleItems = attachmentCount > 0;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 16, 16),

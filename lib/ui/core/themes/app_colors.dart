@@ -64,6 +64,8 @@ class AppColors {
   static const Color accentTeal = Color(0xFF2DD4BF);
   static const Color accentOrange = Color(0xFFEA580C);
   static const Color accentPurpleSurface = Color(0xFF1F1727);
+  static const Color accentPurple = Color(0xFFC084FC);
+  static const Color metricEmeraldSurface = Color(0xFF14241A);
   static const Color mediaPlaceholder = Color(0xFF2A2A2A);
   static const Color overlayScrim = Color(0x8A000000);
   static const Color overlayScrimLight = Color(0x42000000);
