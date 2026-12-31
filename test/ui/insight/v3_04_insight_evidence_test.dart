@@ -28,7 +28,8 @@ void main() {
     EventBusService.instance.clearHandlers();
   });
 
-  testWidgets('InsightScreen distinguishes no sample, no model, stale, error and trail',
+  testWidgets(
+      'InsightScreen distinguishes no sample, no model, stale, error and trail',
       (tester) async {
     final recorder = EngineRunRecorder()
       ..record(
@@ -68,8 +69,10 @@ void main() {
       at: DateTime.now(),
     );
     await tester.pumpWidget(wrap());
-    expect(find.byKey(const ValueKey('insight_state_no_sample')), findsOneWidget);
-    expect(find.byKey(const ValueKey('insight_engine_run_trail')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('insight_state_no_sample')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('insight_engine_run_trail')), findsOneWidget);
 
     vm.lastRun = InsightRunStatus(
       outcome: InsightOutcome.noModel,
@@ -77,7 +80,8 @@ void main() {
     );
     vm.notifyListeners();
     await tester.pump();
-    expect(find.byKey(const ValueKey('insight_state_no_model')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('insight_state_no_model')), findsOneWidget);
 
     vm.lastRun = InsightRunStatus(
       outcome: InsightOutcome.saved,
@@ -96,7 +100,8 @@ void main() {
     expect(find.byKey(const ValueKey('insight_state_error')), findsOneWidget);
   });
 
-  testWidgets('InsightDetailPage shows its records as rows and EventTrailIndicator',
+  testWidgets(
+      'InsightDetailPage shows its records as rows and EventTrailIndicator',
       (tester) async {
     final recorder = EngineRunRecorder()
       ..record(
