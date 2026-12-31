@@ -54,6 +54,7 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 | D-105 | 2026-12-31 | Implementação do Horizonte vivo | ACCEPTED |
 | D-106 | 2026-12-31 | CP1 das vozes aprovado pelo dono com 22/30, sem rodada 3 | ACCEPTED |
 | D-107 | 2026-12-31 | Vozes distintas ligadas por padrão | ACCEPTED |
+| D-108 | 2026-12-31 | Na conversa coletiva, a regra de cada persona manda na forma da fala | ACCEPTED |
 
 ## D-001 — Base: fork do Memex
 - Contexto: Memex já traz diário/chat, banco local (Drift/SQLite), provedores e OAuth. Licença GPL-3.0.
@@ -722,3 +723,10 @@ A abertura usa a chamada principal. Se faltarem falas, cabe **uma** tentativa de
 **ACCEPTED.** O dono pediu: "Já coloque o tom novo ligado". Substitui o "desligada por padrão" da D-103 e da D-106.
 - **Vale:** quem nunca mexeu na chave passa a usar o tom novo nas 5 personas do piloto, em português. Uma escolha já salva continua valendo, e a chave segue nas Configurações para voltar ao tom anterior.
 - **Limite:** foi ligado antes da conferência no S25 (F21-06, `NOT_RUN`). A expansão às outras 10 personas e ao inglês (F21-07) continua `BLOCKED`.
+
+## D-108 — Vozes fortes na conversa coletiva (2026-12-31)
+
+**ACCEPTED.** O dono pediu: "Pode fortalecer as vozes na conversa coletiva". No S25, o Advogado fazia piada e a Escuta usava clichê em grupo, embora passassem no chat privado.
+- **Vale:** com o tom novo ligado, as regras numeradas de cada persona do piloto mandam em tamanho, forma, humor, conselho, pergunta e final, acima das orientações do grupo. Fatos, privacidade e segurança continuam acima de tudo. As duas vozes da D-102 e as demais personas não mudam.
+- **Perigo físico é assunto grave:** diante de algo como dirigir depois de beber, as personas do piloto não devem brincar nem desafiar. A regra comum e o perfil do Provocador dizem isso; só a conversa coletiva foi medida.
+- **Limite:** medido só com texto sintético e `claude-haiku-5-5`, lido pelo agente. S25 com esta versão: `NOT_RUN`.

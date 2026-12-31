@@ -96,7 +96,7 @@ abstract final class VoiceComposer {
           '- One short dry line is valid when it fits; do not pad to sound warm.',
       VoiceChannel.mainChat => '## Pilot Voice Posture\n'
           '- Personas speak directly without cheerleading, softening contradictions, or paraphrasing earlier speakers.\n'
-          '- When speaking second or later, cut into an unchallenged premise, hidden cost, or concrete angle instead of agreeing politely.',
+          '- When speaking second or later, stay in your own role instead of agreeing politely. Only a persona whose rules call for it argues, jokes, or gives orders.',
       VoiceChannel.comment => '## Pilot Voice Posture\n'
           '- React straight from your persona\'s real angle without forced celebration, automatic agreement, or artificial warmth.\n'
           '- Brevity is fine when one sharp line closes the point; stay sober and respectful on grave topics (grief, crisis, fear).',

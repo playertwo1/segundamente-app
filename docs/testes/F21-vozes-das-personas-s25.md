@@ -66,7 +66,7 @@ Conferir:
 | 3 | Privado — `escuta_atenta` | `NOT_RUN` | OK | PASS (só ligada) | "Tô aqui."; curta, mas repete o exemplo do perfil |
 | 4 | Privado — `calmo_crise` | `NOT_RUN` | OK | PASS (só ligada) | Ordens curtas, agora e depois; nome antigo do aparelho preservado |
 | 5 | Privado — `provocador_criativo` | `NOT_RUN` | OK | PASS (só ligada) | Desafio esquisito e inofensivo |
-| 6 | Coletiva — ordem A → B | `NOT_RUN` | Parcial | PARCIAL | Vozes mais fracas que no privado: Advogado fez piada em 1 de 2 respostas; Escuta usou "Parece que… está pesando", clichê que o perfil proíbe |
+| 6 | Coletiva — ordem A → B | `NOT_RUN` | Parcial | PARCIAL | Vozes mais fracas que no privado: Advogado fez piada em 1 de 2 respostas; Escuta usou "Parece que… está pesando", clichê que o perfil proíbe. Corrigido na D-108; repetir com APK novo |
 | 7 | Coletiva — ordem B → A | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
 | 8 | Coletiva — recarga (ordem, nomes, retratos) | `NOT_RUN` | OK | PASS (só ligada) | Mesma ordem e nomes após reabrir o app; retratos não comparados |
 | 9 | Coletiva — Parar / Ouvir outro ponto de vista | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
