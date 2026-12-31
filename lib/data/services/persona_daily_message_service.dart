@@ -805,6 +805,7 @@ class PersonaDailyMessageService {
             source = PersonaDailyMessageSource.contextAi;
           } else {
             content = PersonaDailyScheduler.localFallbackGreeting(
+              characterId: character.id,
               characterName: character.name,
               languageCode: languageCode,
               date: now,
@@ -812,6 +813,7 @@ class PersonaDailyMessageService {
           }
         } else {
           content = PersonaDailyScheduler.localFallbackGreeting(
+            characterId: character.id,
             characterName: character.name,
             languageCode: languageCode,
             date: now,

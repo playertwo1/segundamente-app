@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/domain/use_cases/persona_daily_scheduler.dart';
 
 String _greet(String name, String languageCode, DateTime date) =>
@@ -167,6 +168,208 @@ void main() {
         _greet('Aria', 'en', day),
       );
       expect(_greet('Aria', 'en_US', day), isNot(_greet('Aria', 'pt_BR', day)));
+    });
+
+    group('F21 pilot personas', () {
+      const pilotNames = <String, String>{
+        'amigo_bar': 'Amigo de bar',
+        'advogado_diabo': 'Advogado do diabo',
+        'escuta_atenta': 'Escuta atenta',
+        'calmo_crise': 'Calmo em incidentes',
+        'provocador_criativo': 'Provocador criativo',
+      };
+
+      const forbiddenPt = [
+        'anotação',
+        'registro',
+        'ideia',
+        'lembr',
+        'prazo',
+        'prometo',
+        'combinamos',
+        'ontem',
+        'semana',
+        'guardar',
+      ];
+
+      test('returns 6 distinct, question-free PT-BR lines per pilot persona',
+          () {
+        expect(pilotNames.keys.toSet(), VoiceComposer.pilotCharacterIds);
+
+        final allPilotLines = <String>{};
+        for (final entry in pilotNames.entries) {
+          final texts = <String>{};
+          for (final day in _days(DateTime(2026, 12, 23), 6)) {
+            final line = PersonaDailyScheduler.localFallbackGreeting(
+              characterId: entry.key,
+              characterName: entry.value,
+              languageCode: 'pt_BR',
+              date: day,
+              pilotVoiceEnabled: true,
+            );
+            final lower = line.toLowerCase();
+            expect(line.trim(), isNotEmpty, reason: entry.key);
+            expect(line, isNot(contains('?')),
+                reason: '${entry.key}: "$line" must not ask a question');
+            expect(line.length, lessThan(80),
+                reason: '${entry.key}: "$line" should stay brief');
+            for (final word in forbiddenPt) {
+              expect(lower, isNot(contains(word)),
+                  reason: '${entry.key}: "$line" contains "$word"');
+            }
+            texts.add(line);
+          }
+          expect(texts, hasLength(6), reason: entry.key);
+          allPilotLines.addAll(texts);
+        }
+        // All 30 lines across the 5 pilot personas are unique.
+        expect(allPilotLines, hasLength(30));
+      });
+
+      test('respects persona-specific F21 voice rules', () {
+        for (final day in _days(DateTime(2026, 12, 23), 6)) {
+          final escuta = PersonaDailyScheduler.localFallbackGreeting(
+            characterId: 'escuta_atenta',
+            characterName: 'Escuta atenta',
+            languageCode: 'pt',
+            date: day,
+            pilotVoiceEnabled: true,
+          );
+          final escutaWords = escuta.trim().split(RegExp(r'\s+'));
+          expect(escutaWords.length, lessThanOrEqualTo(12), reason: escuta);
+          expect(escuta.toLowerCase(), isNot(contains('tô aqui')),
+              reason: escuta);
+
+          final calmo = PersonaDailyScheduler.localFallbackGreeting(
+            characterId: 'calmo_crise',
+            characterName: 'Calmo em incidentes',
+            languageCode: 'pt',
+            date: day,
+            pilotVoiceEnabled: true,
+          );
+          expect(calmo.toLowerCase(), isNot(contains('incidente')),
+              reason: calmo);
+
+          final advogado = PersonaDailyScheduler.localFallbackGreeting(
+            characterId: 'advogado_diabo',
+            characterName: 'Advogado do diabo',
+            languageCode: 'pt',
+            date: day,
+            pilotVoiceEnabled: true,
+          ).toLowerCase();
+          expect(advogado, isNot(startsWith('discordo')), reason: advogado);
+          expect(advogado, isNot(contains('talvez')), reason: advogado);
+          expect(advogado, isNot(contains('pode ser')), reason: advogado);
+
+          final provocador = PersonaDailyScheduler.localFallbackGreeting(
+            characterId: 'provocador_criativo',
+            characterName: 'Provocador criativo',
+            languageCode: 'pt',
+            date: day,
+            pilotVoiceEnabled: true,
+          ).toLowerCase();
+          for (final banned in [
+            'e se',
+            'imagina',
+            'desafio',
+            'fica decretado'
+          ]) {
+            expect(provocador, isNot(startsWith(banned)), reason: provocador);
+          }
+        }
+      });
+
+      test('rotates daily without consecutive repeats across 400 days', () {
+        for (final entry in pilotNames.entries) {
+          final greetings = [
+            for (final day in _days(DateTime(2026, 10, 1), 400))
+              PersonaDailyScheduler.localFallbackGreeting(
+                characterId: entry.key,
+                characterName: entry.value,
+                languageCode: 'pt',
+                date: day,
+                pilotVoiceEnabled: true,
+              ),
+          ];
+          for (var i = 1; i < greetings.length; i++) {
+            expect(
+              greetings[i],
+              isNot(greetings[i - 1]),
+              reason: '${entry.key} repeated on day $i',
+            );
+          }
+        }
+      });
+
+      test('honors VoiceComposer.enabled when pilotVoiceEnabled is omitted',
+          () {
+        final previous = VoiceComposer.enabled;
+        addTearDown(() => VoiceComposer.enabled = previous);
+        final day = DateTime(2026, 12, 23);
+
+        VoiceComposer.enabled = true;
+        final enabledLine = PersonaDailyScheduler.localFallbackGreeting(
+          characterId: 'amigo_bar',
+          characterName: 'Amigo de bar',
+          languageCode: 'pt',
+          date: day,
+        );
+        expect(enabledLine, isNot(contains('?')));
+
+        VoiceComposer.enabled = false;
+        final disabledLine = PersonaDailyScheduler.localFallbackGreeting(
+          characterId: 'amigo_bar',
+          characterName: 'Amigo de bar',
+          languageCode: 'pt',
+          date: day,
+        );
+        expect(disabledLine, _greet('Amigo de bar', 'pt', day));
+      });
+
+      test(
+          'falls back to incumbent templates when disabled, non-pilot, or English',
+          () {
+        final day = DateTime(2026, 12, 23);
+        for (final entry in pilotNames.entries) {
+          // Pilot explicitly disabled -> incumbent PT template.
+          expect(
+            PersonaDailyScheduler.localFallbackGreeting(
+              characterId: entry.key,
+              characterName: entry.value,
+              languageCode: 'pt',
+              date: day,
+              pilotVoiceEnabled: false,
+            ),
+            _greet(entry.value, 'pt', day),
+            reason: '${entry.key} with pilot disabled',
+          );
+
+          // English locale with pilot enabled -> incumbent EN template.
+          expect(
+            PersonaDailyScheduler.localFallbackGreeting(
+              characterId: entry.key,
+              characterName: entry.value,
+              languageCode: 'en_US',
+              date: day,
+              pilotVoiceEnabled: true,
+            ),
+            _greet(entry.value, 'en_US', day),
+            reason: '${entry.key} in English',
+          );
+        }
+
+        // Non-pilot character with pilot enabled -> incumbent PT template.
+        expect(
+          PersonaDailyScheduler.localFallbackGreeting(
+            characterId: 'aria',
+            characterName: 'Aria',
+            languageCode: 'pt',
+            date: day,
+            pilotVoiceEnabled: true,
+          ),
+          _greet('Aria', 'pt', day),
+        );
+      });
     });
   });
 }
