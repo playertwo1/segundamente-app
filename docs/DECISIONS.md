@@ -737,4 +737,5 @@ A abertura usa a chamada principal. Se faltarem falas, cabe **uma** tentativa de
 - **Vale:** um alarme que dispara em repouso acorda a mesma rotina da mensagem diária. A tarefa do WorkManager continua como reserva, e a rotina segue limitada a uma mensagem por dia.
 - **Permissão:** nenhuma nova. O alarme é exato só se o dono já liberou alarmes exatos para os lembretes de tarefa (D-052); sem isso, é aproximado.
 - **Reinício e atualização:** o alarme é refeito.
-- **Fora:** iniciativas espontâneas, sync e assistente ativo continuam só no WorkManager e podem atrasar com o app parado. Forçar parada ou "suspensão profunda" da Samsung ainda impedem o disparo.
+- **Resumos do Assistente Ativo:** o mesmo alarme acorda os resumos da manhã e da tarde, que antes dependiam de uma checagem por hora. Mudar o horário, desligar ou silenciar refaz o alarme.
+- **Fora:** iniciativas espontâneas, cobrança de tarefas paradas e sync continuam só no WorkManager e podem atrasar com o app parado. Forçar parada ou "suspensão profunda" da Samsung ainda impedem o disparo.

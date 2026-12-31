@@ -15,8 +15,6 @@ import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const activeAssistantNoticeTask = 'active_assistant_notices';
-
 class ActiveAssistantNotificationAction {
   const ActiveAssistantNotificationAction({
     required this.id,
@@ -206,6 +204,8 @@ class ActiveAssistantNotifier {
       getLogger('ActiveAssistantNotifier')
           .warning('Background assistant notice failed', error, stack);
       return true;
+    } finally {
+      await ActiveAssistantService.instance.scheduleNextBriefing();
     }
   }
 

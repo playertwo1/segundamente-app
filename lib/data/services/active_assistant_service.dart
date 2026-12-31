@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
+import 'package:memex/data/services/task_alarm.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/persona_outreach_feedback.dart';
 import 'package:memex/domain/models/persona_task_suggestion.dart';
@@ -10,6 +11,7 @@ import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/domain/use_cases/daily_briefing_builder.dart';
 import 'package:memex/domain/use_cases/persona_suggestion_governor.dart';
 import 'package:memex/domain/use_cases/stalled_task_detector.dart';
+import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
 
 class ActiveAssistantState {
@@ -26,7 +28,12 @@ class ActiveAssistantState {
   final List<PersonaTaskSuggestion> personaSuggestions;
 }
 
+/// Background task that posts the due notices of the Assistente Ativo.
+const activeAssistantNoticeTask = 'active_assistant_notices';
+
 class ActiveAssistantService {
+  static const _taskAlarm = TaskAlarm();
+
   ActiveAssistantService._({
     DateTime Function()? clock,
     Future<String?> Function()? getUserId,
@@ -248,6 +255,7 @@ class ActiveAssistantService {
     final ownerUserId = await _getUserId();
     if (!await _saveSettingsFor(ownerUserId, settings)) return;
     if (!await _isStillActiveUser(ownerUserId)) return;
+    await scheduleNextBriefing();
     await _metricsService?.registerFeedbackDirective(
       type: FeedbackDirectiveType.preferenceChange,
       scopeKey: 'assistant_settings',
@@ -255,6 +263,25 @@ class ActiveAssistantService {
           'suggestions=${settings.personaSuggestionsEnabled}|max=${settings.maxPersonaSuggestionsPerDay}|quiet=${settings.quietHoursEnabled}|stalled=${settings.stalledReminderEnabled}',
       timestamp: _clock(),
     );
+  }
+
+  /// Sets the alarm for the next briefing, or removes it when none is due.
+  /// The hourly check alone is late, and stops while the app goes unused.
+  Future<void> scheduleNextBriefing() async {
+    try {
+      final next = DailyBriefingBuilder.nextScheduledBriefingTime(
+        now: _clock(),
+        settings: await loadSettings(),
+      );
+      if (next == null) {
+        await _taskAlarm.cancel(activeAssistantNoticeTask);
+      } else {
+        await _taskAlarm.schedule(activeAssistantNoticeTask, next);
+      }
+    } catch (error, stack) {
+      getLogger('ActiveAssistantService')
+          .warning('Briefing alarm was not set', error, stack);
+    }
   }
 
   Future<Map<String, String>> loadStalledSnoozeMap() async =>
@@ -570,6 +597,8 @@ class ActiveAssistantService {
       return;
     }
     if (!await _isStillActiveUser(ownerUserId)) return;
+    await scheduleNextBriefing();
+
     await _metricsService?.registerFeedbackDirective(
       type: FeedbackDirectiveType.snooze,
       scopeKey: 'assistant_silence',

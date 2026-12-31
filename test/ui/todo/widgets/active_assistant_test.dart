@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/config/app_flavor.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/active_assistant_service.dart';
+import 'package:memex/data/services/task_alarm.dart';
 import 'package:memex/domain/models/active_assistant_settings.dart';
 import 'package:memex/domain/models/persona_task_suggestion.dart';
 import 'package:memex/domain/models/todo_alarm_status.dart';
@@ -133,6 +134,9 @@ void main() {
   String? personaSuggestionsRaw;
 
   setUp(() async {
+    // Saving settings waits for the native alarm, which has no answer here.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(TaskAlarm.channel, (_) async => null);
     AppFlavor.init('global');
     SharedPreferences.setMockInitialValues({'language': 'pt'});
     await UserStorage.initL10n();
