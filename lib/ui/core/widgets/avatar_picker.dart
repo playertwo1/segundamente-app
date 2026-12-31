@@ -108,7 +108,7 @@ class _AvatarPickerSheet extends StatelessWidget {
               Text(
                 UserStorage.l10n.avatarPicker.currentAvatar,
                 style: GoogleFonts.inter(
-                  fontSize: 11,
+                  fontSize: 13,
                   color: AppColors.textTertiary,
                 ),
               ),

@@ -337,7 +337,7 @@ class _WritingTemplatesPageState extends State<WritingTemplatesPage> {
                             child: Text(
                               l10n.writingTemplatesBuiltInBadge,
                               style: const TextStyle(
-                                fontSize: 11,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w500,
                                 color: AppColors.primary,
                               ),
@@ -580,7 +580,7 @@ class _WritingTemplateEditorDialogState
                     _validationError!,
                     key: const ValueKey('writing_template_validation_error'),
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       color: AppColors.danger,
                     ),
                   ),
@@ -615,7 +615,7 @@ class _WritingTemplateEditorDialogState
                           child: Text(
                             _saveError!,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               color: AppColors.danger,
                               height: 1.35,
                             ),

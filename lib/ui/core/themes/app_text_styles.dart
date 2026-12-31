@@ -45,7 +45,7 @@ class AppTextStyles {
   // ── Timeline ──
 
   static const TextStyle timestampHeader = TextStyle(
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: FontWeight.w500,
     height: 20 / 12,
     letterSpacing: -0.15,

@@ -116,7 +116,7 @@ class KnowledgeFileCard extends StatelessWidget {
                                     Text(
                                       UserStorage.l10n.aiGeneratedLabel,
                                       style: const TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 13,
                                         fontWeight: FontWeight.w400,
                                         height: 16 / 12,
                                         letterSpacing: -0.15,

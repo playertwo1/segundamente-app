@@ -399,7 +399,7 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
                                 Text(
                                   l10n.sourceTraceWithCount(_uniqueFactIdCount),
                                   style: const TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     letterSpacing: 1,
                                     color: AppColors.textSecondary,
                                   ),
@@ -460,7 +460,7 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
               Text(
                 UserStorage.l10n.originalInput,
                 style: const TextStyle(
-                  fontSize: 10,
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textSecondary,
                   letterSpacing: 1.5,
@@ -472,7 +472,7 @@ class _KnowledgeFilePageState extends State<KnowledgeFilePage> {
               Text(
                 card.displayTime(UserStorage.l10n),
                 style: const TextStyle(
-                  fontSize: 10,
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textSecondary,
                   letterSpacing: 1.5,

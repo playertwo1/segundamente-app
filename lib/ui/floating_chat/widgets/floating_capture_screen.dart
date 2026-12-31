@@ -308,7 +308,7 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
                           child: Text(
                             l10n.horizonteCaptureDraftPreserved,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               color: AppColors.primary,
                               fontWeight: FontWeight.w500,
                             ),
@@ -329,7 +329,7 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
                           ),
                           child: Text(
                             l10n.delete,
-                            style: const TextStyle(fontSize: 12),
+                            style: const TextStyle(fontSize: 13),
                           ),
                         ),
                       ],
@@ -428,7 +428,7 @@ class _FloatingCaptureScreenState extends State<FloatingCaptureScreen> {
       label: Text(
         template.title,
         style: const TextStyle(
-          fontSize: 12,
+          fontSize: 13,
           color: AppColors.textPrimary,
         ),
       ),

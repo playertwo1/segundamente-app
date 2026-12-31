@@ -253,7 +253,7 @@ class _AgentStateViewerPageState extends State<AgentStateViewerPage> {
               subtitle,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12),
+              style: const TextStyle(fontSize: 13),
             ),
             onTap: () => _selectState(state),
           );
@@ -292,7 +292,7 @@ class _AgentStateViewerPageState extends State<AgentStateViewerPage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -342,7 +342,7 @@ class _AgentStateViewerPageState extends State<AgentStateViewerPage> {
           _visibleContent.isEmpty ? 'No matching lines.' : _visibleContent,
           style: const TextStyle(
             fontFamily: 'Courier',
-            fontSize: 12,
+            fontSize: 13,
             height: 1.45,
             color: AppColors.textPrimary,
           ),

@@ -594,7 +594,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
           text,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 color: AppColors.textSecondary,
-                fontSize: 12,
+                fontSize: 13,
               ),
         ),
       );
@@ -692,7 +692,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                         TodoHorizonteCopy.plannedDayHint(context),
                         style: const TextStyle(
                           color: HorizonteTokens.muted,
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                       ),
                     ],
@@ -727,7 +727,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                           key: const ValueKey('todo_alert_occurrence_note'),
                           style: const TextStyle(
                             color: AppColors.textSecondary,
-                            fontSize: 12,
+                            fontSize: 13,
                           ),
                         ),
                       ),
@@ -817,7 +817,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                         l10n.todoEditorAdvancedSummary,
                         style: const TextStyle(
                           color: AppColors.textSecondary,
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                       ),
                   ],
@@ -1250,7 +1250,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                   l10n.todoMonthlyDayRule,
                   style: const TextStyle(
                     color: AppColors.textTertiary,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
               ),
@@ -1281,7 +1281,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                         ),
                         style: const TextStyle(
                           color: HorizonteTokens.copperSoft,
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -1296,7 +1296,7 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
                 TodoHorizonteCopy.repeatScopeTitle(context),
                 style: const TextStyle(
                   color: HorizonteTokens.muted,
-                  fontSize: 12,
+                  fontSize: 13,
                 ),
               ),
               const SizedBox(height: 6),

@@ -34,7 +34,8 @@ class MemoryReviewStrings {
   String get save => pt ? 'Salvar' : 'Save';
   String get cancel => pt ? 'Cancelar' : 'Cancel';
   String get undo => pt ? 'Desfazer' : 'Undo';
-  String get empty => pt ? 'Nada para revisar aqui.' : 'Nothing to review here.';
+  String get empty =>
+      pt ? 'Nada para revisar aqui.' : 'Nothing to review here.';
   String get noEvidence => pt
       ? 'Sem evidência: não é usada pela persona.'
       : 'No evidence: not used by the persona.';
@@ -107,7 +108,10 @@ class _MemoryReviewScreenState extends State<MemoryReviewScreen> {
                           children: [
                             for (final s in vm.scopes)
                               _ScopeList(
-                                  vm: vm, scope: s, t: t, key: Key('scope-${s.personaId}')),
+                                  vm: vm,
+                                  scope: s,
+                                  t: t,
+                                  key: Key('scope-${s.personaId}')),
                           ],
                         ),
                       ),
@@ -206,12 +210,12 @@ class _ItemRow extends StatelessWidget {
           for (final l in lines)
             Text(l,
                 style: const TextStyle(
-                    fontSize: 12.5, color: AppColors.textSecondary)),
+                    fontSize: 13, color: AppColors.textSecondary)),
           if (conflictWith != null) ...[
             const SizedBox(height: 8),
             Text(t.conflict(conflictWith!.text),
                 key: Key('conflict-${item.id}'),
-                style: const TextStyle(fontSize: 12.5, color: AppColors.warning)),
+                style: const TextStyle(fontSize: 13, color: AppColors.warning)),
             const SizedBox(height: 8),
             SizedBox(
               height: MediaQuery.textScalerOf(context).scale(148),
@@ -297,7 +301,8 @@ class _ItemRow extends StatelessWidget {
     );
   }
 
-  Future<void> _run(BuildContext context, Future<void> Function() action) async {
+  Future<void> _run(
+      BuildContext context, Future<void> Function() action) async {
     final messenger = ScaffoldMessenger.of(context);
     await action();
     messenger

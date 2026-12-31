@@ -35,7 +35,7 @@ class ModelCapabilityMatrixView extends StatelessWidget {
             l10n.capabilityMissingWarning(missingNames),
             key: const ValueKey('model_capability_warning'),
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               color: AppColors.warning,
               height: 1.3,
             ),
@@ -86,7 +86,7 @@ class _CapabilityChip extends StatelessWidget {
       child: Text(
         '$label · $verdictLabel',
         style: TextStyle(
-          fontSize: 12,
+          fontSize: 13,
           color: color,
           fontWeight: FontWeight.w600,
           fontFeatures: const [FontFeature.tabularFigures()],

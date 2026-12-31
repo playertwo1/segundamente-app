@@ -14,7 +14,7 @@
 4. **F21:** vozes distintas das personas, aprovada pelo dono em 2026-12-29 (D-103). Piloto de 5 personas nos 4 canais liberado para começar em branch própria logo após commitar a D-102.
 5. **F12:** sync com o Lumen. Depois do checkpoint da ponte, segue a tabela da fase.
 6. **F13:** Google, quando o dono criar o projeto Google Cloud.
-7. **Pausadas por D-050:** F5V, F9 e F10, sem perda; retomar exige nova decisão. F8 segue BLOCKED.
+7. **Pausadas por D-050:** F9 e F10, sem perda; retomar exige nova decisão. A F5V foi retomada (D-105) e espera o S25. F8 segue BLOCKED.
 
 O lado desktop (Lumen) tem [roadmap próprio](https://github.com/playertwo1/lumen/blob/main/docs/ROADMAP-FORK.md).
 
@@ -25,7 +25,7 @@ O lado desktop (Lumen) tem [roadmap próprio](https://github.com/playertwo1/lume
 | [F1 — Registro de modelos](docs/roadmap/F1-registro-de-modelos.md) | Catálogo de modelos, provedores e troca de modelo | IN_PROGRESS: critério do MVP cumprido, 4 subfases extras abertas |
 | [F2 — Chat, voz e importação](docs/roadmap/F2-chat-voz-e-importacao.md) | Conversa persistente, voz e arquivos importados com consentimento | IN_PROGRESS: critérios do MVP cumpridos, 8 subfases extras abertas |
 | [F3 — Extração e relatório](docs/roadmap/F3-extracao-e-relatorio.md) | Relatório editável e fiel às fontes, com itens não confirmados por padrão | IN_PROGRESS: critério do MVP cumprido, 3 subfases extras abertas |
-| [F5V — Redesign visual](docs/roadmap/F5V-redesign-visual.md) | Direção AMOLED aplicada nas telas existentes | PAUSED (D-050) |
+| [F5V — Redesign visual](docs/roadmap/F5V-redesign-visual.md) | Direção Horizonte vivo aplicada nas telas existentes | IN_PROGRESS (D-105) |
 | [F7 — Voz contínua e ponte CLI](docs/roadmap/F7-voz-continua-e-ponte-para-clis-oficiais.md) | Voz full duplex, modelo local e integração com CLIs oficiais | IN_PROGRESS: F7-03 DONE; F7-02 adiada (D-041); F7-06 BLOCKED |
 | [F8 — NotebookLM](docs/roadmap/F8-notebooklm.md) | Exportar conteúdo escolhido para o NotebookLM via Google Doc | BLOCKED: pós-MVP sem previsão (D-055) |
 | [F9 — Meeting Decoder](docs/roadmap/F9-meeting-decoder.md) | Conversas e PDFs viram relatórios revisáveis, tarefas e encaminhamentos | PAUSED (D-050) |

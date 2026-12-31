@@ -218,7 +218,7 @@ class _NavButton extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: color,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     letterSpacing: 0.15,
                     height: 1.2,

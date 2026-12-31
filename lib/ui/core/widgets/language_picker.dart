@@ -83,7 +83,7 @@ class LanguageValueButton extends StatelessWidget {
                     Text(
                       language.englishName,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: AppColors.textSecondary,
                       ),
                       maxLines: 1,
@@ -313,7 +313,7 @@ class _LanguagePickerSheetState extends State<LanguagePickerSheet> {
                     Text(
                       previewL10n.horizonteLanguagePreviewLabel,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: HorizonteTokens.copper,
                         letterSpacing: 0.3,

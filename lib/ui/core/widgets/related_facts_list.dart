@@ -119,7 +119,7 @@ class _RelatedFactsListState extends State<RelatedFactsList> {
             Text(
               card.displayTime(UserStorage.l10n),
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w500,
               ),

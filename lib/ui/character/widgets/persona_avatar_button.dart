@@ -172,7 +172,7 @@ class _UnreadBadge extends StatelessWidget {
             count > 99 ? '99+' : '$count',
             style: const TextStyle(
               color: AppColors.onPrimary,
-              fontSize: 10,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               height: 1,
             ),

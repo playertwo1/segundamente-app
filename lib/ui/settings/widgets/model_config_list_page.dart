@@ -359,7 +359,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                                 '${i + 1}',
                                 style: const TextStyle(
                                   color: AppColors.onPrimary,
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -424,7 +424,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                 child: Text(
                   UserStorage.l10n.aiSetupAdvancedCustomizationDescription,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     height: 1.4,
                     color: AppColors.textSecondary,
                   ),
@@ -447,7 +447,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                 title: Text(UserStorage.l10n.modelFallbackToggleTitle),
                 subtitle: Text(
                   UserStorage.l10n.modelFallbackToggleSubtitle,
-                  style: const TextStyle(fontSize: 12),
+                  style: const TextStyle(fontSize: 13),
                 ),
                 value: _isFallbackEnabled,
                 onChanged: (val) async {
@@ -462,7 +462,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                   title: Text(UserStorage.l10n.modelFallbackPriorityOrderTitle),
                   subtitle: Text(
                     _buildFallbackChainSubtitle(),
-                    style: const TextStyle(fontSize: 12),
+                    style: const TextStyle(fontSize: 13),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: _openFallbackOrderSheet,
@@ -612,7 +612,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                                   child: Text(
                                     UserStorage.l10n.defaultLabel,
                                     style: const TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 13,
                                       color: AppColors.primary,
                                     ),
                                   ),
@@ -637,7 +637,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                                   child: Text(
                                     _visionBadgeText,
                                     style: const TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 13,
                                       color: AppColors.textSecondary,
                                     ),
                                   ),
@@ -675,7 +675,7 @@ class _ModelConfigListPageState extends State<ModelConfigListPage> {
                                           : UserStorage.l10n.apiKeyNotSet,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 13,
                                         color: config.isValid
                                             ? AppColors.textSecondary
                                             : AppColors.primary,

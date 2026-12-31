@@ -348,7 +348,7 @@ class _CommentChatBubbleState extends State<CommentChatBubble>
         Text(
           widget.authorName!,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: FontWeight.w500,
             color: commentAuthorColor(
               isUser: false,
@@ -429,7 +429,7 @@ class _CommentChatBubbleState extends State<CommentChatBubble>
               child: Text(
                 DateFormat('HH:mm').format(widget.time),
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 13,
                   color: isUser
                       ? AppColors.chatUserTime
                       : AppColors.chatPersonaTime,
@@ -522,7 +522,7 @@ class _CommentQuoteBlock extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.w500,
                           color: accent,
                         ),
@@ -533,7 +533,7 @@ class _CommentQuoteBlock extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             color: inUserBubble
                                 ? AppColors.chatQuoteTextUser
                                 : AppColors.chatQuoteTextPersona,
@@ -569,7 +569,7 @@ class CommentDateChip extends StatelessWidget {
         child: Text(
           label,
           style: const TextStyle(
-            fontSize: 11,
+            fontSize: 13,
             color: AppColors.chatDateChipText,
           ),
         ),
@@ -642,7 +642,7 @@ class CommentReplyPreview extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: FontWeight.w500,
                               color: color,
                             ),

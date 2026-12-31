@@ -648,7 +648,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                     _claudeTokens!['email'] as String,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -739,7 +739,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
             child: Text(
               entry.key,
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textTertiary,
                 letterSpacing: 0.5,
@@ -1389,7 +1389,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                   _isTesting
                       ? UserStorage.l10n.testing
                       : UserStorage.l10n.testButton,
-                  style: const TextStyle(fontSize: 12),
+                  style: const TextStyle(fontSize: 13),
                 ),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
@@ -1429,7 +1429,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                       ? UserStorage.l10n.testConnectionSuccess
                       : UserStorage.l10n.testConnectionFailed,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: _testResult!.success
                         ? AppColors.success
@@ -1446,7 +1446,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                 Text(
                   '${_testResult!.responseTime.inMilliseconds}ms',
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     color: AppColors.textTertiary,
                   ),
                 ),
@@ -1467,7 +1467,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                 child: Text(
                   _testResult!.responseText!,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: AppColors.textPrimary,
                     height: 1.4,
                   ),
@@ -1488,7 +1488,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                 child: Text(
                   _testResult!.error!,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: AppColors.danger,
                     height: 1.4,
                   ),
@@ -1534,7 +1534,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
             Text(
               label,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 color: selected ? AppColors.primary : AppColors.textSecondary,
               ),
@@ -1827,7 +1827,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                     child: Text(
                       UserStorage.l10n.enterApiKeyFirst,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: AppColors.warning,
                         height: 1.3,
                       ),
@@ -1896,7 +1896,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                                         child: Text(
                                           UserStorage.l10n.recommendedBadge,
                                           style: const TextStyle(
-                                            fontSize: 10,
+                                            fontSize: 13,
                                             color: AppColors.primary,
                                             fontWeight: FontWeight.w600,
                                           ),
@@ -1917,7 +1917,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                                         child: Text(
                                           _visionBadgeText,
                                           style: const TextStyle(
-                                            fontSize: 10,
+                                            fontSize: 13,
                                             color: AppColors.success,
                                             fontWeight: FontWeight.w600,
                                           ),
@@ -1942,7 +1942,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                                         child: const Text(
                                           'Pro/Plus',
                                           style: TextStyle(
-                                            fontSize: 10,
+                                            fontSize: 13,
                                             color: AppColors.warning,
                                             fontWeight: FontWeight.w600,
                                           ),
@@ -1984,7 +1984,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                       _availabilityLabel(_modelIdController.text)!,
                       key: const ValueKey('model_catalog_status'),
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: AppColors.textSecondary,
                         height: 1.3,
                       ),
@@ -2006,7 +2006,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                           child: Text(
                             UserStorage.l10n.proModelHint,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               color: AppColors.warning,
                               height: 1.3,
                             ),
@@ -2023,7 +2023,7 @@ class _ModelConfigEditPageState extends State<ModelConfigEditPage>
                     child: Text(
                       _notMultimodalHint,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: AppColors.warning,
                         height: 1.3,
                       ),

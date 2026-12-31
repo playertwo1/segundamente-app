@@ -611,7 +611,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                 Text(
                   DateFormat('MM/dd HH:mm').format(_detail!.timestamp),
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textSecondary,
                     letterSpacing: 1.5,
@@ -634,7 +634,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                           child: Text(
                             _detail!.address.toUpperCase(),
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: AppColors.textTertiary,
                               letterSpacing: 0.5,
@@ -876,7 +876,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                       Text(
                         card.date,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 13,
                           color: AppColors.textTertiary,
                         ),
                       ),
@@ -1974,7 +1974,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: TimelineTheme.typography.small.copyWith(
                           color: TimelineTheme.colors.textSecondary,
-                          fontSize: 10,
+                          fontSize: 13,
                         ),
                       ),
                     ),
@@ -1983,7 +1983,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                     card.date.substring(5),
                     style: TimelineTheme.typography.small.copyWith(
                       color: TimelineTheme.colors.textTertiary,
-                      fontSize: 10,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -2023,7 +2023,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       const style = TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.w400,
                         color: AppColors.textSecondary,
                         height: 1.6,
@@ -2086,7 +2086,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                     card.date.substring(5),
                     style: TimelineTheme.typography.small.copyWith(
                       color: TimelineTheme.colors.textTertiary,
-                      fontSize: 10,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -2161,7 +2161,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                                 Text(
                                   card.date,
                                   style: const TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     color: AppColors.textTertiary,
                                   ),
                                 ),

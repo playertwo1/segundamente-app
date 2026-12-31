@@ -783,7 +783,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                       ? 'Estilo e tom não concedem acesso automático a ferramentas ou dados.'
                       : 'Style and tone do not grant automatic access to tools or data.',
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     color: AppColors.textSecondary,
                     height: 1.4,
                   ),
@@ -829,7 +829,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                               Text(
                                 UserStorage.l10n.chooseAvatar,
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   color: AppColors.textTertiary,
                                 ),
                               ),
@@ -1040,7 +1040,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
               Text(
                 subtitle,
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   color: AppColors.textTertiary,
                 ),
               ),
@@ -1100,7 +1100,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                   ),
                   child: Text(UserStorage.l10n.constantBadge,
                       style: const TextStyle(
-                          fontSize: 10, color: AppColors.primary)),
+                          fontSize: 13, color: AppColors.primary)),
                 ),
               Expanded(
                 child: Text(
@@ -1143,7 +1143,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
             Text(
               UserStorage.l10n.keywordsPrefix(keys),
               style:
-                  const TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                  const TextStyle(fontSize: 13, color: AppColors.textTertiary),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1153,7 +1153,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
             Text(
               content,
               style: const TextStyle(
-                  fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+                  fontSize: 13, color: AppColors.textSecondary, height: 1.4),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1196,7 +1196,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
               Text(
                 '${(salience * 100).round()}%',
                 style: const TextStyle(
-                    fontSize: 11, color: AppColors.textTertiary),
+                    fontSize: 13, color: AppColors.textTertiary),
               ),
               const SizedBox(width: 4),
               IconButton(
@@ -1222,7 +1222,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
             Text(
               content,
               style: const TextStyle(
-                  fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+                  fontSize: 13, color: AppColors.textSecondary, height: 1.4),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1398,7 +1398,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                       ),
                     ),
                     Text('${(salience * 100).round()}%',
-                        style: const TextStyle(fontSize: 12)),
+                        style: const TextStyle(fontSize: 13)),
                   ],
                 ),
               ],

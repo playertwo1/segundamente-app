@@ -694,4 +694,15 @@ A abertura usa a chamada principal. Se faltarem falas, cabe **uma** tentativa de
 - **Continua da D-017:** fundo preto, marfim, cobre, listas abertas, menu com nomes literais e acesso explícito a "Conversar".
 - **Movimento:** cada animação mostra origem, destino ou trabalho da IA. Durações e curvas ficam no DESIGN.md e em `HorizonteTokens`. Movimento reduzido vai direto ao estado final.
 - **Outras telas:** a [revisão](fases/F5V-revisao-telas.md) da conversa geral, insights e demais telas é proposta. O dono pediu a revisão, mas ainda não viu essas telas; elas podem mudar.
-- **Limite:** aprova a direção, não a implementação. A F5V segue `PAUSED` (D-050) e retomá-la exige pedido do dono. Flutter e S25: `NOT_RUN`.
+- **Limite:** aprova a direção, não a implementação. A F5V segue `PAUSED` (D-050) e retomá-la exige pedido do dono. Flutter e S25: `NOT_RUN`. Retomada pela [D-105](#d-105--implementação-do-horizonte-vivo-2026-12-31).
+
+## D-105 — Implementação do Horizonte vivo (2026-12-31)
+
+**ACCEPTED.** O dono pediu: "Pode começar pelo chat geral e Conversas e depois ir avançando ate ter feito toda as telas". Isso retoma a F5V, pausada pela D-050, e aceita as propostas da [revisão das telas](fases/F5V-revisao-telas.md).
+- **Botão central:** abre a folha Capturar; antes abria a conversa. A conversa fica na folha, em Hoje e no menu. Em Tarefas, o mesmo lugar adiciona tarefa.
+- **Modo da IA:** o seletor, que existia desligado no código, volta a aparecer no campo da conversa.
+- **Apagar conversa:** some da lista na hora e oferece Desfazer; só depois disso os dados são apagados.
+- **Memória:** o perfil reescrito passa a valer e a tela pede revisão, com volta ao anterior. Foi preferido a segurar a mudança porque os agentes já leem o perfil atualizado. Linhas corrigidas pela pessoa sobrevivem aos resumos.
+- **Conclusão de tarefa:** 670 ms no lugar dos 1080 ms da D-075. Cartões, cores e gradientes da D-075 continuam.
+- **Sem dado ainda:** o filtro PC da Caixa não tem origem no app; dispensar uma tarefa na Caixa vale só até fechar o app; o texto do áudio não acende palavra por palavra, porque a transcrição não guarda os tempos.
+- **Limite:** S25, TalkBack, 120 Hz e capturas antes e depois no aparelho: `NOT_RUN`.

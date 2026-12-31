@@ -402,7 +402,7 @@ class _TavernImportScreenState extends State<TavernImportScreen> {
                         child: Text(
                           tags.join(' · '),
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             color: AppColors.textTertiary,
                           ),
                         ),
@@ -426,7 +426,7 @@ class _TavernImportScreenState extends State<TavernImportScreen> {
                         ? 'Instruções externas · Sem acesso a ferramentas'
                         : 'External instructions · No tool access',
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       color: AppColors.textTertiary,
                     ),
                   ),
@@ -443,15 +443,15 @@ class _TavernImportScreenState extends State<TavernImportScreen> {
                   child: Text(
                     _revealExternalInstructions
                         ? ((Localizations.maybeLocaleOf(context)
-                                    ?.languageCode ??
-                                'pt')
+                                        ?.languageCode ??
+                                    'pt')
                                 .toLowerCase()
                                 .startsWith('pt')
                             ? 'Ocultar'
                             : 'Hide')
                         : ((Localizations.maybeLocaleOf(context)
-                                    ?.languageCode ??
-                                'pt')
+                                        ?.languageCode ??
+                                    'pt')
                                 .toLowerCase()
                                 .startsWith('pt')
                             ? 'Revisar'
@@ -464,11 +464,12 @@ class _TavernImportScreenState extends State<TavernImportScreen> {
             PrivacyCurtain(
               key: const ValueKey('tavern_import_privacy_curtain'),
               obscured: !_revealExternalInstructions,
-              label: (Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt')
-                      .toLowerCase()
-                      .startsWith('pt')
-                  ? 'Instruções externas ocultas até revisão'
-                  : 'External instructions hidden until review',
+              label:
+                  (Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt')
+                          .toLowerCase()
+                          .startsWith('pt')
+                      ? 'Instruções externas ocultas até revisão'
+                      : 'External instructions hidden until review',
               child: _buildPreviewSection(
                 UserStorage.l10n.personaSettingSection,
                 personaPreview,
@@ -521,7 +522,7 @@ class _TavernImportScreenState extends State<TavernImportScreen> {
                 ? UserStorage.l10n.fileLabel(_selectedFilePath!.split('/').last)
                 : '',
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               color: AppColors.textTertiary,
             ),
           ),
@@ -537,7 +538,7 @@ class _TavernImportScreenState extends State<TavernImportScreen> {
         Text(
           title,
           style: const TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
           ),
@@ -609,7 +610,7 @@ class _TavernImportScreenState extends State<TavernImportScreen> {
           ),
           subtitle: Text(
             UserStorage.l10n.setPrimaryCompanionSubtitle,
-            style: const TextStyle(fontSize: 12, color: AppColors.textTertiary),
+            style: const TextStyle(fontSize: 13, color: AppColors.textTertiary),
           ),
           value: _setPrimaryCompanion,
           onChanged: _isImporting

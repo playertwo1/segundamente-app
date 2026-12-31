@@ -224,7 +224,7 @@ class _TemplatePreviewPage extends StatelessWidget {
                   Text(
                     templateId,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: AppColors.textTertiary,
                     ),

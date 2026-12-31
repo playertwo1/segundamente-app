@@ -146,14 +146,17 @@ class _CardTasksSectionState extends State<CardTasksSection>
                 Text(
                   l10n.cardTasksNoDate,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: AppColors.textTertiary,
                   ),
                 ),
             ],
           ),
           const SizedBox(height: 8),
-          if (selecting) ..._selectingBody(vm, reduce) else _addedRow(vm, reduce),
+          if (selecting)
+            ..._selectingBody(vm, reduce)
+          else
+            _addedRow(vm, reduce),
         ],
       ),
     );
@@ -197,8 +200,7 @@ class _CardTasksSectionState extends State<CardTasksSection>
     final l10n = UserStorage.l10n;
     final introTotal =
         (_intro.duration?.inMilliseconds ?? _introRowMs).toDouble();
-    final leaveTotal =
-        (_leave.duration?.inMilliseconds ?? _leaveMs).toDouble();
+    final leaveTotal = (_leave.duration?.inMilliseconds ?? _leaveMs).toDouble();
     final children = <Widget>[];
     var leavingOrder = 0;
 
@@ -284,7 +286,8 @@ class _CardTasksSectionState extends State<CardTasksSection>
     final label =
         enabled ? l10n.cardTasksAddButton(count) : l10n.cardTasksCheckOne;
     final shakeT = _shake.value;
-    final shake = reduce ? 0.0 : 5 * math.sin(shakeT * 4 * math.pi) * (1 - shakeT);
+    final shake =
+        reduce ? 0.0 : 5 * math.sin(shakeT * 4 * math.pi) * (1 - shakeT);
     void onTap() {
       if (enabled) {
         _addSelected();
@@ -312,7 +315,8 @@ class _CardTasksSectionState extends State<CardTasksSection>
               onTap: tap,
               child: Center(
                 child: AnimatedSwitcher(
-                  duration: Duration(milliseconds: reduce ? _reducedMs : _countMs),
+                  duration:
+                      Duration(milliseconds: reduce ? _reducedMs : _countMs),
                   transitionBuilder: (child, animation) => AnimatedBuilder(
                     animation: animation,
                     child: child,

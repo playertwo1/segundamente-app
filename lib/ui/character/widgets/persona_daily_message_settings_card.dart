@@ -438,7 +438,7 @@ class _PersonaDailyMessageSettingsCardState
                                   : 'Paused'),
                           key: const ValueKey('persona_daily_switch_text'),
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: _settings.enabled
                                 ? AppColors.primary

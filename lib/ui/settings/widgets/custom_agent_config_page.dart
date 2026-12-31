@@ -866,7 +866,7 @@ class _CustomAgentEditPageState extends State<_CustomAgentEditPage> {
                 runSpacing: 4,
                 children: _selectedDeps.map((dep) {
                   return Chip(
-                    label: Text(dep, style: const TextStyle(fontSize: 12)),
+                    label: Text(dep, style: const TextStyle(fontSize: 13)),
                     deleteIcon: const Icon(Icons.close, size: 16),
                     onDeleted: () {
                       setState(() {

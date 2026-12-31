@@ -87,7 +87,7 @@ abstract final class AppTheme {
         letterSpacing: 0,
       ),
       bodySmall: base.bodySmall?.copyWith(
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: FontWeight.w400,
         height: 1.4,
       ),
@@ -99,12 +99,12 @@ abstract final class AppTheme {
         letterSpacing: 0.1,
       ),
       labelMedium: base.labelMedium?.copyWith(
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: FontWeight.w500,
         height: 1.4,
       ),
       labelSmall: base.labelSmall?.copyWith(
-        fontSize: 11,
+        fontSize: 13,
         fontWeight: FontWeight.w500,
         height: 1.4,
         letterSpacing: 0.18,

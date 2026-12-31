@@ -2421,7 +2421,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         child: Text(
           formatSuperAgentTimeDivider(timestamp),
           style: const TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             color: HorizonteTokens.muted,
             height: 1.2,
           ),
@@ -2609,7 +2609,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             child: Text(
               UserStorage.l10n.referenceWithTitle(title),
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w500,
               ),
@@ -3102,7 +3102,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                     ? UserStorage.l10n.preparingSelectedPhotos
                     : UserStorage.l10n.selectedPhotosPreparationFailed,
                 style: const TextStyle(
-                    fontSize: 12, color: AppColors.textSecondary),
+                    fontSize: 13, color: AppColors.textSecondary),
               ),
             ),
           if (_selectedImages.isNotEmpty ||
@@ -3691,7 +3691,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 Text(
                   hint,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -3882,7 +3882,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 child: Text(
                   _artifactSectionTitle(artifacts.length),
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textTertiary,
                     letterSpacing: 0,
@@ -3985,7 +3985,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                                     ref['title'] ?? 'Reference',
                                     style: const TextStyle(
                                       color: AppColors.textSecondary,
-                                      fontSize: 11,
+                                      fontSize: 13,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -4328,7 +4328,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 13,
                       color: AppColors.textSecondary,
                       height: 1.4,
                     ),
@@ -4341,7 +4341,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 13,
                           color: AppColors.textTertiary,
                           height: 1.35,
                         ),
@@ -4681,7 +4681,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 child: Text(
                   _artifactHeading(artifact),
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textSecondary,
                   ),
@@ -4696,7 +4696,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                       Text(
                         UserStorage.l10n.artifactOpen,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: accentColor,
                           height: 1,
@@ -4734,7 +4734,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
                 fontFamily: 'monospace',
@@ -4755,7 +4755,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 color: AppColors.textSecondary,
                 height: 1.45,
               ),
@@ -4780,7 +4780,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                       child: Text(
                         tag,
                         style: const TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 13,
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w600,
                         ),
@@ -4861,7 +4861,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         child: Text(
           formatSuperAgentTokenUsage(item),
           style: const TextStyle(
-            fontSize: 10,
+            fontSize: 13,
             color: AppColors.textTertiary,
             fontWeight: FontWeight.w500,
             letterSpacing: 0,
@@ -5056,7 +5056,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             child: Text(
               _agentChat.toolActivity,
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.textTertiary,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0,
@@ -5274,7 +5274,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               Text(
                 _agentChat.thinking,
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 13,
                   color: AppColors.textTertiary,
                   fontWeight: FontWeight.w500,
                 ),
@@ -5286,7 +5286,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
             data: item.text,
             styleSheet: MarkdownStyleSheet(
               p: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.textSecondary,
                 fontStyle: FontStyle.italic,
                 height: 1.4,
@@ -5342,7 +5342,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textSecondary,
                           letterSpacing: 0,
@@ -5356,7 +5356,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 13,
                           color: AppColors.textTertiary,
                           height: 1.2,
                         ),
@@ -5368,7 +5368,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 Text(
                   _toolStatusLabel(item),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 13,
                     color: statusColor,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0,
@@ -5403,7 +5403,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   Text(
                     _agentChat.workerToolCalls,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textSecondary,
                     ),
@@ -5437,7 +5437,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   Text(
                     _agentChat.workerResult,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textSecondary,
                     ),
@@ -5446,7 +5446,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   SelectableText(
                     item.result!,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       color: AppColors.textSecondary,
                       height: 1.35,
                     ),
@@ -5456,7 +5456,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 Text(
                   _agentChat.arguments,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textSecondary,
                   ),
@@ -5465,7 +5465,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                 SelectableText(
                   item.args,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     fontFamily: 'monospace',
                     color: AppColors.textSecondary,
                     height: 1.35,
@@ -5476,7 +5476,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   Text(
                     _agentChat.result,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textSecondary,
                     ),
@@ -5485,7 +5485,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
                   SelectableText(
                     item.result!,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       fontFamily: 'monospace',
                       color: AppColors.textSecondary,
                       height: 1.35,

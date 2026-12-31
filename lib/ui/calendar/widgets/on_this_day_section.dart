@@ -141,7 +141,7 @@ class _OnThisDayCardTile extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: AppColors.primary,
-                                fontSize: 12,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -152,7 +152,7 @@ class _OnThisDayCardTile extends StatelessWidget {
                           '${card.year}',
                           style: const TextStyle(
                             color: AppColors.textTertiary,
-                            fontSize: 12,
+                            fontSize: 13,
                           ),
                         ),
                       ],

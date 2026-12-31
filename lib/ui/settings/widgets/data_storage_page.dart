@@ -348,7 +348,7 @@ class _DataStoragePageState extends State<DataStoragePage> {
           ? Text(
               _customPath!,
               style:
-                  const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  const TextStyle(fontSize: 13, color: AppColors.textSecondary),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             )
@@ -496,7 +496,7 @@ class _DataStoragePageState extends State<DataStoragePage> {
                               child: Text(
                                 _customPath!,
                                 style: const TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     color: AppColors.textSecondary),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,

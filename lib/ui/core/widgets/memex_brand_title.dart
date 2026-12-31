@@ -58,7 +58,7 @@ class _ChannelBadge extends StatelessWidget {
       child: Text(
         label,
         style: GoogleFonts.inter(
-          fontSize: 10,
+          fontSize: 13,
           fontWeight: FontWeight.w700,
           letterSpacing: 0,
           height: 1.1,

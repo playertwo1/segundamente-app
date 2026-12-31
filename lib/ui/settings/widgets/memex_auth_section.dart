@@ -410,7 +410,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                   UserStorage.l10n
                       .memexBalanceLabel('\$${balance.toStringAsFixed(3)}'),
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: AppColors.textSecondary,
                     fontWeight: FontWeight.w600,
                   ),
@@ -468,7 +468,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
             child: Text(
               UserStorage.l10n.memexTopUp,
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.warning,
                 fontWeight: FontWeight.w700,
               ),
@@ -762,7 +762,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                     Text(
                       subtitle,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 13,
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
@@ -772,7 +772,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                       Text(
                         estimate,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 13,
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w800,
                         ),
@@ -822,7 +822,7 @@ class _MemexAuthSectionState extends State<MemexAuthSection> {
                       child: Text(
                         row.$2,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           height: 1.35,
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w700,
@@ -1056,7 +1056,7 @@ class _MemexHistorySheetState extends State<_MemexHistorySheet> {
               Text(
                 '${_logs.length} records',
                 style: const TextStyle(
-                    fontSize: 12, color: AppColors.textTertiary),
+                    fontSize: 13, color: AppColors.textTertiary),
               ),
             ],
           ),
@@ -1131,7 +1131,7 @@ class _MemexHistorySheetState extends State<_MemexHistorySheet> {
                       ? timeStr
                       : '$timeStr · ${log.promptTokens}+${log.completionTokens} tokens',
                   style: const TextStyle(
-                      fontSize: 11, color: AppColors.textTertiary),
+                      fontSize: 13, color: AppColors.textTertiary),
                 ),
               ],
             ),

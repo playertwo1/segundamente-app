@@ -20,9 +20,9 @@ Future<bool?> _defaultCheckWifiConnected() async {
     return await const MethodChannel(
       'com.memexlab.memex/app_update',
     ).invokeMethod<bool>('isWifiConnected').timeout(
-      const Duration(seconds: 2),
-      onTimeout: () => null,
-    );
+          const Duration(seconds: 2),
+          onTimeout: () => null,
+        );
   } on MissingPluginException {
     return null;
   } on PlatformException {
@@ -181,8 +181,8 @@ class _SpeechModelDownloadSheetState extends State<SpeechModelDownloadSheet> {
     if (!value && _phase == _DownloadSheetPhase.waitingWifi) {
       await _startDownload();
     } else if (value && _phase == _DownloadSheetPhase.downloading) {
-      final isWifi =
-          await (widget.checkWifiConnected?.call() ?? _defaultCheckWifiConnected());
+      final isWifi = await (widget.checkWifiConnected?.call() ??
+          _defaultCheckWifiConnected());
       if (!mounted || _isClosed) return;
       if (isWifi != true) {
         _cancelToken?.cancel();
@@ -250,7 +250,9 @@ class _SpeechModelDownloadSheetState extends State<SpeechModelDownloadSheet> {
         _cancelToken = null;
       }
       if (token.isCancelled) {
-        if (mounted && !_isClosed && _phase != _DownloadSheetPhase.waitingWifi) {
+        if (mounted &&
+            !_isClosed &&
+            _phase != _DownloadSheetPhase.waitingWifi) {
           _closeSheet(false);
         }
         return;
@@ -464,7 +466,7 @@ class _SpeechModelDownloadSheetState extends State<SpeechModelDownloadSheet> {
               Text(
                 '$totalMB MB',
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   color: HorizonteTokens.muted,
                 ),
               ),

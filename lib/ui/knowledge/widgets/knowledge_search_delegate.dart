@@ -241,14 +241,14 @@ class _SearchResultsWidgetState extends State<_SearchResultsWidget> {
               const SizedBox(height: 4),
               Text(filePath,
                   style: const TextStyle(
-                      fontSize: 11, color: AppColors.textTertiary)),
+                      fontSize: 13, color: AppColors.textTertiary)),
               if (snippet != null) ...[
                 const SizedBox(height: 4),
                 Text(snippet,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 12, color: AppColors.textSecondary)),
+                        fontSize: 13, color: AppColors.textSecondary)),
               ],
             ],
           ),

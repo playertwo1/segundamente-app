@@ -1,6 +1,6 @@
 # Segunda Mente — direção visual móvel
 
-**Estado:** direção "Horizonte vivo" aprovada pelo dono em 2026-12-30 ([D-104](docs/DECISIONS.md#d-104--horizonte-vivo-direção-visual-e-movimento-2026-12-30)). Substitui a parte visual da D-017. **Implementação em Flutter:** `NOT_RUN`. Este arquivo descreve o alvo; o que já existe no app está em `STATE.md`.
+**Estado:** direção "Horizonte vivo" aprovada pelo dono em 2026-12-30 ([D-104](docs/DECISIONS.md#d-104--horizonte-vivo-direção-visual-e-movimento-2026-12-30)). Substitui a parte visual da D-017. **Implementação em Flutter:** código e testes de widget prontos em todas as famílias de tela ([D-105](docs/DECISIONS.md#d-105--implementação-do-horizonte-vivo-2026-12-31)); S25, TalkBack e 120 Hz `NOT_RUN`. Este arquivo descreve o alvo; o que já existe no app está em `STATE.md`.
 
 **Protótipo de referência:** [Segunda Mente — protótipo de telas](https://claude.ai/artifact/6uScpzyUX5VxsUUzJKXUWQ) (privado do dono, dados fictícios). Vale como direção de composição e movimento. Se divergir deste arquivo, este arquivo manda.
 
@@ -14,7 +14,7 @@ O app é uma paisagem ao longo do dia. A luz acompanha a hora, o conteúdo fica 
 |---|---|---|
 | Fundo | `#000000` | Todas as telas |
 | Superfície | `#141312` | Barra inferior e áreas de apoio |
-| Superfície elevada | `#1B1A18` | Campos, balões das personas, botões secundários. Hoje só existe como `chatBubblePersona`; vira token próprio na implementação |
+| Superfície elevada | `#1B1A18` | Campos, balões das personas, botões secundários. Token `HorizonteTokens.surfaceRaised` |
 | Superfície de folha | `#22211F` | Folhas inferiores |
 | Marfim | `#F3EEE6` | Texto principal |
 | Cinza quente | `#AAA6A0` | Texto secundário |
@@ -44,7 +44,7 @@ O app é uma paisagem ao longo do dia. A luz acompanha a hora, o conteúdo fica 
 
 ## Navegação
 
-- Barra inferior em pílula com quatro abas rotuladas: **Hoje, Tarefas, Diário e Caixa**. Ao lado, o botão **Capturar**, sempre no mesmo lugar.
+- Barra inferior em pílula com quatro abas rotuladas: **Hoje, Tarefas, Diário e Caixa**. Ao lado, o botão **Capturar**, sempre no mesmo lugar: abre a folha com texto, voz, foto e conversa. Em Tarefas, o mesmo lugar traz "Adicionar tarefa".
 - Menu lateral em grupos: *Ir para* (Conversar, Agenda), *Biblioteca*, *Inteligência* (Insights, Memória, Personas, Conversas) e *Conta*. Todo destino do menu abre uma tela; nenhum fica acessível só por gesto ou filtro.
 - "Conversar com a Segunda Mente" aparece como linha acionável em Hoje.
 - Telas internas usam voltar, e voltar leva à tela de onde a pessoa veio.
@@ -73,18 +73,19 @@ O movimento explica de onde algo veio, para onde foi ou o que a IA está fazendo
 
 ### Hoje, Tarefas, Diário e Caixa
 - **Hoje:** paisagem, uma frase sobre o dia, a próxima tarefa e o que aconteceu. Arrastar o sol mostra o dia em outra hora; "Voltar para agora" desfaz.
-- **Tarefas:** semana no topo e lista do dia. Valem os cartões e cores da D-075.
+- **Tarefas:** semana no topo e lista do dia. Valem os cartões e cores da D-075, com a conclusão no tempo da tabela de Movimento.
 - **Diário:** fotos grandes quando existem e texto quando não existem. O registro abre a partir do item tocado.
-- **Caixa:** o que ainda precisa de destino, com a origem escrita.
+- **Registro:** foto de borda a borda, data, hora e local antes do título, texto e conversa. Mudar data, mudar local e apagar ficam em "Mais ações".
+- **Caixa:** o que ainda precisa de destino, com a origem escrita. Filtros: Todos, Não lidos, Personas e PC. Um item sai quando é lido, respondido ou dispensado.
 
 ### Conversa com a Segunda Mente
 - O cabeçalho tem voltar, o nome, o sol e as conversas anteriores. "Atualizar estado" e detalhes técnicos vão para um menu.
 - **Vazia:** uma pergunta e até três sugestões tiradas do dia da pessoa, que já podem ser tocadas.
-- **Trabalho da IA:** uma linha em linguagem comum ("Li 2 notas e 4 tarefas"), que abre o que foi lido. Nome de ferramenta, tokens e raciocínio só em Avançado.
+- **Trabalho da IA:** uma linha em linguagem comum ("Li 2 notas e 4 tarefas"), que abre o que foi lido. Nome de ferramenta, tokens e raciocínio só em "Detalhes técnicos", na própria linha.
 - **Resposta:** texto aberto, sem balão, com os registros usados logo abaixo. O balão da pessoa é cobre escuro (`#744629`); nos comentários do registro continua marfim (D-076).
 - **Personas:** retrato, nome na cor dela e fala em ordem. "Parar" enquanto respondem e "Ouvir outro ponto de vista" no fim (D-101, D-102).
 - **Modo ativo** escrito por extenso junto do campo: Automático, Perguntar antes ou Somente leitura. Tocar explica cada um.
-- **Campo:** anexos num único "+". O mesmo botão é microfone com o campo vazio e enviar quando há texto.
+- **Campo:** anexos num único "+". O microfone continua visível com texto, e enviar só aparece quando há o que enviar.
 - O que depende de confirmação fica à vista, e só ele recebe o botão cobre cheio.
 
 ### Conversas
@@ -101,10 +102,11 @@ O movimento explica de onde algo veio, para onde foi ou o que a IA está fazendo
 
 ### Memória
 - Uma lembrança por linha, com o registro de origem e a data. Tocar mostra Ver origem, Corrigir e Esquecer.
-- Quando algo muda, mostrar o antigo, o novo e o motivo, e esperar a pessoa escolher. Nunca substituir em silêncio.
+- Quando algo muda, o texto novo já passa a valer e a tela mostra o antigo, o novo e o motivo, com "Ficar com o novo" ou "Voltar ao anterior". O que a pessoa corrigiu nunca é descartado por um resumo.
+- Lembrança resumida sem origem guardada diz "Resumo de vários registros".
 
 ### Conhecimento
-- Primeiro o que mudou há pouco, com o registro que causou a mudança. Depois as pastas, com uma frase que explica cada uma. As Notas do Lumen seguem a D-099.
+- Primeiro o que mudou há pouco, com o registro mais recente que a nota cita. Depois as pastas, com uma frase que explica cada uma. As Notas do Lumen seguem a D-099.
 
 ### Personas
 - Uma persona por vez, com papel, assuntos e uma frase dela. Os retratos embaixo trocam a persona.
@@ -112,10 +114,10 @@ O movimento explica de onde algo veio, para onde foi ou o que a IA está fazendo
 
 ### Agenda
 - O tamanho do sol no dia mostra quantos registros há; um ponto mostra tarefa aberta. O número vai no rótulo do leitor de tela.
-- A lista do dia escreve o tipo de cada linha: Registro, Tarefa, Feita ou Evento.
+- A lista do dia escreve o tipo de cada linha: Registro, Tarefa ou Feita. Os eventos ficam na seção Google Agenda.
 
 ### Configurações
-- Busca no topo e cerca de nove grupos, cada um com o estado atual na segunda linha. Diagnósticos, consumo e agentes ficam em Avançado.
+- Busca no topo e dez grupos, cada um com o estado atual na segunda linha. Diagnósticos, consumo e agentes ficam em Avançado.
 
 ### Estados vazios, erros e espera
 - Uma frase que diz a situação e, se houver, uma ação. Erro diz o que aconteceu e o que fazer.

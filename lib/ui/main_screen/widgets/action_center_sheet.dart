@@ -279,7 +279,7 @@ class _ActionCenterSheetState extends State<ActionCenterSheet>
                     child: Text(
                       '$attachmentCount',
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primary,
                       ),

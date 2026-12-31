@@ -191,10 +191,10 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
                             padding: const EdgeInsets.only(bottom: 10),
                             child: EventTrailIndicator(
                               key: ValueKey('async_task_trail_${task.id}'),
-                              stages: UserStorage.l10n.localeName
-                                      .startsWith('pt')
-                                  ? const ['Fila', 'Execução', 'Resultado']
-                                  : const ['Queued', 'Running', 'Result'],
+                              stages:
+                                  UserStorage.l10n.localeName.startsWith('pt')
+                                      ? const ['Fila', 'Execução', 'Resultado']
+                                      : const ['Queued', 'Running', 'Result'],
                               activeIndex: switch (task.status) {
                                 'completed' || 'failed' => 2,
                                 'processing' || 'running' => 1,
@@ -230,7 +230,7 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
                                   task.status,
                                   style: TextStyle(
                                     color: _getStatusColor(task.status),
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -251,7 +251,7 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
                           Text(
                             UserStorage.l10n.taskIdLabel(task.id),
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               color: AppColors.textTertiary,
                             ),
                           ),
@@ -268,7 +268,7 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
                                     UserStorage.l10n.createdAtDate(
                                         _formatDate(task.createdAt)),
                                     style: const TextStyle(
-                                      fontSize: 12,
+                                      fontSize: 13,
                                       color: AppColors.textTertiary,
                                     ),
                                   ),
@@ -286,7 +286,7 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
                                       UserStorage.l10n.updatedAtDate(
                                           _formatDate(task.updatedAt)),
                                       style: const TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 13,
                                         color: AppColors.textTertiary,
                                       ),
                                     ),
@@ -307,7 +307,7 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
                                         UserStorage.l10n
                                             .durationLabel(durationStr),
                                         style: const TextStyle(
-                                          fontSize: 12,
+                                          fontSize: 13,
                                           color: AppColors.textTertiary,
                                         ),
                                       ),
@@ -323,7 +323,7 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
                                         UserStorage.l10n
                                             .retryCount(task.retryCount),
                                         style: const TextStyle(
-                                          fontSize: 12,
+                                          fontSize: 13,
                                           color: AppColors.textTertiary,
                                         ),
                                       ),
@@ -343,7 +343,7 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
                                 Text(
                                   'Failed with error (tap to see details)',
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     color: AppColors.danger,
                                     fontWeight: FontWeight.w500,
                                   ),

@@ -142,7 +142,7 @@ class _AgentActivityWidgetState extends State<AgentActivityWidget> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: AppColors.textSecondary.withValues(alpha: 0.8),
-                    fontSize: 11,
+                    fontSize: 13,
                   ),
                 ),
               ],
