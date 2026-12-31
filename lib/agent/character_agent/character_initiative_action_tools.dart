@@ -178,12 +178,13 @@ abstract final class CharacterInitiativeActionTools {
         },
         'required': ['title', 'date_state', 'time_state'],
       },
+      // The core passes arguments in the order of `properties` above.
       executable: (
         String title,
         String date_state,
-        String time_state,
         String? due_date,
         String? date_phrase,
+        String time_state,
         String? due_time,
         String? time_phrase,
       ) {

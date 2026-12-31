@@ -72,12 +72,13 @@ owner reviews and confirms it.
           },
           'required': ['title', 'date_state', 'time_state'],
         },
+        // The core passes arguments in the order of `properties` above.
         executable: (
           String title,
           String dateState,
-          String timeState,
           String? dueDate,
           String? datePhrase,
+          String timeState,
           String? dueTime,
           String? timePhrase,
         ) async {

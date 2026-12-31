@@ -25,6 +25,8 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/tool_dispatch.dart';
+
 const _userId = 'todo-undo-integration-user';
 
 void main() {
@@ -129,15 +131,12 @@ void main() {
   test('AI proposal writes a task only after confirmation reaches storage',
       () async {
     final tool = TodoProposalSkill().tools!.single;
-    final proposalResult = await Function.apply(tool.executable!, [
-      'Preparar apresentação',
-      'ambiguous',
-      'unspecified',
-      null,
-      'sexta',
-      null,
-      null,
-    ]) as AgentToolResult;
+    final proposalResult = await callTool<AgentToolResult>(tool, {
+      'title': 'Preparar apresentação',
+      'date_state': 'ambiguous',
+      'date_phrase': 'sexta',
+      'time_state': 'unspecified',
+    });
     final collector = ChatTurnArtifactCollector(sourceRunId: 'turn-1');
     final artifacts = collector.addFromToolResult(
       metadata: proposalResult.metadata,

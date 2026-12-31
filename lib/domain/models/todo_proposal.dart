@@ -9,26 +9,32 @@ class TodoProposal {
     required String title,
     required this.dateState,
     required this.timeState,
-    this.dueDate,
-    this.datePhrase,
-    this.dueTime,
-    this.timePhrase,
-  }) : title = title.trim() {
+    String? dueDate,
+    String? datePhrase,
+    String? dueTime,
+    String? timePhrase,
+  })  : title = title.trim(),
+        // Some models send every optional field, blank when unused.
+        dueDate = _optionalText(dueDate),
+        datePhrase = _optionalText(datePhrase),
+        dueTime = _optionalText(dueTime),
+        timePhrase = _optionalText(timePhrase) {
     if (id.trim().isEmpty || this.title.isEmpty) {
       throw ArgumentError('Todo proposal needs an id and title');
     }
-    if (dateState == TodoProposalDateState.explicit && !_isValidDate(dueDate)) {
+    if (dateState == TodoProposalDateState.explicit &&
+        !_isValidDate(this.dueDate)) {
       throw ArgumentError.value(dueDate, 'dueDate');
     }
-    if (dateState != TodoProposalDateState.explicit && dueDate != null) {
+    if (dateState != TodoProposalDateState.explicit && this.dueDate != null) {
       throw ArgumentError('only an explicit proposal date may have dueDate');
     }
     if (timeState == TodoProposalTimeState.explicit &&
-        (!_isValidTime(dueTime) ||
+        (!_isValidTime(this.dueTime) ||
             dateState == TodoProposalDateState.unspecified)) {
       throw ArgumentError.value(dueTime, 'dueTime');
     }
-    if (timeState != TodoProposalTimeState.explicit && dueTime != null) {
+    if (timeState != TodoProposalTimeState.explicit && this.dueTime != null) {
       throw ArgumentError('only an explicit proposal time may have dueTime');
     }
   }

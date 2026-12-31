@@ -12,6 +12,8 @@ import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/tool_dispatch.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -347,7 +349,8 @@ void main() {
     expect(skill.systemPrompt, contains('newer moment'));
   });
 
-  test('SuggestTask tool attaches a TodoProposal onto speak decision', () {
+  test('SuggestTask tool attaches a TodoProposal onto speak decision',
+      () async {
     final now = DateTime.parse('2026-07-13T21:00:00+08:00');
     CharacterInitiativeDecision? decision;
     final skill = CharacterInitiativeSkill(
@@ -367,15 +370,15 @@ void main() {
     final speakTool = skill.tools!.singleWhere((t) => t.name == 'Speak');
 
     // Call SuggestTask
-    Function.apply(suggestTool.executable!, [
-      'Beber mais água',
-      'unspecified',
-      'unspecified',
-      null,
-      null,
-      null,
-      null,
-    ]);
+    await callTool<dynamic>(suggestTool, {
+      'title': 'Beber mais água',
+      'date_state': 'unspecified',
+      'due_date': '',
+      'date_phrase': '',
+      'time_state': 'unspecified',
+      'due_time': '',
+      'time_phrase': '',
+    });
 
     // Call Speak
     Function.apply(speakTool.executable!, [
