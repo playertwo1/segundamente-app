@@ -193,6 +193,11 @@ class PersonaDailyContextRanker {
       isPortuguese: isPortuguese,
     );
     final name = effectiveCharacter.name;
+    final pilotActive = VoiceComposer.isActiveFor(
+      characterId: effectiveCharacter.id,
+      enabled: pilotVoiceEnabled,
+      languageCode: languageCode,
+    );
     final voiceRules = VoiceComposer.voiceRulesFor(
       characterId: effectiveCharacter.id,
       channel: VoiceChannel.dailyMessage,
@@ -209,6 +214,9 @@ class PersonaDailyContextRanker {
 
     if (isPortuguese) {
       final itemNoun = isCommitment ? 'compromisso em aberto' : 'anotação';
+      final pathRule = pilotActive
+          ? '- Escolha UM caminho na voz própria desta persona: reagir ao item ou lembrar dele, seguindo as regras de `## Voice` (sem forçar pergunta no fim).\n'
+          : '- Escolha UM caminho: comentar sobre o item, fazer uma pergunta sobre ele ou lembrar dele. Não faça os três.\n';
       return 'Você é $name. Puxe assunto com o usuário hoje, em uma mensagem de chat, do jeito que $name faria numa conversa real, sobre o item abaixo.\n'
           '\n'
           '<character_profile>\n'
@@ -225,7 +233,7 @@ class PersonaDailyContextRanker {
           '\n'
           'Regras:\n'
           '- Máximo 2 frases, no tom de uma mensagem de chat.\n'
-          '- Escolha UM caminho: comentar sobre o item, fazer uma pergunta sobre ele ou lembrar dele. Não faça os três.\n'
+          '$pathRule'
           '- Fale do assunto de modo natural. Não diga "anotação", "registro" nem a idade do item.\n'
           '- Não justifique por que voltou a esse assunto, a não ser que o resumo traga um prazo real; só então pode citar o prazo.\n'
           '- Não invente fatos, lembranças nem promessas.\n'

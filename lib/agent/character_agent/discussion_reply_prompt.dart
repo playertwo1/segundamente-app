@@ -32,6 +32,11 @@ String buildDiscussionReplySystemPrompt({
     languageCode: languageCode,
   );
   final name = CharacterConversationSkill.promptName(effectiveCharacter.name);
+  final pilotActive = VoiceComposer.isActiveFor(
+    characterId: effectiveCharacter.id,
+    enabled: pilotVoiceEnabled,
+    languageCode: languageCode,
+  );
   final voiceRules = VoiceComposer.voiceRulesFor(
     characterId: effectiveCharacter.id,
     channel: VoiceChannel.mainChat,
@@ -56,7 +61,7 @@ String buildDiscussionReplySystemPrompt({
     InviteReason.fallback => 'The user asked a question in the main chat.',
   };
   final replyExample = personaLabel(name, replyTo: 'Other');
-  final contribution = pilotPosture.isEmpty
+  final contribution = !pilotActive
       ? '''Otherwise, add one substantive contribution in your own voice: a counterpoint,
   a missing condition, a concrete example, a revision after an objection, or a
   clarifying question for the user. About three to six sentences is only a
