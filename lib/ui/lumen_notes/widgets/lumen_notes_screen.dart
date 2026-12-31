@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:memex/domain/models/sync_contract_v11.dart';
 import 'package:memex/l10n/app_localizations.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/lumen_notes/lumen_note_utils.dart';
 import 'package:memex/ui/lumen_notes/view_models/lumen_notes_viewmodel.dart';
 import 'package:memex/utils/result.dart';
@@ -163,11 +165,8 @@ class _LumenNotesScreenState extends State<LumenNotesScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        title: Text(widget.title ?? _l10n(context).lumenNotesTitle),
-        backgroundColor: colorScheme.surface,
-        foregroundColor: colorScheme.onSurface,
-        elevation: 0,
+      appBar: EditorialAppBar(
+        title: widget.title ?? _l10n(context).lumenNotesTitle,
       ),
       body: _buildBody(context),
     );
@@ -310,7 +309,7 @@ class _LumenNotesScreenState extends State<LumenNotesScreen> {
         physics: canRefresh ? const AlwaysScrollableScrollPhysics() : null,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         itemCount: filtered.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        separatorBuilder: (_, __) => const SizedBox.shrink(),
         itemBuilder: (context, index) {
           final note = filtered[index];
           return _LumenNoteCard(
@@ -510,15 +509,14 @@ class _LumenNoteCard extends StatelessWidget {
     final summary = note.summary?.trim();
 
     return Material(
-      color: colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
+      color: Colors.transparent,
+      shape: const Border(bottom: BorderSide(color: AppColors.divider)),
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(vertical: 16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 note.title.trim().isEmpty
@@ -839,11 +837,8 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
       },
       child: Scaffold(
         backgroundColor: colorScheme.surface,
-        appBar: AppBar(
-          title: Text(l10n.lumenNoteTitle),
-          backgroundColor: colorScheme.surface,
-          foregroundColor: colorScheme.onSurface,
-          elevation: 0,
+        appBar: EditorialAppBar(
+          title: l10n.lumenNoteTitle,
           actions: [
             IconButton(
               key: const ValueKey('lumen_note_copy_action'),

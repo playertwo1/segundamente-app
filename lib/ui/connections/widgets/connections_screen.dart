@@ -3,6 +3,7 @@ import 'package:memex/domain/models/external_connection.dart';
 import 'package:memex/ui/connections/connections_l10n.dart';
 import 'package:memex/ui/connections/view_models/connections_viewmodel.dart';
 import 'package:memex/ui/connections/widgets/connection_cards.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 
 /// V3-08 Progressive External Connections screen (08-01 through 08-10).
@@ -41,10 +42,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
 
         return Scaffold(
           backgroundColor: HorizonteTokens.bg,
-          appBar: AppBar(
-            backgroundColor: HorizonteTokens.bg,
-            foregroundColor: HorizonteTokens.ivory,
-            elevation: 0,
+          appBar: EditorialAppBar(
             leading: selected != null
                 ? IconButton(
                     key: const ValueKey<String>('conn_back_btn'),
@@ -57,12 +55,9 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                     onPressed: widget.viewModel.clearSelection,
                   )
                 : null,
-            title: Text(
-              selected != null
-                  ? strings.providerName(selected.provider)
-                  : strings.screenTitle,
-              style: HorizonteTokens.displayStyle(fontSize: 22),
-            ),
+            title: selected != null
+                ? strings.providerName(selected.provider)
+                : strings.screenTitle,
           ),
           body: SafeArea(
             child: AnimatedSwitcher(

@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:memex/data/services/whisper_service.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
-import 'package:memex/utils/user_storage.dart';
-import 'package:memex/ui/settings/widgets/model_stats_page.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/insight/widgets/insight_template_gallery_page.dart';
-import 'package:memex/ui/timeline/widgets/timeline_template_gallery_page.dart';
-import 'package:memex/ui/settings/widgets/log_viewer_page.dart';
+import 'package:memex/ui/settings/widgets/agent_config_list_page.dart';
 import 'package:memex/ui/settings/widgets/agent_state_viewer_page.dart';
 import 'package:memex/ui/settings/widgets/async_task_list_page.dart';
-import 'package:memex/ui/settings/widgets/agent_config_list_page.dart';
 import 'package:memex/ui/settings/widgets/custom_agent_config_page.dart';
+import 'package:memex/ui/settings/widgets/log_viewer_page.dart';
+import 'package:memex/ui/settings/widgets/model_stats_page.dart';
 import 'package:memex/ui/settings/widgets/skills_management_page.dart';
+import 'package:memex/ui/timeline/widgets/timeline_template_gallery_page.dart';
 import 'package:memex/utils/toast_helper.dart';
+import 'package:memex/utils/user_storage.dart';
 
 class DebugSettingsPage extends StatelessWidget {
   final Future<void> Function() onClearToken;
@@ -100,13 +100,8 @@ class DebugSettingsPage extends StatelessWidget {
     return PopScope(
       canPop: !isClearingToken,
       child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: AppColors.background,
-          surfaceTintColor: AppColors.background,
-          title: Text(
-            UserStorage.l10n.debugging,
-            style: HorizonteTokens.displayStyle(fontSize: 22),
-          ),
+        appBar: EditorialAppBar(
+          title: UserStorage.l10n.debugging,
           leading: isClearingToken && canPopRoute
               ? IconButton(
                   key: const ValueKey('debug-settings-back-button'),
@@ -330,20 +325,11 @@ class DebugSettingsPage extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: isLoading ? null : onTap,
-        borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.cardBackground,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.divider),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.textSecondary.withValues(alpha: 0.08),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.divider)),
           ),
           child: Row(
             children: [

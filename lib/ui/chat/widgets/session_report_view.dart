@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/domain/models/session_report.dart';
 import 'package:memex/domain/models/session_report_export.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/local_image.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 
 class SessionReportView extends StatefulWidget {
@@ -132,8 +134,6 @@ class _SessionReportViewState extends State<SessionReportView> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(l10n.sessionReportTitle, key: const ValueKey('report_title')),
-        const SizedBox(height: 8),
         SizedBox(
           height: 48,
           child: DropdownButton<ReportKind>(
@@ -213,7 +213,14 @@ class _SessionReportViewState extends State<SessionReportView> {
             key: const ValueKey('report_error'),
           ),
         if (report != null)
-          Text(report.title, key: const ValueKey('report_stored_title')),
+          Padding(
+            padding: const EdgeInsets.only(top: 20, bottom: 4),
+            child: Text(
+              report.title,
+              key: const ValueKey('report_stored_title'),
+              style: HorizonteTokens.displayStyle(fontSize: 24),
+            ),
+          ),
         if (report != null && report.images.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(
@@ -260,12 +267,25 @@ class _SessionReportViewState extends State<SessionReportView> {
           Text(
             l10n.reportImagesUnavailable,
             key: const ValueKey('report_images_unavailable'),
+            style:
+                const TextStyle(fontSize: 14, color: AppColors.textSecondary),
           ),
         if (report != null)
           for (final section in report.sections) ...[
-            Text(
-              _sectionLabel(section),
-              key: ValueKey('report_section_${section.name}'),
+            Padding(
+              padding: const EdgeInsets.only(top: 20, bottom: 4),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  _sectionLabel(section),
+                  key: ValueKey('report_section_${section.name}'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: HorizonteTokens.copperSoft,
+                  ),
+                ),
+              ),
             ),
             for (final item in visible.where((item) => item.kind == section))
               _ReportItemTile(
@@ -380,6 +400,12 @@ class _ReportItemTile extends StatelessWidget {
       children: [
         ListTile(
           key: ValueKey('report_item_${item.id}'),
+          contentPadding: EdgeInsets.zero,
+          subtitleTextStyle: const TextStyle(
+            fontSize: 14,
+            color: AppColors.textSecondary,
+            height: 1.35,
+          ),
           leading: Semantics(
             label: item.text,
             child: Checkbox(

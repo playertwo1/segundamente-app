@@ -1,10 +1,11 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:memex/utils/user_storage.dart';
 import 'package:memex/data/services/health_service.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
-import 'dart:io' show Platform;
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/utils/user_storage.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class SystemAuthorizationPage extends StatefulWidget {
   const SystemAuthorizationPage({super.key});
@@ -228,13 +229,8 @@ class _SystemAuthorizationPageState extends State<SystemAuthorizationPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        title: Text(
-          UserStorage.l10n.systemAuthorization,
-          style: HorizonteTokens.displayStyle(fontSize: 22),
-        ),
+      appBar: EditorialAppBar(
+        title: UserStorage.l10n.systemAuthorization,
       ),
       backgroundColor: AppColors.background,
       body: ListView(

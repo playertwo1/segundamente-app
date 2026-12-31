@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:memex/config/app_config.dart';
 import 'package:memex/data/repositories/memex_router.dart';
-import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/domain/models/data_route.dart';
+import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/settings/view_models/ai_service_setup_viewmodel.dart';
 import 'package:memex/ui/settings/widgets/memex_auth_section.dart';
@@ -128,7 +129,7 @@ class _AiServiceSetupPageState extends State<AiServiceSetupPage> {
           children: [
             _AiServiceHeader(
               icon: Icons.auto_awesome_rounded,
-              title: l10n.aiModelHubTitle,
+              title: widget.onboardingMode ? l10n.aiModelHubTitle : null,
               description: l10n.aiModelHubSubtitle,
             ),
             const SizedBox(height: 18),
@@ -430,7 +431,6 @@ class _MemexOfficialServicePageState extends State<MemexOfficialServicePage> {
           children: [
             _AiServiceHeader(
               icon: Icons.verified_outlined,
-              title: l10n.aiServiceMemexRouteTitle,
               description: l10n.aiServiceSettingsDescription,
             ),
             const SizedBox(height: 18),
@@ -558,17 +558,9 @@ class _AiServicePageScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        elevation: 0,
+      appBar: EditorialAppBar(
         automaticallyImplyLeading: automaticallyImplyLeading,
-        title: title == null
-            ? null
-            : Text(
-                title!,
-                style: HorizonteTokens.displayStyle(fontSize: 22),
-              ),
+        title: title,
         actions: actions,
       ),
       body: SafeArea(
@@ -589,12 +581,12 @@ class _AiServicePageScaffold extends StatelessWidget {
 class _AiServiceHeader extends StatelessWidget {
   const _AiServiceHeader({
     required this.icon,
-    required this.title,
+    this.title,
     required this.description,
   });
 
   final IconData icon;
-  final String title;
+  final String? title;
   final String description;
 
   @override
@@ -613,16 +605,13 @@ class _AiServiceHeader extends StatelessWidget {
             ),
             child: Icon(icon, color: AppColors.primary, size: 24),
           ),
-          const SizedBox(height: 18),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 28,
-              height: 1.15,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+          if (title != null) ...[
+            const SizedBox(height: 18),
+            Text(
+              title!,
+              style: HorizonteTokens.displayStyle(fontSize: 28, height: 1.15),
             ),
-          ),
+          ],
           const SizedBox(height: 10),
           Text(
             description,

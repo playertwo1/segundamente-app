@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:memex/data/services/file_import_service.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/settings/view_models/data_import_viewmodel.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -191,13 +191,8 @@ class _DataImportPageState extends State<DataImportPage> {
           },
           child: Scaffold(
             backgroundColor: AppColors.background,
-            appBar: AppBar(
-              title: Text(
-                UserStorage.l10n.dataImportTitle,
-                style: HorizonteTokens.displayStyle(fontSize: 22),
-              ),
-              backgroundColor: AppColors.background,
-              surfaceTintColor: AppColors.background,
+            appBar: EditorialAppBar(
+              title: UserStorage.l10n.dataImportTitle,
               leading: canPopRoute
                   ? IconButton(
                       key: const ValueKey('data-import-back-button'),
@@ -218,13 +213,8 @@ class _DataImportPageState extends State<DataImportPage> {
               children: [
                 if (errorMessage != null)
                   _buildErrorBanner(errorMessage, isBusy),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.divider),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -241,18 +231,9 @@ class _DataImportPageState extends State<DataImportPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  UserStorage.l10n.dataImportTitle,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
                                   UserStorage.l10n.dataImportDescription,
                                   style: const TextStyle(
-                                    fontSize: 13,
+                                    fontSize: 15,
                                     color: AppColors.textSecondary,
                                     height: 1.4,
                                   ),

@@ -3,17 +3,16 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:memex/utils/safe_archive_path.dart';
-import 'package:path/path.dart' as path;
-
 import 'package:memex/data/services/file_system_service.dart';
-import 'package:memex/utils/toast_helper.dart';
-import 'package:memex/utils/user_storage.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
-import 'package:memex/ui/core/themes/app_colors.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/utils/safe_archive_path.dart';
+import 'package:memex/utils/toast_helper.dart';
+import 'package:memex/utils/user_storage.dart';
+import 'package:path/path.dart' as path;
 
 /// Skills directory browser & downloader.
 /// Root is `_UserSettings/skills/` under the user workspace.
@@ -424,14 +423,9 @@ class _SkillsManagementPageState extends State<SkillsManagementPage> {
       },
       child: Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(
+        appBar: EditorialAppBar(
           leading: _canGoBack ? AppBackButton(onTap: _goBack) : null,
-          title: Text(
-            l10n.skillsManagement,
-            style: HorizonteTokens.displayStyle(fontSize: 22),
-          ),
-          backgroundColor: AppColors.background,
-          surfaceTintColor: AppColors.background,
+          title: l10n.skillsManagement,
           actions: [
             IconButton(
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -735,13 +729,11 @@ class _FileEditorPageState extends State<_FileEditorPage> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
+        appBar: EditorialAppBar(
           leading: AppBackButton(
             onTap: () => Navigator.maybePop(context),
           ),
-          title: Text(fileName, overflow: TextOverflow.ellipsis),
-          backgroundColor: AppColors.background,
-          surfaceTintColor: AppColors.background,
+          title: fileName,
           actions: [
             if (_hasChanges)
               Center(

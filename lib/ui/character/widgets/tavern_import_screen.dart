@@ -5,6 +5,7 @@ import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/asset_picker_text.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_gestos.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -178,19 +179,8 @@ class _TavernImportScreenState extends State<TavernImportScreen> {
       canPop: !_isImporting,
       child: Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: Text(
-            UserStorage.l10n.importCharacterCard,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          backgroundColor: AppColors.background,
-          surfaceTintColor: AppColors.background,
-          elevation: 0,
-          centerTitle: true,
+        appBar: EditorialAppBar(
+          title: UserStorage.l10n.importCharacterCard,
           leading: AppBackButton(
             onTap: () => Navigator.of(context).maybePop(),
           ),

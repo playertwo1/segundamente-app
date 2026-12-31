@@ -3,6 +3,7 @@ import 'package:memex/domain/models/glossary.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/glossary/view_models/glossary_viewmodel.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
@@ -55,13 +56,8 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
         final vm = widget.viewModel;
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: Text(
-              l10n.glossaryTitle,
-              style: HorizonteTokens.displayStyle(fontSize: 22),
-            ),
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
+          appBar: EditorialAppBar(
+            title: l10n.glossaryTitle,
             leading: const AppBackButton(),
           ),
           body: vm.isLoading && vm.terms.isEmpty

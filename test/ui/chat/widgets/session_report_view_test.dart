@@ -9,6 +9,7 @@ import 'package:memex/domain/models/session_report.dart';
 import 'package:memex/domain/models/session_report_export.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/chat/widgets/session_report_view.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -101,6 +102,13 @@ void main() {
         find.byKey(const ValueKey('report_section_decision')), findsOneWidget);
     expect(find.byKey(const ValueKey('report_section_question')), findsNothing);
     expect(find.text('Relatório de reunião'), findsOneWidget);
+    // Section labels and the report title stand out from the item text.
+    final title = tester.widget<Text>(find.text('Relatório de reunião'));
+    final section = tester.widget<Text>(
+      find.byKey(const ValueKey('report_section_decision')),
+    );
+    expect(title.style!.fontSize, 24);
+    expect(section.style!.color, HorizonteTokens.copperSoft);
     final l10n = AppLocalizations.of(
       tester.element(find.byType(SessionReportView)),
     )!;
@@ -227,6 +235,9 @@ void main() {
   });
 
   testWidgets('a task becomes definitive only after approval', (tester) async {
+    // Phone height: section labels now have breathing room above them.
+    tester.view.physicalSize = const Size(2400, 2300);
+    addTearDown(tester.view.reset);
     var report = sessionReportFromModelJson(
       sessionId: 's',
       kind: ReportKind.reuniao,
@@ -397,7 +408,8 @@ void main() {
       l10n.reportRevisionReasonLabel,
     );
 
-    final cancelButton = find.byKey(const ValueKey('report_edit_cancel_item_1'));
+    final cancelButton =
+        find.byKey(const ValueKey('report_edit_cancel_item_1'));
     await tester.ensureVisible(cancelButton);
     await tester.tap(cancelButton);
     await tester.pumpAndSettle();

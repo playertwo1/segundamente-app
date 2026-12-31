@@ -7,7 +7,7 @@ import 'package:memex/domain/models/media_library_item.dart';
 import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/media_library/view_models/media_library_viewmodel.dart';
 import 'package:memex/ui/timeline/widgets/timeline/asset_header_gallery.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -66,11 +66,9 @@ class _MediaLibraryScreenState extends State<MediaLibraryScreen> {
 
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
-            elevation: 0,
-            title: _searching
+          appBar: EditorialAppBar(
+            title: _searching ? null : l10n.mediaLibraryTitle,
+            toolbar: _searching
                 ? TextField(
                     controller: _searchController,
                     autofocus: true,
@@ -83,10 +81,7 @@ class _MediaLibraryScreenState extends State<MediaLibraryScreen> {
                     ),
                     onChanged: vm.setSearchQuery,
                   )
-                : Text(
-                    l10n.mediaLibraryTitle,
-                    style: HorizonteTokens.displayStyle(fontSize: 22),
-                  ),
+                : null,
             actions: [
               IconButton(
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -428,11 +423,12 @@ class _FilterBar extends StatelessWidget {
               materialTapTargetSize: MaterialTapTargetSize.padded,
               shape: const StadiumBorder(),
               onSelected: (_) => viewModel.setFilter(filter),
-              selectedColor: AppColors.primary.withValues(alpha: 0.15),
+              selectedColor: AppColors.primary,
               labelStyle: TextStyle(
                 color: viewModel.filter == filter
-                    ? AppColors.primary
-                    : AppColors.textSecondary,
+                    ? AppColors.onPrimary
+                    : AppColors.textPrimary,
+                fontSize: 14,
                 fontWeight: viewModel.filter == filter
                     ? FontWeight.w600
                     : FontWeight.w500,

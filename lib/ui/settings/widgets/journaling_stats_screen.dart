@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-
 import 'package:memex/domain/models/user_stats_model.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/settings/view_models/journaling_stats_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -51,20 +51,9 @@ class _JournalingStatsScreenState extends State<JournalingStatsScreen> {
         final vm = widget.viewModel;
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
-            elevation: 0,
+          appBar: EditorialAppBar(
             leading: const AppBackButton(),
-            centerTitle: true,
-            title: Text(
-              l10n.journalingStatsTitle,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            title: l10n.journalingStatsTitle,
             actions: [
               IconButton(
                 key: const ValueKey('journaling_stats_refresh_button'),

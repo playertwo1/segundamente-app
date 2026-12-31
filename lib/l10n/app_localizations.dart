@@ -2598,7 +2598,7 @@ abstract class AppLocalizations {
   /// No description provided for @timelineFilterAll.
   ///
   /// In en, this message translates to:
-  /// **'ALL'**
+  /// **'All'**
   String get timelineFilterAll;
 
   /// No description provided for @timelineFilterFavorites.
@@ -9462,7 +9462,7 @@ abstract class AppLocalizations {
   /// No description provided for @activeAssistantSummaryBanner.
   ///
   /// In en, this message translates to:
-  /// **'{count} assistant update(s)'**
+  /// **'{count, plural, =1{1 assistant update} other{{count} assistant updates}}'**
   String activeAssistantSummaryBanner(int count);
 
   /// No description provided for @mediaLibraryTitle.

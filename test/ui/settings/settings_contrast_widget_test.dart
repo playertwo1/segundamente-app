@@ -49,6 +49,9 @@ void main() {
   testWidgets(
       'ModelConfigEditPage uses amber save icon and dark capability chips',
       (tester) async {
+    // Phone height: the large title takes one more line than the old bar.
+    tester.view.physicalSize = const Size(2400, 2300);
+    addTearDown(tester.view.reset);
     const config = LLMConfig(
       key: 'openai-main',
       type: LLMConfig.typeChatCompletion,
@@ -234,7 +237,8 @@ void main() {
     );
     final lowBalanceDec = lowBalanceContainer.decoration! as BoxDecoration;
     expect(lowBalanceDec.color, AppColors.warningSurface);
-    expect((lowBalanceDec.border! as Border).top.color, AppColors.warningBorder);
+    expect(
+        (lowBalanceDec.border! as Border).top.color, AppColors.warningBorder);
 
     // Open pricing bottom sheet and verify dark sheet + amber selected plan tile.
     await tester.tap(find.text(UserStorage.l10n.memexTopUpButton));

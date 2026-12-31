@@ -6,6 +6,7 @@ import 'package:memex/domain/models/data_route.dart';
 import 'package:memex/ui/chat/view_models/duplex_voice_viewmodel.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -65,13 +66,9 @@ class _DuplexVoiceScreenState extends State<DuplexVoiceScreen>
     final l10n = UserStorage.l10n;
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
+      appBar: EditorialAppBar(
         leading: const AppBackButton(),
-        title: Text(
-          l10n.duplexTitle,
-          style: const TextStyle(fontSize: 18, color: AppColors.textPrimary),
-        ),
+        title: l10n.duplexTitle,
       ),
       body: SafeArea(
         child: ListenableBuilder(

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:memex/db/app_database.dart';
 import 'package:memex/data/repositories/memex_router.dart';
-import 'package:memex/utils/user_storage.dart';
+import 'package:memex/db/app_database.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/widgets/event_trail_indicator.dart';
+import 'package:memex/utils/user_storage.dart';
 
 @visibleForTesting
 String asyncTaskLoadErrorMessage(Object error) =>
@@ -122,13 +122,8 @@ class _AsyncTaskListPageState extends State<AsyncTaskListPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(
-          UserStorage.l10n.asyncTaskList,
-          style: HorizonteTokens.displayStyle(fontSize: 22),
-        ),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
+      appBar: EditorialAppBar(
+        title: UserStorage.l10n.asyncTaskList,
       ),
       body: RefreshIndicator(
         onRefresh: () => _loadTasks(refresh: true),

@@ -3,6 +3,7 @@ import 'package:memex/domain/models/todo_shortcut_settings.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/app_time_picker.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/todo/view_models/todo_shortcut_settings_viewmodel.dart';
 import 'package:memex/ui/todo/widgets/todo_horizonte_copy.dart';
@@ -34,13 +35,8 @@ class _TodoShortcutSettingsPageState extends State<TodoShortcutSettingsPage> {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: HorizonteTokens.bg,
-      appBar: AppBar(
-        title: Text(
-          l10n.todoShortcutsTitle,
-          style: HorizonteTokens.displayStyle(fontSize: 22),
-        ),
-        backgroundColor: HorizonteTokens.bg,
-        surfaceTintColor: Colors.transparent,
+      appBar: EditorialAppBar(
+        title: l10n.todoShortcutsTitle,
       ),
       body: ListenableBuilder(
         listenable: widget.viewModel,

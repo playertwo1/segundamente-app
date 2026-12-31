@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:memex/domain/models/persona_weekly_metrics.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/settings/view_models/persona_weekly_metrics_viewmodel.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -117,10 +118,8 @@ class _PersonaWeeklyMetricsPageState extends State<PersonaWeeklyMetricsPage> {
         final vm = widget.viewModel;
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: Text(l10n.personaWeeklyMetricsTitle),
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
+          appBar: EditorialAppBar(
+            title: l10n.personaWeeklyMetricsTitle,
             actions: [
               IconButton(
                 key: const ValueKey('weekly_metrics_refresh'),
@@ -637,11 +636,9 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.divider),
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
       ),
       child: child,
     );

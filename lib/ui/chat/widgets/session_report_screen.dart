@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/domain/models/session_report_export.dart';
-import 'package:memex/ui/corrections/view_models/corrections_viewmodel.dart';
-import 'package:memex/ui/corrections/widgets/corrections_screen.dart';
-import 'package:memex/ui/revisions/view_models/report_revisions_viewmodel.dart';
-import 'package:memex/ui/revisions/widgets/report_revisions_screen.dart';
-import 'package:provider/provider.dart';
 import 'package:memex/ui/chat/view_models/session_report_viewmodel.dart';
 import 'package:memex/ui/chat/widgets/session_report_view.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/corrections/view_models/corrections_viewmodel.dart';
+import 'package:memex/ui/corrections/widgets/corrections_screen.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/revisions/view_models/report_revisions_viewmodel.dart';
+import 'package:memex/ui/revisions/widgets/report_revisions_screen.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/share_service.dart';
 import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
-import 'package:memex/ui/core/themes/app_colors.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:provider/provider.dart';
 
 class SessionReportScreen extends StatefulWidget {
   const SessionReportScreen({super.key, required this.viewModel});
@@ -54,11 +55,8 @@ class _SessionReportScreenState extends State<SessionReportScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(UserStorage.l10n.sessionReportTitle),
-        backgroundColor: AppColors.cardBackground,
-        surfaceTintColor: AppColors.cardBackground,
-        elevation: 0,
+      appBar: EditorialAppBar(
+        title: UserStorage.l10n.sessionReportTitle,
         actions: [
           IconButton(
             key: const ValueKey('report_revisions'),
@@ -134,7 +132,9 @@ class _SessionReportScreenState extends State<SessionReportScreen> {
                         format: format,
                         itemIds: itemIds,
                       );
-                      if (!mounted || !context.mounted || result.isError) return;
+                      if (!mounted || !context.mounted || result.isError) {
+                        return;
+                      }
                       try {
                         await ShareService.shareExistingFile(
                           context,

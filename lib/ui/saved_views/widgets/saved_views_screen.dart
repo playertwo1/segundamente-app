@@ -4,6 +4,7 @@ import 'package:memex/domain/models/saved_view.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/saved_views/view_models/saved_views_viewmodel.dart';
@@ -79,13 +80,8 @@ class _SavedViewsScreenState extends State<SavedViewsScreen> {
         final vm = widget.viewModel;
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: Text(
-              l10n.savedViewsTitle,
-              style: HorizonteTokens.displayStyle(fontSize: 22),
-            ),
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
+          appBar: EditorialAppBar(
+            title: l10n.savedViewsTitle,
             leading: const AppBackButton(),
             actions: [
               IconButton(

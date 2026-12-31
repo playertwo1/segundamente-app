@@ -3,8 +3,8 @@ import 'package:memex/domain/models/tag_tree.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/back_button.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/tags/view_models/tag_tree_viewmodel.dart';
 import 'package:memex/utils/user_storage.dart';
 
@@ -35,13 +35,8 @@ class _TagTreeScreenState extends State<TagTreeScreen> {
         final vm = widget.viewModel;
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: Text(
-              UserStorage.l10n.tagTreeTitle,
-              style: HorizonteTokens.displayStyle(fontSize: 22),
-            ),
-            backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
+          appBar: EditorialAppBar(
+            title: UserStorage.l10n.tagTreeTitle,
             leading: const AppBackButton(),
           ),
           body: vm.isLoading && vm.roots.isEmpty

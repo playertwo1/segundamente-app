@@ -146,6 +146,9 @@ void main() {
 
   testWidgets('edits and saves the automatic selection interest filter',
       (tester) async {
+    // Phone height: the large title takes one more line than the old bar.
+    tester.view.physicalSize = const Size(2400, 2300);
+    addTearDown(tester.view.reset);
     final existing = curador.copyWith(
       interestFilter: 'artigos, livros e referências',
     );
