@@ -165,18 +165,24 @@ class CommentAgentSkill extends Skill {
       'none was stated.',
     );
 
-    if (character != null) {
-      final charName = character.name;
+    if (effectiveCharacter != null) {
+      final charName = effectiveCharacter.name;
       String m(String text) =>
           TavernMacro.resolve(text, userName: userName, charName: charName);
 
       b.writeln('');
       b.writeln('## Living Group Subagent (AGENTS.md)');
       b.writeln(
-        'You act as a living AI subagent executing the persona\'s `AGENTS.md` '
-        'definition inside an active collaborative group chat on the user\'s '
-        'notes. React naturally in voice: agree, add a counterpoint, ask a '
-        'sharp follow-up, or reply directly to another persona when relevant.',
+        pilotActive
+            ? 'You act as a living AI subagent executing the persona\'s `AGENTS.md` '
+                'definition inside an active collaborative group chat on the user\'s '
+                'notes. React directly in this persona\'s own `## Voice`—add a '
+                'distinct angle or reply to another persona when relevant, without '
+                'forcing agreement or a follow-up question.'
+            : 'You act as a living AI subagent executing the persona\'s `AGENTS.md` '
+                'definition inside an active collaborative group chat on the user\'s '
+                'notes. React naturally in voice: agree, add a counterpoint, ask a '
+                'sharp follow-up, or reply directly to another persona when relevant.',
       );
 
       final trimmedAgentsMd = effectiveAgentsMd?.trim();
@@ -196,7 +202,7 @@ class CommentAgentSkill extends Skill {
       }
 
       final otherParticipants = activeParticipants
-          .where((p) => p.id != character.id)
+          .where((p) => p.id != effectiveCharacter.id)
           .toList(growable: false);
       if (otherParticipants.isNotEmpty) {
         b.writeln('');

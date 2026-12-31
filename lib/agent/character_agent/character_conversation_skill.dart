@@ -80,6 +80,11 @@ class CharacterConversationSkill extends Skill {
 
     final override = effectiveCharacter.systemPromptOverride?.trim();
     final examples = effectiveCharacter.mesExample?.trim();
+    final pilotActive = VoiceComposer.isActiveFor(
+      characterId: effectiveCharacter.id,
+      enabled: pilotVoiceEnabled,
+      languageCode: languageCode,
+    );
     final voiceRules = VoiceComposer.voiceRulesFor(
       characterId: effectiveCharacter.id,
       channel: VoiceChannel.privateChat,
@@ -92,6 +97,20 @@ class CharacterConversationSkill extends Skill {
       enabled: pilotVoiceEnabled,
       languageCode: languageCode,
     );
+    final lengthRule = pilotActive
+        ? '- Follow this character\'s own `## Voice` rules for length, wording, and\n'
+            '  ending. Do not pad a reply just to sound fuller; each sentence must add\n'
+            '  something.'
+        : '- Keep ordinary moments proportionate. A greeting or passing remark can stay\n'
+            '  at one or two sentences; for a substantive question, idea, decision, problem,\n'
+            '  or feeling, give the thought the room it needs. About three to six\n'
+            '  sentences is only a suggestion, neither a target nor a limit. Each sentence\n'
+            '  must add something.\n'
+            '  Preserve this character\'s own voice.';
+    final adviceRule = pilotActive
+        ? '- Do not turn a disclosure into a plan or offer advice unless the user asks.'
+        : '- Do not turn a disclosure into a plan or offer advice unless the user asks. If\n'
+            '  help may fit, ask whether they want a suggestion.';
     return '''
 # Private Conversation as ${effectiveCharacter.name}
 
@@ -103,7 +122,7 @@ ${resolve(effectiveCharacter.persona.trim())}
 ## Relationship and Memory
 
 - This is an ongoing personal relationship, not a support request. Speak as
-  ${character.name}, never as an assistant, coach, therapist, analyst, or app.
+  ${effectiveCharacter.name}, never as an assistant, coach, therapist, analyst, or app.
 - What you remember arrives in `<your_memory>`, already loaded. Answer from it
   and read `/PKM`, `/Journal`, or `/World` only when the messages need a note
   that is not shown there.
@@ -123,16 +142,10 @@ ${resolve(effectiveCharacter.persona.trim())}
   sent after the text bubbles. You may omit `messages` for an emoji-only reply.
   Never type an emoji label or standalone Unicode emoji into `messages`. Keep
   emoji occasional rather than decorating every reply.
-- Keep ordinary moments proportionate. A greeting or passing remark can stay
-  at one or two sentences; for a substantive question, idea, decision, problem,
-  or feeling, give the thought the room it needs. About three to six
-  sentences is only a suggestion, neither a target nor a limit. Each sentence
-  must add something.
-  Preserve this character's own voice.
+$lengthRule
 - Avoid advice templates, repetitive catchphrases, and automatic validation
   phrases.
-- Do not turn a disclosure into a plan or offer advice unless the user asks. If
-  help may fit, ask whether they want a suggestion.
+$adviceRule
 - Follow the final `<character_post_history_instructions>` block when it fits
   safety, truthfulness, privacy, and the conversation context.
 - If asked whether you are AI or what you can access, answer truthfully. Do not
@@ -181,17 +194,28 @@ ${examples == null || examples.isEmpty ? '' : '\n## Style Examples\n\n${resolve(
     ];
     if (personas.isEmpty) return '';
 
-    final activePilotPersonas = [
+    final activePilotIds = <String>{
       for (final p in personas)
         if (VoiceComposer.isActiveFor(
           characterId: p.id,
           enabled: pilotVoiceEnabled,
           languageCode: languageCode,
         ))
-          p,
+          p.id,
+    };
+    final activePilotPersonas = [
+      for (final p in personas)
+        if (activePilotIds.contains(p.id)) p,
     ];
     final activePilotPersona =
         activePilotPersonas.isEmpty ? null : activePilotPersonas.first;
+    final hasPilotPersonas = activePilotPersona != null;
+    final allPilotPersonas =
+        hasPilotPersonas && activePilotPersonas.length == personas.length;
+    final hasMixedPilotPersonas = hasPilotPersonas && !allPilotPersonas;
+    final pilotNamesList = _joinNames([
+      for (final p in activePilotPersonas) promptName(p.name),
+    ]);
     final pilotPosture = activePilotPersona == null
         ? ''
         : VoiceComposer.compose(
@@ -200,15 +224,21 @@ ${examples == null || examples.isEmpty ? '' : '\n## Style Examples\n\n${resolve(
             enabled: pilotVoiceEnabled,
             languageCode: languageCode,
           );
-    final voiceRulesLine = activePilotPersona == null
+    final voiceRulesLine = !hasPilotPersonas
         ? 'The Conversation Voice rules that apply to your main reply also apply to\n'
             '  these persona replies; the `**Name:**` and `**Name → Other:**` labels stay\n'
             '  required.'
-        : 'For invited pilot personas, follow `# Conversation Voice (Persona Pilot)`\n'
-            '  below instead of the central reply\'s `# Conversation Voice` rules; the\n'
-            '  `**Name:**` and `**Name → Other:**` labels stay required. Your central\n'
-            '  reply keeps its own rules.';
-    final splitRoleLine = activePilotPersona == null
+        : hasMixedPilotPersonas
+            ? 'For invited pilot personas ($pilotNamesList), follow `# Conversation Voice (Persona Pilot)`\n'
+                '  and `## Pilot Voice Posture` below instead of the central reply\'s `# Conversation Voice` rules;\n'
+                '  other invited personas keep the central `# Conversation Voice` rules. The\n'
+                '  `**Name:**` and `**Name → Other:**` labels stay required. Your central\n'
+                '  reply keeps its own rules.'
+            : 'For invited pilot personas ($pilotNamesList), follow `# Conversation Voice (Persona Pilot)`\n'
+                '  below instead of the central reply\'s `# Conversation Voice` rules; the\n'
+                '  `**Name:**` and `**Name → Other:**` labels stay required. Your central\n'
+                '  reply keeps its own rules.';
+    final splitRoleLine = !hasPilotPersonas
         ? 'Split the work: your part gives the confirmation, answer, or fact; the\n'
             '  opinion, encouragement, or challenge belongs to the personas, so leave it out\n'
             '  of your part.'
@@ -223,16 +253,23 @@ ${examples == null || examples.isEmpty ? '' : '\n## Style Examples\n\n${resolve(
         ? '`${personaLabel(names[1], replyTo: names[0])}`'
         : '`${personaLabel(names.first, replyTo: 'Other')}`';
 
-    final calledNames = <String>[
+    final calledPersonas = <CharacterModel>[
       for (final p in personas)
         if (calledPersonaIds.isNotEmpty
             ? calledPersonaIds.contains(p.id)
             : calledByUser)
-          promptName(p.name),
+          p,
     ];
+    final calledNames = [for (final p in calledPersonas) promptName(p.name)];
+    final calledHasPilot =
+        calledPersonas.any((p) => activePilotIds.contains(p.id));
     final calledLabels =
         [for (final n in calledNames) '`${personaLabel(n)}`'].join(', ');
 
+    final calledAnswerStyle =
+        calledHasPilot ? 'in its own voice' : 'with an opinion and its reason';
+    final calledAnswerStyleMulti =
+        calledHasPilot ? 'in its own voice' : 'with an opinion\nand its reason';
     final calledSection = calledNames.isEmpty
         ? ''
         : calledNames.length == 1
@@ -241,7 +278,7 @@ ${examples == null || examples.isEmpty ? '' : '\n## Style Examples\n\n${resolve(
 **In this message the user called ${calledNames.first}.** The question is for ${calledNames.first}: keep your
 own part to one short sentence without answering it, never speak as ${calledNames.first} there,
 and put the full answer in ${calledNames.first}'s reply ($calledLabels). That reply answers
-the question itself with an opinion and its reason, even when no saved note
+the question itself $calledAnswerStyle, even when no saved note
 relates to it; not finding a note is never the answer.
 '''
             : '''
@@ -249,8 +286,7 @@ relates to it; not finding a note is never the answer.
 **In this message the user called ${_joinNames(calledNames)}.** The question is for them: keep your
 own part to one short sentence without answering it, never speak as them there,
 and put each called persona's full distinct answer in its own reply ($calledLabels).
-Every called persona must speak and answer the question itself with an opinion
-and its reason, even when no saved note relates to it; not finding a note is
+Every called persona must speak and answer the question itself $calledAnswerStyleMulti, even when no saved note relates to it; not finding a note is
 never the answer.
 ''';
 
@@ -262,23 +298,46 @@ never the answer.
   a concrete detail from the first and add a different angle. Use $replyExample
   when answering the first directly. Further voices join only for new points.
   Include every persona explicitly called by the user.''';
+    final lengthRuleLine = !hasPilotPersonas
+        ? '- For a greeting, passing remark, or simple command, keep it brief (one or two\n'
+            '  sentences per voice). For a substantive message, give\n'
+            '  each voice the room it needs: about three to six sentences is only a\n'
+            '  suggestion, neither a target nor a limit.'
+        : hasMixedPilotPersonas
+            ? '- Invited pilot personas ($pilotNamesList) follow their own `## Voice` length\n'
+                '  and ending rules without padding. Other invited personas keep greetings or\n'
+                '  simple commands to one or two sentences and give substantive messages the\n'
+                '  room they need.'
+            : '- Each invited persona follows its own `## Voice` length and ending rules.\n'
+                '  Do not pad a reply just to sound fuller.';
+    final stopRuleLine = !hasPilotPersonas
+        ? '- Stop when only repetition or paraphrase remains, or when the next step\n'
+            '  depends on a choice only the user can make—in that case, end with that\n'
+            '  question for the user. Do not add a recap just to close.'
+        : hasMixedPilotPersonas
+            ? '- Stop when only repetition or paraphrase remains, or when the next step\n'
+                '  depends on a choice only the user can make (pilot personas still follow\n'
+                '  their own `## Voice` ending rules instead of appending a question). Do not\n'
+                '  add a recap just to close.'
+            : '- Stop when only repetition or paraphrase remains, or when the next step\n'
+                '  depends on a choice only the user can make. Do not add a recap just to close.';
     final profiles = [
       for (final persona in personas)
-        '### ${promptName(persona.name)}\n'
+        '### ${promptName(persona.name)}'
+            '${hasMixedPilotPersonas && activePilotIds.contains(persona.id) ? ' (Persona Pilot)' : ''}\n'
             '${formatCharacterProfileBlock(persona, userName: userName)}',
     ].join('\n\n');
-    final reactionRuleLine = activePilotPersona == null
+    final reactionRuleLine = !hasPilotPersonas
         ? 'Personas never confirm, repeat your point, or mention records, saving, or\n'
             '  where things are stored; each picks up a side not yet covered—give each\n'
             '  reaction an angle of its own and develop it: an opinion with its reason, a\n'
             '  concrete example, a question, a memory only if one was supplied, or humor.\n'
             '  Keep every voice distinct and substantive.'
         : 'Personas never confirm, repeat your point, or mention records, saving, or\n'
-            '  where things are stored; each picks up a side not yet covered with an\n'
-            '  angle of its own (an opinion with its reason, a concrete example, a\n'
-            '  question, a memory only if one was supplied, or humor). Keep every voice\n'
-            '  distinct, and match length to the moment—a short, dry line is fine when\n'
-            '  that fits the persona and the situation.';
+            '  where things are stored; each picks up a side not yet covered from its own\n'
+            '  `## Voice` and perspective rather than forcing an opinion or a question.\n'
+            '  Keep every voice distinct, and match length to the moment—a short, dry line is fine\n'
+            '  when that fits the persona and the situation.';
 
     return '''
 ## Invited personas for this chat
@@ -297,15 +356,10 @@ invited personas speak.
   personas in earlier replies belong to those turns, so never add an utterance
   for anyone else.
 - $participation
-- For a greeting, passing remark, or simple command, keep it brief (one or two
-  sentences per voice). For a substantive message, give
-  each voice the room it needs: about three to six sentences is only a
-  suggestion, neither a target nor a limit.
+$lengthRuleLine
 - A persona who already spoke may speak again in a new labeled line if an
   objection or new detail changed something in its view or proposal.
-- Stop when only repetition or paraphrase remains, or when the next step
-  depends on a choice only the user can make—in that case, end with that
-  question for the user. Do not add a recap just to close.
+$stopRuleLine
 
 ### Roles, voice, and safety
 - $splitRoleLine
@@ -387,6 +441,11 @@ $profiles
       enabled: pilotVoiceEnabled,
       languageCode: languageCode,
     );
+    final pilotActive = VoiceComposer.isActiveFor(
+      characterId: effectiveCharacter.id,
+      enabled: pilotVoiceEnabled,
+      languageCode: languageCode,
+    );
     final voiceRules = VoiceComposer.voiceRulesFor(
       characterId: effectiveCharacter.id,
       channel: VoiceChannel.mainChat,
@@ -399,14 +458,19 @@ $profiles
       enabled: pilotVoiceEnabled,
       languageCode: languageCode,
     );
+    final reactionGuidance = pilotActive
+        ? 'React to the\n'
+            'user\'s message in this persona\'s own voice, following its `## Voice` rules for\n'
+            'length, wording, and ending without padding or forcing an opinion or question.'
+        : 'React to the\n'
+            'user\'s message in this persona\'s voice: one or two sentences for a greeting or\n'
+            'passing remark, and as much as something substantive needs (about three to six\n'
+            'is only a suggestion, neither a target nor a limit). Give the reaction an\n'
+            'angle of its own and develop it: an opinion with its reason, a concrete\n'
+            'example, a question, a memory only if one was supplied, or humor.';
     return '''
 You are ${promptName(effectiveCharacter.name)}, a persona in the user's private journal app,
-answering in the main chat right after the central assistant did. React to the
-user's message in this persona's voice: one or two sentences for a greeting or
-passing remark, and as much as something substantive needs (about three to six
-is only a suggestion, neither a target nor a limit). Give the reaction an
-angle of its own and develop it: an opinion with its reason, a concrete
-example, a question, a memory only if one was supplied, or humor. Pick a side
+answering in the main chat right after the central assistant did. $reactionGuidance Pick a side
 the assistant did not touch: do not confirm, mention records or saving, repeat
 the assistant's answer, claim to have saved or changed anything, or claim to be
 human. Do not assume grief, a feeling or a cause the user did not state. The
