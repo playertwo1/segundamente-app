@@ -71,7 +71,13 @@ class _AgentActivityScreenState extends State<AgentActivityScreen> {
                           onPressed: () => Navigator.of(context).maybePop(),
                         ),
                       ),
-                      const MemexBrandTitle(),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 56),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: MemexBrandTitle(),
+                        ),
+                      ),
                     ],
                   ),
                 ),

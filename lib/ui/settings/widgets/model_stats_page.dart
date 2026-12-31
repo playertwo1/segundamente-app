@@ -539,47 +539,52 @@ class _ModelStatsPageState extends State<ModelStatsPage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '$label: $itemKey',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  Row(
+              SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    runSpacing: 4,
                     children: [
                       Text(
-                        _formatTotalCost(cost),
+                        '$label: $itemKey',
                         style: const TextStyle(
-                          color: AppColors.danger,
                           fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                          fontSize: 16,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.iconBgLight,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          UserStorage.l10n.callsCount(itemData['calls']),
-                          style: const TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _formatTotalCost(cost),
+                            style: const TextStyle(
+                              color: AppColors.danger,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppColors.iconBgLight,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              UserStorage.l10n.callsCount(itemData['calls']),
+                              style: const TextStyle(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
-                  ),
-                ],
-              ),
+                  )),
               const Divider(color: AppColors.divider),
               _buildDetailRow(UserStorage.l10n.totalTokens,
                   _formatTokenCount(itemData['total_tokens'] as int? ?? 0)),
@@ -1076,28 +1081,30 @@ class _ModelStatsPageState extends State<ModelStatsPage>
                                           color: AppColors.textSecondary),
                                       overflow: TextOverflow.ellipsis),
                                   const SizedBox(height: 8),
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                          '${UserStorage.l10n.totalTokens}: ${_formatTokenCount(total)}',
-                                          style: const TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.bold)),
-                                      Text(
-                                          '${UserStorage.l10n.cacheRate}: $cacheRate',
-                                          style: const TextStyle(
-                                              fontSize: 13,
-                                              color: AppColors.success,
-                                              fontWeight: FontWeight.bold)),
-                                      Text(_formatCost(totalCost),
-                                          style: const TextStyle(
-                                              fontSize: 13,
-                                              color: AppColors.danger,
-                                              fontWeight: FontWeight.bold)),
-                                    ],
-                                  ),
+                                  SizedBox(
+                                      width: double.infinity,
+                                      child: Wrap(
+                                        alignment: WrapAlignment.spaceBetween,
+                                        spacing: 8,
+                                        children: [
+                                          Text(
+                                              '${UserStorage.l10n.totalTokens}: ${_formatTokenCount(total)}',
+                                              style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.bold)),
+                                          Text(
+                                              '${UserStorage.l10n.cacheRate}: $cacheRate',
+                                              style: const TextStyle(
+                                                  fontSize: 13,
+                                                  color: AppColors.success,
+                                                  fontWeight: FontWeight.bold)),
+                                          Text(_formatCost(totalCost),
+                                              style: const TextStyle(
+                                                  fontSize: 13,
+                                                  color: AppColors.danger,
+                                                  fontWeight: FontWeight.bold)),
+                                        ],
+                                      )),
                                   const SizedBox(height: 4),
                                   Row(
                                     children: [
@@ -1167,8 +1174,7 @@ class _ModelStatsPageState extends State<ModelStatsPage>
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
         children: [
           Text('$label: ', style: TextStyle(fontSize: 13, color: color)),
           Text(value,

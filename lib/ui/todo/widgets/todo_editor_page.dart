@@ -1398,47 +1398,51 @@ class _TodoEditorPageState extends State<_TodoEditorPage> {
               color: AppColors.surface,
               shape: const StadiumBorder(),
               clipBehavior: Clip.antiAlias,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextButton(
-                    key: const ValueKey('todo_dialog_cancel'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.textPrimary,
-                      minimumSize: const Size(48, 48),
-                      tapTargetSize: MaterialTapTargetSize.padded,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton(
+                      key: const ValueKey('todo_dialog_cancel'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.textPrimary,
+                        minimumSize: const Size(48, 48),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      onPressed: _saving ? null : _confirmDiscardAndPop,
+                      child: Text(l10n.cancel),
                     ),
-                    onPressed: _saving ? null : _confirmDiscardAndPop,
-                    child: Text(l10n.cancel),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 24,
-                    color: AppColors.divider,
-                  ),
-                  TextButton(
-                    key: const ValueKey('todo_dialog_save'),
-                    style: TextButton.styleFrom(
-                      foregroundColor:
-                          hasTitle ? AppColors.primary : AppColors.textTertiary,
-                      minimumSize: const Size(48, 48),
-                      tapTargetSize: MaterialTapTargetSize.padded,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    Container(
+                      width: 1,
+                      height: 24,
+                      color: AppColors.divider,
                     ),
-                    onPressed: _saving ? null : _save,
-                    child: _saving
-                        ? const SizedBox(
-                            key: ValueKey('todo_dialog_save_loading'),
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(widget.proposal == null
-                            ? l10n.todoSave
-                            : l10n.todoProposalConfirm),
-                  ),
-                ],
+                    TextButton(
+                      key: const ValueKey('todo_dialog_save'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: hasTitle
+                            ? AppColors.primary
+                            : AppColors.textTertiary,
+                        minimumSize: const Size(48, 48),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      onPressed: _saving ? null : _save,
+                      child: _saving
+                          ? const SizedBox(
+                              key: ValueKey('todo_dialog_save_loading'),
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(widget.proposal == null
+                              ? l10n.todoSave
+                              : l10n.todoProposalConfirm),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

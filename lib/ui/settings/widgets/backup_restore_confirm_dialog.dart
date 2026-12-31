@@ -49,7 +49,8 @@ class BackupRestoreConfirmDialog extends StatelessWidget {
             const SizedBox(height: 14),
             SizedBox(
               width: 280,
-              height: 128,
+              // A dialog needs a set height here; it follows the text size.
+              height: MediaQuery.textScalerOf(context).scale(128),
               child: BeforeAfterSplit(
                 key: const ValueKey('backup_restore_before_after'),
                 before: currentSummary,

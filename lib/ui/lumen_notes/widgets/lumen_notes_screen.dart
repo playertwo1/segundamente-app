@@ -1029,10 +1029,12 @@ class _LumenNoteDetailScreenState extends State<LumenNoteDetailScreen> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          Text(
-                            l10n.lumenNoteCommentsLoading,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                          Expanded(
+                            child: Text(
+                              l10n.lumenNoteCommentsLoading,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ],
@@ -1220,6 +1222,20 @@ class _LumenErrorBanner extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final l10n = _l10n(context);
+    // With enlarged text the button takes its own line, so the message keeps
+    // the full width.
+    final stacked = MediaQuery.textScalerOf(context).scale(14) > 18;
+    final retry = onRetry == null
+        ? null
+        : TextButton(
+            key: const ValueKey('lumen_notes_error_banner_retry'),
+            style: TextButton.styleFrom(
+              foregroundColor: colorScheme.onErrorContainer,
+              minimumSize: const Size(48, 48),
+            ),
+            onPressed: onRetry,
+            child: Text(l10n.retry),
+          );
 
     return Semantics(
       liveRegion: true,
@@ -1232,33 +1248,32 @@ class _LumenErrorBanner extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: colorScheme.outlineVariant),
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Icon(
-              Icons.error_outline,
-              color: colorScheme.onErrorContainer,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                message,
-                style: theme.textTheme.bodyMedium?.copyWith(
+            Row(
+              children: [
+                Icon(
+                  Icons.error_outline,
                   color: colorScheme.onErrorContainer,
                 ),
-              ),
-            ),
-            if (onRetry != null) ...[
-              const SizedBox(width: 8),
-              TextButton(
-                key: const ValueKey('lumen_notes_error_banner_retry'),
-                style: TextButton.styleFrom(
-                  foregroundColor: colorScheme.onErrorContainer,
-                  minimumSize: const Size(48, 48),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onErrorContainer,
+                    ),
+                  ),
                 ),
-                onPressed: onRetry,
-                child: Text(l10n.retry),
-              ),
-            ],
+                if (retry != null && !stacked) ...[
+                  const SizedBox(width: 8),
+                  retry,
+                ],
+              ],
+            ),
+            if (retry != null && stacked) retry,
           ],
         ),
       ),

@@ -42,6 +42,34 @@ void main() {
     );
   }
 
+  testWidgets('keeps notes and buttons on screen with text at 200%',
+      (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pump(
+      tester,
+      outgoingText: 'mensagem',
+      timestampsFound: false,
+      pdfUnsupported: true,
+      onConfirm: () {},
+      onCancel: () {},
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(
+      tester
+          .getTopLeft(find.byKey(const ValueKey('send_leaves_device_title')))
+          .dy,
+      lessThan(
+        tester.getTopLeft(find.byKey(const ValueKey('send_outgoing_text'))).dy,
+      ),
+    );
+    expect(
+      find.byKey(const ValueKey('send_confirmation_confirm')).hitTestable(),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('shows the exact outgoing text and cancel writes nothing',
       (tester) async {
     var confirmed = 0;

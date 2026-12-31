@@ -466,12 +466,17 @@ class _MapPinMarker extends StatelessWidget {
                 ),
                 if (isGrouped) ...[
                   const SizedBox(width: 2),
-                  Text(
-                    badgeText,
-                    style: const TextStyle(
-                      color: AppColors.onPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        badgeText,
+                        style: const TextStyle(
+                          color: AppColors.onPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
                 ],

@@ -77,7 +77,8 @@ class _ThreadDocumentsSectionState extends State<ThreadDocumentsSection> {
 
   Future<void> _create() async {
     final l10n = UserStorage.l10n;
-    final choice = await showDialog<({String instruction, List<String> related})>(
+    final choice =
+        await showDialog<({String instruction, List<String> related})>(
       context: context,
       builder: (context) => _CreateDialog(
         router: widget.router,
@@ -145,10 +146,13 @@ class _ThreadDocumentsSectionState extends State<ThreadDocumentsSection> {
             leading: const Icon(Icons.picture_as_pdf_outlined),
             title: Text(l10n.threadDocLargePdf(
                 (pdf.bytes / (1024 * 1024)).toStringAsFixed(1))),
-            trailing: TextButton(
-              key: const ValueKey('thread_doc_large_pdf_send'),
-              onPressed: () => _sendLargePdf(pdf.asset),
-              child: Text(l10n.threadDocLargePdfSend),
+            subtitle: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                key: const ValueKey('thread_doc_large_pdf_send'),
+                onPressed: () => _sendLargePdf(pdf.asset),
+                child: Text(l10n.threadDocLargePdfSend),
+              ),
             ),
           ),
         if (_preparing)
@@ -241,8 +245,8 @@ class _CreateDialogState extends State<_CreateDialog> {
                 key: ValueKey('thread_doc_related_${r.id}'),
                 value: _ticked.contains(r.id),
                 title: Text(r.title, maxLines: 2),
-                onChanged: (on) => setState(
-                    () => on == true ? _ticked.add(r.id) : _ticked.remove(r.id)),
+                onChanged: (on) => setState(() =>
+                    on == true ? _ticked.add(r.id) : _ticked.remove(r.id)),
               ),
             if (_found != null && _found!.isNotEmpty)
               Text(l10n.threadDocRelatedNote),

@@ -115,38 +115,44 @@ class _RevisionTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.cardBackground,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: AppColors.divider),
-                ),
-                child: Text(
-                  fieldLabel,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.cardBackground,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: AppColors.divider),
+                  ),
+                  child: Text(
+                    fieldLabel,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
-              ),
-              const Spacer(),
-              if (revision.at.isNotEmpty)
-                Text(
-                  _formatDate(revision.at),
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                if (revision.at.isNotEmpty)
+                  Text(
+                    _formatDate(revision.at),
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
           if (itemLabel != null && itemLabel!.isNotEmpty) ...[
             const SizedBox(height: 6),
@@ -162,8 +168,8 @@ class _RevisionTile extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          SizedBox(
-            height: 104,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 104),
             child: BeforeAfterSplit(
               key: ValueKey('revision_split_${revision.itemId}_$index'),
               before: revision.before,

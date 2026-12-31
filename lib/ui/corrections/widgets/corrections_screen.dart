@@ -46,9 +46,8 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
       listenable: widget.viewModel,
       builder: (context, _) {
         final vm = widget.viewModel;
-        final safePreviewIndex = vm.rows.isEmpty
-            ? 0
-            : _previewIndex.clamp(0, vm.rows.length - 1);
+        final safePreviewIndex =
+            vm.rows.isEmpty ? 0 : _previewIndex.clamp(0, vm.rows.length - 1);
         return Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
@@ -90,8 +89,8 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
                         ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                          child: SizedBox(
-                            height: 104,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 104),
                             child: BeforeAfterSplit(
                               key: const ValueKey('corrections_before_after'),
                               before: vm.rows[safePreviewIndex].from,
@@ -128,7 +127,9 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
                                   vm.rows[i].segmentId,
                                   style: const TextStyle(
                                     color: AppColors.textSecondary,
-                                    fontFeatures: [FontFeature.tabularFigures()],
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures()
+                                    ],
                                   ),
                                 ),
                                 onChanged: (_) {

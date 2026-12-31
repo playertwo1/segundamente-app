@@ -6,6 +6,7 @@ Mapa de toda a documentação. Agentes: comecem pelo [AGENTS.md](../AGENTS.md).
 
 | Documento | Para quê |
 |---|---|
+| [HANDOFF.md](../HANDOFF.md) | Onde a última sessão parou e os próximos passos |
 | [STATE.md](../STATE.md) | Estado atual, próxima ação, pendências e evidências recentes |
 | [ROADMAP.md](../ROADMAP.md) | Índice das fases e ordem de trabalho |
 | [roadmap/](roadmap/) | Um arquivo por fase aberta, com subfases, critérios e portão, e as [ideias futuras](roadmap/IDEIAS-FUTURAS.md) |

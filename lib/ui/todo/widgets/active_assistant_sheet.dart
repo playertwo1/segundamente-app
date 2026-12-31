@@ -338,16 +338,19 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(
-                                      briefing.period ==
-                                              DailyBriefingPeriod.morning
-                                          ? l10n.activeAssistantMorningBriefing
-                                          : l10n
-                                              .activeAssistantAfternoonBriefing,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.textPrimary,
+                                    Expanded(
+                                      child: Text(
+                                        briefing.period ==
+                                                DailyBriefingPeriod.morning
+                                            ? l10n
+                                                .activeAssistantMorningBriefing
+                                            : l10n
+                                                .activeAssistantAfternoonBriefing,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.textPrimary,
+                                        ),
                                       ),
                                     ),
                                     TextButton(
@@ -506,8 +509,10 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                                     ),
                                   ),
                                   const SizedBox(height: 10),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
+                                  OverflowBar(
+                                    alignment: MainAxisAlignment.end,
+                                    overflowAlignment: OverflowBarAlignment.end,
+                                    spacing: 8,
                                     children: [
                                       TextButton(
                                         key: ValueKey(
@@ -521,7 +526,6 @@ class _ActiveAssistantSheetState extends State<ActiveAssistantSheet> {
                                           l10n.activeAssistantStalledSnooze,
                                         ),
                                       ),
-                                      const SizedBox(width: 8),
                                       ElevatedButton(
                                         key: ValueKey(
                                           'stalled_do_today_${nudge.task.id}',
