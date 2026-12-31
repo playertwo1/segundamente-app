@@ -405,12 +405,13 @@ class TimelineScreenState extends State<TimelineScreen> {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (context) => const PersonalCenterScreen(),
-                      ).then((_) {
+                      Navigator.of(context)
+                          .push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const PersonalCenterScreen(),
+                        ),
+                      )
+                          .then((_) {
                         _checkPermissionBadge();
                         _checkFitnessBanner();
                         _loadUserAvatar();

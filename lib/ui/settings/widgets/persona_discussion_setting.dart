@@ -53,12 +53,6 @@ class _PersonaDiscussionSettingState extends State<PersonaDiscussionSetting> {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.forum_outlined,
-                color: AppColors.primary,
-                size: 22,
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   l10n.personaDiscussionSettingTitle,
@@ -75,7 +69,7 @@ class _PersonaDiscussionSettingState extends State<PersonaDiscussionSetting> {
           Text(
             l10n.personaDiscussionTokensNote,
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 14,
               color: AppColors.textSecondary,
               height: 1.4,
             ),

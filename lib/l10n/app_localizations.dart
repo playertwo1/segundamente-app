@@ -12181,6 +12181,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Calendar'**
   String get agendaTitle;
+
+  /// No description provided for @settingsGroupModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Artificial intelligence'**
+  String get settingsGroupModel;
+
+  /// No description provided for @settingsGroupPersonas.
+  ///
+  /// In en, this message translates to:
+  /// **'Personas and comments'**
+  String get settingsGroupPersonas;
+
+  /// No description provided for @settingsGroupJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'Journal'**
+  String get settingsGroupJournal;
+
+  /// No description provided for @settingsGroupTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks and assistant'**
+  String get settingsGroupTasks;
+
+  /// No description provided for @settingsGroupVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice and transcription'**
+  String get settingsGroupVoice;
+
+  /// No description provided for @settingsGroupPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Search, privacy and permissions'**
+  String get settingsGroupPrivacy;
+
+  /// No description provided for @settingsGroupData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data and backup'**
+  String get settingsGroupData;
+
+  /// No description provided for @settingsGroupLumen.
+  ///
+  /// In en, this message translates to:
+  /// **'Lumen on the computer'**
+  String get settingsGroupLumen;
+
+  /// No description provided for @settingsGroupGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'Language and app'**
+  String get settingsGroupGeneral;
+
+  /// No description provided for @settingsGroupAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get settingsGroupAdvanced;
+
+  /// No description provided for @settingsAdvancedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Lab, diagnostics and usage'**
+  String get settingsAdvancedSummary;
+
+  /// No description provided for @settingsStateNoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'No model configured'**
+  String get settingsStateNoModel;
+
+  /// No description provided for @settingsStatePersonas.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No persona joins conversations} =1{1 persona joins conversations} other{{count} personas join conversations}}'**
+  String settingsStatePersonas(int count);
+
+  /// No description provided for @settingsStateReminderOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder at {time}'**
+  String settingsStateReminderOn(Object time);
+
+  /// No description provided for @settingsStateReminderOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder off'**
+  String get settingsStateReminderOff;
+
+  /// No description provided for @settingsStateTranscriptionLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribes on this device'**
+  String get settingsStateTranscriptionLocal;
+
+  /// No description provided for @settingsStateTranscriptionCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribes with the configured service'**
+  String get settingsStateTranscriptionCloud;
+
+  /// No description provided for @settingsStateSearchMeaning.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by meaning on'**
+  String get settingsStateSearchMeaning;
+
+  /// No description provided for @settingsStateSearchWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by words'**
+  String get settingsStateSearchWords;
+
+  /// No description provided for @settingsStatePermissionMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'A permission is missing'**
+  String get settingsStatePermissionMissing;
+
+  /// No description provided for @settingsStateBackupLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last automatic backup on {date}'**
+  String settingsStateBackupLast(Object date);
+
+  /// No description provided for @settingsStateBackupPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backup on, none done yet'**
+  String get settingsStateBackupPending;
+
+  /// No description provided for @settingsStateBackupOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backup off'**
+  String get settingsStateBackupOff;
+
+  /// No description provided for @settingsStateLumenPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired'**
+  String get settingsStateLumenPaired;
+
+  /// No description provided for @settingsStateLumenNotPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Not paired'**
+  String get settingsStateLumenNotPaired;
+
+  /// No description provided for @settingsChangePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Change photo'**
+  String get settingsChangePhoto;
+
+  /// No description provided for @settingsDebugSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs, tasks, agents and model usage'**
+  String get settingsDebugSummary;
+
+  /// No description provided for @systemAuthorizationSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications, microphone, photos and health'**
+  String get systemAuthorizationSubtitle;
 }
 
 class _AppLocalizationsDelegate

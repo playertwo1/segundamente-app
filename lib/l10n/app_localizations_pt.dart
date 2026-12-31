@@ -7091,4 +7091,105 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get agendaTitle => 'Agenda';
+
+  @override
+  String get settingsGroupModel => 'Inteligência artificial';
+
+  @override
+  String get settingsGroupPersonas => 'Personas e comentários';
+
+  @override
+  String get settingsGroupJournal => 'Diário';
+
+  @override
+  String get settingsGroupTasks => 'Tarefas e assistente';
+
+  @override
+  String get settingsGroupVoice => 'Voz e transcrição';
+
+  @override
+  String get settingsGroupPrivacy => 'Busca, privacidade e permissões';
+
+  @override
+  String get settingsGroupData => 'Dados e backup';
+
+  @override
+  String get settingsGroupLumen => 'Lumen no computador';
+
+  @override
+  String get settingsGroupGeneral => 'Idioma e aplicativo';
+
+  @override
+  String get settingsGroupAdvanced => 'Avançado';
+
+  @override
+  String get settingsAdvancedSummary => 'Laboratório, diagnósticos e consumo';
+
+  @override
+  String get settingsStateNoModel => 'Nenhum modelo configurado';
+
+  @override
+  String settingsStatePersonas(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personas participam das conversas',
+      one: '1 persona participa das conversas',
+      zero: 'Nenhuma persona participa das conversas',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStateReminderOn(Object time) {
+    return 'Lembrete às $time';
+  }
+
+  @override
+  String get settingsStateReminderOff => 'Lembrete desligado';
+
+  @override
+  String get settingsStateTranscriptionLocal => 'Transcreve neste aparelho';
+
+  @override
+  String get settingsStateTranscriptionCloud =>
+      'Transcreve com o serviço configurado';
+
+  @override
+  String get settingsStateSearchMeaning => 'Busca por significado ligada';
+
+  @override
+  String get settingsStateSearchWords => 'Busca por palavras';
+
+  @override
+  String get settingsStatePermissionMissing => 'Falta uma permissão';
+
+  @override
+  String settingsStateBackupLast(Object date) {
+    return 'Último backup automático em $date';
+  }
+
+  @override
+  String get settingsStateBackupPending =>
+      'Backup automático ligado, nenhum feito ainda';
+
+  @override
+  String get settingsStateBackupOff => 'Backup automático desligado';
+
+  @override
+  String get settingsStateLumenPaired => 'Pareado';
+
+  @override
+  String get settingsStateLumenNotPaired => 'Não pareado';
+
+  @override
+  String get settingsChangePhoto => 'Trocar foto';
+
+  @override
+  String get settingsDebugSummary =>
+      'Registros técnicos, tarefas, agentes e consumo de modelos';
+
+  @override
+  String get systemAuthorizationSubtitle =>
+      'Notificações, microfone, fotos e saúde';
 }

@@ -73,7 +73,6 @@ import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/ui/agent_activity/widgets/agent_activity_widget.dart';
 import 'package:memex/ui/main_screen/widgets/ai_core_button.dart';
 import 'package:memex/ui/main_screen/widgets/main_menu_drawer.dart';
-import 'package:memex/ui/settings/widgets/personal_center_screen.dart';
 import 'package:memex/ui/settings/widgets/settings_page.dart';
 import 'package:memex/routing/routes.dart';
 import 'package:memex/db/app_database.dart';
@@ -2371,12 +2370,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             onOpenPersonas: () => context.push(AppRoutes.characterConfig),
             onOpenMediaLibrary: () => context.push(AppRoutes.mediaLibrary),
             onOpenActivity: () => context.push(AppRoutes.activity),
-            onOpenProfile: () => showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              builder: (context) => const PersonalCenterScreen(),
-            ),
+            onOpenProfile: () => context.push(AppRoutes.personalCenter),
           ),
           extendBody: false,
           resizeToAvoidBottomInset: false,

@@ -1,75 +1,62 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:memex/routing/routes.dart';
-import 'package:memex/utils/user_storage.dart';
+import 'package:intl/intl.dart';
 import 'package:memex/data/repositories/memex_router.dart';
-import 'package:memex/ui/settings/widgets/ai_service_setup_page.dart';
-import 'package:memex/ui/settings/widgets/system_authorization_page.dart';
-import 'package:memex/ui/settings/widgets/debug_settings_screen.dart';
-import 'package:memex/ui/settings/widgets/settings_page.dart';
-import 'package:memex/ui/settings/widgets/settings_search_screen.dart';
-import 'package:memex/ui/settings/view_models/settings_search_viewmodel.dart';
-import 'package:memex/ui/settings/widgets/experimental_lab_page.dart';
-import 'package:memex/ui/settings/view_models/journaling_stats_viewmodel.dart';
-import 'package:memex/ui/settings/widgets/journaling_stats_screen.dart';
-import 'package:memex/utils/permission_utils.dart';
+import 'package:memex/data/services/media_service.dart';
+import 'package:memex/routing/routes.dart';
+import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/avatar_picker.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
-import 'package:memex/data/services/media_service.dart';
-import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/lumen/view_models/lumen_pairing_viewmodel.dart';
+import 'package:memex/ui/lumen/widgets/lumen_pairing_page.dart';
+import 'package:memex/ui/settings/view_models/journaling_stats_viewmodel.dart';
+import 'package:memex/ui/settings/view_models/settings_overview_viewmodel.dart';
+import 'package:memex/ui/settings/view_models/settings_search_viewmodel.dart';
+import 'package:memex/ui/settings/widgets/ai_service_setup_page.dart';
+import 'package:memex/ui/settings/widgets/journaling_stats_screen.dart';
+import 'package:memex/ui/settings/widgets/settings_page.dart';
+import 'package:memex/ui/settings/widgets/settings_search_screen.dart';
+import 'package:memex/utils/user_storage.dart';
 
-/// Personal center screen
+/// Settings home: who is using the app, a search and a few groups, each with
+/// its current state on the second line (DESIGN.md, Configurações).
 class PersonalCenterScreen extends StatefulWidget {
-  const PersonalCenterScreen({super.key});
+  const PersonalCenterScreen({super.key, this.viewModel});
+
+  final SettingsOverviewViewModel? viewModel;
 
   @override
   State<PersonalCenterScreen> createState() => _PersonalCenterScreenState();
 }
 
 class _PersonalCenterScreenState extends State<PersonalCenterScreen> {
-  final MemexRouter _memexRouter = MemexRouter();
-  String? _userId;
-
-  bool _showAuthBadge = false;
-  String? _userAvatar;
+  final MemexRouter _router = MemexRouter();
+  late final SettingsOverviewViewModel _viewModel =
+      widget.viewModel ?? SettingsOverviewViewModel(router: _router);
 
   @override
   void initState() {
     super.initState();
-    _loadUserInfo();
-    _checkPermissionBadge();
+    unawaited(_viewModel.load());
   }
 
-  Future<void> _checkPermissionBadge() async {
-    final granted = await PermissionUtils.isFitnessPermissionGranted();
-    if (mounted) {
-      setState(() => _showAuthBadge = !granted);
-    }
-  }
-
-  Future<void> _loadUserInfo() async {
-    final userId = await UserStorage.getUserId();
-    final avatar = await _memexRouter.getUserAvatar();
-    if (mounted) {
-      setState(() {
-        _userId = userId ?? UserStorage.l10n.notSet;
-        _userAvatar = avatar;
-      });
-    }
+  @override
+  void dispose() {
+    if (widget.viewModel == null) _viewModel.dispose();
+    super.dispose();
   }
 
   Future<void> _changeAvatar() async {
     final picked = await showAvatarPicker(
       context,
-      _userAvatar ?? UserStorage.defaultAvatarSeed,
+      _viewModel.userAvatar ?? UserStorage.defaultAvatarSeed,
       onPickGallery: _pickUserAvatarFromGallery,
     );
-    if (picked != null && mounted) {
-      await _memexRouter.updateUserAvatar(picked);
-      final resolvedAvatar = await _memexRouter.getUserAvatar();
-      if (!mounted) return;
-      setState(() => _userAvatar = resolvedAvatar);
-    }
+    if (picked != null && mounted) await _viewModel.changeAvatar(picked);
   }
 
   Future<String?> _pickUserAvatarFromGallery() async {
@@ -86,355 +73,236 @@ class _PersonalCenterScreenState extends State<PersonalCenterScreen> {
     return imported.relativePath;
   }
 
+  Future<void> _open(Widget page) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
+    // The states below may have changed in there.
+    if (mounted) unawaited(_viewModel.load());
+  }
+
+  Future<void> _openSection(SettingsSection section) =>
+      _open(SettingsPage(section: section));
+
+  void _openStats() {
+    if (GoRouter.maybeOf(context) != null) {
+      context.push(AppRoutes.journalingStats);
+      return;
+    }
+    _open(
+      JournalingStatsScreen(
+        viewModel: JournalingStatsViewModel(router: _router),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ScaffoldMessenger(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: DraggableScrollableSheet(
-          initialChildSize: 0.9,
-          minChildSize: 0.5,
-          maxChildSize: 0.95,
-          builder: (context, scrollController) {
-            return Container(
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadiusDirectional.only(
-                  topStart: Radius.circular(20),
-                  topEnd: Radius.circular(20),
+    final l10n = UserStorage.l10n;
+    return ListenableBuilder(
+      listenable: _viewModel,
+      builder: (context, _) => EditorialScaffold(
+        title: l10n.settings,
+        body: ListView(
+          padding: const EdgeInsets.only(bottom: 32),
+          children: [
+            _buildSearch(),
+            const SizedBox(height: 8),
+            _buildProfile(),
+            _row(
+              title: l10n.journalingStatsTitle,
+              onTap: _openStats,
+            ),
+            const SizedBox(height: 24),
+            _row(
+              title: l10n.settingsGroupModel,
+              state: switch (_viewModel.modelId) {
+                null => l10n.aiModelHubSubtitle,
+                '' => l10n.settingsStateNoModel,
+                final model => model,
+              },
+              onTap: () => _open(const AiServiceSetupPage()),
+            ),
+            _row(
+              title: l10n.settingsGroupPersonas,
+              state: switch (_viewModel.activePersonas) {
+                null => null,
+                final count => l10n.settingsStatePersonas(count),
+              },
+              onTap: () => _openSection(SettingsSection.personas),
+            ),
+            _row(
+              title: l10n.settingsGroupJournal,
+              state: _reminderState(),
+              onTap: () => _openSection(SettingsSection.journal),
+            ),
+            _row(
+              title: l10n.settingsGroupTasks,
+              state: l10n.todoShortcutsDescription,
+              onTap: () => _openSection(SettingsSection.tasks),
+            ),
+            _row(
+              title: l10n.settingsGroupVoice,
+              state: switch (_viewModel.transcribesOnDevice) {
+                null => null,
+                true => l10n.settingsStateTranscriptionLocal,
+                false => l10n.settingsStateTranscriptionCloud,
+              },
+              onTap: () => _openSection(SettingsSection.voice),
+            ),
+            _row(
+              title: l10n.settingsGroupPrivacy,
+              state: _viewModel.fitnessGranted == false
+                  ? l10n.settingsStatePermissionMissing
+                  : switch (_viewModel.searchesByMeaning) {
+                      null => null,
+                      true => l10n.settingsStateSearchMeaning,
+                      false => l10n.settingsStateSearchWords,
+                    },
+              onTap: () => _openSection(SettingsSection.privacy),
+            ),
+            _row(
+              title: l10n.settingsGroupData,
+              state: _backupState(),
+              onTap: () => _openSection(SettingsSection.data),
+            ),
+            _row(
+              title: l10n.settingsGroupLumen,
+              state: switch (_viewModel.lumenPaired) {
+                null => l10n.lumenPairingSubtitle,
+                true => l10n.settingsStateLumenPaired,
+                false => l10n.settingsStateLumenNotPaired,
+              },
+              onTap: () => _open(
+                LumenPairingPage(
+                  viewModel: LumenPairingViewModel(router: _router),
                 ),
               ),
-              child: SafeArea(
-                child: Column(
-                  children: [
-                    // Header
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.fromSTEB(20, 16, 12, 0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          GestureDetector(
-                            onTap: () {
-                              final viewModel = SettingsSearchViewModel(
-                                router: _memexRouter,
-                              );
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => SettingsSearchScreen(
-                                    viewModel: viewModel,
-                                  ),
-                                ),
-                              );
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.search,
-                                    color: AppColors.textTertiary,
-                                    size: 16,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    UserStorage.l10n.settingsSearchPlaceholder,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: AppColors.textTertiary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            tooltip: UserStorage.l10n.close,
-                            icon: const Icon(Icons.close),
-                            onPressed: () => Navigator.of(context).pop(),
-                            color: AppColors.textSecondary,
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // User Profile Section
-                    Column(
-                      children: [
-                        // Avatar (tappable to change)
-                        GestureDetector(
-                          onTap: _changeAvatar,
-                          child: Stack(
-                            children: [
-                              Container(
-                                width: 80,
-                                height: 80,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.iconBgLight,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: CharacterAvatar(
-                                  avatar: _userAvatar ??
-                                      UserStorage.defaultAvatarSeed,
-                                  name: _userId ?? '',
-                                  size: 80,
-                                ),
-                              ),
-                              PositionedDirectional(
-                                end: 0,
-                                bottom: 0,
-                                child: Container(
-                                  width: 26,
-                                  height: 26,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: AppColors.surface,
-                                      width: 2,
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.edit,
-                                    size: 13,
-                                    color: AppColors.onPrimary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // User Name
-                        Text(
-                          _userId ?? UserStorage.l10n.notSet,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 32),
-
-                    // Functional Tabs
-                    Expanded(
-                      child: ListView(
-                        controller: scrollController,
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        children: [
-                          _buildFunctionTab(
-                            icon: Icons.bar_chart_outlined,
-                            title: UserStorage.l10n.journalingStatsTitle,
-                            onTap: () {
-                              if (GoRouter.maybeOf(context) != null) {
-                                context.push(AppRoutes.journalingStats);
-                              } else {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => JournalingStatsScreen(
-                                      viewModel: JournalingStatsViewModel(
-                                        router: _memexRouter,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                          ),
-                          _buildFunctionTab(
-                            icon: Icons.security_outlined,
-                            title: UserStorage.l10n.systemAuthorization,
-                            showBadge: _showAuthBadge,
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      const SystemAuthorizationPage(),
-                                ),
-                              ).then((_) => _checkPermissionBadge());
-                            },
-                          ),
-                          _buildFunctionTab(
-                            icon: Icons.auto_awesome_rounded,
-                            title: UserStorage.l10n.aiModelHubTitle,
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      const AiServiceSetupPage(),
-                                ),
-                              );
-                            },
-                          ),
-                          _buildFunctionTab(
-                            icon: Icons.science_outlined,
-                            title: UserStorage.l10n.experimentalLab,
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      ExperimentalLabPage(router: _memexRouter),
-                                ),
-                              );
-                            },
-                          ),
-                          _buildFunctionTab(
-                            icon: Icons.memory,
-                            title: UserStorage.l10n.memoryTitle,
-                            onTap: () => context.push(AppRoutes.memory),
-                          ),
-                          _buildFunctionTab(
-                            icon: Icons.psychology,
-                            title: UserStorage.l10n.aiCharacterConfig,
-                            onTap: () =>
-                                context.push(AppRoutes.characterConfig),
-                            isLoading: false,
-                          ),
-                          _buildFunctionTab(
-                            icon: Icons.settings_outlined,
-                            title: UserStorage.l10n.settings,
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const SettingsPage(),
-                                ),
-                              ).then((_) {
-                                if (mounted) setState(() {});
-                              });
-                            },
-                          ),
-                          _buildFunctionTab(
-                            icon: Icons.bug_report_outlined,
-                            title: UserStorage.l10n.debugging,
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      DebugSettingsScreen.forRouter(
-                                    router: _memexRouter,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          _buildFunctionTab(
-                            icon: Icons.gavel_outlined,
-                            title: UserStorage.l10n.openSourceLicenses,
-                            onTap: () => showLicensePage(
-                              context: context,
-                              applicationName: 'Segunda Mente',
-                              applicationLegalese:
-                                  UserStorage.l10n.licenseLegalese,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          const SizedBox(height: 24),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+            ),
+            _row(
+              title: l10n.settingsGroupGeneral,
+              state: _viewModel.languageName,
+              onTap: () => _openSection(SettingsSection.general),
+            ),
+            const SizedBox(height: 24),
+            _row(
+              title: l10n.settingsGroupAdvanced,
+              state: l10n.settingsAdvancedSummary,
+              onTap: () => _openSection(SettingsSection.advanced),
+            ),
+            _row(
+              title: l10n.openSourceLicenses,
+              onTap: () => showLicensePage(
+                context: context,
+                applicationName: 'Segunda Mente',
+                applicationLegalese: l10n.licenseLegalese,
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );
   }
 
-  /// Grouped editorial row (D-017, board 14): outline icon, label, chevron
-  /// and a thin divider; no boxes or shadows.
-  Widget _buildFunctionTab({
-    required IconData icon,
-    required String title,
-    required VoidCallback onTap,
-    bool isLoading = false,
-    bool showBadge = false,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: isLoading ? null : onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: const BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: AppColors.divider, width: 0.5),
+  String? _reminderState() {
+    final reminder = _viewModel.journalReminder;
+    if (reminder == null) return null;
+    final l10n = UserStorage.l10n;
+    if (!reminder.enabled) return l10n.settingsStateReminderOff;
+    return l10n.settingsStateReminderOn(
+      DateFormat('HH:mm')
+          .format(DateTime(2000, 1, 1, reminder.hour, reminder.minute)),
+    );
+  }
+
+  String? _backupState() {
+    final l10n = UserStorage.l10n;
+    return switch (_viewModel.autoBackup) {
+      null => null,
+      false => l10n.settingsStateBackupOff,
+      true => _viewModel.lastBackupAt == null
+          ? l10n.settingsStateBackupPending
+          : l10n.settingsStateBackupLast(
+              DateFormat('dd/MM/yyyy')
+                  .format(_viewModel.lastBackupAt!.toLocal()),
             ),
-          ),
-          child: Row(
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
+    };
+  }
+
+  /// Looks like the field of the search screen, which it opens.
+  Widget _buildSearch() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: HorizonteTokens.surfaceRaised,
+          borderRadius: BorderRadius.circular(28),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const ValueKey('settings_search_entry'),
+            onTap: () => _open(
+              SettingsSearchScreen(
+                viewModel: SettingsSearchViewModel(router: _router),
+              ),
+            ),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              child: Row(
                 children: [
-                  Icon(icon, color: AppColors.textSecondary, size: 24),
-                  if (showBadge)
-                    Positioned(
-                      right: -2,
-                      top: -2,
-                      child: Container(
-                        width: 10,
-                        height: 10,
-                        decoration: const BoxDecoration(
-                          color: AppColors.danger,
-                          shape: BoxShape.circle,
-                        ),
+                  const Icon(
+                    Icons.search,
+                    size: 20,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      UserStorage.l10n.settingsSearchPlaceholder,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: AppColors.textSecondary,
                       ),
                     ),
+                  ),
                 ],
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: isLoading
-                        ? AppColors.textTertiary
-                        : AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              if (isLoading)
-                const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                const Icon(Icons.chevron_right, color: AppColors.textSecondary),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _buildProfile() {
+    return EditorialRow(
+      key: const ValueKey('settings_profile_row'),
+      leading: CharacterAvatar(
+        avatar: _viewModel.userAvatar ?? UserStorage.defaultAvatarSeed,
+        name: _viewModel.userId ?? '',
+        size: 48,
+      ),
+      title: _viewModel.userId ?? UserStorage.l10n.notSet,
+      subtitle: UserStorage.l10n.settingsChangePhoto,
+      onTap: _changeAvatar,
+    );
+  }
+
+  Widget _row({
+    required String title,
+    required VoidCallback onTap,
+    String? state,
+  }) =>
+      EditorialRow(
+        title: title,
+        subtitle: state,
+        onTap: onTap,
+        trailing: const Icon(
+          Icons.chevron_right,
+          size: 20,
+          color: AppColors.textSecondary,
+        ),
+      );
 }

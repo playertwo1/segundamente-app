@@ -5,8 +5,13 @@ import 'package:logging/logging.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:memex/config/app_flavor.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
+import 'package:memex/ui/character/view_models/character_viewmodel.dart';
+import 'package:memex/ui/character/widgets/character_config_screen.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/settings/widgets/debug_settings_screen.dart';
+import 'package:memex/ui/settings/widgets/experimental_lab_page.dart';
+import 'package:memex/ui/settings/widgets/system_authorization_page.dart';
 import 'package:memex/ui/core/widgets/language_picker.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/main_screen/widgets/speech_model_download_sheet.dart';
 import 'package:memex/utils/logger.dart';
 import 'package:memex/utils/user_storage.dart';
@@ -38,15 +43,41 @@ import 'package:memex/main.dart' show rootShellKey;
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/workspace_teardown_error.dart';
 
+/// Groups of the settings (DESIGN.md, Configurações).
+enum SettingsSection {
+  general,
+  personas,
+  journal,
+  tasks,
+  voice,
+  privacy,
+  advanced,
+  data;
+
+  String get title => switch (this) {
+        general => UserStorage.l10n.settingsGroupGeneral,
+        personas => UserStorage.l10n.settingsGroupPersonas,
+        journal => UserStorage.l10n.settingsGroupJournal,
+        tasks => UserStorage.l10n.settingsGroupTasks,
+        voice => UserStorage.l10n.settingsGroupVoice,
+        privacy => UserStorage.l10n.settingsGroupPrivacy,
+        advanced => UserStorage.l10n.settingsGroupAdvanced,
+        data => UserStorage.l10n.settingsGroupData,
+      };
+}
+
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
+    this.section,
     this.semanticSearchManager,
     this.speechModel,
     this.deleteLocalAccount,
     this.onAccountDeleted,
   });
 
+  /// Shows only this group. Null shows every group, one after the other.
+  final SettingsSection? section;
   final SemanticSearchModelManager? semanticSearchManager;
   final WhisperService? speechModel;
   final Future<void> Function(String userId)? deleteLocalAccount;
@@ -284,7 +315,7 @@ class _SettingsPageState extends State<SettingsPage> {
         Text(
           _speechModelReady ? l10n.speechModelReady : l10n.speechModelMissing,
           key: const ValueKey('speech-model-status'),
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
         ),
         Align(
           alignment: Alignment.centerLeft,
@@ -309,1195 +340,423 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final canPopRoute = Navigator.canPop(context);
+    final section = widget.section;
     return PopScope(
       canPop: !_isDeletingAccount,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: Text(
-            UserStorage.l10n.settings,
-            style: HorizonteTokens.displayStyle(fontSize: 22),
-          ),
-          backgroundColor: AppColors.background,
-          surfaceTintColor: AppColors.background,
-          automaticallyImplyLeading: false,
-          leading: canPopRoute
-              ? IconButton(
-                  key: const ValueKey('settings-back-button'),
-                  constraints:
-                      const BoxConstraints(minWidth: 48, minHeight: 48),
-                  icon: Icon(
-                    Icons.arrow_back,
-                    color: _isDeletingAccount
-                        ? AppColors.textTertiary
-                        : HorizonteTokens.ivory,
-                  ),
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onPressed: _isDeletingAccount
-                      ? null
-                      : () => Navigator.of(context).maybePop(),
-                )
-              : null,
-        ),
+      child: EditorialScaffold(
+        title: section?.title ?? UserStorage.l10n.settings,
         body: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.only(bottom: 32),
           children: [
-            const ChatBubbleSetting(),
-            const PersonaDiscussionSetting(),
-            const PersonaVoicePilotSetting(),
-            // Language
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.divider)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.language,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              UserStorage.l10n.languageSettings,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              UserStorage.l10n.languageSettingsDesc,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textTertiary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _buildLanguageValueRow(),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              key: const ValueKey('content-notice-settings'),
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.divider)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.info_outline,
-                      color: AppColors.primary, size: 22),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          UserStorage.l10n.contentNoticeCaption,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          UserStorage.l10n.contentNoticeSettingsDesc,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (Platform.isAndroid && !AppFlavor.isDev) ...[
-              EarlyUpdateSettingsCard(),
-              const SizedBox(height: 16),
-            ],
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: const ValueKey('todo-shortcut-settings'),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => TodoShortcutSettingsPage(
-                      viewModel: TodoShortcutSettingsViewModel(
-                        router: MemexRouter(),
-                      ),
-                    ),
-                  ),
-                ),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    border:
-                        Border(bottom: BorderSide(color: AppColors.divider)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.event_note_outlined,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              UserStorage.l10n.todoShortcutsTitle,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              UserStorage.l10n.todoShortcutsDescription,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textTertiary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: AppColors.divider),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: const ValueKey('active-assistant-settings'),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const ActiveAssistantSettingsPage(),
-                  ),
-                ),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    border:
-                        Border(bottom: BorderSide(color: AppColors.divider)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.assistant_outlined,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              UserStorage.l10n.activeAssistantSettingsTitle,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              UserStorage
-                                  .l10n.activeAssistantSettingsDescription,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textTertiary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: AppColors.divider),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Show Insight Text toggle
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.divider)),
-              ),
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: const Icon(
-                  Icons.lightbulb_outline,
-                  color: AppColors.primary,
-                  size: 22,
-                ),
-                title: Text(
-                  UserStorage.l10n.showInsightTextTitle,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    UserStorage.l10n.showInsightTextDesc,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-                value: _commentSettings.showInsightText,
-                onChanged: _updateShowInsightText,
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Link previews contact the linked site, so they start off.
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.divider)),
-              ),
-              child: SwitchListTile(
-                key: const ValueKey('link-preview-switch'),
-                contentPadding: EdgeInsets.zero,
-                secondary: const Icon(
-                  Icons.link,
-                  color: AppColors.primary,
-                  size: 22,
-                ),
-                title: Text(
-                  UserStorage.l10n.linkPreviewTitle,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    UserStorage.l10n.linkPreviewDesc,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-                value: _linkPreview,
-                onChanged: _updateLinkPreview,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.divider)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SwitchListTile(
-                    key: const ValueKey('semantic-search-switch'),
-                    contentPadding: EdgeInsets.zero,
-                    secondary: const Icon(
-                      Icons.manage_search,
-                      color: AppColors.primary,
-                      size: 22,
-                    ),
-                    title: Text(
-                      UserStorage.l10n.semanticSearchTitle,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        UserStorage.l10n.semanticSearchDescription,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                          height: 1.4,
-                        ),
-                      ),
-                    ),
-                    value: _semanticSearchEnabled,
-                    onChanged:
-                        _semanticSearchBusy ? null : _updateSemanticSearch,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 56, top: 4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          switch (_semanticSearch.state) {
-                            SemanticSearchModelState.off =>
-                              UserStorage.l10n.semanticSearchStatusOff,
-                            SemanticSearchModelState.downloading =>
-                              UserStorage.l10n.semanticSearchStatusDownloading(
-                                (_semanticSearch.progress * 100).round(),
-                              ),
-                            SemanticSearchModelState.ready =>
-                              UserStorage.l10n.semanticSearchStatusReady,
-                            SemanticSearchModelState.error =>
-                              UserStorage.l10n.semanticSearchStatusError,
-                          },
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        if (_semanticSearch.state ==
-                            SemanticSearchModelState.downloading)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: LinearProgressIndicator(
-                              value: _semanticSearch.progress == 0
-                                  ? null
-                                  : _semanticSearch.progress,
-                            ),
-                          ),
-                        if (_semanticSearch.hasDownloadedFiles)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: _semanticSearchBusy
-                                  ? null
-                                  : _deleteSemanticModel,
-                              icon: const Icon(Icons.delete_outline),
-                              label: Text(
-                                UserStorage.l10n.semanticSearchDeleteModel,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Local Whisper or cloud transcription; the local model downloads here.
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.divider)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SwitchListTile(
-                    key: const ValueKey('local-speech-switch'),
-                    contentPadding: EdgeInsets.zero,
-                    secondary: const Icon(
-                      Icons.mic_none,
-                      color: AppColors.primary,
-                      size: 22,
-                    ),
-                    title: Text(
-                      UserStorage.l10n.useLocalSpeechToTextTitle,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        UserStorage.l10n.useLocalSpeechToTextDesc,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                          height: 1.4,
-                        ),
-                      ),
-                    ),
-                    value: _useLocalSpeechToText,
-                    onChanged: _updateUseLocalSpeechToText,
-                  ),
-                  if (_useLocalSpeechToText)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 56, top: 4),
-                      child: _buildSpeechModelStatus(),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: const ValueKey('journal-reminder-settings'),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const JournalReminderSettingsPage(),
-                  ),
-                ),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    border:
-                        Border(bottom: BorderSide(color: AppColors.divider)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.notifications_active_outlined,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              UserStorage.l10n.journalReminderTitle,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              UserStorage.l10n.journalReminderDescription,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textTertiary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: AppColors.divider),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            // Writing templates
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: const ValueKey('writing-templates-settings'),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const WritingTemplatesPage(),
-                  ),
-                ),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    border:
-                        Border(bottom: BorderSide(color: AppColors.divider)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.dashboard_customize_outlined,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              UserStorage.l10n.writingTemplatesTitle,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              UserStorage.l10n.writingTemplatesDescription,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textTertiary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: AppColors.divider),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Enable Character Comment toggle
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.divider)),
-              ),
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: const Icon(
-                  Icons.chat_bubble_outline,
-                  color: AppColors.primary,
-                  size: 22,
-                ),
-                title: Text(
-                  UserStorage.l10n.enableCharacterCommentTitle,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    UserStorage.l10n.enableCharacterCommentDesc,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-                value: _commentSettings.enableCharacterComment,
-                onChanged: _updateEnableCharacterComment,
-              ),
-            ),
-            // Max comment characters slider (only visible when comments are enabled)
-            if (_commentSettings.enableCharacterComment) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: AppColors.divider)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.groups_outlined,
-                          color: AppColors.primary,
-                          size: 22,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                UserStorage.l10n.maxCommentCharactersTitle,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                UserStorage.l10n.maxCommentCharactersDesc,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '${_commentSettings.maxCommentCharacters}',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Slider(
-                      value: _commentSettings.maxCommentCharacters
-                          .clamp(1, CommentSettings.maxCommentCharactersLimit)
-                          .toDouble(),
-                      min: 1,
-                      max: CommentSettings.maxCommentCharactersLimit.toDouble(),
-                      divisions: CommentSettings.maxCommentCharactersLimit - 1,
-                      activeColor: AppColors.primary,
-                      onChanged: (v) => _updateMaxCommentCharacters(v.round()),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            // Data Storage (iOS only — Android has no storage options to choose)
-            if (Platform.isIOS) ...[
-              const SizedBox(height: 16),
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const DataStoragePage(),
-                      ),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: const BoxDecoration(
-                      border:
-                          Border(bottom: BorderSide(color: AppColors.divider)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.folder_outlined,
-                          color: AppColors.primary,
-                          size: 22,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                UserStorage.l10n.dataStorage,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                UserStorage.l10n.dataStorageDescriptionIOS,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textTertiary,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right,
-                            color: AppColors.divider),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const LocationContextSettingsPage(),
-                    ),
-                  );
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    border:
-                        Border(bottom: BorderSide(color: AppColors.divider)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.my_location_outlined,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              UserStorage.l10n.location,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              UserStorage.l10n.locationContextDescription,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textTertiary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: AppColors.divider),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: const ValueKey('persona-weekly-metrics-settings'),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => PersonaWeeklyMetricsPage(
-                      viewModel: PersonaWeeklyMetricsViewModel(
-                        router: MemexRouter(),
-                      ),
-                    ),
-                  ),
-                ),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    border:
-                        Border(bottom: BorderSide(color: AppColors.divider)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.analytics_outlined,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              UserStorage.l10n.personaWeeklyMetricsTitle,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              UserStorage.l10n.personaWeeklyMetricsSubtitle,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textTertiary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: AppColors.divider),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () {
-                  final viewModel = DataImportViewModel(router: MemexRouter());
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          DataImportPage(viewModel: viewModel),
-                    ),
-                  );
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    border:
-                        Border(bottom: BorderSide(color: AppColors.divider)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.upload_file_outlined,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              UserStorage.l10n.dataImportTitle,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              UserStorage.l10n.dataImportSettingsDescription,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textTertiary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: AppColors.divider),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: const ValueKey('lumen-pairing-settings'),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => LumenPairingPage(
-                      viewModel: LumenPairingViewModel(
-                        router: MemexRouter(),
-                      ),
-                    ),
-                  ),
-                ),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    border:
-                        Border(bottom: BorderSide(color: AppColors.divider)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.devices_outlined,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              UserStorage.l10n.lumenPairingTitle,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              UserStorage.l10n.lumenPairingSubtitle,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textTertiary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: AppColors.divider),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Backup & Restore
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const BackupRestorePage(),
-                    ),
-                  );
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    border:
-                        Border(bottom: BorderSide(color: AppColors.divider)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.backup_outlined,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              UserStorage.l10n.backupAndRestore,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              UserStorage.l10n.backupDescription,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textTertiary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: AppColors.divider),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Privacy Policy
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () {
-                  launchUrl(
-                    Uri.parse(
-                      'https://github.com/memex-lab/memex/blob/main/PRIVACY_POLICY.md',
-                    ),
-                    mode: LaunchMode.externalApplication,
-                  );
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    border:
-                        Border(bottom: BorderSide(color: AppColors.divider)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.privacy_tip_outlined,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              UserStorage.l10n.privacyPolicy,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              UserStorage.l10n.privacyPolicyDesc,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textTertiary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(
-                        Icons.open_in_new,
-                        color: AppColors.divider,
-                        size: 20,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 32),
-            // Delete Account
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: const ValueKey('delete-account-row'),
-                onTap: _isDeletingAccount ? null : _showDeleteAccountDialog,
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    border:
-                        Border(bottom: BorderSide(color: AppColors.divider)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.delete_forever_outlined,
-                        color: _isDeletingAccount
-                            ? AppColors.danger.withValues(alpha: 0.6)
-                            : AppColors.danger,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              UserStorage.l10n.deleteAccount,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: _isDeletingAccount
-                                    ? AppColors.textTertiary
-                                    : AppColors.danger,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _isDeletingAccount
-                                  ? UserStorage.l10n.deleteAccountBusySubtitle
-                                  : UserStorage.l10n.deleteAccountDesc,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textTertiary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (_isDeletingAccount)
-                        const SizedBox(
-                          key: ValueKey('delete-account-spinner'),
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.primary,
-                          ),
-                        )
-                      else
-                        const Icon(Icons.chevron_right,
-                            color: AppColors.divider),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            for (final group in SettingsSection.values)
+              if (section == null || section == group) ...[
+                if (section == null) EditorialSectionLabel(group.title),
+                ..._buildSection(group),
+              ],
           ],
         ),
       ),
     );
+  }
+
+  List<Widget> _buildSection(SettingsSection section) => switch (section) {
+        SettingsSection.general => _generalRows(),
+        SettingsSection.personas => _personaRows(),
+        SettingsSection.journal => _journalRows(),
+        SettingsSection.tasks => _taskRows(),
+        SettingsSection.voice => _voiceRows(),
+        SettingsSection.privacy => _privacyRows(),
+        SettingsSection.advanced => _advancedRows(),
+        SettingsSection.data => _dataRows(),
+      };
+
+  void _open(Widget page) {
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+  }
+
+  Widget _pageRow({
+    Key? key,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    bool external = false,
+  }) =>
+      EditorialRow(
+        key: key,
+        title: title,
+        subtitle: subtitle,
+        onTap: onTap,
+        trailing: Icon(
+          external ? Icons.open_in_new : Icons.chevron_right,
+          size: 20,
+          color: AppColors.textSecondary,
+        ),
+      );
+
+  /// Open block with a hairline below, for a setting changed in place.
+  Widget _block({Key? key, required Widget child}) => Container(
+        key: key,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.divider)),
+        ),
+        child: child,
+      );
+
+  static const _titleStyle = TextStyle(
+    fontSize: 16,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textPrimary,
+  );
+  static const _bodyStyle = TextStyle(
+    fontSize: 14,
+    color: AppColors.textSecondary,
+    height: 1.4,
+  );
+
+  Widget _switchRow({
+    Key? key,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+    Widget? below,
+  }) =>
+      _block(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SwitchListTile(
+              key: key,
+              contentPadding: EdgeInsets.zero,
+              title: Text(title, style: _titleStyle),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(subtitle, style: _bodyStyle),
+              ),
+              value: value,
+              onChanged: onChanged,
+            ),
+            if (below != null)
+              Padding(padding: const EdgeInsets.only(top: 4), child: below),
+          ],
+        ),
+      );
+
+  List<Widget> _generalRows() {
+    final l10n = UserStorage.l10n;
+    return [
+      _block(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.languageSettings, style: _titleStyle),
+            const SizedBox(height: 4),
+            Text(l10n.languageSettingsDesc, style: _bodyStyle),
+            const SizedBox(height: 12),
+            _buildLanguageValueRow(),
+          ],
+        ),
+      ),
+      _block(
+        key: const ValueKey('content-notice-settings'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.contentNoticeCaption, style: _titleStyle),
+            const SizedBox(height: 4),
+            Text(l10n.contentNoticeSettingsDesc, style: _bodyStyle),
+          ],
+        ),
+      ),
+      const ChatBubbleSetting(),
+      if (Platform.isAndroid && !AppFlavor.isDev)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          child: EarlyUpdateSettingsCard(),
+        ),
+      _pageRow(
+        title: l10n.privacyPolicy,
+        subtitle: l10n.privacyPolicyDesc,
+        external: true,
+        onTap: () => launchUrl(
+          Uri.parse(
+            'https://github.com/memex-lab/memex/blob/main/PRIVACY_POLICY.md',
+          ),
+          mode: LaunchMode.externalApplication,
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _personaRows() {
+    final l10n = UserStorage.l10n;
+    return [
+      _pageRow(
+        key: const ValueKey('personas-settings'),
+        title: l10n.personasMenu,
+        subtitle: l10n.personasEmptyBody,
+        onTap: () => _open(
+          CharacterConfigScreen(
+            viewModel: CharacterViewModel(router: MemexRouter()),
+          ),
+        ),
+      ),
+      const PersonaDiscussionSetting(),
+      const PersonaVoicePilotSetting(),
+      _switchRow(
+        title: l10n.enableCharacterCommentTitle,
+        subtitle: l10n.enableCharacterCommentDesc,
+        value: _commentSettings.enableCharacterComment,
+        onChanged: _updateEnableCharacterComment,
+      ),
+      // Only matters while personas may comment.
+      if (_commentSettings.enableCharacterComment)
+        _block(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.maxCommentCharactersTitle,
+                      style: _titleStyle,
+                    ),
+                  ),
+                  Text(
+                    '${_commentSettings.maxCommentCharacters}',
+                    style: _titleStyle,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(l10n.maxCommentCharactersDesc, style: _bodyStyle),
+              Slider(
+                value: _commentSettings.maxCommentCharacters
+                    .clamp(1, CommentSettings.maxCommentCharactersLimit)
+                    .toDouble(),
+                min: 1,
+                max: CommentSettings.maxCommentCharactersLimit.toDouble(),
+                divisions: CommentSettings.maxCommentCharactersLimit - 1,
+                activeColor: AppColors.primary,
+                onChanged: (v) => _updateMaxCommentCharacters(v.round()),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _journalRows() {
+    final l10n = UserStorage.l10n;
+    return [
+      _pageRow(
+        key: const ValueKey('journal-reminder-settings'),
+        title: l10n.journalReminderTitle,
+        subtitle: l10n.journalReminderDescription,
+        onTap: () => _open(const JournalReminderSettingsPage()),
+      ),
+      _pageRow(
+        key: const ValueKey('writing-templates-settings'),
+        title: l10n.writingTemplatesTitle,
+        subtitle: l10n.writingTemplatesDescription,
+        onTap: () => _open(const WritingTemplatesPage()),
+      ),
+      _switchRow(
+        title: l10n.showInsightTextTitle,
+        subtitle: l10n.showInsightTextDesc,
+        value: _commentSettings.showInsightText,
+        onChanged: _updateShowInsightText,
+      ),
+    ];
+  }
+
+  List<Widget> _taskRows() {
+    final l10n = UserStorage.l10n;
+    return [
+      _pageRow(
+        key: const ValueKey('todo-shortcut-settings'),
+        title: l10n.todoShortcutsTitle,
+        subtitle: l10n.todoShortcutsDescription,
+        onTap: () => _open(
+          TodoShortcutSettingsPage(
+            viewModel: TodoShortcutSettingsViewModel(router: MemexRouter()),
+          ),
+        ),
+      ),
+      _pageRow(
+        key: const ValueKey('active-assistant-settings'),
+        title: l10n.activeAssistantSettingsTitle,
+        subtitle: l10n.activeAssistantSettingsDescription,
+        onTap: () => _open(const ActiveAssistantSettingsPage()),
+      ),
+    ];
+  }
+
+  List<Widget> _voiceRows() {
+    final l10n = UserStorage.l10n;
+    return [
+      // Local Whisper or cloud transcription; the local model downloads here.
+      _switchRow(
+        key: const ValueKey('local-speech-switch'),
+        title: l10n.useLocalSpeechToTextTitle,
+        subtitle: l10n.useLocalSpeechToTextDesc,
+        value: _useLocalSpeechToText,
+        onChanged: _updateUseLocalSpeechToText,
+        below: _useLocalSpeechToText ? _buildSpeechModelStatus() : null,
+      ),
+    ];
+  }
+
+  List<Widget> _privacyRows() {
+    final l10n = UserStorage.l10n;
+    return [
+      _pageRow(
+        key: const ValueKey('system-authorization-settings'),
+        title: l10n.systemAuthorization,
+        subtitle: l10n.systemAuthorizationSubtitle,
+        onTap: () => _open(const SystemAuthorizationPage()),
+      ),
+      _pageRow(
+        title: l10n.location,
+        subtitle: l10n.locationContextDescription,
+        onTap: () => _open(const LocationContextSettingsPage()),
+      ),
+      // Link previews contact the linked site, so they start off.
+      _switchRow(
+        key: const ValueKey('link-preview-switch'),
+        title: l10n.linkPreviewTitle,
+        subtitle: l10n.linkPreviewDesc,
+        value: _linkPreview,
+        onChanged: _updateLinkPreview,
+      ),
+      _switchRow(
+        key: const ValueKey('semantic-search-switch'),
+        title: l10n.semanticSearchTitle,
+        subtitle: l10n.semanticSearchDescription,
+        value: _semanticSearchEnabled,
+        onChanged: _semanticSearchBusy ? null : _updateSemanticSearch,
+        below: _buildSemanticSearchStatus(),
+      ),
+    ];
+  }
+
+  Widget _buildSemanticSearchStatus() {
+    final l10n = UserStorage.l10n;
+    final state = _semanticSearch.state;
+    final progress = _semanticSearch.progress;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          switch (state) {
+            SemanticSearchModelState.off => l10n.semanticSearchStatusOff,
+            SemanticSearchModelState.downloading =>
+              l10n.semanticSearchStatusDownloading((progress * 100).round()),
+            SemanticSearchModelState.ready => l10n.semanticSearchStatusReady,
+            SemanticSearchModelState.error => l10n.semanticSearchStatusError,
+          },
+          style: _bodyStyle,
+        ),
+        if (state == SemanticSearchModelState.downloading)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: LinearProgressIndicator(
+              value: progress == 0 ? null : progress,
+            ),
+          ),
+        if (_semanticSearch.hasDownloadedFiles)
+          TextButton.icon(
+            onPressed: _semanticSearchBusy ? null : _deleteSemanticModel,
+            icon: const Icon(Icons.delete_outline),
+            label: Text(l10n.semanticSearchDeleteModel),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _advancedRows() {
+    final l10n = UserStorage.l10n;
+    return [
+      _pageRow(
+        key: const ValueKey('persona-weekly-metrics-settings'),
+        title: l10n.personaWeeklyMetricsTitle,
+        subtitle: l10n.personaWeeklyMetricsSubtitle,
+        onTap: () => _open(
+          PersonaWeeklyMetricsPage(
+            viewModel: PersonaWeeklyMetricsViewModel(router: MemexRouter()),
+          ),
+        ),
+      ),
+      _pageRow(
+        key: const ValueKey('experimental-lab-settings'),
+        title: l10n.experimentalLab,
+        subtitle: l10n.experimentalLabDescription,
+        onTap: () => _open(ExperimentalLabPage(router: MemexRouter())),
+      ),
+      _pageRow(
+        key: const ValueKey('debug-settings'),
+        title: l10n.debugging,
+        subtitle: l10n.settingsDebugSummary,
+        onTap: () =>
+            _open(DebugSettingsScreen.forRouter(router: MemexRouter())),
+      ),
+    ];
+  }
+
+  List<Widget> _dataRows() {
+    final l10n = UserStorage.l10n;
+    return [
+      _pageRow(
+        title: l10n.backupAndRestore,
+        subtitle: l10n.backupDescription,
+        onTap: () => _open(const BackupRestorePage()),
+      ),
+      _pageRow(
+        title: l10n.dataImportTitle,
+        subtitle: l10n.dataImportSettingsDescription,
+        onTap: () => _open(
+          DataImportPage(viewModel: DataImportViewModel(router: MemexRouter())),
+        ),
+      ),
+      _pageRow(
+        key: const ValueKey('lumen-pairing-settings'),
+        title: l10n.lumenPairingTitle,
+        subtitle: l10n.lumenPairingSubtitle,
+        onTap: () => _open(
+          LumenPairingPage(
+            viewModel: LumenPairingViewModel(router: MemexRouter()),
+          ),
+        ),
+      ),
+      // iOS only: Android has no storage options to choose.
+      if (Platform.isIOS)
+        _pageRow(
+          title: l10n.dataStorage,
+          subtitle: l10n.dataStorageDescriptionIOS,
+          onTap: () => _open(const DataStoragePage()),
+        ),
+      const SizedBox(height: 24),
+      EditorialRow(
+        key: const ValueKey('delete-account-row'),
+        title: l10n.deleteAccount,
+        titleColor:
+            _isDeletingAccount ? AppColors.textSecondary : AppColors.danger,
+        subtitle: _isDeletingAccount
+            ? l10n.deleteAccountBusySubtitle
+            : l10n.deleteAccountDesc,
+        onTap: _isDeletingAccount ? null : _showDeleteAccountDialog,
+        trailing: _isDeletingAccount
+            ? const SizedBox(
+                key: ValueKey('delete-account-spinner'),
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : null,
+      ),
+    ];
   }
 
   Future<void> _showDeleteAccountDialog() async {

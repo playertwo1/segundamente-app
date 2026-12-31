@@ -52,11 +52,6 @@ class _PersonaVoicePilotSettingState extends State<PersonaVoicePilotSetting> {
         child: SwitchListTile(
           key: const ValueKey('persona-voice-pilot-switch'),
           contentPadding: EdgeInsets.zero,
-          secondary: const Icon(
-            Icons.record_voice_over_outlined,
-            color: AppColors.primary,
-            size: 22,
-          ),
           title: Text(
             l10n.personaVoicePilotTitle,
             style: const TextStyle(
@@ -70,7 +65,7 @@ class _PersonaVoicePilotSettingState extends State<PersonaVoicePilotSetting> {
             child: Text(
               l10n.personaVoicePilotDescription,
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 color: AppColors.textSecondary,
                 height: 1.4,
               ),

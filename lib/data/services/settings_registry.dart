@@ -351,8 +351,9 @@ class SettingsRegistry {
               'overlay',
             ],
             icon: Icons.chat_bubble_outline,
-            navigationTarget:
-                NavigationTarget(pageBuilder: (_) => const SettingsPage()),
+            navigationTarget: NavigationTarget(
+                pageBuilder: (_) =>
+                    const SettingsPage(section: SettingsSection.general)),
             parentPathGetter: () => [UserStorage.l10n.settings],
           ),
         SettingsItem(
@@ -377,7 +378,8 @@ class SettingsRegistry {
           ],
           icon: Icons.forum_outlined,
           navigationTarget: NavigationTarget(
-            pageBuilder: (_) => const SettingsPage(),
+            pageBuilder: (_) =>
+                const SettingsPage(section: SettingsSection.personas),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,
@@ -407,7 +409,8 @@ class SettingsRegistry {
           ],
           icon: Icons.record_voice_over_outlined,
           navigationTarget: NavigationTarget(
-            pageBuilder: (_) => const SettingsPage(),
+            pageBuilder: (_) =>
+                const SettingsPage(section: SettingsSection.personas),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,
@@ -433,7 +436,8 @@ class SettingsRegistry {
           ],
           icon: Icons.language,
           navigationTarget: NavigationTarget(
-            pageBuilder: (_) => const SettingsPage(),
+            pageBuilder: (_) =>
+                const SettingsPage(section: SettingsSection.general),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,
@@ -637,7 +641,8 @@ class SettingsRegistry {
             ],
             icon: Icons.system_update_alt,
             navigationTarget: NavigationTarget(
-              pageBuilder: (_) => const SettingsPage(),
+              pageBuilder: (_) =>
+                  const SettingsPage(section: SettingsSection.general),
             ),
             parentPathGetter: () => [
               UserStorage.l10n.personalCenter,
@@ -664,7 +669,8 @@ class SettingsRegistry {
           ],
           icon: Icons.lightbulb_outline,
           navigationTarget: NavigationTarget(
-            pageBuilder: (_) => const SettingsPage(),
+            pageBuilder: (_) =>
+                const SettingsPage(section: SettingsSection.journal),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,
@@ -691,7 +697,8 @@ class SettingsRegistry {
           ],
           icon: Icons.link,
           navigationTarget: NavigationTarget(
-            pageBuilder: (_) => const SettingsPage(),
+            pageBuilder: (_) =>
+                const SettingsPage(section: SettingsSection.privacy),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,
@@ -719,7 +726,8 @@ class SettingsRegistry {
           ],
           icon: Icons.manage_search,
           navigationTarget: NavigationTarget(
-            pageBuilder: (_) => const SettingsPage(),
+            pageBuilder: (_) =>
+                const SettingsPage(section: SettingsSection.privacy),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,
@@ -751,7 +759,8 @@ class SettingsRegistry {
           ],
           icon: Icons.mic_none,
           navigationTarget: NavigationTarget(
-            pageBuilder: (_) => const SettingsPage(),
+            pageBuilder: (_) =>
+                const SettingsPage(section: SettingsSection.voice),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,
@@ -778,7 +787,8 @@ class SettingsRegistry {
           ],
           icon: Icons.chat_bubble_outline,
           navigationTarget: NavigationTarget(
-            pageBuilder: (_) => const SettingsPage(),
+            pageBuilder: (_) =>
+                const SettingsPage(section: SettingsSection.personas),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,
@@ -803,7 +813,8 @@ class SettingsRegistry {
           ],
           icon: Icons.groups_outlined,
           navigationTarget: NavigationTarget(
-            pageBuilder: (_) => const SettingsPage(),
+            pageBuilder: (_) =>
+                const SettingsPage(section: SettingsSection.personas),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,
@@ -925,7 +936,8 @@ class SettingsRegistry {
           ],
           icon: Icons.privacy_tip_outlined,
           navigationTarget: NavigationTarget(
-            pageBuilder: (_) => const SettingsPage(),
+            pageBuilder: (_) =>
+                const SettingsPage(section: SettingsSection.general),
           ),
           parentPathGetter: () => [
             UserStorage.l10n.personalCenter,

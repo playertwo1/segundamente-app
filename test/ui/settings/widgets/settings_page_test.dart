@@ -139,6 +139,14 @@ Future<void> confirmSpeechDownload(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+/// scrollUntilVisible stops once the row is built, which can still be outside
+/// the viewport; this also brings it on screen, so it can be tapped.
+Future<void> _scrollTo(WidgetTester tester, Finder target, double step) async {
+  await tester.scrollUntilVisible(target, step);
+  await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+  await tester.pump();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -164,7 +172,7 @@ void main() {
     expect(find.text(UserStorage.l10n.languageSettings), findsOneWidget);
     // The list grew past the 800x600 test viewport; scroll like a user would.
     final insight = find.text(UserStorage.l10n.showInsightTextTitle);
-    await tester.scrollUntilVisible(insight, 250);
+    await _scrollTo(tester, insight, 250);
     expect(insight, findsOneWidget);
 
     final decorations = tester
@@ -208,7 +216,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
     await tester.pump();
     final tile = find.byKey(const ValueKey('link-preview-switch'));
-    await tester.scrollUntilVisible(tile, 200);
+    await _scrollTo(tester, tile, 200);
     expect(tester.widget<SwitchListTile>(tile).value, isFalse);
     expect(await UserStorage.isLinkPreviewEnabled(), isFalse);
 
@@ -224,7 +232,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
     await tester.pump();
     final tile = find.byKey(const ValueKey('local-speech-switch'));
-    await tester.scrollUntilVisible(tile, 200);
+    await _scrollTo(tester, tile, 200);
     expect(tester.widget<SwitchListTile>(tile).value, isFalse);
     expect(await UserStorage.getUseLocalSpeechToText(), isFalse);
 
@@ -245,7 +253,7 @@ void main() {
     await tester.pump();
     final l10n = UserStorage.l10n;
     final tile = find.byKey(const ValueKey('local-speech-switch'));
-    await tester.scrollUntilVisible(tile, 200);
+    await _scrollTo(tester, tile, 200);
     // Off means ChatGPT/cloud: nothing to download.
     expect(find.byKey(const ValueKey('speech-model-download')), findsNothing);
 
@@ -312,7 +320,7 @@ void main() {
     await tester.pump();
     final l10n = UserStorage.l10n;
     final tile = find.byKey(const ValueKey('local-speech-switch'));
-    await tester.scrollUntilVisible(tile, 200);
+    await _scrollTo(tester, tile, 200);
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
@@ -358,7 +366,7 @@ void main() {
     await tester.pump();
     final l10n = UserStorage.l10n;
     final tile = find.byKey(const ValueKey('local-speech-switch'));
-    await tester.scrollUntilVisible(tile, 200);
+    await _scrollTo(tester, tile, 200);
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
@@ -398,7 +406,7 @@ void main() {
     await tester.pump();
     final l10n = UserStorage.l10n;
     final tile = find.byKey(const ValueKey('local-speech-switch'));
-    await tester.scrollUntilVisible(tile, 200);
+    await _scrollTo(tester, tile, 200);
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(find.text(l10n.speechModelReady), findsOneWidget);
@@ -424,7 +432,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final tile = find.byKey(const ValueKey('semantic-search-switch'));
-    await tester.scrollUntilVisible(tile, 250);
+    await _scrollTo(tester, tile, 250);
     expect(tester.widget<SwitchListTile>(tile).value, isFalse);
     expect(await UserStorage.isSemanticSearchEnabled(), isFalse);
     expect(find.text(UserStorage.l10n.semanticSearchStatusOff), findsOneWidget);
@@ -443,7 +451,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final tile = find.byKey(const ValueKey('semantic-search-switch'));
-    await tester.scrollUntilVisible(tile, 250);
+    await _scrollTo(tester, tile, 250);
     await tester.tap(tile);
     await tester.pump();
 
@@ -469,7 +477,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final tile = find.byKey(const ValueKey('semantic-search-switch'));
-    await tester.scrollUntilVisible(tile, 250);
+    await _scrollTo(tester, tile, 250);
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
@@ -492,7 +500,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final tile = find.byKey(const ValueKey('semantic-search-switch'));
-    await tester.scrollUntilVisible(tile, 250);
+    await _scrollTo(tester, tile, 250);
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
@@ -513,15 +521,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final tile = find.byKey(const ValueKey('semantic-search-switch'));
-    await tester.scrollUntilVisible(tile, 250);
+    await _scrollTo(tester, tile, 250);
     expect(tester.widget<SwitchListTile>(tile).value, isFalse);
     final delete = find.text(UserStorage.l10n.semanticSearchDeleteModel);
-    await tester.scrollUntilVisible(delete, 250);
+    await _scrollTo(tester, delete, 250);
     expect(delete, findsOneWidget);
-    // scrollUntilVisible stops once the row is built, which can still be
-    // below the viewport; bring it fully on screen before tapping.
-    await tester.ensureVisible(delete);
-    await tester.pumpAndSettle();
 
     await tester.tap(delete);
     await tester.pumpAndSettle();
@@ -559,7 +563,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final deleteRow = find.text(UserStorage.l10n.deleteAccount);
-    await tester.scrollUntilVisible(deleteRow, 300);
+    await _scrollTo(tester, deleteRow, 300);
     await tester.ensureVisible(deleteRow);
     await tester.pumpAndSettle();
     await tester.tap(deleteRow);
@@ -646,7 +650,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final deleteRow = find.text(UserStorage.l10n.deleteAccount);
-      await tester.scrollUntilVisible(deleteRow, 300);
+      await _scrollTo(tester, deleteRow, 300);
       await tester.ensureVisible(deleteRow);
       await tester.pumpAndSettle();
       await tester.tap(deleteRow);
@@ -712,7 +716,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final deleteRow = find.byKey(const ValueKey('delete-account-row'));
-    await tester.scrollUntilVisible(deleteRow, 300);
+    await _scrollTo(tester, deleteRow, 300);
     await tester.ensureVisible(deleteRow);
     await tester.pumpAndSettle();
 
