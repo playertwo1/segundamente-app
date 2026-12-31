@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -441,17 +443,94 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('section labels expose header semantics', (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final viewModel = KnowledgeBaseViewModel(router: _PinFakeRouter())
+        ..pinnedFiles = [
+          {
+            'name': 'Pinned.md',
+            'path': 'Projects/Pinned.md',
+            'is_directory': false,
+          },
+        ];
+      addTearDown(viewModel.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(home: KnowledgeBaseScreen(viewModel: viewModel)),
+      );
+
+      for (final label in [
+        UserStorage.l10n.recentChanges,
+        UserStorage.l10n.pinnedDocuments,
+        UserStorage.l10n.knowledgeFolders,
+        UserStorage.l10n.guides,
+      ]) {
+        final node = tester.getSemantics(find.text(label));
+        expect(
+          node.flagsCollection.isHeader,
+          isTrue,
+          reason: 'Expected "$label" to expose Semantics(header: true)',
+        );
+      }
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('disables pin button while in flight and shows toast on error',
+      (tester) async {
+    final completer = Completer<Result<List<String>>>();
+    final router = _PinFakeRouter(pinCompleter: completer);
+    final viewModel = KnowledgeBaseViewModel(router: router)
+      ..recentFiles = [
+        {
+          'name': 'Roadmap.md',
+          'path': 'Projects/Roadmap.md',
+          'is_directory': false,
+          'is_ai_generated': false,
+        },
+      ];
+    addTearDown(viewModel.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: KnowledgeBaseScreen(viewModel: viewModel)),
+    );
+
+    final pinButtonFinder = find.ancestor(
+      of: find.byTooltip(UserStorage.l10n.pinDocument),
+      matching: find.byType(IconButton),
+    );
+    expect(tester.widget<IconButton>(pinButtonFinder).onPressed, isNotNull);
+
+    await tester.tap(pinButtonFinder);
+    await tester.pump();
+
+    expect(tester.widget<IconButton>(pinButtonFinder).onPressed, isNull);
+    expect(router.setPinCalls, 1);
+
+    completer.complete(Error(Exception('pin failed')));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<IconButton>(pinButtonFinder).onPressed, isNotNull);
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(viewModel.isPinned('Projects/Roadmap.md'), isFalse);
+  });
 }
 
 class _PinFakeRouter implements MemexRouter {
   _PinFakeRouter({
     this.directoryItems = const {},
     this.fileContents = const {},
+    this.pinCompleter,
   });
 
   final Map<String, List<Map<String, dynamic>>> directoryItems;
   final Map<String, String> fileContents;
+  final Completer<Result<List<String>>>? pinCompleter;
   final Set<String> pinned = {};
+  int setPinCalls = 0;
 
   @override
   Future<Result<Map<String, dynamic>>> listPkmDirectory({String? path}) async =>
@@ -485,6 +564,10 @@ class _PinFakeRouter implements MemexRouter {
     String relativePath, {
     required bool pinned,
   }) async {
+    setPinCalls++;
+    if (pinCompleter != null) {
+      return pinCompleter!.future;
+    }
     if (pinned) {
       this.pinned.add(relativePath);
     } else {

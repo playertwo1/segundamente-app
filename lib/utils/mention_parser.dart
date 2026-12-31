@@ -83,6 +83,131 @@ typedef CallOccurrence<T> = ({
   bool isAtMention,
 });
 
+/// Represents an active `@query` mention token ending at the cursor.
+typedef ActiveMentionQuery = ({
+  int start,
+  int end,
+  String query,
+});
+
+/// Result of replacing an [ActiveMentionQuery] with a selected `@name` mention.
+typedef MentionReplacement = ({
+  String text,
+  int cursorOffset,
+});
+
+final RegExp _mentionQueryChar = RegExp(r"^[\p{L}\p{N}_\-’']$", unicode: true);
+
+/// Detects an active `@query` token ending at [cursorOffset] in [text].
+///
+/// Returns `null` if [cursorOffset] is invalid, if there is no `@` before the
+/// cursor within the current token, or if `@` is immediately preceded by a
+/// word character (ignoring email addresses such as `user@domain.com`).
+ActiveMentionQuery? detectActiveMentionQuery(String text, int cursorOffset) {
+  if (text.isEmpty || cursorOffset <= 0 || cursorOffset > text.length) {
+    return null;
+  }
+
+  var i = cursorOffset - 1;
+  while (i >= 0) {
+    final ch = text[i];
+    if (ch == '@') {
+      if (i > 0 && (_isFoldedWordChar(text[i - 1]) || text[i - 1] == '@')) {
+        return null;
+      }
+      return (
+        start: i,
+        end: cursorOffset,
+        query: text.substring(i + 1, cursorOffset),
+      );
+    }
+    if (!_mentionQueryChar.hasMatch(ch)) {
+      return null;
+    }
+    i--;
+  }
+  return null;
+}
+
+/// Filters [candidates] by [query] against `id` and `name` using
+/// accent- and case-insensitive [foldPtAscii] matching.
+///
+/// When [query] is empty, all [candidates] are returned in their original
+/// order. Otherwise, prefix matches are ranked before substring matches while
+/// preserving original order within each group.
+List<T> filterMentionCandidates<T>(
+  String query,
+  Iterable<T> candidates, {
+  required String Function(T) idOf,
+  required String Function(T) nameOf,
+}) {
+  final candidateList = candidates.toList(growable: false);
+  if (candidateList.isEmpty) return const [];
+
+  final foldedQuery = foldPtAscii(query.trim());
+  if (foldedQuery.isEmpty) return candidateList;
+
+  final prefixMatches = <T>[];
+  final substringMatches = <T>[];
+
+  for (final candidate in candidateList) {
+    final rawId = foldPtAscii(idOf(candidate).trim());
+    final rawName = foldPtAscii(nameOf(candidate).trim());
+    final foldedId = rawId.startsWith('@') ? rawId.substring(1) : rawId;
+    final foldedName = rawName.startsWith('@') ? rawName.substring(1) : rawName;
+
+    final isPrefix =
+        (foldedName.isNotEmpty && foldedName.startsWith(foldedQuery)) ||
+            (foldedId.isNotEmpty && foldedId.startsWith(foldedQuery));
+    if (isPrefix) {
+      prefixMatches.add(candidate);
+      continue;
+    }
+
+    final isSubstring =
+        (foldedName.isNotEmpty && foldedName.contains(foldedQuery)) ||
+            (foldedId.isNotEmpty && foldedId.contains(foldedQuery));
+    if (isSubstring) {
+      substringMatches.add(candidate);
+    }
+  }
+
+  return [...prefixMatches, ...substringMatches];
+}
+
+/// Replaces [activeQuery] in [text] with `@<mentionName> ` and returns the
+/// updated text with a collapsed cursor offset right after the trailing space.
+///
+/// Preserves surrounding text and avoids inserting a duplicate space when the
+/// suffix already starts with a space.
+MentionReplacement replaceActiveMentionQuery(
+  String text,
+  ActiveMentionQuery activeQuery,
+  String mentionName,
+) {
+  final start = activeQuery.start.clamp(0, text.length);
+  final end = activeQuery.end.clamp(start, text.length);
+  final cleanName = mentionName.trim();
+  final mention = cleanName.startsWith('@') ? cleanName : '@$cleanName';
+  final before = text.substring(0, start);
+  final after = text.substring(end);
+
+  if (after.startsWith(' ')) {
+    final updated = '$before$mention$after';
+    return (
+      text: updated,
+      cursorOffset: before.length + mention.length + 1,
+    );
+  }
+
+  final insertion = '$mention ';
+  final updated = '$before$insertion$after';
+  return (
+    text: updated,
+    cursorOffset: before.length + insertion.length,
+  );
+}
+
 /// Extracts all candidates mentioned in [text], ordered by first appearance.
 ///
 /// Matches `@id` and `@name` (case- and accent-insensitive) first, and falls

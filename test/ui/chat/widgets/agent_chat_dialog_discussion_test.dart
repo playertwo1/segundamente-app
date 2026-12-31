@@ -1117,4 +1117,182 @@ void main() {
     expect(router.stoppedSessions, ['sess-talkback']);
     semantics.dispose();
   });
+
+  group('inline @mention persona autocomplete', () {
+    final memoria = CharacterModel(
+      id: 'memoria_projeto',
+      name: 'Memória do projeto',
+      tags: const [],
+      persona: '',
+      enabled: true,
+      avatar: 'asset://characters/lia.png',
+    );
+    final disabledPersona = CharacterModel(
+      id: 'inativa',
+      name: 'Inativa',
+      tags: const [],
+      persona: '',
+      enabled: false,
+      avatar: 'asset://characters/rui.png',
+    );
+
+    testWidgets(
+        'shows enabled personas on @, filters accent-insensitively, and inserts @name on tap',
+        (tester) async {
+      final router = _DiscussionStubRouter();
+      await pumpDialog(
+        tester,
+        router: router,
+        personas: [lia, rui, memoria, disabledPersona],
+      );
+
+      final textFieldFinder = find.byType(TextField);
+      expect(
+          find.byKey(const ValueKey('chat_mention_suggestions')), findsNothing);
+
+      await tester.enterText(textFieldFinder, '@');
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('chat_mention_suggestions')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('chat_mention_suggestion_lia')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('chat_mention_suggestion_rui')),
+          findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('chat_mention_suggestion_memoria_projeto')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('chat_mention_suggestion_inativa')),
+          findsNothing);
+
+      // Filter accent-insensitively using Portuguese query without accent.
+      await tester.enterText(textFieldFinder, 'Oi @memoria');
+      await tester.pump();
+
+      expect(
+          find.byKey(const ValueKey('chat_mention_suggestion_memoria_projeto')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('chat_mention_suggestion_lia')),
+          findsNothing);
+
+      await tester.tap(find
+          .byKey(const ValueKey('chat_mention_suggestion_memoria_projeto')));
+      await tester.pump();
+
+      final controller = tester.widget<TextField>(textFieldFinder).controller!;
+      expect(controller.text, 'Oi @Memória do projeto ');
+      expect(
+        controller.selection,
+        const TextSelection.collapsed(offset: 'Oi @Memória do projeto '.length),
+      );
+      expect(
+          find.byKey(const ValueKey('chat_mention_suggestions')), findsNothing);
+    });
+
+    testWidgets('ignores @ inside email addresses', (tester) async {
+      final router = _DiscussionStubRouter();
+      await pumpDialog(
+        tester,
+        router: router,
+        personas: [lia, rui, clara],
+      );
+
+      final textFieldFinder = find.byType(TextField);
+      await tester.enterText(textFieldFinder, 'user@domain.com');
+      await tester.pump();
+
+      expect(
+          find.byKey(const ValueKey('chat_mention_suggestions')), findsNothing);
+
+      await tester.enterText(textFieldFinder, 'user@li');
+      await tester.pump();
+
+      expect(
+          find.byKey(const ValueKey('chat_mention_suggestions')), findsNothing);
+    });
+
+    testWidgets('preserves surrounding text when inserting mid-draft',
+        (tester) async {
+      final router = _DiscussionStubRouter();
+      await pumpDialog(
+        tester,
+        router: router,
+        personas: [lia, rui, clara],
+      );
+
+      final textFieldFinder = find.byType(TextField);
+      final controller = tester.widget<TextField>(textFieldFinder).controller!;
+
+      controller.value = const TextEditingValue(
+        text: 'Pergunta @li sobre o plano',
+        selection: TextSelection.collapsed(offset: 12),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('chat_mention_suggestion_lia')),
+          findsOneWidget);
+
+      await tester
+          .tap(find.byKey(const ValueKey('chat_mention_suggestion_lia')));
+      await tester.pump();
+
+      expect(controller.text, 'Pergunta @Lia sobre o plano');
+      expect(controller.selection, const TextSelection.collapsed(offset: 14));
+      expect(
+          find.byKey(const ValueKey('chat_mention_suggestions')), findsNothing);
+    });
+
+    testWidgets('dismisses suggestions when clearing @ or submitting message',
+        (tester) async {
+      final router = _DiscussionStubRouter();
+      await pumpDialog(
+        tester,
+        router: router,
+        personas: [lia, rui],
+      );
+
+      final textFieldFinder = find.byType(TextField);
+      await tester.enterText(textFieldFinder, '@li');
+      await tester.pump();
+      expect(find.byKey(const ValueKey('chat_mention_suggestions')),
+          findsOneWidget);
+
+      // Clearing @ dismisses suggestions.
+      await tester.enterText(textFieldFinder, '');
+      await tester.pump();
+      expect(
+          find.byKey(const ValueKey('chat_mention_suggestions')), findsNothing);
+
+      // Re-trigger and submit directly: composer clears and suggestions dismiss.
+      await tester.enterText(textFieldFinder, '@li');
+      await tester.pump();
+      expect(find.byKey(const ValueKey('chat_mention_suggestions')),
+          findsOneWidget);
+
+      await tester
+          .tap(find.byKey(const ValueKey('super_agent_publish_button')));
+      await tester.pump();
+
+      expect(router.sends, hasLength(1));
+      expect(router.sends.single.message, '@li');
+      expect(
+          find.byKey(const ValueKey('chat_mention_suggestions')), findsNothing);
+    });
+
+    testWidgets('shows no suggestions when personas list is empty',
+        (tester) async {
+      final router = _DiscussionStubRouter();
+      await pumpDialog(
+        tester,
+        router: router,
+        personas: const [],
+      );
+
+      await tester.enterText(find.byType(TextField), '@');
+      await tester.pump();
+
+      expect(
+          find.byKey(const ValueKey('chat_mention_suggestions')), findsNothing);
+    });
+  });
 }

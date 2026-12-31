@@ -83,6 +83,7 @@ class KnowledgeBaseViewModel extends ChangeNotifier {
 
   bool isLoading = false;
   bool _hasLoaded = false;
+  bool _disposed = false;
   bool isLumenPaired = false;
   int lumenNotesCount = 0;
   List<Map<String, dynamic>> pinnedFiles = [];
@@ -91,6 +92,19 @@ class KnowledgeBaseViewModel extends ChangeNotifier {
   List<Map<String, dynamic>> rootLevelFiles = [];
   List<Map<String, dynamic>> resourcesFiles = [];
   Map<String, int> categoryCounts = {};
+  final Set<String> _togglingPinKeys = {};
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  void _safeNotifyListeners() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
 
   bool get showLumenNotesEntry => isLumenPaired || lumenNotesCount > 0;
 
@@ -104,48 +118,64 @@ class KnowledgeBaseViewModel extends ChangeNotifier {
     );
   }
 
+  bool isPinning(String? filePath) {
+    if (filePath == null || filePath.trim().isEmpty) return false;
+    final key = normalizePkmFileKey(filePath);
+    return key.isNotEmpty && _togglingPinKeys.contains(key);
+  }
+
   Future<void> refreshPinnedFiles() async {
     final pinnedResult = await _router.getPinnedPkmFiles();
     pinnedResult.when(
       onOk: (p) {
         pinnedFiles = p;
-        notifyListeners();
+        _safeNotifyListeners();
       },
       onError: (_, __) {},
     );
   }
 
-  Future<void> togglePin(Map<String, dynamic> file) async {
+  Future<Result<void>> togglePin(Map<String, dynamic> file) async {
     final rawPath = file['path']?.toString() ?? '';
-    if (rawPath.trim().isEmpty) return;
     final key = normalizePkmFileKey(rawPath);
-    final nextPinned = !isPinned(key);
+    if (key.isEmpty || _togglingPinKeys.contains(key)) {
+      return const Ok.v();
+    }
 
-    final result = await _router.setPkmFilePinned(key, pinned: nextPinned);
-    result.when(
-      onOk: (_) {
-        if (nextPinned) {
-          pinnedFiles = [
-            {
-              ...file,
-              'path': key,
-              'is_directory': false,
-            },
-            ...pinnedFiles.where(
-              (f) => normalizePkmFileKey(f['path']?.toString() ?? '') != key,
-            ),
-          ];
-        } else {
-          pinnedFiles = pinnedFiles
-              .where(
+    final nextPinned = !isPinned(key);
+    _togglingPinKeys.add(key);
+    _safeNotifyListeners();
+    try {
+      final result = await _router.setPkmFilePinned(key, pinned: nextPinned);
+      return result.when<Result<void>>(
+        onOk: (_) {
+          if (nextPinned) {
+            pinnedFiles = [
+              {
+                ...file,
+                'path': key,
+                'is_directory': false,
+              },
+              ...pinnedFiles.where(
                 (f) => normalizePkmFileKey(f['path']?.toString() ?? '') != key,
-              )
-              .toList();
-        }
-        notifyListeners();
-      },
-      onError: (_, __) {},
-    );
+              ),
+            ];
+          } else {
+            pinnedFiles = pinnedFiles
+                .where(
+                  (f) =>
+                      normalizePkmFileKey(f['path']?.toString() ?? '') != key,
+                )
+                .toList();
+          }
+          return const Ok.v();
+        },
+        onError: (e, st) => Error<void>(e, st),
+      );
+    } finally {
+      _togglingPinKeys.remove(key);
+      _safeNotifyListeners();
+    }
   }
 
   Future<void> ensureLoaded() async {

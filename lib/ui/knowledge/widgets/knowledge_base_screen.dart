@@ -4,6 +4,8 @@ import 'package:memex/routing/routes.dart';
 import 'package:memex/ui/knowledge/view_models/knowledge_base_viewmodel.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge/knowledge_file_card.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge_search_delegate.dart';
+import 'package:memex/utils/result.dart';
+import 'package:memex/utils/toast_helper.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'knowledge_directory_page.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
@@ -159,7 +161,8 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
                     key: ValueKey('pinned_doc_${file['path']}'),
                     item: file,
                     isPinned: true,
-                    onTogglePin: () => vm.togglePin(file),
+                    isPinning: vm.isPinning(file['path']?.toString()),
+                    onTogglePin: () => _handleTogglePin(vm, file),
                     onReturn: () => vm.refreshPinnedFiles(),
                     router: vm.router,
                   ),
@@ -303,7 +306,8 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
               (file) => KnowledgeFileCard(
                 item: file,
                 isPinned: vm.isPinned(file['path']?.toString()),
-                onTogglePin: () => vm.togglePin(file),
+                isPinning: vm.isPinning(file['path']?.toString()),
+                onTogglePin: () => _handleTogglePin(vm, file),
                 onReturn: () => vm.refreshPinnedFiles(),
                 router: vm.router,
               ),
@@ -357,12 +361,28 @@ class KnowledgeBaseScreenState extends State<KnowledgeBaseScreen> {
             (file) => KnowledgeFileCard(
               item: file,
               isPinned: vm.isPinned(file['path']?.toString()),
-              onTogglePin: () => vm.togglePin(file),
+              isPinning: vm.isPinning(file['path']?.toString()),
+              onTogglePin: () => _handleTogglePin(vm, file),
               onReturn: () => vm.refreshPinnedFiles(),
               router: vm.router,
             ),
           )
           .toList(),
+    );
+  }
+
+  Future<void> _handleTogglePin(
+    KnowledgeBaseViewModel vm,
+    Map<String, dynamic> file,
+  ) async {
+    final result = await vm.togglePin(file);
+    result.when(
+      onOk: (_) {},
+      onError: (e, _) {
+        if (mounted) {
+          ToastHelper.showError(context, e);
+        }
+      },
     );
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -14,14 +16,17 @@ class _FakeRouter implements MemexRouter {
     required this.results,
     List<Map<String, dynamic>>? initialPinned,
     this.failSetPinned = false,
+    this.pinCompleter,
     this.fileContents = const {},
   }) : pinnedFiles = List<Map<String, dynamic>>.from(initialPinned ?? const []);
 
   final List<Result<Map<String, dynamic>>> results;
   final List<Map<String, dynamic>> pinnedFiles;
   final bool failSetPinned;
+  final Completer<Result<List<String>>>? pinCompleter;
   final Map<String, String> fileContents;
   int listCalls = 0;
+  int setPinCalls = 0;
 
   @override
   Future<Result<String?>> todoDamagedLegacyFileName() async => const Ok(null);
@@ -48,6 +53,10 @@ class _FakeRouter implements MemexRouter {
     String relativePath, {
     required bool pinned,
   }) async {
+    setPinCalls++;
+    if (pinCompleter != null) {
+      return pinCompleter!.future;
+    }
     if (failSetPinned) {
       return Error(Exception('pin failed'));
     }
@@ -277,5 +286,81 @@ void main() {
 
     expect(find.byTooltip(UserStorage.l10n.unpinDocument), findsOneWidget);
     expect(find.byTooltip(UserStorage.l10n.pinDocument), findsNothing);
+  });
+
+  testWidgets('folder rows expose InkWell and Semantics(button: true)',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final router = _FakeRouter(
+        results: [
+          const Ok({
+            'items': [
+              {
+                'name': 'Subpasta',
+                'path': 'Projetos/Subpasta',
+                'is_directory': true,
+              },
+            ],
+          }),
+        ],
+      );
+
+      await pumpPage(tester, router);
+
+      final folderInkWell = find.ancestor(
+        of: find.text('Subpasta'),
+        matching: find.byType(InkWell),
+      );
+      expect(folderInkWell, findsOneWidget);
+
+      final node = tester.getSemantics(find.text('Subpasta'));
+      expect(node.flagsCollection.isButton, isTrue);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('disables pin button while request is in flight in folder',
+      (tester) async {
+    final completer = Completer<Result<List<String>>>();
+    final router = _FakeRouter(
+      pinCompleter: completer,
+      results: [
+        const Ok({
+          'items': [
+            {
+              'name': 'Roadmap.md',
+              'path': 'Projetos/Roadmap.md',
+              'is_directory': false,
+              'is_ai_generated': false,
+            },
+          ],
+        }),
+      ],
+    );
+
+    await pumpPage(tester, router);
+
+    final pinButtonFinder = find.ancestor(
+      of: find.byTooltip(UserStorage.l10n.pinDocument),
+      matching: find.byType(IconButton),
+    );
+    expect(tester.widget<IconButton>(pinButtonFinder).onPressed, isNotNull);
+
+    await tester.tap(pinButtonFinder);
+    await tester.pump();
+
+    expect(tester.widget<IconButton>(pinButtonFinder).onPressed, isNull);
+    expect(router.setPinCalls, 1);
+
+    completer.complete(const Ok(['Projetos/Roadmap.md']));
+    await tester.pumpAndSettle();
+
+    final unpinButtonFinder = find.ancestor(
+      of: find.byTooltip(UserStorage.l10n.unpinDocument),
+      matching: find.byType(IconButton),
+    );
+    expect(tester.widget<IconButton>(unpinButtonFinder).onPressed, isNotNull);
   });
 }

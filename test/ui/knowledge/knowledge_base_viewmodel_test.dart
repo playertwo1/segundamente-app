@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/ui/knowledge/view_models/knowledge_base_viewmodel.dart';
@@ -93,17 +95,76 @@ void main() {
     expect(viewModel.pinnedFiles.map((f) => f['path']), ['Resources/Guia.md']);
     expect(viewModel.resourcesFiles.single['path'], 'Resources/Guia.md');
   });
+
+  test('togglePin deduplicates in-flight requests and notifies around async',
+      () async {
+    final completer = Completer<Result<List<String>>>();
+    final router = _FakeRouter(pinCompleter: completer);
+    final viewModel = KnowledgeBaseViewModel(router: router);
+    addTearDown(viewModel.dispose);
+
+    var notifications = 0;
+    viewModel.addListener(() => notifications++);
+
+    final file = {
+      'name': 'Roadmap.md',
+      'path': r'./Projects\Roadmap.md',
+      'is_directory': false,
+    };
+
+    final first = viewModel.togglePin(file);
+    expect(viewModel.isPinning('Projects/Roadmap.md'), isTrue);
+    expect(notifications, 1);
+
+    // Concurrent call with equivalent normalized path is ignored.
+    final duplicate = await viewModel.togglePin({
+      'name': 'Roadmap.md',
+      'path': 'Projects/Roadmap.md',
+      'is_directory': false,
+    });
+    expect(duplicate.isOk, isTrue);
+    expect(router.setPinCalls, 1);
+
+    completer.complete(const Ok(['Projects/Roadmap.md']));
+    final result = await first;
+    expect(result.isOk, isTrue);
+    expect(viewModel.isPinning('Projects/Roadmap.md'), isFalse);
+    expect(viewModel.isPinned('Projects/Roadmap.md'), isTrue);
+    expect(notifications, 2);
+  });
+
+  test('togglePin returns Error and clears in-flight state on failure',
+      () async {
+    final router = _FakeRouter(failSetPinned: true);
+    final viewModel = KnowledgeBaseViewModel(router: router);
+    addTearDown(viewModel.dispose);
+
+    final result = await viewModel.togglePin({
+      'name': 'Roadmap.md',
+      'path': 'Projects/Roadmap.md',
+      'is_directory': false,
+    });
+
+    expect(result.isError, isTrue);
+    expect(viewModel.isPinning('Projects/Roadmap.md'), isFalse);
+    expect(viewModel.isPinned('Projects/Roadmap.md'), isFalse);
+  });
 }
 
 class _FakeRouter implements MemexRouter {
   _FakeRouter({
     this.lumenCountResult = const Ok(0),
     List<Map<String, dynamic>>? initialPinned,
+    this.pinCompleter,
+    this.failSetPinned = false,
   }) : pinned = List<Map<String, dynamic>>.from(initialPinned ?? const []);
 
   final Result<int> lumenCountResult;
+  final Completer<Result<List<String>>>? pinCompleter;
+  final bool failSetPinned;
   int countLumenNotesCalls = 0;
   int fetchLumenNotesCalls = 0;
+  int setPinCalls = 0;
   final List<Map<String, dynamic>> pinned;
   final listedPaths = <String?>[];
 
@@ -147,6 +208,13 @@ class _FakeRouter implements MemexRouter {
     String relativePath, {
     required bool pinned,
   }) async {
+    setPinCalls++;
+    if (pinCompleter != null) {
+      return pinCompleter!.future;
+    }
+    if (failSetPinned) {
+      return Error(Exception('pin failed'));
+    }
     if (pinned) {
       this.pinned.removeWhere((item) => item['path'] == relativePath);
       this.pinned.insert(0, {

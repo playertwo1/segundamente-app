@@ -55,6 +55,11 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
     return key.isNotEmpty && _pinnedKeys.contains(key);
   }
 
+  bool _isFilePinning(Map<String, dynamic> file) {
+    final key = normalizePkmFileKey(file['path']?.toString() ?? '');
+    return key.isNotEmpty && _togglingPinKeys.contains(key);
+  }
+
   Future<void> _refreshPinnedFiles() async {
     final pinnedResult = await _memexRouter.getPinnedPkmFiles();
     pinnedResult.when(
@@ -77,7 +82,13 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
     if (key.isEmpty || _togglingPinKeys.contains(key)) return;
 
     final nextPinned = !_pinnedKeys.contains(key);
-    _togglingPinKeys.add(key);
+    if (mounted) {
+      setState(() {
+        _togglingPinKeys.add(key);
+      });
+    } else {
+      _togglingPinKeys.add(key);
+    }
     try {
       final result = await _memexRouter.setPkmFilePinned(
         key,
@@ -103,7 +114,13 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
         },
       );
     } finally {
-      _togglingPinKeys.remove(key);
+      if (mounted) {
+        setState(() {
+          _togglingPinKeys.remove(key);
+        });
+      } else {
+        _togglingPinKeys.remove(key);
+      }
     }
   }
 
@@ -213,6 +230,7 @@ class _KnowledgeDirectoryPageState extends State<KnowledgeDirectoryPage> {
                       files: _files,
                       folderBuilder: _buildFolderCard,
                       isFilePinned: _isFilePinned,
+                      isFilePinning: _isFilePinning,
                       onToggleFilePin: _togglePin,
                       onFileReturn: _refreshPinnedFiles,
                       router: widget.router,
@@ -273,6 +291,7 @@ class KnowledgeDirectoryBody extends StatelessWidget {
     required this.files,
     required this.folderBuilder,
     this.isFilePinned,
+    this.isFilePinning,
     this.onToggleFilePin,
     this.onFileReturn,
     this.router,
@@ -282,6 +301,7 @@ class KnowledgeDirectoryBody extends StatelessWidget {
   final List<Map<String, dynamic>> files;
   final Widget Function(Map<String, dynamic> item) folderBuilder;
   final bool Function(Map<String, dynamic> item)? isFilePinned;
+  final bool Function(Map<String, dynamic> item)? isFilePinning;
   final void Function(Map<String, dynamic> item)? onToggleFilePin;
   final VoidCallback? onFileReturn;
   final MemexRouter? router;
@@ -314,6 +334,7 @@ class KnowledgeDirectoryBody extends StatelessWidget {
         return KnowledgeFileCard(
           item: file,
           isPinned: isFilePinned?.call(file) ?? false,
+          isPinning: isFilePinning?.call(file) ?? false,
           onTogglePin:
               onToggleFilePin == null ? null : () => onToggleFilePin!(file),
           onReturn: onFileReturn,
