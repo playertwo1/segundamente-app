@@ -9,8 +9,8 @@
 ## Ordem de trabalho
 
 1. **F14 e F15:** executar a fila `F14-04` a `F14-09` (priorizada e autorizada pelo dono em 2026-12-20, em ordem sequencial `04 → 05 → 06 → 07 → 08 → 09`) e validar no Galaxy S25 Ultra o que já tem código (assistente ativo, chat flutuante, widgets, painel rápido, bolha).
-2. **F19:** conversa natural, em REVIEW. O dono mandou fechar com os comentários empatados (D-094). Falta conferir no S25 a mensagem diária das 9h de 2026-12-24 (F19-05).
-3. **F20:** conversa coletiva entre personas, em REVIEW (D-101 e D-102). Falta concluir interrupções e réplicas da F20-07 no S25.
+2. **F19:** conversa natural, em REVIEW. O dono mandou fechar com os comentários empatados (D-094). Falta ver a mensagem diária chegar às 9h no S25 (F19-05, D-109).
+3. **F20:** conversa coletiva entre personas, DONE em 2026-12-31 (D-101 e D-102).
 4. **F21:** vozes distintas das personas, aprovada pelo dono em 2026-12-29 (D-103). Piloto de 5 personas nos 4 canais liberado para começar em branch própria logo após commitar a D-102.
 5. **F12:** sync com o Lumen. Depois do checkpoint da ponte, segue a tabela da fase.
 6. **F13:** Google, quando o dono criar o projeto Google Cloud.
@@ -32,12 +32,12 @@ O lado desktop (Lumen) tem [roadmap próprio](https://github.com/playertwo1/lume
 | [F10 — Criação nos comentários](docs/roadmap/F10-criacao-a-partir-das-conversas-nos-comentarios.md) | Conversas com personas desenvolvem documentos e imagens | PAUSED (D-050) |
 | [F12 — Sync com o Lumen](docs/roadmap/F12-sync-com-o-lumen.md) | Celular e Lumen trocam tarefas, notas, conversas e personas por relay e caixa de correio | IN_PROGRESS (D-066): F12-02 a F12-05 DONE |
 | [F13 — Google](docs/roadmap/F13-google.md) | Login Google, backup semanal no Drive e Google Calendar | BLOCKED: falta o projeto Google Cloud do dono (D-055) |
-| [F14 — Assistente ativo](docs/roadmap/F14-assistente-ativo.md) | Resumos de manhã e de tarde, cobrança de tarefas paradas e sugestões das personas | REVIEW (D-074) · `F14-05` a `F14-08` em REVIEW (130 testes F14 + `flutter analyze` OK em 2026-12-20); `F14-04` e `F14-09`: agendamento conferido no S25; entrega automática NOT_RUN |
+| [F14 — Assistente ativo](docs/roadmap/F14-assistente-ativo.md) | Resumos de manhã e de tarde, cobrança de tarefas paradas e sugestões das personas | REVIEW (D-074) · `F14-05` a `F14-08` em REVIEW (130 testes F14 + `flutter analyze` OK em 2026-12-20); `F14-04` DONE para a diária (causa achada, D-109); `F14-09`: entrega automática NOT_RUN |
 | [F15 — Widget e atalhos Android](docs/roadmap/F15-widget-e-atalhos-android.md) | Widget redimensionável, chat flutuante, painel rápido e minicápsula | F15-01 DONE; F15-02 a F15-08 com código; fluxos principais dos widgets e do painel rápido PASS no S25 em 2026-12-23, com itens NOT_RUN |
 | [F16 — Ponte Bluetooth LE com a placa ESP32-S3 AMOLED](docs/roadmap/F16-ponte-placa-esp32.md) | Pareamento PIN, sync de tarefas, notificações e config da placa via BLE GATT | CANCELLED (D-082): a placa saiu do BLE; a F17, que a substituiu, foi removida em 2026-12-23 (D-092) |
 | [F19 — Conversa natural](docs/roadmap/F19-conversa-natural.md) | Assistente e personas escrevem sem vícios de texto de IA, com regras adaptadas do Humanizer | REVIEW (D-094): só falta a F19-05, que depende da mensagem diária no S25 |
-| [F20 — Conversa coletiva](docs/roadmap/F20-conversa-coletiva.md) | Quantas personas o assunto pedir falam, respondem umas às outras e param sozinhas | REVIEW (D-101, D-102): F20-01 a F20-06 DONE; F20-07 em validação no S25 |
-| [F21 — Vozes distintas das personas](docs/roadmap/F21-vozes-das-personas.md) | Piloto de 5 personas sem bajulação nos 4 canais, atrás de chave reversível e prova cega curta | READY (D-103): F21-01 liberada após commit local da D-102; expansão (F21-07) condicional a CP1 |
+| [F20 — Conversa coletiva](docs/roadmap/F20-conversa-coletiva.md) | Quantas personas o assunto pedir falam, respondem umas às outras e param sozinhas | DONE (D-101, D-102): F20-01 a F20-07, S25 conferido em 2026-12-31 |
+| [F21 — Vozes distintas das personas](docs/roadmap/F21-vozes-das-personas.md) | Piloto de 5 personas sem bajulação nos 4 canais, atrás de chave reversível e prova cega curta | REVIEW: F21-01 a F21-05 DONE; F21-06 conferida no S25, espera o aceite do dono; F21-07 (expansão) `BLOCKED` |
 
 ## Backlog planejado
 

@@ -21,6 +21,6 @@
 | F20-04 | Turno coletivo gerado, exibido em ordem e recarregado igual (P3) | F20-03 | DONE |
 | F20-05 | Entrada tardia e réplica dentro de um limite de chamadas (P4) | F20-04 | DONE |
 | F20-06 | Parar, ouvir outro ponto de vista e ajuste nas Configurações (P5) | F20-05 | DONE |
-| F20-07 | Comparação com modelo real e conferência no S25 (P6) | F20-06 | IN_PROGRESS · duas vozes, recarga e resultados compactos verificados ([roteiro](../testes/F20-conversa-coletiva-s25.md)) |
+| F20-07 | Comparação com modelo real e conferência no S25 (P6) | F20-06 | DONE em 2026-12-31 · 14 passos PASS após corrigir a criação de tarefa; comparação de tokens `NOT_RUN` ([roteiro](../testes/F20-conversa-coletiva-s25.md)) |
 
 **Portão F20:** F20-01 a F20-06 com testes e auditoria externa em STATE.md; F20-07 com modelo real no S25, sem autoria trocada, ação repetida nem fala depois de parar. P7 do plano fica fora até haver necessidade comprovada.

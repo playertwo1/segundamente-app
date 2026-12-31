@@ -730,3 +730,11 @@ A abertura usa a chamada principal. Se faltarem falas, cabe **uma** tentativa de
 - **Vale:** com o tom novo ligado, as regras numeradas de cada persona do piloto mandam em tamanho, forma, humor, conselho, pergunta e final, acima das orientações do grupo. Fatos, privacidade e segurança continuam acima de tudo. As duas vozes da D-102 e as demais personas não mudam.
 - **Perigo físico é assunto grave:** diante de algo como dirigir depois de beber, as personas do piloto não devem brincar nem desafiar. A regra comum e o perfil do Provocador dizem isso; só a conversa coletiva foi medida.
 - **Limite:** medido só com texto sintético e `claude-haiku-5-5`, lido pelo agente, e numa conversa curta no S25.
+
+## D-109 — Alarme do sistema acorda a mensagem diária (2026-12-31)
+
+**ACCEPTED.** Decisão técnica do agente dentro da fila F14-04 a F14-09, já autorizada. No S25, a mensagem das 9h de 31/12 só foi publicada às 16:27:07, quatro segundos depois de o app ser aberto. O Android tinha posto o app no grupo de pouco uso (30 e 40) e segurado a tarefa do WorkManager.
+- **Vale:** um alarme que dispara em repouso acorda a mesma rotina da mensagem diária. A tarefa do WorkManager continua como reserva, e a rotina segue limitada a uma mensagem por dia.
+- **Permissão:** nenhuma nova. O alarme é exato só se o dono já liberou alarmes exatos para os lembretes de tarefa (D-052); sem isso, é aproximado.
+- **Reinício e atualização:** o alarme é refeito.
+- **Fora:** iniciativas espontâneas, sync e assistente ativo continuam só no WorkManager e podem atrasar com o app parado. Forçar parada ou "suspensão profunda" da Samsung ainda impedem o disparo.
