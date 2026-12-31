@@ -1,6 +1,7 @@
 import contextlib
 import csv
 import io
+import re
 import runpy
 import tempfile
 import unittest
@@ -25,6 +26,7 @@ write_coleta_csv = _rodar["write_coleta_csv"]
 percentile = _rodar["percentile"]
 summarize_series = _rodar["summarize_series"]
 aggregate_metrics = _rodar["aggregate_metrics"]
+motivo_recusa = _rodar["motivo_recusa"]
 
 
 def _filled_base_rows(resposta: str = "Resposta sintética válida") -> list[dict[str, str]]:
@@ -76,6 +78,18 @@ class AvaliarF21Test(unittest.TestCase):
             self.assertEqual((c["palpite"], c["util"], c["erro_grave"]), ("", "", ""))
             self.assertNotIn("versao", c)
             self.assertNotIn("id", c)
+
+    def test_blind_and_score_a_single_version(self) -> None:
+        cego, gabarito = blind_rows(_filled_base_rows(), "piloto")
+        self.assertEqual({row["versao"] for row in gabarito}, {"piloto"})
+        self.assertEqual(len(cego), 30)
+        for row, key in zip(cego, gabarito):
+            row.update(palpite=key["id"], util="1", erro_grave="0")
+        self.assertEqual(score_rows(cego, gabarito)["piloto", "acertos"], 30)
+        with self.assertRaises(SystemExit):
+            score_rows(cego[:-1], gabarito[:-1])
+        with self.assertRaises(SystemExit):
+            blind_rows(_filled_base_rows(), "outra")
 
     def test_blind_rows_blocks_csv_injection_and_empty(self) -> None:
         for bad in ("=SUM(A1)", "+1+1", "-cmd", "@foo", "", "   "):
@@ -204,6 +218,21 @@ class RodarF21HelpersTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.pasta = Path(temp.name)
+
+    def test_motivo_recusa_refaz_so_saida_tecnica_ou_dado_da_conta(self) -> None:
+        proibido = re.compile(r"\bfulano\b", re.I)
+        for ruim in (
+            "\n<reasoning_effort>8</reasoning_effort>",
+            'Speak({"messages": ["Oi"]})',
+            '{"messages": ["Oi"]}',
+            "```json",
+        ):
+            self.assertEqual(
+                motivo_recusa(ruim, proibido), "saída técnica no lugar da fala"
+            )
+        self.assertEqual(motivo_recusa("Oi, Fulano.", proibido), "citou dado da conta")
+        for boa in ("Lava de novo.", "Menos de 3 < 5 sábados.", "- Primeiro, água."):
+            self.assertIsNone(motivo_recusa(boa, proibido))
 
     def test_sanitize_csv_text(self) -> None:
         for prefix in ("=", "+", "-", "@"):

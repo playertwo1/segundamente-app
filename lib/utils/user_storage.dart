@@ -1321,11 +1321,11 @@ class UserStorage {
   }
 
   /// Whether the F21 reversible persona voice pilot (D-103) is enabled.
-  /// Off by default; device-local and excluded from backup/sync.
+  /// On by default (D-107) until the user turns it off; device-local and excluded from backup/sync.
   static Future<bool> isPersonaVoicePilotEnabled() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final value = prefs.getBool(_keyPersonaVoicePilotEnabled) ?? false;
+      final value = prefs.getBool(_keyPersonaVoicePilotEnabled) ?? true;
       VoiceComposer.enabled = value;
       return value;
     } catch (_) {

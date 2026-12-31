@@ -51,6 +51,9 @@ Decisões substituídas (`SUPERSEDED`) ou já cumpridas, que só abriam, ordenav
 | D-079 | 2026-11-19 | Widget mostra tarefas sem data nas vagas e atalhos retomam a conversa principal | ACCEPTED |
 | D-080 | 2026-11-19 | Nome público 1.0.7 e número de compilação somente para controle de atualizações | ACCEPTED |
 | D-104 | 2026-12-30 | Horizonte vivo: paisagem, barra em pílula, Gelasio e contrato de movimento | ACCEPTED |
+| D-105 | 2026-12-31 | Implementação do Horizonte vivo | ACCEPTED |
+| D-106 | 2026-12-31 | CP1 das vozes aprovado pelo dono com 22/30, sem rodada 3 | ACCEPTED |
+| D-107 | 2026-12-31 | Vozes distintas ligadas por padrão | ACCEPTED |
 
 ## D-001 — Base: fork do Memex
 - Contexto: Memex já traz diário/chat, banco local (Drift/SQLite), provedores e OAuth. Licença GPL-3.0.
@@ -706,3 +709,16 @@ A abertura usa a chamada principal. Se faltarem falas, cabe **uma** tentativa de
 - **Conclusão de tarefa:** 670 ms no lugar dos 1080 ms da D-075. Cartões, cores e gradientes da D-075 continuam.
 - **Sem dado ainda:** o filtro PC da Caixa não tem origem no app; dispensar uma tarefa na Caixa vale só até fechar o app; o texto do áudio não acende palavra por palavra, porque a transcrição não guarda os tempos.
 - **Limite:** S25, TalkBack, 120 Hz e capturas antes e depois no aparelho: `NOT_RUN`.
+
+## D-106 — CP1 das vozes aprovado pelo dono, sem rodada 3 (2026-12-31)
+
+**ACCEPTED.** Com 22/30 na rodada 2 (meta 24/30), o dono decidiu: "Só faça as alterações e pode aprovar, não precisa testar de novo, está bom".
+- **Vale:** a F21-05 fecha por decisão do dono, não por ter atingido a meta. A F21-06 (S25) fica liberada.
+- **Alterações incluídas:** `advogado_diabo` contraria a conclusão na primeira frase e não dá dica; `provocador_criativo` dá um desafio esquisito e inofensivo, em vez de narrar uma cena.
+- **Limite:** esses dois perfis novos não passaram por prova cega (`NOT_RUN`). A chave do piloto continua desligada por padrão; ligar para todos e a F21-07 seguem dependendo do S25 e de decisão do dono.
+
+## D-107 — Vozes distintas ligadas por padrão (2026-12-31)
+
+**ACCEPTED.** O dono pediu: "Já coloque o tom novo ligado". Substitui o "desligada por padrão" da D-103 e da D-106.
+- **Vale:** quem nunca mexeu na chave passa a usar o tom novo nas 5 personas do piloto, em português. Uma escolha já salva continua valendo, e a chave segue nas Configurações para voltar ao tom anterior.
+- **Limite:** foi ligado antes da conferência no S25 (F21-06, `NOT_RUN`). A expansão às outras 10 personas e ao inglês (F21-07) continua `BLOCKED`.

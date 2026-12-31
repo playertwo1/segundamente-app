@@ -17,7 +17,7 @@ void main() {
   });
 
   testWidgets(
-    'PersonaVoicePilotSetting starts off, toggles persistence and VoiceComposer.enabled, and exposes accessible semantics',
+    'PersonaVoicePilotSetting starts on, toggles persistence and VoiceComposer.enabled, and exposes accessible semantics',
     (tester) async {
       VoiceComposer.enabled = false;
       SharedPreferences.setMockInitialValues({'language': 'pt'});
@@ -43,10 +43,10 @@ void main() {
         );
         expect(
           tester.widget<SwitchListTile>(find.byKey(switchKey)).value,
-          isFalse,
+          isTrue,
         );
-        expect(VoiceComposer.enabled, isFalse);
-        expect(await UserStorage.isPersonaVoicePilotEnabled(), isFalse);
+        expect(VoiceComposer.enabled, isTrue);
+        expect(await UserStorage.isPersonaVoicePilotEnabled(), isTrue);
 
         final semanticsFinder = find.bySemanticsLabel(
           RegExp('Piloto de vozes das personas'),
@@ -55,7 +55,12 @@ void main() {
         final initialSemantics = tester.getSemantics(semanticsFinder);
         expect(
             initialSemantics.label, contains('Piloto de vozes das personas'));
-        expect(initialSemantics.flagsCollection.isToggled, Tristate.isFalse);
+        expect(initialSemantics.flagsCollection.isToggled, Tristate.isTrue);
+
+        // Turn OFF first, since the pilot now starts on.
+        await tester.tap(find.byKey(switchKey));
+        await tester.pumpAndSettle();
+        expect(VoiceComposer.enabled, isFalse);
 
         // Toggle ON.
         await tester.tap(find.byKey(switchKey));
