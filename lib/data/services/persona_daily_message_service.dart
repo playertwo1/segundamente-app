@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:dart_agent_core/dart_agent_core.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/character_service.dart';
@@ -1575,7 +1576,32 @@ class _SharedPrefsDailyStore implements PersonaDailyPrefsStore {
   }
 }
 
+/// The Android alarm that wakes the daily message on time. WorkManager alone is
+/// held back while the app goes unused; its delayed job stays as a backup.
+class PersonaDailyAlarm {
+  const PersonaDailyAlarm();
+
+  static const channel = MethodChannel(
+    'com.memexlab.memex/persona_daily_alarm',
+  );
+
+  Future<void> schedule(DateTime at) =>
+      _invoke('schedule', at.millisecondsSinceEpoch);
+
+  Future<void> cancel() => _invoke('cancel');
+
+  Future<void> _invoke(String method, [Object? arguments]) async {
+    try {
+      await channel.invokeMethod<void>(method, arguments);
+    } catch (e, st) {
+      getLogger('PersonaDailyAlarm').warning('$method failed', e, st);
+    }
+  }
+}
+
 class _WorkmanagerPersonaDailyScheduler implements PersonaDailyWorkScheduler {
+  static const _alarm = PersonaDailyAlarm();
+
   @override
   Future<void> scheduleNextRun(Duration delay) async {
     if (!Platform.isAndroid && !Platform.isIOS) return;
@@ -1589,11 +1615,15 @@ class _WorkmanagerPersonaDailyScheduler implements PersonaDailyWorkScheduler {
       existingWorkPolicy: ExistingWorkPolicy.replace,
       constraints: Constraints(networkType: NetworkType.notRequired),
     );
+    if (Platform.isAndroid) {
+      await _alarm.schedule(DateTime.now().add(effectiveDelay));
+    }
   }
 
   @override
   Future<void> cancelScheduledRun() async {
     if (!Platform.isAndroid && !Platform.isIOS) return;
+    if (Platform.isAndroid) await _alarm.cancel();
     await Workmanager().cancelByUniqueName(personaDailyMessageUniqueName);
   }
 }

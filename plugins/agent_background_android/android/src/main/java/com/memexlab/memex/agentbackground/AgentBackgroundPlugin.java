@@ -24,9 +24,12 @@ public final class AgentBackgroundPlugin implements FlutterPlugin, MethodChannel
   private static final String TODO_PROVIDER_CLASS =
       "com.memexlab.memex.widget.SegundaMenteWidgetProvider";
 
+  private static final String PERSONA_DAILY_CHANNEL = "com.memexlab.memex/persona_daily_alarm";
+
   private Context applicationContext;
   private MethodChannel channel;
   private MethodChannel todoChannel;
+  private MethodChannel personaDailyChannel;
 
   @Override
   public void onAttachedToEngine(FlutterPluginBinding binding) {
@@ -35,6 +38,8 @@ public final class AgentBackgroundPlugin implements FlutterPlugin, MethodChannel
     channel.setMethodCallHandler(this);
     todoChannel = new MethodChannel(binding.getBinaryMessenger(), TODO_CHANNEL);
     todoChannel.setMethodCallHandler(this::onTodoWidgetCall);
+    personaDailyChannel = new MethodChannel(binding.getBinaryMessenger(), PERSONA_DAILY_CHANNEL);
+    personaDailyChannel.setMethodCallHandler(this::onPersonaDailyCall);
   }
 
   @Override
@@ -47,7 +52,33 @@ public final class AgentBackgroundPlugin implements FlutterPlugin, MethodChannel
       todoChannel.setMethodCallHandler(null);
       todoChannel = null;
     }
+    if (personaDailyChannel != null) {
+      personaDailyChannel.setMethodCallHandler(null);
+      personaDailyChannel = null;
+    }
     applicationContext = null;
+  }
+
+  // The run that sends today's message, often in the WorkManager engine, sets the next alarm.
+  private void onPersonaDailyCall(MethodCall call, MethodChannel.Result result) {
+    switch (call.method) {
+      case "schedule":
+        if (!(call.arguments instanceof Number)) {
+          result.error("bad_time", "The alarm time must be epoch milliseconds.", null);
+          return;
+        }
+        PersonaDailyAlarmReceiver.schedule(
+            applicationContext, ((Number) call.arguments).longValue());
+        result.success(null);
+        break;
+      case "cancel":
+        PersonaDailyAlarmReceiver.cancel(applicationContext);
+        result.success(null);
+        break;
+      default:
+        result.notImplemented();
+        break;
+    }
   }
 
   // Registered in every engine (app, floating sheet, WorkManager), so any of them can refresh the widget.
