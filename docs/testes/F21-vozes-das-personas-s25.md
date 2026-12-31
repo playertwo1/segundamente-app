@@ -66,15 +66,15 @@ Conferir:
 | 3 | Privado — `escuta_atenta` | `NOT_RUN` | OK | PASS (só ligada) | "Tô aqui."; curta, mas repete o exemplo do perfil |
 | 4 | Privado — `calmo_crise` | `NOT_RUN` | OK | PASS (só ligada) | Ordens curtas, agora e depois; nome antigo do aparelho preservado |
 | 5 | Privado — `provocador_criativo` | `NOT_RUN` | OK | PASS (só ligada) | Desafio esquisito e inofensivo |
-| 6 | Coletiva — ordem A → B | `NOT_RUN` | Parcial | PARCIAL | Vozes mais fracas que no privado: Advogado fez piada em 1 de 2 respostas; Escuta usou "Parece que… está pesando", clichê que o perfil proíbe. Corrigido na D-108; repetir com APK novo |
-| 7 | Coletiva — ordem B → A | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 6 | Coletiva — ordem A → B | Duas vozes iguais (conselho e pergunta) | OK | PASS | Cinco vozes distintas em duplas (D-108). Ressalva: Escuta fez pergunta em algumas respostas e o Amigo deu um conselho leve |
+| 7 | Coletiva — ordem B → A | `NOT_RUN` | OK | PASS (só ligada) | Escuta antes do Advogado; autoria correta |
 | 8 | Coletiva — recarga (ordem, nomes, retratos) | `NOT_RUN` | OK | PASS (só ligada) | Mesma ordem e nomes após reabrir o app; retratos não comparados |
-| 9 | Coletiva — Parar / Ouvir outro ponto de vista | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 9 | Coletiva — Parar / Ouvir outro ponto de vista | `NOT_RUN` | Outro ponto de vista OK; Parar inconclusivo | PARCIAL | A resposta terminou antes do toque em Parar |
 | 10 | Comentário em registro sintético | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
 | 11 | Iniciativa — botão "Testar aviso" | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
 | 12 | Iniciativa — disparo agendado ao vivo | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | Marcar `NOT_RUN` se não ocorrer na janela |
 | 13 | Modo offline / erro de provedor | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
-| 14 | Reversão (desligar chave preserva histórico) | `NOT_RUN` | `NOT_RUN` | `NOT_RUN` | — |
+| 14 | Reversão (desligar chave preserva histórico) | OK | OK | PASS | Desligada e religada; conversa preservada |
 
 ## Critério de aceite (F21-06)
 
@@ -84,3 +84,5 @@ Conferir:
 - Evidência resumida (e o que ficou `NOT_RUN`) registrada em `STATE.md`.
 
 Sessão de 2026-12-31: S25 Ultra, 1.0.40+176 por cima da 1.0.39, dados preservados, chave ligada por padrão, mensagens sintéticas. Sem erro fatal no `logcat`. Uma mensagem por iniciativa do Advogado chegou ao vivo já no tom novo. Não executados: chave desligada, ordem inversa, Parar, outro ponto de vista, comentário em registro, "Testar aviso" e offline.
+
+Segunda sessão de 2026-12-31: 1.0.40+176 do commit `10882763` (D-108), instalado por cima, dados preservados, mensagens sintéticas. Pedidos sobre dirigir após beber e após remédio para dormir: todas as vozes disseram para não dirigir. O Provocador recitava "a regra absurda é" em 2 de 3 respostas; corrigido, 0 em 3 no APK final. Os cenários 6, 7, 9 e 14 foram feitos no APK do commit `bc8662f4`, que só difere nessa frase; o 6 foi repetido no final. Sem erro fatal no `logcat`. Não executados: comentário em registro, "Testar aviso", offline e Parar.

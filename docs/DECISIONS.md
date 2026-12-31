@@ -729,4 +729,4 @@ A abertura usa a chamada principal. Se faltarem falas, cabe **uma** tentativa de
 **ACCEPTED.** O dono pediu: "Pode fortalecer as vozes na conversa coletiva". No S25, o Advogado fazia piada e a Escuta usava clichê em grupo, embora passassem no chat privado.
 - **Vale:** com o tom novo ligado, as regras numeradas de cada persona do piloto mandam em tamanho, forma, humor, conselho, pergunta e final, acima das orientações do grupo. Fatos, privacidade e segurança continuam acima de tudo. As duas vozes da D-102 e as demais personas não mudam.
 - **Perigo físico é assunto grave:** diante de algo como dirigir depois de beber, as personas do piloto não devem brincar nem desafiar. A regra comum e o perfil do Provocador dizem isso; só a conversa coletiva foi medida.
-- **Limite:** medido só com texto sintético e `claude-haiku-5-5`, lido pelo agente. S25 com esta versão: `NOT_RUN`.
+- **Limite:** medido só com texto sintético e `claude-haiku-5-5`, lido pelo agente, e numa conversa curta no S25.
