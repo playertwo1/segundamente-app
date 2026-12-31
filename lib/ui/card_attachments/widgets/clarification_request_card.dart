@@ -10,8 +10,10 @@ class ClarificationRequestCard extends StatefulWidget {
     super.key,
     required this.request,
     required this.service,
+    this.margin = const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
   });
 
+  final EdgeInsetsGeometry margin;
   final ClarificationRequest request;
   final ClarificationRequestService service;
 
@@ -233,7 +235,7 @@ class _ClarificationRequestCardState extends State<ClarificationRequestCard> {
     final answerSummary = _answerSummary(options);
 
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+      margin: widget.margin,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,

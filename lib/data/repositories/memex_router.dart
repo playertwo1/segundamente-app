@@ -2237,6 +2237,15 @@ class MemexRouter {
     });
   }
 
+  Future<Result<List<PersonaUnreadThread>>> fetchUnreadPersonaThreads() {
+    return runResult(() async {
+      await _ensureInitialized();
+      final userId = await UserStorage.getUserId();
+      if (userId == null) throw StateError('No active user.');
+      return _personaChatRepository.loadUnreadThreads(userId);
+    });
+  }
+
   Future<Result<PersonaChatMessagePageModel>> fetchPersonaChatMessagePage(
     String characterId, {
     required int limit,

@@ -17,8 +17,11 @@ class HorizonteHeader extends StatelessWidget {
     this.onSearchTap,
     this.onOrbitTap,
     this.isOrbitActive = false,
+    this.backgroundColor = HorizonteTokens.bg,
   });
 
+  /// Transparent when it sits over the landscape.
+  final Color backgroundColor;
   final VoidCallback? onMenuTap;
   final VoidCallback? onSearchTap;
   final VoidCallback? onOrbitTap;
@@ -32,7 +35,7 @@ class HorizonteHeader extends StatelessWidget {
     final l10n = AppLocalizations.of(context) ?? UserStorage.l10n;
     final topPadding = MediaQuery.paddingOf(context).top;
     return Container(
-      color: HorizonteTokens.bg,
+      color: backgroundColor,
       padding: EdgeInsets.fromLTRB(8, topPadding + 4, 8, 4),
       child: SizedBox(
         height: 48,

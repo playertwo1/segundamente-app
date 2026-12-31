@@ -59,6 +59,7 @@ abstract final class HorizonteTokens {
   static const Duration actionDuration = Duration(milliseconds: 320);
   static const Duration revealDuration = Duration(milliseconds: 340);
   static const Duration pageDuration = Duration(milliseconds: 420);
+  static const Duration eclipseDuration = Duration(milliseconds: 900);
 }
 
 /// *Visto em tinta* — circle and checkmark stroke drawn via [CustomPainter]

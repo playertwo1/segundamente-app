@@ -14,23 +14,32 @@ import 'package:memex/ui/card_attachments/widgets/card_detail_notification_widge
 /// on [CardAttachmentData.type]. Adding a new attachment type means adding
 /// one case here and one widget file in `widgets/`.
 class CardAttachmentFactory {
-  static Widget build(CardAttachmentData attachment) {
+  static Widget build(
+    CardAttachmentData attachment, {
+    bool inSheet = true,
+  }) {
+    // A screen already has its own side margin.
+    final margin =
+        EdgeInsets.symmetric(vertical: 8, horizontal: inSheet ? 16 : 0);
     switch (attachment.type) {
       case CardAttachmentType.systemAction:
         return SystemActionCard(
           action: attachment.data['action'],
           service: SystemActionService.instance,
+          margin: margin,
         );
 
       case CardAttachmentType.clarificationRequest:
         return ClarificationRequestCard(
           request: attachment.data['request'],
           service: ClarificationRequestService.instance,
+          margin: margin,
         );
 
       case CardAttachmentType.cardDetailNotification:
         return CardDetailNotificationWidget(
           notification: attachment.data['notification'] as UserNotification,
+          inSheet: inSheet,
         );
 
       default:

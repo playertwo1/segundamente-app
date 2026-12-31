@@ -59,7 +59,12 @@ void main() {
       final l10n = UserStorage.l10n;
       expect(find.text(l10n.navToday), findsOneWidget);
       expect(find.text(l10n.horizonteTodayGreeting), findsOneWidget);
-      expect(find.text(l10n.horizonteTodaySubtitle), findsOneWidget);
+      expect(
+        find.text(
+          '${l10n.todayTasksSummary(0)} ${l10n.todayEntriesSummary(0)}',
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining('2026'), findsOneWidget);
 
       final journalShortcut = find.byKey(
@@ -72,17 +77,20 @@ void main() {
         const Key('horizonte_today_shortcut_calendar'),
       );
 
-      expect(tester.getSize(journalShortcut).height, greaterThanOrEqualTo(48));
-      expect(tester.getSize(tasksShortcut).height, greaterThanOrEqualTo(48));
-      expect(tester.getSize(calendarShortcut).height, greaterThanOrEqualTo(48));
-
-      await tester.tap(journalShortcut);
-      await tester.tap(tasksShortcut);
-      await tester.tap(calendarShortcut);
       await tester.tap(find.byTooltip(l10n.navMenu));
+      for (final shortcut in [
+        tasksShortcut,
+        journalShortcut,
+        calendarShortcut,
+      ]) {
+        await tester.scrollUntilVisible(shortcut, 100);
+        await tester.ensureVisible(shortcut);
+        expect(tester.getSize(shortcut).height, greaterThanOrEqualTo(48));
+        await tester.tap(shortcut);
+      }
       await tester.pump();
 
-      expect(calls, ['journal', 'tasks', 'calendar', 'menu']);
+      expect(calls, ['menu', 'tasks', 'journal', 'calendar']);
     });
   });
 
@@ -93,6 +101,9 @@ void main() {
       await tester.pumpWidget(
         wrap(const InboxTabScreen()),
       );
+      expect(find.text(UserStorage.l10n.inboxEmptyAll), findsOneWidget);
+      await tester.tap(find.byKey(const Key('horizonte_inbox_filter_unread')));
+      await tester.pump();
 
       final l10n = UserStorage.l10n;
       expect(find.text(l10n.navInbox), findsOneWidget);
@@ -150,7 +161,12 @@ void main() {
 
         await tester.pumpWidget(wrap(const InboxTabScreen(items: items)));
 
-        // Default filter: unread.
+        // Everything first, then only the unread.
+        expect(find.text('Mentora de foco'), findsOneWidget);
+        await tester.tap(
+          find.byKey(const Key('horizonte_inbox_filter_unread')),
+        );
+        await tester.pumpAndSettle();
         expect(find.text('Resumo da reuniao'), findsOneWidget);
         expect(find.text('Nota rapida'), findsOneWidget);
         expect(find.text('Mentora de foco'), findsNothing);
@@ -265,6 +281,75 @@ void main() {
         expect(tappedIndex, HorizonteBottomNavBar.tasksIndex);
       },
     );
+
+    testWidgets('one indicator slides to the chosen tab', (tester) async {
+      var index = 0;
+      late StateSetter update;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              update = setState;
+              return Scaffold(
+                bottomNavigationBar:
+                    HorizonteBottomNavBar(currentIndex: index, onTap: (_) {}),
+              );
+            },
+          ),
+        ),
+      );
+      double indicator() => tester
+          .getCenter(
+            find.descendant(
+              of: find.byKey(const Key('horizonte_nav_indicator')),
+              matching: find.byType(Container),
+            ),
+          )
+          .dx;
+      double tab(String name) =>
+          tester.getCenter(find.byKey(Key('horizonte_nav_$name'))).dx;
+      expect(indicator(), closeTo(tab('today'), 0.5));
+
+      update(() => index = 3);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(indicator(), greaterThan(tab('today')));
+      expect(indicator(), lessThan(tab('inbox')));
+      await tester.pumpAndSettle();
+      expect(indicator(), closeTo(tab('inbox'), 0.5));
+    });
+
+    testWidgets('keeps the main action beside the tabs at 320dp 200%',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(2.0),
+            ),
+            child: Scaffold(
+              bottomNavigationBar: HorizonteBottomNavBar(
+                currentIndex: HorizonteBottomNavBar.todayIndex,
+                onTap: (_) {},
+                trailing:
+                    const SizedBox(key: Key('action'), width: 72, height: 72),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final action = tester.getRect(find.byKey(const Key('action')));
+      final inbox =
+          tester.getRect(find.byKey(const Key('horizonte_nav_inbox')));
+      expect(action.left, greaterThan(inbox.right));
+      expect(action.right, lessThanOrEqualTo(320));
+      expect(inbox.width, greaterThanOrEqualTo(48));
+    });
 
     testWidgets('renders without overflow at 320dp 200% in English',
         (tester) async {

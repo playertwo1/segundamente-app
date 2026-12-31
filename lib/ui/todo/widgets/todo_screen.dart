@@ -44,6 +44,7 @@ class TodoScreen extends StatefulWidget {
   const TodoScreen({
     super.key,
     required this.viewModel,
+    this.showAddButton = true,
     this.initialTaskId,
     this.onOrbitTap,
     this.isOrbitActive = false,
@@ -52,6 +53,9 @@ class TodoScreen extends StatefulWidget {
   });
 
   final TodoViewModel viewModel;
+
+  /// False where the button beside the bottom bar already adds a task.
+  final bool showAddButton;
   final String? initialTaskId;
   final VoidCallback? onOrbitTap;
   final bool isOrbitActive;
@@ -59,10 +63,10 @@ class TodoScreen extends StatefulWidget {
   final PersonaMetricsService? metricsService;
 
   @override
-  State<TodoScreen> createState() => _TodoScreenState();
+  State<TodoScreen> createState() => TodoScreenState();
 }
 
-class _TodoScreenState extends State<TodoScreen>
+class TodoScreenState extends State<TodoScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   TodoAlarmService get _alarmService =>
       widget.alarmService ?? TodoAlarmService.instance;
@@ -348,6 +352,11 @@ class _TodoScreenState extends State<TodoScreen>
     }
     _lastLifecycleState = state;
   }
+
+  /// Opens the capture of a new task.
+  Future<void> addTask() => _addOrEdit();
+
+  Future<void> openTask(TodoItem item) => _addOrEdit(item);
 
   Future<void> _addOrEdit([TodoItem? item, TodoDraft? initialDraft]) async {
     if (item == null && initialDraft == null) {
@@ -709,11 +718,12 @@ class _TodoScreenState extends State<TodoScreen>
               );
             },
           ),
-          Positioned(
-            right: 16,
-            bottom: MediaQuery.paddingOf(context).bottom + 20,
-            child: _addButton(l10n),
-          ),
+          if (widget.showAddButton)
+            Positioned(
+              right: 16,
+              bottom: MediaQuery.paddingOf(context).bottom + 20,
+              child: _addButton(l10n),
+            ),
         ],
       ),
     );

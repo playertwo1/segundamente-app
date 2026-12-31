@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 class AICoreButton extends StatefulWidget {
+  static const double size = 72;
+
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final Function(LongPressMoveUpdateDetails)? onLongPressMoveUpdate;
@@ -65,13 +67,13 @@ class _AICoreButtonState extends State<AICoreButton>
       child: ScaleTransition(
         scale: _scaleController,
         child: SizedBox(
-          width: 88,
-          height: 88,
-          // SVG is 88×88: a 68px circle with 10px padding each side
+          width: AICoreButton.size,
+          height: AICoreButton.size,
+          // SVG is drawn as a 68/88 circle with padding on each side
           child: SvgPicture.asset(
             'assets/icons/nav_add_button.svg',
-            width: 88,
-            height: 88,
+            width: AICoreButton.size,
+            height: AICoreButton.size,
           ),
         ),
       ),

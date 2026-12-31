@@ -6,6 +6,7 @@ import 'package:memex/data/repositories/memex_router.dart';
 import 'package:memex/db/app_database.dart';
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/main.dart' show MainScreen, rootScaffoldMessengerKey;
+import 'package:memex/ui/horizonte/view_models/inbox_viewmodel.dart';
 import 'package:memex/ui/character/view_models/persona_avatar_viewmodel.dart';
 import 'package:memex/ui/core/themes/app_theme.dart';
 import 'package:memex/ui/core/themes/bundled_google_fonts.dart';
@@ -82,6 +83,9 @@ void main() {
             ),
             ChangeNotifierProvider<TodoViewModel>(
               create: (_) => _StubTodoViewModel(router: router),
+            ),
+            ChangeNotifierProvider<InboxViewModel>(
+              create: (_) => InboxViewModel(router: router),
             ),
             ChangeNotifierProvider<PersonaAvatarViewModel>(
               create: (_) => PersonaAvatarViewModel(router: router),

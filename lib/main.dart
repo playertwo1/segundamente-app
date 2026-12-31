@@ -14,6 +14,7 @@ import 'package:memex/config/dependencies.dart';
 import 'package:memex/config/app_flavor.dart';
 import 'package:memex/data/services/lumen_sync_bootstrap.dart';
 import 'package:memex/data/services/floating_chat_service.dart';
+import 'package:memex/domain/models/timeline_card_model.dart';
 import 'package:memex/domain/models/floating_chat_mode.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/ui/insight/view_models/insight_viewmodel.dart';
@@ -25,9 +26,14 @@ import 'package:memex/ui/timeline/widgets/timeline_screen.dart';
 import 'package:memex/ui/knowledge/widgets/knowledge_base_screen.dart';
 import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
+import 'package:memex/ui/todo/widgets/todo_add_button.dart';
 import 'package:memex/ui/todo/widgets/todo_screen.dart';
 import 'package:memex/ui/horizonte/widgets/today_tab_screen.dart';
 import 'package:memex/ui/horizonte/widgets/inbox_tab_screen.dart';
+import 'package:memex/ui/horizonte/view_models/inbox_viewmodel.dart';
+import 'package:memex/ui/card_attachments/card_attachment_factory.dart';
+import 'package:memex/ui/core/widgets/character_avatar.dart';
+import 'package:memex/data/services/card_attachment_service.dart';
 import 'package:memex/ui/horizonte/widgets/horizonte_bottom_nav_bar.dart';
 import 'package:intl/intl.dart';
 import 'package:memex/ui/horizonte/widgets/horizonte_activity_sheet.dart';
@@ -578,6 +584,9 @@ class RootShellState extends State<RootShell> {
         ChangeNotifierProvider<PersonaAvatarViewModel>(
           create: (c) => PersonaAvatarViewModel(router: c.read<MemexRouter>()),
         ),
+        ChangeNotifierProvider<InboxViewModel>(
+          create: (c) => InboxViewModel(router: c.read<MemexRouter>()),
+        ),
       ],
       child: const MainScreen(),
     );
@@ -1019,6 +1028,8 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _currentTab = HorizonteBottomNavBar.journalIndex;
+  final GlobalKey<TodoScreenState> _todoScreenKey =
+      GlobalKey<TodoScreenState>();
   final GlobalKey<TimelineScreenState> _timelineKey =
       GlobalKey<TimelineScreenState>();
   final GlobalKey<KnowledgeBaseScreenState> _knowledgeBaseKey =
@@ -1095,6 +1106,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       if (mounted && AppDatabase.isInitialized) {
         _subscribeTaskActivityStream();
         _subscribeForegroundTaskTracker();
+        unawaited(context.read<InboxViewModel>().ensureLoaded());
       }
       _eventBus.connect();
 
@@ -1435,7 +1447,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       setState(() => _homeClipboardCandidate = null);
     }
 
-    _openSuperAgentDialog();
+    await _openHorizonteCaptureMenu();
   }
 
   void _openSuperAgentDialog({
@@ -1501,10 +1513,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     LongPressMoveUpdateDetails details,
   ) {
     if (_isRadialMenuOpen) {
-      // coordinates in 'details' are local to the AICoreButton (64x64).
+      // coordinates in 'details' are local to the AICoreButton.
       // We need to transform them to be relative to the same space as _centerButtonCenter (the Stack).
-      final touchPosInStack =
-          _centerButtonCenter + (details.localPosition - const Offset(32, 32));
+      final touchPosInStack = _centerButtonCenter +
+          (details.localPosition -
+              const Offset(AICoreButton.size / 2, AICoreButton.size / 2));
       _radialMenuKey.currentState?.handleUpdate(touchPosInStack);
     }
   }
@@ -2375,148 +2388,150 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           extendBody: false,
           resizeToAvoidBottomInset: false,
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          bottomNavigationBar: HorizonteBottomNavBar(
-            currentIndex: _currentTab,
-            onTap: _handleHorizonteTabTap,
-          ),
           body: Stack(
             key: _mainStackKey,
             children: [
-              // Main content wrapped in SafeArea
-              SafeArea(
-                bottom: false,
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: ListenableBuilder(
-                        listenable: Listenable.merge([
-                          context.read<TodoViewModel>(),
-                          context.read<TimelineViewModel>(),
-                        ]),
-                        builder: (context, _) {
-                          final todoViewModel = context.read<TodoViewModel>();
-                          final timelineViewModel =
-                              context.read<TimelineViewModel>();
-                          final todayOrOverdueTasks = <TodoItem>[
-                            for (final group in todoViewModel.todaySections)
-                              if (group.key != TodoTodaySectionKey.undated)
-                                ...group.items,
-                          ];
-                          final nextTask = todayOrOverdueTasks.isNotEmpty
-                              ? todayOrOverdueTasks.first
-                              : null;
-                          final latestCard = timelineViewModel.cards.isNotEmpty
-                              ? timelineViewModel.cards.first
-                              : null;
-                          final latestCardTitle = latestCard == null
-                              ? null
-                              : (latestCard.title?.trim().isNotEmpty == true
-                                  ? latestCard.title!.trim()
-                                  : latestCard.rawText
-                                      ?.trim()
-                                      .split('\n')
-                                      .first);
-                          final latestCardMeta = latestCard == null
-                              ? null
-                              : DateFormat('dd/MM · HH:mm')
-                                  .format(latestCard.timestamp.toLocal());
-                          final inboxItems = [
-                            for (final item in todayOrOverdueTasks)
-                              HorizonteInboxItem(
-                                id: item.id,
-                                title: item.text,
-                                subtitle: _formatTodoMeta(item) ??
-                                    UserStorage.l10n.navTasks,
-                                category: InboxFilter.unread,
-                              ),
-                          ];
-                          final orbitActive = _recordingPath != null ||
-                              _isQuickCalibrating ||
-                              _activeBackgroundTasks > 0 ||
-                              _foregroundTaskSnapshot.hasActiveTasks;
-                          return IndexedStack(
-                            index: _currentTab,
+              Column(
+                children: [
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        // Main content wrapped in SafeArea
+                        SafeArea(
+                          bottom: false,
+                          child: Column(
                             children: [
-                              TodayTabScreen(
-                                onMenuTap: _handleMenuTap,
-                                onOpenSearch: () =>
-                                    context.push(AppRoutes.search),
-                                onOrbitTap: _openHorizonteActivity,
-                                isOrbitActive: orbitActive,
-                                onCapture: _openHorizonteCaptureMenu,
-                                onOpenShortcuts: _openHorizonteShortcutsList,
-                                onOpenJournal: () => _handleHorizonteTabTap(
-                                  HorizonteBottomNavBar.journalIndex,
-                                ),
-                                onOpenTasks: () => _handleHorizonteTabTap(
-                                  HorizonteBottomNavBar.tasksIndex,
-                                ),
-                                onOpenCalendar: () => context.push(
-                                  AppRoutes.calendar,
-                                  extra: DateTime.now(),
-                                ),
-                                nextTaskTitle: nextTask?.text,
-                                nextTaskMeta: nextTask == null
-                                    ? null
-                                    : _formatTodoMeta(nextTask),
-                                overdueCount: todoViewModel.overdueCount,
-                                latestEntryTitle: latestCardTitle,
-                                latestEntryMeta: latestCardMeta,
-                                onOpenLatestEntry: latestCard == null
-                                    ? null
-                                    : () => context.push(
-                                          AppRoutes.timelineCardDetailFor(
-                                              latestCard.id),
+                              Expanded(
+                                child: ListenableBuilder(
+                                  listenable: Listenable.merge([
+                                    context.read<TodoViewModel>(),
+                                    context.read<TimelineViewModel>(),
+                                  ]),
+                                  builder: (context, _) {
+                                    final todoViewModel =
+                                        context.read<TodoViewModel>();
+                                    final timelineViewModel =
+                                        context.read<TimelineViewModel>();
+                                    final todayOrOverdueTasks = <TodoItem>[
+                                      for (final group
+                                          in todoViewModel.todaySections)
+                                        if (group.key !=
+                                            TodoTodaySectionKey.undated)
+                                          ...group.items,
+                                    ];
+                                    final orbitActive = _recordingPath !=
+                                            null ||
+                                        _isQuickCalibrating ||
+                                        _activeBackgroundTasks > 0 ||
+                                        _foregroundTaskSnapshot.hasActiveTasks;
+                                    return IndexedStack(
+                                      index: _currentTab,
+                                      children: [
+                                        TodayTabScreen(
+                                          onMenuTap: _handleMenuTap,
+                                          onOpenSearch: () =>
+                                              context.push(AppRoutes.search),
+                                          onOrbitTap: _openHorizonteActivity,
+                                          isOrbitActive: orbitActive,
+                                          onOpenChat: _openSuperAgentDialog,
+                                          onOpenJournal: () =>
+                                              _handleHorizonteTabTap(
+                                            HorizonteBottomNavBar.journalIndex,
+                                          ),
+                                          onOpenTasks: () =>
+                                              _handleHorizonteTabTap(
+                                            HorizonteBottomNavBar.tasksIndex,
+                                          ),
+                                          onOpenCalendar: () => context.push(
+                                            AppRoutes.calendar,
+                                            extra: DateTime.now(),
+                                          ),
+                                          tasks: [
+                                            for (final item
+                                                in todayOrOverdueTasks)
+                                              _todayTask(todoViewModel, item),
+                                          ],
+                                          overdueCount:
+                                              todoViewModel.overdueCount,
+                                          entries: [
+                                            for (final card in timelineViewModel
+                                                .cards
+                                                .take(3))
+                                              _todayEntry(card),
+                                          ],
+                                          entriesToday: timelineViewModel.cards
+                                              .where((card) =>
+                                                  DateUtils.isSameDay(
+                                                      card.timestamp.toLocal(),
+                                                      DateTime.now()))
+                                              .length,
                                         ),
-                              ),
-                              TodoScreen(
-                                viewModel: todoViewModel,
-                                onOrbitTap: _openHorizonteActivity,
-                                isOrbitActive: orbitActive,
-                              ),
-                              TimelineScreen(
-                                key: _timelineKey,
-                                viewModel: timelineViewModel,
-                                insightViewModel:
-                                    context.read<InsightViewModel>(),
-                                personaAvatarViewModel:
-                                    context.read<PersonaAvatarViewModel>(),
-                                onMenuTap: _handleMenuTap,
-                                menuButtonKey:
-                                    DemoService.instance.knowledgeTabKey,
-                                onOrbitTap: _openHorizonteActivity,
-                                isOrbitActive: orbitActive,
-                              ),
-                              InboxTabScreen(
-                                items: inboxItems,
-                                onMenuTap: _handleMenuTap,
-                                onOpenSearch: () =>
-                                    context.push(AppRoutes.search),
-                                onOrbitTap: _openHorizonteActivity,
-                                isOrbitActive: orbitActive,
+                                        TodoScreen(
+                                          key: _todoScreenKey,
+                                          viewModel: todoViewModel,
+                                          showAddButton: false,
+                                          onOrbitTap: _openHorizonteActivity,
+                                          isOrbitActive: orbitActive,
+                                        ),
+                                        TimelineScreen(
+                                          key: _timelineKey,
+                                          viewModel: timelineViewModel,
+                                          insightViewModel:
+                                              context.read<InsightViewModel>(),
+                                          personaAvatarViewModel: context
+                                              .read<PersonaAvatarViewModel>(),
+                                          onMenuTap: _handleMenuTap,
+                                          menuButtonKey: DemoService
+                                              .instance.knowledgeTabKey,
+                                          onOrbitTap: _openHorizonteActivity,
+                                          isOrbitActive: orbitActive,
+                                        ),
+                                        ListenableBuilder(
+                                          listenable:
+                                              context.read<InboxViewModel>(),
+                                          builder: (context, _) =>
+                                              InboxTabScreen(
+                                            items: _inboxItems(
+                                                context.read<InboxViewModel>(),
+                                                todayOrOverdueTasks),
+                                            onMenuTap: _handleMenuTap,
+                                            onOpenSearch: () =>
+                                                context.push(AppRoutes.search),
+                                            onOrbitTap: _openHorizonteActivity,
+                                            isOrbitActive: orbitActive,
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
                               ),
                             ],
-                          );
-                        },
-                      ),
+                          ),
+                        ),
+
+                        if (_homeClipboardCandidate != null)
+                          _buildHomeClipboardPreview(),
+
+                        const Positioned(
+                          bottom: 12,
+                          left: 0,
+                          right: 0,
+                          child: Center(child: AgentActivityWidget()),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  HorizonteBottomNavBar(
+                    currentIndex: _currentTab,
+                    onTap: _handleHorizonteTabTap,
+                    // On the tasks tab the same place adds a task.
+                    trailing: _currentTab == HorizonteBottomNavBar.tasksIndex
+                        ? _buildAddTaskButton()
+                        : _buildCaptureButton(),
+                  ),
+                ],
               ),
-
-              if (_homeClipboardCandidate != null) _buildHomeClipboardPreview(),
-
-              // The tasks tab has its own + in this corner.
-              if (_currentTab != HorizonteBottomNavBar.tasksIndex)
-                _buildCaptureButton(),
-
-              const Positioned(
-                bottom: 92,
-                left: 0,
-                right: 0,
-                child: Center(child: AgentActivityWidget()),
-              ),
-
               if (_isRadialMenuOpen)
                 RadialMenu(
                   key: _radialMenuKey,
@@ -2546,7 +2561,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     return Positioned(
       left: 0,
       right: 0,
-      bottom: 108,
+      bottom: 12,
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 8),
@@ -2557,6 +2572,91 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  TodayTask _todayTask(TodoViewModel viewModel, TodoItem item) {
+    final time = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(item.dueTime ?? '');
+    return TodayTask(
+      title: item.text,
+      meta: _formatTodoMeta(item),
+      hour: time == null
+          ? null
+          : int.parse(time.group(1)!) + int.parse(time.group(2)!) / 60,
+      onComplete: () => viewModel.toggleDone(item),
+    );
+  }
+
+  TodayEntry _todayEntry(TimelineCardModel card) {
+    final title = card.title?.trim() ?? '';
+    final text = card.rawText?.trim().split('\n').first ?? '';
+    final date = DateFormat('dd/MM · HH:mm').format(card.timestamp.toLocal());
+    return TodayEntry(
+      // Without a title or text the date is the only name it has.
+      title: title.isNotEmpty ? title : (text.isNotEmpty ? text : date),
+      meta: date,
+      onOpen: () => context.push(AppRoutes.timelineCardDetailFor(card.id)),
+    );
+  }
+
+  /// What needs a decision or an answer, each with its origin written.
+  List<HorizonteInboxItem> _inboxItems(
+    InboxViewModel inbox,
+    List<TodoItem> tasks,
+  ) {
+    final l10n = UserStorage.l10n;
+    final now = DateTime.now();
+    final today = DateFormat('yyyy-MM-dd').format(now);
+    return [
+      for (final item in inbox.pending)
+        HorizonteInboxItem(
+          id: item.id,
+          title: '',
+          subtitle: switch (item.type) {
+            CardAttachmentType.clarificationRequest => l10n.inboxOriginQuestion,
+            CardAttachmentType.systemAction => l10n.inboxOriginProposal,
+            _ => l10n.inboxOriginComment,
+          },
+          category: InboxFilter.unread,
+          content: CardAttachmentFactory.build(item, inSheet: false),
+        ),
+      for (final thread in inbox.personas)
+        HorizonteInboxItem(
+          id: 'persona_${thread.character.id}',
+          title: thread.character.name,
+          subtitle: thread.lastMessage ?? l10n.inboxPhotoOrAction,
+          category: InboxFilter.personas,
+          time: switch (thread.lastMessageAt?.toLocal()) {
+            null => null,
+            final at when DateUtils.isSameDay(at, now) =>
+              DateFormat('HH:mm').format(at),
+            final at => DateFormat('dd/MM').format(at),
+          },
+          leading: CharacterAvatar(
+            avatar: thread.character.avatar,
+            name: thread.character.name,
+            size: 44,
+          ),
+          // It leaves once the conversation is read.
+          dismissible: false,
+          onTap: () => context.push(
+            '${AppRoutes.personaChat}/${thread.character.id}',
+          ),
+        ),
+      for (final item in tasks)
+        if (item.dueDate case final date? when date.compareTo(today) < 0)
+          HorizonteInboxItem(
+            id: item.id,
+            title: item.text,
+            subtitle: l10n.inboxOverdueTask(
+              DateFormat('dd/MM').format(DateTime.parse(date)),
+            ),
+            category: InboxFilter.unread,
+            onTap: () {
+              _handleHorizonteTabTap(HorizonteBottomNavBar.tasksIndex);
+              unawaited(_todoScreenKey.currentState?.openTask(item));
+            },
+          ),
+    ];
   }
 
   String? _formatTodoMeta(TodoItem item) {
@@ -2571,32 +2671,37 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     return due.isNotEmpty ? due : null;
   }
 
-  /// Floating capture button positioned above the persistent Horizonte bar.
-  Widget _buildCaptureButton() {
-    return Positioned(
-      right: 12,
-      bottom: 12,
-      child: Semantics(
+  Widget _buildAddTaskButton() => Semantics(
         button: true,
-        label: UserStorage.l10n.captureButtonLabel,
-        customSemanticsActions: {
-          CustomSemanticsAction(
-            label: UserStorage.l10n.horizonteShortcutsListTitle,
-          ): _openRadialMenuWithoutRecording,
-        },
-        child: AICoreButton(
-          key: DemoService.instance.isActive
-              ? DemoService.instance.addButtonKey
-              : _aiButtonKey,
-          onTap: () {
-            // Advance first so _handleAICoreButtonTap sees tapSend step for prefill
-            DemoService.instance.tryAdvance(DemoStep.tapAddButton);
-            _handleAICoreButtonTap();
-          },
-          onLongPress: _handleAICoreButtonLongPressStart,
-          onLongPressMoveUpdate: _handleAICoreButtonLongPressMoveUpdate,
-          onLongPressEnd: _handleAICoreButtonLongPressEnd,
+        label: UserStorage.l10n.todoAdd,
+        child: TodoAddButton(
+          key: const ValueKey('todo_add'),
+          onTap: () => _todoScreenKey.currentState?.addTask(),
         ),
+      );
+
+  /// Capture button beside the persistent Horizonte bar.
+  Widget _buildCaptureButton() {
+    return Semantics(
+      button: true,
+      label: UserStorage.l10n.captureButtonLabel,
+      customSemanticsActions: {
+        CustomSemanticsAction(
+          label: UserStorage.l10n.horizonteShortcutsListTitle,
+        ): _openRadialMenuWithoutRecording,
+      },
+      child: AICoreButton(
+        key: DemoService.instance.isActive
+            ? DemoService.instance.addButtonKey
+            : _aiButtonKey,
+        onTap: () {
+          // Advance first so _handleAICoreButtonTap sees tapSend step for prefill
+          DemoService.instance.tryAdvance(DemoStep.tapAddButton);
+          _handleAICoreButtonTap();
+        },
+        onLongPress: _handleAICoreButtonLongPressStart,
+        onLongPressMoveUpdate: _handleAICoreButtonLongPressMoveUpdate,
+        onLongPressEnd: _handleAICoreButtonLongPressEnd,
       ),
     );
   }
@@ -2639,6 +2744,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     switch (action) {
       case HorizonteCaptureAction.writeNote:
         await _openQuickNoteCapture();
+        break;
+      case HorizonteCaptureAction.talk:
+        _openSuperAgentDialog();
         break;
       case HorizonteCaptureAction.recordAudio:
         await _openVoiceCaptureWithReview();

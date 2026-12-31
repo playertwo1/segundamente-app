@@ -12487,6 +12487,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Folders'**
   String get knowledgeFolders;
+
+  /// No description provided for @todayTasksSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing due today.} =1{1 task left today.} other{{count} tasks left today.}}'**
+  String todayTasksSummary(int count);
+
+  /// No description provided for @todayEntriesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No entry yet.} =1{1 entry kept.} other{{count} entries kept.}}'**
+  String todayEntriesSummary(int count);
+
+  /// No description provided for @todayOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 overdue} other{{count} overdue}}'**
+  String todayOverdue(int count);
+
+  /// No description provided for @todayAfterTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Next, after {time}'**
+  String todayAfterTime(Object time);
+
+  /// No description provided for @todayNothingAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing scheduled'**
+  String get todayNothingAfter;
+
+  /// No description provided for @todayRestIsYours.
+  ///
+  /// In en, this message translates to:
+  /// **'The rest of the day is yours.'**
+  String get todayRestIsYours;
+
+  /// No description provided for @todayBackToNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to now'**
+  String get todayBackToNow;
+
+  /// No description provided for @todayHappened.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened'**
+  String get todayHappened;
+
+  /// No description provided for @todayTalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk to Segunda Mente'**
+  String get todayTalk;
+
+  /// No description provided for @todayTalkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask about your day or your entries'**
+  String get todayTalkHint;
+
+  /// No description provided for @focusStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus on this task'**
+  String get focusStart;
+
+  /// No description provided for @focusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus'**
+  String get focusTitle;
+
+  /// No description provided for @focusPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get focusPause;
+
+  /// No description provided for @focusResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get focusResume;
+
+  /// No description provided for @focusExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave focus'**
+  String get focusExit;
+
+  /// No description provided for @focusDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete task'**
+  String get focusDone;
+
+  /// No description provided for @focusOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Time is up. Complete it or keep going.'**
+  String get focusOver;
+
+  /// No description provided for @focusMore.
+  ///
+  /// In en, this message translates to:
+  /// **'5 more minutes'**
+  String get focusMore;
+
+  /// No description provided for @focusRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} remaining'**
+  String focusRemaining(Object time);
+
+  /// No description provided for @inboxFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get inboxFilterAll;
+
+  /// No description provided for @inboxEmptyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing waiting for you.'**
+  String get inboxEmptyAll;
+
+  /// No description provided for @inboxWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing waiting for you.} =1{1 item waiting for you.} other{{count} items waiting for you.}}'**
+  String inboxWaiting(int count);
+
+  /// No description provided for @inboxOriginQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'A question from the AI'**
+  String get inboxOriginQuestion;
+
+  /// No description provided for @inboxOriginProposal.
+  ///
+  /// In en, this message translates to:
+  /// **'The AI suggests, you decide'**
+  String get inboxOriginProposal;
+
+  /// No description provided for @inboxOriginComment.
+  ///
+  /// In en, this message translates to:
+  /// **'News in one of your entries'**
+  String get inboxOriginComment;
+
+  /// No description provided for @inboxOverdueTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue task · {date}'**
+  String inboxOverdueTask(Object date);
+
+  /// No description provided for @inboxPhotoOrAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent something new'**
+  String get inboxPhotoOrAction;
+
+  /// No description provided for @captureTalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk to Segunda Mente'**
+  String get captureTalk;
 }
 
 class _AppLocalizationsDelegate

@@ -35,4 +35,6 @@ abstract final class HorizontePalette {
   static const Color pineCool = Color(0xFF1D2627);
   static const Color pineWarm = Color(0xFF281F22);
   static const Color ripple = Color(0xFFFFFFFF);
+  static const Color night = Color(0xFF070B11);
+  static const Color star = Color(0xFFE8E2D6);
 }

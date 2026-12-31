@@ -2,13 +2,41 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'package:memex/l10n/app_localizations.dart';
-import 'package:memex/ui/horizonte/motion/horizonte_gestos_extra.dart';
+import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
+import 'package:memex/ui/horizonte/widgets/focus_screen.dart';
 import 'package:memex/ui/horizonte/widgets/horizonte_header.dart';
 import 'package:memex/ui/horizonte/widgets/horizonte_landscape_banner.dart';
 import 'package:memex/utils/user_storage.dart';
 
-/// "Hoje" tab matching reference `01-01.png` in the Horizonte AMOLED style.
+/// A task of the day, for [TodayTabScreen].
+class TodayTask {
+  const TodayTask({
+    required this.title,
+    this.meta,
+    this.hour,
+    this.onComplete,
+  });
+
+  final String title;
+  final String? meta;
+
+  /// Hour of the day it is due, with minutes as a fraction. Null without one.
+  final double? hour;
+  final Future<void> Function()? onComplete;
+}
+
+/// A record of the day, for [TodayTabScreen].
+class TodayEntry {
+  const TodayEntry({required this.title, required this.meta, this.onOpen});
+
+  final String title;
+  final String meta;
+  final VoidCallback? onOpen;
+}
+
+/// "Hoje": the landscape at the hour of the day, one sentence about the day,
+/// the next task and what happened (DESIGN.md).
 class TodayTabScreen extends StatefulWidget {
   const TodayTabScreen({
     super.key,
@@ -19,14 +47,11 @@ class TodayTabScreen extends StatefulWidget {
     this.onOpenSearch,
     this.onOrbitTap,
     this.isOrbitActive = false,
-    this.onCapture,
-    this.onOpenShortcuts,
-    this.nextTaskTitle,
-    this.nextTaskMeta,
+    this.onOpenChat,
+    this.tasks = const [],
     this.overdueCount = 0,
-    this.latestEntryTitle,
-    this.latestEntryMeta,
-    this.onOpenLatestEntry,
+    this.entries = const [],
+    this.entriesToday = 0,
     DateTime? now,
   }) : _now = now;
 
@@ -37,14 +62,15 @@ class TodayTabScreen extends StatefulWidget {
   final VoidCallback? onOpenSearch;
   final VoidCallback? onOrbitTap;
   final bool isOrbitActive;
-  final VoidCallback? onCapture;
-  final VoidCallback? onOpenShortcuts;
-  final String? nextTaskTitle;
-  final String? nextTaskMeta;
+  final VoidCallback? onOpenChat;
+
+  /// Open tasks due by today, in the order they come.
+  final List<TodayTask> tasks;
   final int overdueCount;
-  final String? latestEntryTitle;
-  final String? latestEntryMeta;
-  final VoidCallback? onOpenLatestEntry;
+
+  /// Latest records, newest first.
+  final List<TodayEntry> entries;
+  final int entriesToday;
   final DateTime? _now;
 
   @override
@@ -52,56 +78,192 @@ class TodayTabScreen extends StatefulWidget {
 }
 
 class _TodayTabScreenState extends State<TodayTabScreen> {
+  static const _minHour = 5.0;
+  static const _maxHour = 23.0;
+  static const _landscapeHeight = 300.0;
+
+  /// Hour being looked at. Null means now.
   double? _previewHour;
-  bool _focusMode = false;
+  bool _dragging = false;
+
+  DateTime get _now => widget._now ?? DateTime.now();
+
+  static double _hourOf(DateTime time) => time.hour + time.minute / 60.0;
+
+  void _startPreview() => setState(() {
+        _previewHour ??= _hourOf(_now).clamp(_minHour, _maxHour);
+      });
+
+  void _backToNow() => setState(() => _previewHour = null);
+
+  void _dragSun(DragUpdateDetails details, double width) {
+    final from = _previewHour ?? _hourOf(_now).clamp(_minHour, _maxHour);
+    final moved = (details.primaryDelta ?? 0) / width * (_maxHour - _minHour);
+    setState(() {
+      _dragging = true;
+      _previewHour = (from + moved).clamp(_minHour, _maxHour);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context) ?? UserStorage.l10n;
-    final now = widget._now ?? DateTime.now();
-    final bannerTime = _previewHour == null
+    final now = _now;
+    final preview = _previewHour;
+    final minutes = preview == null ? 0 : (preview * 60).round();
+    final shownTime = preview == null
         ? now
-        : DateTime(
-            now.year,
-            now.month,
-            now.day,
-            _previewHour!.floor().clamp(0, 23),
-            ((_previewHour! - _previewHour!.floor()) * 60).round().clamp(0, 59),
-          );
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final datePattern = locale.startsWith('pt')
-        ? "EEEE, d 'de' MMMM 'de' y"
-        : 'EEEE, MMMM d, y';
-    final dateLabel = _capitalize(
-      DateFormat(
-        datePattern,
-        locale.startsWith('pt') ? 'pt_BR' : locale,
-      ).format(now),
-    );
-    final hasLatestEntry = widget.latestEntryTitle != null &&
-        widget.latestEntryTitle!.trim().isNotEmpty;
+        : DateTime(now.year, now.month, now.day, minutes ~/ 60, minutes % 60);
 
     return Scaffold(
       backgroundColor: HorizonteTokens.bg,
-      body: Column(
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
-          HorizonteHeader(
-            onMenuTap:
-                widget.onMenuTap ?? () => Scaffold.maybeOf(context)?.openDrawer(),
-            onSearchTap: widget.onOpenSearch ?? widget.onOpenJournal,
-            onOrbitTap: widget.onOrbitTap,
-            isOrbitActive: widget.isOrbitActive,
+          _buildLandscape(l10n, now, shownTime),
+          if (preview != null) _buildHourControl(l10n, shownTime),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+            child: Text(
+              '${l10n.todayTasksSummary(widget.tasks.length)} '
+              '${l10n.todayEntriesSummary(widget.entriesToday)}',
+              key: const Key('horizonte_today_summary'),
+              style: const TextStyle(
+                fontSize: 17,
+                color: HorizonteTokens.ivory,
+                height: 1.4,
+              ),
+            ),
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          _buildNextTask(l10n, shownTime),
+          EditorialSectionLabel(l10n.todayHappened, horizontalPadding: 24),
+          if (widget.entries.isEmpty)
+            _row(
+              key: const Key('horizonte_today_shortcut_journal'),
+              title: l10n.horizonteTodayOpenJournal,
+              subtitle: l10n.todayEntriesSummary(0),
+              onTap: widget.onOpenJournal,
+            )
+          else
+            for (final (index, entry) in widget.entries.indexed)
+              _row(
+                key: index == 0
+                    ? const Key('horizonte_today_shortcut_journal')
+                    : null,
+                title: entry.title,
+                subtitle: entry.meta,
+                onTap: entry.onOpen ?? widget.onOpenJournal,
+              ),
+          const SizedBox(height: 24),
+          if (widget.onOpenChat case final openChat?)
+            _row(
+              key: const Key('horizonte_today_chat'),
+              title: l10n.todayTalk,
+              subtitle: l10n.todayTalkHint,
+              onTap: openChat,
+            ),
+          _row(
+            key: const Key('horizonte_today_shortcut_calendar'),
+            title: l10n.horizonteTodayOpenCalendar,
+            onTap: widget.onOpenCalendar,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row({
+    Key? key,
+    required String title,
+    required VoidCallback onTap,
+    String? subtitle,
+  }) =>
+      EditorialRow(
+        key: key,
+        horizontalPadding: 24,
+        title: title,
+        subtitle: subtitle,
+        onTap: onTap,
+        trailing: const Icon(
+          Icons.chevron_right_rounded,
+          color: HorizonteTokens.muted,
+          size: 20,
+        ),
+      );
+
+  Widget _buildLandscape(
+    AppLocalizations l10n,
+    DateTime now,
+    DateTime shownTime,
+  ) {
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final isPt = locale.startsWith('pt');
+    final date = DateFormat(
+      isPt ? "EEEE, d 'de' MMMM 'de' y" : 'EEEE, MMMM d, y',
+      isPt ? 'pt_BR' : locale,
+    ).format(now);
+
+    return Stack(
+      children: [
+        Semantics(
+          button: true,
+          label: l10n.horizonteTodayLastLightExplore,
+          child: LayoutBuilder(
+            builder: (context, constraints) => GestureDetector(
+              key: const Key('horizonte_last_light_banner'),
+              behavior: HitTestBehavior.opaque,
+              onTap: _previewHour == null ? _startPreview : _backToNow,
+              onHorizontalDragUpdate: (details) =>
+                  _dragSun(details, constraints.maxWidth),
+              onHorizontalDragEnd: (_) => setState(() => _dragging = false),
+              onHorizontalDragCancel: () => setState(() => _dragging = false),
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  // Black behind the header and the title, for contrast.
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      HorizonteTokens.bg.withValues(alpha: 0.72),
+                      HorizonteTokens.bg.withValues(alpha: 0),
+                      HorizonteTokens.bg.withValues(alpha: 0),
+                      HorizonteTokens.bg,
+                    ],
+                    stops: const [0, 0.3, 0.55, 0.92],
+                  ),
+                ),
+                child: HorizonteLandscapeBanner(
+                  height: _landscapeHeight,
+                  borderRadius: 0,
+                  dateTime: shownTime,
+                  followsFinger: _dragging,
+                ),
+              ),
+            ),
+          ),
+        ),
+        HorizonteHeader(
+          backgroundColor: Colors.transparent,
+          onMenuTap:
+              widget.onMenuTap ?? () => Scaffold.maybeOf(context)?.openDrawer(),
+          onSearchTap: widget.onOpenSearch ?? widget.onOpenJournal,
+          onOrbitTap: widget.onOrbitTap,
+          isOrbitActive: widget.isOrbitActive,
+        ),
+        // Grows down past the landscape with large text.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, _landscapeHeight - 72, 24, 0),
+          child: IgnorePointer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Semantics(
                   header: true,
                   child: Text(
                     l10n.navToday,
                     style: HorizonteTokens.displayStyle(
-                      fontSize: 34,
+                      fontSize: 38,
                       letterSpacing: -0.5,
                       height: 1.12,
                     ),
@@ -109,390 +271,196 @@ class _TodayTabScreenState extends State<TodayTabScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  dateLabel,
+                  date.isEmpty
+                      ? date
+                      : date[0].toUpperCase() + date.substring(1),
                   style: const TextStyle(
                     fontSize: 15,
-                    color: HorizonteTokens.muted,
+                    color: HorizonteTokens.ivory,
                     height: 1.35,
                   ),
                 ),
-                const SizedBox(height: 16),
-                Semantics(
-                  button: true,
-                  label: l10n.horizonteTodayLastLightExplore,
-                  child: Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(20),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      key: const Key('horizonte_last_light_banner'),
-                      splashColor:
-                          HorizonteTokens.copper.withValues(alpha: 0.16),
-                      highlightColor:
-                          HorizonteTokens.copper.withValues(alpha: 0.08),
-                      onTap: () {
-                        setState(() {
-                          _previewHour = _previewHour == null
-                              ? (now.hour + now.minute / 60.0).clamp(6.0, 20.0)
-                              : null;
-                        });
-                      },
-                      child: HorizonteLandscapeBanner(
-                        height: 168,
-                        dateTime: bannerTime,
-                      ),
-                    ),
-                  ),
-                ),
-                if (_previewHour != null) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Text(
-                        '${bannerTime.hour.toString().padLeft(2, '0')}:${bannerTime.minute.toString().padLeft(2, '0')}',
-                        key: const Key('horizonte_last_light_time'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: HorizonteTokens.copper,
-                        ),
-                      ),
-                      Expanded(
-                        child: Slider(
-                          key: const Key('horizonte_last_light_slider'),
-                          value: _previewHour!,
-                          min: 6,
-                          max: 20,
-                          activeColor: HorizonteTokens.copper,
-                          inactiveColor: HorizonteTokens.divider,
-                          onChanged: (value) {
-                            setState(() => _previewHour = value);
-                          },
-                        ),
-                      ),
-                      IconButton(
-                        key: const Key('horizonte_last_light_close'),
-                        tooltip: l10n.close,
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: HorizonteTokens.muted,
-                        ),
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                        onPressed: () => setState(() => _previewHour = null),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 16),
-                EclipseFocusView(
-                  focusedIndex: _focusMode ? 0 : null,
-                  onExitFocus: () => setState(() => _focusMode = false),
-                  itemSpacing: 0,
-                  items: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l10n.horizonteTodayNextTask,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: HorizonteTokens.copper,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                            ),
-                            if (widget.overdueCount > 0)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 4),
-                                child: Text(
-                                  l10n.activeAssistantStalledMany(
-                                    widget.overdueCount,
-                                  ),
-                                  key: const Key('horizonte_today_overdue_count'),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: HorizonteTokens.copperSoft,
-                                  ),
-                                ),
-                              ),
-                            if (widget.nextTaskTitle != null &&
-                                widget.nextTaskTitle!.trim().isNotEmpty &&
-                                !_focusMode)
-                              IconButton(
-                                key: const Key('horizonte_today_focus_toggle'),
-                                tooltip: l10n.horizonteTodayNextTask,
-                                icon: const Icon(
-                                  Icons.center_focus_strong_outlined,
-                                  size: 18,
-                                  color: HorizonteTokens.muted,
-                                ),
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                onPressed: () =>
-                                    setState(() => _focusMode = true),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        InkWell(
-                          key: const Key('horizonte_today_shortcut_tasks'),
-                          onTap: widget.onOpenTasks,
-                          borderRadius: BorderRadius.circular(12),
-                          splashColor:
-                              HorizonteTokens.copper.withValues(alpha: 0.12),
-                          highlightColor:
-                              HorizonteTokens.copper.withValues(alpha: 0.06),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 48),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    widget.nextTaskTitle != null &&
-                                            widget.nextTaskTitle!
-                                                .trim()
-                                                .isNotEmpty
-                                        ? widget.nextTaskTitle!.trim()
-                                        : l10n.horizonteTodayOpenTasks,
-                                    style: HorizonteTokens.displayStyle(
-                                      fontSize: 28,
-                                      height: 1.18,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    widget.nextTaskMeta != null &&
-                                            widget.nextTaskMeta!
-                                                .trim()
-                                                .isNotEmpty
-                                        ? widget.nextTaskMeta!.trim()
-                                        : l10n.horizonteTodayGreeting,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      color: HorizonteTokens.muted,
-                                      height: 1.35,
-                                    ),
-                                  ),
-                                  if (widget.nextTaskTitle == null ||
-                                      widget.nextTaskTitle!
-                                          .trim()
-                                          .isEmpty) ...[
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      l10n.horizonteTodaySubtitle,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        color: HorizonteTokens.muted,
-                                        height: 1.35,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                    ),
-                    Column(
-                      children: [
-                        const Divider(
-                          color: HorizonteTokens.divider,
-                          height: 1,
-                          thickness: 1,
-                        ),
-                        _EditorialRow(
-                          key: const Key('horizonte_today_shortcut_journal'),
-                          icon: Icons.book_outlined,
-                          title: hasLatestEntry
-                              ? widget.latestEntryTitle!.trim()
-                              : l10n.horizonteTodayOpenJournal,
-                          subtitle: hasLatestEntry
-                              ? (widget.latestEntryMeta?.trim().isNotEmpty ==
-                                      true
-                                  ? widget.latestEntryMeta!.trim()
-                                  : l10n.navJournal)
-                              : l10n.navJournal,
-                          onTap: hasLatestEntry
-                              ? (widget.onOpenLatestEntry ??
-                                  widget.onOpenJournal)
-                              : widget.onOpenJournal,
-                        ),
-                        const Divider(
-                          color: HorizonteTokens.divider,
-                          height: 1,
-                          thickness: 1,
-                        ),
-                        _EditorialRow(
-                          key: const Key('horizonte_today_shortcut_calendar'),
-                          icon: Icons.calendar_today_outlined,
-                          title: l10n.horizonteTodayOpenCalendar,
-                          subtitle: l10n.horizonteTodayShortcutsLabel,
-                          onTap: widget.onOpenCalendar,
-                        ),
-                        const Divider(
-                          color: HorizonteTokens.divider,
-                          height: 1,
-                          thickness: 1,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    TextButton.icon(
-                      key: const Key('horizonte_today_capture_button'),
-                      onPressed: widget.onCapture ?? widget.onOpenJournal,
-                      style: TextButton.styleFrom(
-                        foregroundColor: HorizonteTokens.copper,
-                        overlayColor: HorizonteTokens.copper.withValues(
-                          alpha: 0.12,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 12,
-                        ),
-                        minimumSize: const Size(48, 48),
-                      ),
-                      icon: const Icon(Icons.add_rounded, size: 22),
-                      label: Text(
-                        l10n.horizonteTodayCaptureAction,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.1,
-                        ),
-                      ),
-                    ),
-                    if (widget.onOpenShortcuts != null)
-                      TextButton.icon(
-                        key: const Key('horizonte_today_shortcuts_button'),
-                        onPressed: widget.onOpenShortcuts,
-                        style: TextButton.styleFrom(
-                          foregroundColor: HorizonteTokens.ivory,
-                          overlayColor: HorizonteTokens.copper.withValues(
-                            alpha: 0.12,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 12,
-                          ),
-                          minimumSize: const Size(48, 48),
-                        ),
-                        icon: const Icon(
-                          Icons.format_list_bulleted_rounded,
-                          size: 20,
-                        ),
-                        label: Text(
-                          l10n.horizonteShortcutsListTitle,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
               ],
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The same choice as dragging the sun, by a simple tap.
+  Widget _buildHourControl(AppLocalizations l10n, DateTime shownTime) {
+    final time = DateFormat('HH:mm').format(shownTime);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  time,
+                  key: const Key('horizonte_last_light_time'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: HorizonteTokens.copperSoft,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              TextButton(
+                key: const Key('horizonte_last_light_close'),
+                onPressed: _backToNow,
+                style: TextButton.styleFrom(
+                  foregroundColor: HorizonteTokens.copperSoft,
+                  minimumSize: const Size(48, 48),
+                ),
+                child: Text(l10n.todayBackToNow),
+              ),
+            ],
+          ),
+          Slider(
+            key: const Key('horizonte_last_light_slider'),
+            value: _previewHour!,
+            min: _minHour,
+            max: _maxHour,
+            semanticFormatterCallback: (_) => time,
+            activeColor: HorizonteTokens.copper,
+            inactiveColor: HorizonteTokens.divider,
+            onChanged: (value) => setState(() {
+              _dragging = true;
+              _previewHour = value;
+            }),
+            onChangeEnd: (_) => setState(() => _dragging = false),
           ),
         ],
       ),
     );
   }
 
-  static String _capitalize(String s) =>
-      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-}
-
-class _EditorialRow extends StatelessWidget {
-  const _EditorialRow({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      splashColor: HorizonteTokens.copper.withValues(alpha: 0.12),
-      highlightColor: HorizonteTokens.copper.withValues(alpha: 0.06),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+  Widget _buildNextTask(AppLocalizations l10n, DateTime shownTime) {
+    final preview = _previewHour;
+    final TodayTask? task;
+    if (preview == null) {
+      task = widget.tasks.firstOrNull;
+    } else {
+      final later = [
+        for (final task in widget.tasks)
+          if (task.hour case final hour? when hour >= preview) task,
+      ]..sort((a, b) => a.hour!.compareTo(b.hour!));
+      task = later.firstOrNull;
+    }
+    final title = task?.title ??
+        (preview == null
+            ? l10n.horizonteTodayOpenTasks
+            : l10n.todayNothingAfter);
+    final meta = task != null
+        ? task.meta
+        : (preview == null
+            ? l10n.horizonteTodayGreeting
+            : l10n.todayRestIsYours);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                child: Icon(icon, color: HorizonteTokens.copper, size: 24),
-              ),
-              const SizedBox(width: 16),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: HorizonteTokens.ivory,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.1,
-                        height: 1.25,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: HorizonteTokens.muted,
-                        fontSize: 14,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  preview == null
+                      ? l10n.horizonteTodayNextTask
+                      : l10n.todayAfterTime(
+                          DateFormat('HH:mm').format(shownTime),
+                        ),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: HorizonteTokens.copperSoft,
+                  ),
                 ),
               ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: HorizonteTokens.muted,
-                size: 20,
-              ),
+              if (widget.overdueCount > 0)
+                Text(
+                  l10n.todayOverdue(widget.overdueCount),
+                  key: const Key('horizonte_today_overdue_count'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: HorizonteTokens.muted,
+                  ),
+                ),
             ],
           ),
         ),
-      ),
+        InkWell(
+          key: const Key('horizonte_today_shortcut_tasks'),
+          onTap: widget.onOpenTasks,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : HorizonteTokens.actionDuration,
+              switchInCurve: Curves.easeOutCubic,
+              layoutBuilder: (current, previous) => Stack(
+                alignment: AlignmentDirectional.topStart,
+                children: [...previous, if (current != null) current],
+              ),
+              child: SizedBox(
+                key: ValueKey(title),
+                width: double.infinity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: HorizonteTokens.displayStyle(
+                        fontSize: 28,
+                        height: 1.18,
+                      ),
+                    ),
+                    if (meta != null && meta.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        meta.trim(),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: HorizonteTokens.muted,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (task != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: TextButton(
+                key: const Key('horizonte_today_focus_toggle'),
+                onPressed: () => Navigator.of(context).push(
+                  FocusScreen.route(
+                    title: task!.title,
+                    onComplete: task.onComplete,
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: HorizonteTokens.copperSoft,
+                  minimumSize: const Size(48, 48),
+                ),
+                child: Text(l10n.focusStart),
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
+      ],
     );
   }
 }

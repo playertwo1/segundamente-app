@@ -65,3 +65,20 @@ class PersonaChatMessagePageModel {
   final int? olderCursor;
   final int newestCursor;
 }
+
+/// A persona with messages the person has not read yet.
+class PersonaUnreadThread {
+  const PersonaUnreadThread({
+    required this.character,
+    required this.unreadCount,
+    this.lastMessage,
+    this.lastMessageAt,
+  });
+
+  final CharacterModel character;
+  final int unreadCount;
+
+  /// Text of the latest message. Null when it is not a text.
+  final String? lastMessage;
+  final DateTime? lastMessageAt;
+}

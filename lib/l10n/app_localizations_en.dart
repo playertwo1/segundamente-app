@@ -7201,4 +7201,129 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get knowledgeFolders => 'Folders';
+
+  @override
+  String todayTasksSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks left today.',
+      one: '1 task left today.',
+      zero: 'Nothing due today.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todayEntriesSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries kept.',
+      one: '1 entry kept.',
+      zero: 'No entry yet.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todayOverdue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count overdue',
+      one: '1 overdue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todayAfterTime(Object time) {
+    return 'Next, after $time';
+  }
+
+  @override
+  String get todayNothingAfter => 'Nothing scheduled';
+
+  @override
+  String get todayRestIsYours => 'The rest of the day is yours.';
+
+  @override
+  String get todayBackToNow => 'Back to now';
+
+  @override
+  String get todayHappened => 'What happened';
+
+  @override
+  String get todayTalk => 'Talk to Segunda Mente';
+
+  @override
+  String get todayTalkHint => 'Ask about your day or your entries';
+
+  @override
+  String get focusStart => 'Focus on this task';
+
+  @override
+  String get focusTitle => 'Focus';
+
+  @override
+  String get focusPause => 'Pause';
+
+  @override
+  String get focusResume => 'Resume';
+
+  @override
+  String get focusExit => 'Leave focus';
+
+  @override
+  String get focusDone => 'Complete task';
+
+  @override
+  String get focusOver => 'Time is up. Complete it or keep going.';
+
+  @override
+  String get focusMore => '5 more minutes';
+
+  @override
+  String focusRemaining(Object time) {
+    return '$time remaining';
+  }
+
+  @override
+  String get inboxFilterAll => 'All';
+
+  @override
+  String get inboxEmptyAll => 'Nothing waiting for you.';
+
+  @override
+  String inboxWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items waiting for you.',
+      one: '1 item waiting for you.',
+      zero: 'Nothing waiting for you.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inboxOriginQuestion => 'A question from the AI';
+
+  @override
+  String get inboxOriginProposal => 'The AI suggests, you decide';
+
+  @override
+  String get inboxOriginComment => 'News in one of your entries';
+
+  @override
+  String inboxOverdueTask(Object date) {
+    return 'Overdue task · $date';
+  }
+
+  @override
+  String get inboxPhotoOrAction => 'Sent something new';
+
+  @override
+  String get captureTalk => 'Talk to Segunda Mente';
 }

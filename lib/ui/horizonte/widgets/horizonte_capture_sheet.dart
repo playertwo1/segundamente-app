@@ -5,7 +5,13 @@ import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/utils/user_storage.dart';
 
 /// Intent choices exposed by [HorizonteCaptureSheet] (`01-03.png`).
-enum HorizonteCaptureAction { writeNote, recordAudio, createTask, openShortcuts }
+enum HorizonteCaptureAction {
+  writeNote,
+  recordAudio,
+  createTask,
+  talk,
+  openShortcuts,
+}
 
 /// Opens the Horizonte *Capturar* sheet (`01-03.png`).
 Future<HorizonteCaptureAction?> showHorizonteCaptureSheet({
@@ -27,7 +33,7 @@ class HorizonteCaptureSheet extends StatelessWidget {
     final l10n = AppLocalizations.of(context) ?? UserStorage.l10n;
     return SafeArea(
       top: false,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -73,6 +79,18 @@ class HorizonteCaptureSheet extends StatelessWidget {
               label: l10n.horizonteCaptureRecordAudio,
               onTap: () =>
                   Navigator.of(context).pop(HorizonteCaptureAction.recordAudio),
+            ),
+            const Divider(
+              color: HorizonteTokens.divider,
+              height: 1,
+              thickness: 1,
+            ),
+            _CaptureRow(
+              key: const Key('horizonte_capture_talk'),
+              icon: Icons.chat_bubble_outline_rounded,
+              label: l10n.captureTalk,
+              onTap: () =>
+                  Navigator.of(context).pop(HorizonteCaptureAction.talk),
             ),
             const Divider(
               color: HorizonteTokens.divider,
@@ -147,7 +165,7 @@ Future<bool?> showHorizonteRecoverySheet({
     context: context,
     builder: (sheetContext) => SafeArea(
       top: false,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,

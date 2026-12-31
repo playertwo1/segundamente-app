@@ -17,7 +17,11 @@ class CardDetailNotificationWidget extends StatefulWidget {
   const CardDetailNotificationWidget({
     super.key,
     required this.notification,
+    this.inSheet = true,
   });
+
+  /// False when it is part of a screen, so there is no sheet to close.
+  final bool inSheet;
 
   final UserNotification notification;
 
@@ -104,7 +108,7 @@ class _CardDetailNotificationWidgetState
     if (!mounted) return;
 
     // Close the Action Center sheet.
-    Navigator.pop(context);
+    if (widget.inSheet) Navigator.pop(context);
 
     // Navigate to card detail.
     Navigator.push(
@@ -127,7 +131,10 @@ class _CardDetailNotificationWidgetState
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 16),
+      margin: EdgeInsets.symmetric(
+        vertical: 4,
+        horizontal: widget.inSheet ? 16 : 0,
+      ),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
@@ -199,7 +206,10 @@ class _CardDetailNotificationWidgetState
 
   Widget _buildSkeleton(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 16),
+      margin: EdgeInsets.symmetric(
+        vertical: 4,
+        horizontal: widget.inSheet ? 16 : 0,
+      ),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
