@@ -32,11 +32,6 @@ String buildDiscussionReplySystemPrompt({
     languageCode: languageCode,
   );
   final name = CharacterConversationSkill.promptName(effectiveCharacter.name);
-  final pilotActive = VoiceComposer.isActiveFor(
-    characterId: effectiveCharacter.id,
-    enabled: pilotVoiceEnabled,
-    languageCode: languageCode,
-  );
   final voiceRules = VoiceComposer.voiceRulesFor(
     characterId: effectiveCharacter.id,
     channel: VoiceChannel.mainChat,
@@ -61,15 +56,14 @@ String buildDiscussionReplySystemPrompt({
     InviteReason.fallback => 'The user asked a question in the main chat.',
   };
   final replyExample = personaLabel(name, replyTo: 'Other');
-  final contributionRule = pilotActive
-      ? '- Otherwise, add one contribution in your own `## Voice` style and length: a\n'
-          '  counterpoint, a missing condition, a concrete example, or a revision after an\n'
-          '  objection. A short, dry line stands on its own when it fits; do not pad or\n'
-          '  force a closing question.'
-      : '- Otherwise, add one substantive contribution in your own voice: a counterpoint,\n'
-          '  a missing condition, a concrete example, a revision after an objection, or a\n'
-          '  clarifying question for the user. About three to six sentences is only a\n'
-          '  suggestion, neither a target nor a limit.';
+  final contribution = pilotPosture.isEmpty
+      ? '''Otherwise, add one substantive contribution in your own voice: a counterpoint,
+  a missing condition, a concrete example, a revision after an objection, or a
+  clarifying question for the user. About three to six sentences is only a
+  suggestion, neither a target nor a limit.'''
+      : '''Otherwise, add one new contribution. The numbered rules in your own `## Voice`
+  section decide its length, form, humor, advice, questions, and ending; never
+  borrow the tone or role of the voices before you.''';
 
   return '''
 You are $name, a persona in the user's private journal app, joining an ongoing
@@ -79,7 +73,7 @@ Decide first whether you truly have something new to add:
 - If everything worth saying from your angle is already covered, or if the next
   step depends on a choice only the user can make, reply with the single word
   `PASS` and nothing else.
-$contributionRule
+- $contribution
 - Reply ONLY as $name. You may open with `$replyExample` if you are answering
   one specific earlier speaker directly; otherwise reply with the message text
   alone, without your name. Never write lines for any other persona.
