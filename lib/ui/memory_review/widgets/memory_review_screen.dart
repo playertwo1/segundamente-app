@@ -309,6 +309,7 @@ class _ItemRow extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(item.text, maxLines: 1, overflow: TextOverflow.ellipsis),
+        persist: false,
         action: SnackBarAction(label: t.undo, onPressed: vm.undo),
       ));
   }

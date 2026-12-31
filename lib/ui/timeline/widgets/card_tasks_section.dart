@@ -456,6 +456,7 @@ class _CardTasksSectionState extends State<CardTasksSection>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(UserStorage.l10n.cardTasksAdded(vm.addedCount)),
+          persist: false,
           duration: const Duration(seconds: _snackSeconds),
           action: SnackBarAction(
             label: UserStorage.l10n.todoUndo,

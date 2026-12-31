@@ -445,6 +445,7 @@ class TodoScreenState extends State<TodoScreen>
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(l10n.todoDeleted),
+        persist: false,
         duration: const Duration(seconds: 5),
         action: SnackBarAction(
           label: l10n.todoUndo,
@@ -2156,6 +2157,7 @@ class TodoScreenState extends State<TodoScreen>
             key: ValueKey('todo_completed_snackbar_${item.id}'),
             backgroundColor: HorizonteTokens.sheetBackground,
             behavior: SnackBarBehavior.floating,
+            persist: false,
             duration: const Duration(seconds: 5),
             content: Row(
               children: [

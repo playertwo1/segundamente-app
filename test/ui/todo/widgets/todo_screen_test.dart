@@ -976,6 +976,20 @@ void main() {
     expect(router.items, hasLength(1));
   });
 
+  // A SnackBar with an action stays forever by default and covers the
+  // navigation bar.
+  testWidgets('the deleted notice leaves by itself', (tester) async {
+    await pump(tester, [_item('t1', 'Ligar para Rui')]);
+    await tester.tap(find.byKey(const ValueKey('todo_actions_t1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(UserStorage.l10n.delete));
+    await tester.pumpAndSettle();
+    expect(find.text(UserStorage.l10n.todoDeleted), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.text(UserStorage.l10n.todoDeleted), findsNothing);
+  });
+
   testWidgets('completed items appear in the Completed filter of Todas',
       (tester) async {
     await pump(tester, [
