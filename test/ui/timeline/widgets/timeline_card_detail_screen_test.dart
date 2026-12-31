@@ -23,7 +23,7 @@ class _Router extends Fake implements MemexRouter {
   @override
   Future<String?> getUserAvatar() async => null;
   @override
-  Future<CommentSettings> getCommentSettings() async => CommentSettings();
+  Future<CommentSettings> getCommentSettings() async => const CommentSettings();
   @override
   Future<Result<List<ThreadDocument>>> listThreadDocuments(String id) async =>
       const Ok([]);

@@ -417,13 +417,17 @@ class _JournalingStatsScreenState extends State<JournalingStatsScreen> {
                 ),
               ),
             ),
-            Text(
-              isWeekly
-                  ? l10n.journalingStatsActivityWeeklySubtitle
-                  : l10n.journalingStatsActivityDailySubtitle,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textTertiary,
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                isWeekly
+                    ? l10n.journalingStatsActivityWeeklySubtitle
+                    : l10n.journalingStatsActivityDailySubtitle,
+                textAlign: TextAlign.end,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textTertiary,
+                ),
               ),
             ),
           ],

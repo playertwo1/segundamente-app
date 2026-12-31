@@ -213,6 +213,12 @@ void main() {
     await tester.tap(advancedSettings);
     await tester.pumpAndSettle();
 
+    // The list is lazy: the last row may start below the screen.
+    await tester.scrollUntilVisible(
+      find.text(UserStorage.l10n.modelFallbackPriorityOrderTitle),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
         find.text(UserStorage.l10n.modelFallbackToggleTitle), findsOneWidget);
     expect(
@@ -230,6 +236,7 @@ void main() {
       const ValueKey('model-fallback-order-action'),
     );
     await tester.ensureVisible(orderAction);
+    await tester.pumpAndSettle();
     await tester.tap(orderAction);
     await tester.pumpAndSettle();
 
