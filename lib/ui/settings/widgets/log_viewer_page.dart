@@ -276,7 +276,15 @@ class _LogViewerPageState extends State<LogViewerPage> {
           if (!_isSearching)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-              child: _buildLogFileSelector(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _buildLogFileSelector(),
+                ),
+              ),
             ),
         ],
       ),

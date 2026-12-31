@@ -217,12 +217,14 @@ class _ClassicCardState extends State<ClassicCard> {
               color: AppColors.warning,
             ),
             const SizedBox(width: 8),
-            Text(
-              UserStorage.l10n.waitingForConnectionStatus,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppColors.warning,
+            Flexible(
+              child: Text(
+                UserStorage.l10n.waitingForConnectionStatus,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.warning,
+                ),
               ),
             ),
             if (hasRetry) ...[

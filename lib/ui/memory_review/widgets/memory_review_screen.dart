@@ -217,8 +217,8 @@ class _ItemRow extends StatelessWidget {
                 key: Key('conflict-${item.id}'),
                 style: const TextStyle(fontSize: 13, color: AppColors.warning)),
             const SizedBox(height: 8),
-            SizedBox(
-              height: MediaQuery.textScalerOf(context).scale(148),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 148),
               child: BeforeAfterSplit(
                 key: Key('before-after-${item.id}'),
                 beforeLabel: t.declared,

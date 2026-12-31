@@ -13,6 +13,7 @@ import 'package:memex/data/services/agent_queue_drain_scheduler.dart';
 import 'package:memex/data/services/character_initiative_background_worker.dart';
 import 'package:memex/data/services/file_logger_service.dart'; // Added
 import 'package:memex/data/services/active_assistant_notifier.dart';
+import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/todo_sync_service.dart';
 import 'health_strategies.dart';

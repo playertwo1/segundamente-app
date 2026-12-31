@@ -39,6 +39,32 @@ class _SendConfirmationViewState extends State<SendConfirmationView> {
     final l10n = UserStorage.l10n;
     final canConfirm = widget.outgoingText.trim().isNotEmpty;
     final isPt = l10n.localeName.toLowerCase().startsWith('pt');
+    final notes = [
+      _Note(
+        icon: Icons.cloud_upload_outlined,
+        text: l10n.sendLeavesDeviceTitle,
+        textKey: const ValueKey('send_leaves_device_title'),
+      ),
+      if (!widget.timestampsFound)
+        _Note(
+          icon: Icons.schedule_outlined,
+          text: l10n.noTimestampsFound,
+          textKey: const ValueKey('send_no_timestamps'),
+        ),
+      if (widget.pdfUnsupported)
+        _Note(
+          icon: Icons.picture_as_pdf_outlined,
+          text: l10n.pdfImportUnsupported,
+          textKey: const ValueKey('send_pdf_unsupported'),
+        ),
+      _Note(
+        icon: Icons.shield_outlined,
+        text: l10n.sendNothingWithoutConfirm,
+      ),
+    ];
+    // With enlarged text the notes no longer fit below the preview. They open
+    // the scroll area instead, still read before the outgoing text.
+    final notesScroll = MediaQuery.textScalerOf(context).scale(14) > 18;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -49,6 +75,7 @@ class _SendConfirmationViewState extends State<SendConfirmationView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (notesScroll) ...notes,
                 if (widget.sourceFileNames.isNotEmpty) ...[
                   EditorialSectionLabel(l10n.selectedFiles),
                   ...widget.sourceFileNames.map(
@@ -109,27 +136,7 @@ class _SendConfirmationViewState extends State<SendConfirmationView> {
           ),
         ),
         const Divider(height: 1, color: AppColors.divider),
-        _Note(
-          icon: Icons.cloud_upload_outlined,
-          text: l10n.sendLeavesDeviceTitle,
-          textKey: const ValueKey('send_leaves_device_title'),
-        ),
-        if (!widget.timestampsFound)
-          _Note(
-            icon: Icons.schedule_outlined,
-            text: l10n.noTimestampsFound,
-            textKey: const ValueKey('send_no_timestamps'),
-          ),
-        if (widget.pdfUnsupported)
-          _Note(
-            icon: Icons.picture_as_pdf_outlined,
-            text: l10n.pdfImportUnsupported,
-            textKey: const ValueKey('send_pdf_unsupported'),
-          ),
-        _Note(
-          icon: Icons.shield_outlined,
-          text: l10n.sendNothingWithoutConfirm,
-        ),
+        if (!notesScroll) ...notes,
         const Divider(height: 1, color: AppColors.divider),
         const SizedBox(height: 12),
         Padding(

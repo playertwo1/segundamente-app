@@ -100,7 +100,9 @@ class _BeforeAfterSplitState extends State<BeforeAfterSplit> {
             );
             final rightWidth = math.max(0.0, totalWidth - leftWidth);
 
-            return Stack(
+            // Takes the height of the longer text, so neither side is cut.
+            return IntrinsicHeight(
+                child: Stack(
               alignment: Alignment.centerLeft,
               children: [
                 Row(
@@ -206,7 +208,7 @@ class _BeforeAfterSplitState extends State<BeforeAfterSplit> {
                   ),
                 ),
               ],
-            );
+            ));
           },
         ),
       ),

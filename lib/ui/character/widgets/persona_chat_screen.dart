@@ -284,7 +284,7 @@ class _PersonaChatScreenState extends State<PersonaChatScreen> {
     final character = _character;
     final l10n = UserStorage.l10n;
     return Container(
-      height: 72,
+      constraints: const BoxConstraints(minHeight: 72),
       padding: const EdgeInsets.symmetric(horizontal: 20),
       decoration: const BoxDecoration(
         color: _personaBackground,

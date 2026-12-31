@@ -105,6 +105,7 @@ import 'package:quick_actions/quick_actions.dart';
 import 'package:memex/data/services/app_action_link_service.dart';
 import 'package:memex/data/services/app_action_service.dart';
 import 'package:memex/data/services/active_assistant_notifier.dart';
+import 'package:memex/data/services/active_assistant_service.dart';
 import 'package:memex/data/services/persona_daily_message_service.dart';
 import 'package:memex/data/services/persona_metrics_service.dart';
 import 'package:memex/data/services/todo_alarm_service.dart';
@@ -237,6 +238,7 @@ void main() async {
       getLogger('TodoSyncService')
           .warning('Todo periodic sync unavailable', error, stackTrace);
     }
+    await ActiveAssistantService.instance.scheduleNextBriefing();
     try {
       await Workmanager().registerPeriodicTask(
         personaDailyMessagePeriodicUniqueName,

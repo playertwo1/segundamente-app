@@ -21,6 +21,26 @@ void main() {
   }
 
   group('BeforeAfterSplit', () {
+    testWidgets('grows with long text instead of cutting it', (tester) async {
+      final long = List.filled(30, 'texto revisado').join(' ');
+      await tester.pumpWidget(
+        wrap(
+          SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 104),
+              child: BeforeAfterSplit(before: 'curto', after: long),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byType(BeforeAfterSplit)).height,
+        greaterThan(tester.getSize(find.text(long)).height),
+      );
+    });
+
     testWidgets(
       'displays before and after side by side with copper divider and allows dragging',
       (tester) async {

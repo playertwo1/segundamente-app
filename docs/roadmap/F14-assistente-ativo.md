@@ -12,7 +12,7 @@ Avisos do Assistente Ativo também saem no canal Android `active_assistant` (res
 
 | ID | Entrega verificável | Prio | Depende de | Estado | Evidência de aceite |
 |---|---|---:|---|---|---|
-| F14-01 | Resumo de manhã e de tarde (compromissos, prioridades, atrasadas) | P1 | F11 (Calendar F13-04 quando aberto) | REVIEW (`D-074`, escopo local sem Calendar; S25 `NOT_RUN`) | Horários e silêncio configuráveis (`ActiveAssistantSettings`, `DailyBriefingBuilder`, `ActiveAssistantSheet`, `ActiveAssistantSettingsPage`); testes |
+| F14-01 | Resumo de manhã e de tarde (compromissos, prioridades, atrasadas) | P1 | F11 (Calendar F13-04 quando aberto) | REVIEW (`D-074`, escopo local sem Calendar; alarme no horário, D-109; S25 `NOT_RUN`) | Horários e silêncio configuráveis (`ActiveAssistantSettings`, `DailyBriefingBuilder`, `ActiveAssistantSheet`, `ActiveAssistantSettingsPage`); testes |
 | F14-02 | Cobrança de tarefas paradas há dias | P1 | F11 | REVIEW (`D-074`; S25 `NOT_RUN`) | Detector configurável e silenciável por tarefa (`StalledTaskDetector`) sem ocultar tarefas confirmadas; testes com relógio fixo |
 | F14-03 | Sugestões das personas ao longo do dia, com limite de frequência | P2 | Personas locais (Lumen via F12-06 depois) | REVIEW (`D-074`, escopo celular; S25 `NOT_RUN`) | Limite diário, espaçamento e silêncio testados (`PersonaSuggestionGovernor`); sugestão passa por `TodoProposalCard` sem criar tarefa direto |
 

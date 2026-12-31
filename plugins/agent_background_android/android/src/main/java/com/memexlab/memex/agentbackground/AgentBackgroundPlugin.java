@@ -24,12 +24,12 @@ public final class AgentBackgroundPlugin implements FlutterPlugin, MethodChannel
   private static final String TODO_PROVIDER_CLASS =
       "com.memexlab.memex.widget.SegundaMenteWidgetProvider";
 
-  private static final String PERSONA_DAILY_CHANNEL = "com.memexlab.memex/persona_daily_alarm";
+  private static final String TASK_ALARM_CHANNEL = "com.memexlab.memex/task_alarm";
 
   private Context applicationContext;
   private MethodChannel channel;
   private MethodChannel todoChannel;
-  private MethodChannel personaDailyChannel;
+  private MethodChannel taskAlarmChannel;
 
   @Override
   public void onAttachedToEngine(FlutterPluginBinding binding) {
@@ -38,8 +38,8 @@ public final class AgentBackgroundPlugin implements FlutterPlugin, MethodChannel
     channel.setMethodCallHandler(this);
     todoChannel = new MethodChannel(binding.getBinaryMessenger(), TODO_CHANNEL);
     todoChannel.setMethodCallHandler(this::onTodoWidgetCall);
-    personaDailyChannel = new MethodChannel(binding.getBinaryMessenger(), PERSONA_DAILY_CHANNEL);
-    personaDailyChannel.setMethodCallHandler(this::onPersonaDailyCall);
+    taskAlarmChannel = new MethodChannel(binding.getBinaryMessenger(), TASK_ALARM_CHANNEL);
+    taskAlarmChannel.setMethodCallHandler(this::onTaskAlarmCall);
   }
 
   @Override
@@ -52,27 +52,32 @@ public final class AgentBackgroundPlugin implements FlutterPlugin, MethodChannel
       todoChannel.setMethodCallHandler(null);
       todoChannel = null;
     }
-    if (personaDailyChannel != null) {
-      personaDailyChannel.setMethodCallHandler(null);
-      personaDailyChannel = null;
+    if (taskAlarmChannel != null) {
+      taskAlarmChannel.setMethodCallHandler(null);
+      taskAlarmChannel = null;
     }
     applicationContext = null;
   }
 
-  // The run that sends today's message, often in the WorkManager engine, sets the next alarm.
-  private void onPersonaDailyCall(MethodCall call, MethodChannel.Result result) {
+  // A run often sets its next alarm from the WorkManager engine, which also has this plugin.
+  private void onTaskAlarmCall(MethodCall call, MethodChannel.Result result) {
+    String task = call.argument("task");
+    if (task == null) {
+      result.error("bad_task", "The Dart task name is missing.", null);
+      return;
+    }
     switch (call.method) {
       case "schedule":
-        if (!(call.arguments instanceof Number)) {
+        Number atMillis = call.argument("atMillis");
+        if (atMillis == null) {
           result.error("bad_time", "The alarm time must be epoch milliseconds.", null);
           return;
         }
-        PersonaDailyAlarmReceiver.schedule(
-            applicationContext, ((Number) call.arguments).longValue());
+        TaskAlarmReceiver.schedule(applicationContext, task, atMillis.longValue());
         result.success(null);
         break;
       case "cancel":
-        PersonaDailyAlarmReceiver.cancel(applicationContext);
+        TaskAlarmReceiver.cancel(applicationContext, task);
         result.success(null);
         break;
       default:
