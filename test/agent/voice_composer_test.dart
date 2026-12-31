@@ -585,4 +585,397 @@ ${amigo.mesExample}
     );
     expect(commentWithAppendedEdits, isNot(contains('## Style Examples')));
   });
+
+  test(
+      'F21 directive gating: omits all 12 contradicting directives when pilot is active',
+      () {
+    final now = DateTime(2026, 12, 29, 20, 30);
+    final candidate = PersonaDailyContextCandidate(
+      factId: '2026/12/28.md#ts_1',
+      title: 'Ideia',
+      summary: 'Quero começar outro app.',
+      timestamp: now.subtract(const Duration(days: 1)),
+      kind: PersonaDailyContextKind.note,
+    );
+    final initiativeCtx = CharacterInitiativeContext(
+      sourceEventId: 'wake:1',
+      now: now,
+      wakeReason: 'check_in',
+    );
+
+    for (final id in VoiceComposer.pilotCharacterIds) {
+      final persona = personas[id]!;
+
+      // 1. Private chat
+      final privatePrompt = CharacterConversationSkill.buildSystemPrompt(
+        character: persona,
+        userName: 'Alex',
+        pilotVoiceEnabled: true,
+        languageCode: 'pt',
+      );
+      expect(privatePrompt, isNot(contains('three to six')), reason: id);
+      expect(
+        privatePrompt,
+        isNot(contains('neither a target nor a limit')),
+        reason: id,
+      );
+      expect(
+        privatePrompt,
+        isNot(contains('ask whether they want a suggestion')),
+        reason: id,
+      );
+
+      // 2. Main chat (single called + collective)
+      final mainCalledPrompt =
+          CharacterConversationSkill.buildMainChatParticipationPrompt(
+        [persona],
+        userName: 'Alex',
+        calledByUser: true,
+        pilotVoiceEnabled: true,
+        languageCode: 'pt',
+      );
+      expect(mainCalledPrompt, isNot(contains('three to six')), reason: id);
+      expect(
+        mainCalledPrompt,
+        isNot(contains('neither a target nor a limit')),
+        reason: id,
+      );
+      expect(
+        mainCalledPrompt,
+        isNot(contains('end with that question for the user')),
+        reason: id,
+      );
+      expect(
+        mainCalledPrompt,
+        isNot(contains('with an opinion and its reason')),
+        reason: id,
+      );
+      expect(
+        mainCalledPrompt,
+        isNot(contains('an opinion with its reason')),
+        reason: id,
+      );
+
+      // 3. Missing chat reply repair
+      final missingPrompt =
+          CharacterConversationSkill.buildMissingChatReplyPrompt(
+        persona,
+        UserStorage.l10n.commentLanguageInstruction,
+        userName: 'Alex',
+        pilotVoiceEnabled: true,
+        languageCode: 'pt',
+      );
+      expect(missingPrompt, isNot(contains('three to six')), reason: id);
+      expect(
+        missingPrompt,
+        isNot(contains('neither a target nor a limit')),
+        reason: id,
+      );
+      expect(
+        missingPrompt,
+        isNot(contains('an opinion with its reason')),
+        reason: id,
+      );
+
+      // 4. Collective follow-up (discussion reply)
+      final discussionPrompt = buildDiscussionReplySystemPrompt(
+        character: persona,
+        languageInstruction: UserStorage.l10n.commentLanguageInstruction,
+        reason: InviteReason.coverage,
+        userName: 'Alex',
+        pilotVoiceEnabled: true,
+        languageCode: 'pt',
+      );
+      expect(
+        discussionPrompt,
+        isNot(contains('clarifying question for the user')),
+        reason: id,
+      );
+      expect(discussionPrompt, isNot(contains('three to six')), reason: id);
+      expect(
+        discussionPrompt,
+        isNot(contains('neither a target nor a limit')),
+        reason: id,
+      );
+
+      // 5. Diary comment (CommentAgentSkill + Prompts.commentSkillSystemPrompt)
+      final commentPrompt = CommentAgentSkill(
+        character: persona,
+        factId: '2026/12/29.md#ts_1',
+        workingDirectory: tempDir.path,
+        userId: 'f21_vc',
+        userName: 'Alex',
+        forceReply: true,
+        pilotVoiceEnabled: true,
+        languageCode: 'pt',
+      ).systemPrompt;
+      expect(
+        commentPrompt,
+        isNot(contains('agree, add a counterpoint, ask a sharp follow-up')),
+        reason: id,
+      );
+      expect(
+        commentPrompt,
+        isNot(contains(
+            'Ask at most one question, and only if it naturally helps the user continue.')),
+        reason: id,
+      );
+      expect(
+        commentPrompt,
+        isNot(contains('You can agree with, build upon')),
+        reason: id,
+      );
+      expect(commentPrompt, contains('disagree directly'), reason: id);
+
+      // 6. Private initiative
+      final initiativePrompt = CharacterInitiativeSkill.buildSystemPrompt(
+        persona,
+        initiativeCtx,
+        'Alex',
+        pilotVoiceEnabled: true,
+        languageCode: 'pt',
+      );
+      expect(initiativePrompt, isNot(contains('three to six')), reason: id);
+      expect(
+        initiativePrompt,
+        isNot(contains('neither a target nor a limit')),
+        reason: id,
+      );
+      expect(
+        initiativePrompt,
+        isNot(contains('ask how it is going')),
+        reason: id,
+      );
+
+      // 7. Daily message
+      final dailyPrompt = PersonaDailyContextRanker.buildContextPrompt(
+        character: persona,
+        candidate: candidate,
+        languageCode: 'pt',
+        now: now,
+        pilotVoiceEnabled: true,
+      );
+      expect(
+        dailyPrompt,
+        isNot(contains('fazer uma pergunta sobre ele')),
+        reason: id,
+      );
+
+      // Verify effectiveCharacter.name is interpolated consistently in private chat
+      // and comment prompts.
+      expect(
+        privatePrompt,
+        contains('Speak as\n  ${persona.name}, never as an assistant'),
+        reason: id,
+      );
+      expect(commentPrompt, contains('Name: ${persona.name}'), reason: id);
+    }
+  });
+
+  test(
+      'F21 mixed-pilot main chat tags pilot personas explicitly and avoids forcing opinions on called pilot personas',
+      () {
+    final escuta = personas['escuta_atenta']!;
+    final socio = personas['socio_tecnico']!;
+
+    final mixedPilotCalled =
+        CharacterConversationSkill.buildMainChatParticipationPrompt(
+      [escuta, socio],
+      userName: 'Alex',
+      calledPersonaIds: const {'escuta_atenta'},
+      pilotVoiceEnabled: true,
+      languageCode: 'pt',
+    );
+    expect(mixedPilotCalled, contains('### ${escuta.name} [Persona Pilot]'));
+    expect(
+      mixedPilotCalled,
+      isNot(contains('### ${socio.name} [Persona Pilot]')),
+    );
+    expect(
+      mixedPilotCalled,
+      contains('For invited pilot personas (${escuta.name})'),
+    );
+    expect(
+      mixedPilotCalled,
+      contains('Other invited personas (${socio.name})'),
+    );
+    expect(
+      mixedPilotCalled,
+      isNot(contains('with an opinion and its reason')),
+    );
+    expect(
+      mixedPilotCalled.replaceAll(RegExp(r'\s+'), ' '),
+      contains(
+        '${escuta.name} still keep the exact length their own `## Voice` rules set; '
+        'for any other persona, about three to six',
+      ),
+    );
+    expect(
+      mixedPilotCalled,
+      isNot(contains('end with that question for the user')),
+    );
+
+    final mixedIncumbentCalled =
+        CharacterConversationSkill.buildMainChatParticipationPrompt(
+      [escuta, socio],
+      userName: 'Alex',
+      calledPersonaIds: const {'socio_tecnico'},
+      pilotVoiceEnabled: true,
+      languageCode: 'pt',
+    );
+    expect(
+      mixedIncumbentCalled,
+      contains('with an opinion and its reason'),
+    );
+  });
+
+  test(
+      'F21 directive gating: non-pilot PT and English prompts stay byte-for-byte unchanged',
+      () {
+    final now = DateTime(2026, 12, 29, 20, 30);
+    final candidate = PersonaDailyContextCandidate(
+      factId: '2026/12/28.md#ts_1',
+      title: 'Ideia',
+      summary: 'Quero começar outro app.',
+      timestamp: now.subtract(const Duration(days: 1)),
+      kind: PersonaDailyContextKind.note,
+    );
+    final initiativeCtx = CharacterInitiativeContext(
+      sourceEventId: 'wake:1',
+      now: now,
+      wakeReason: 'check_in',
+    );
+    final cases = <(String, CharacterModel, String)>[
+      ('non-pilot pt', personas['socio_tecnico']!, 'pt'),
+      ('pilot en', personas['amigo_bar']!, 'en'),
+    ];
+
+    for (final (label, char, lang) in cases) {
+      expect(
+        CharacterConversationSkill.buildSystemPrompt(
+          character: char,
+          userName: 'Alex',
+          pilotVoiceEnabled: true,
+          languageCode: lang,
+        ),
+        CharacterConversationSkill.buildSystemPrompt(
+          character: char,
+          userName: 'Alex',
+          pilotVoiceEnabled: false,
+          languageCode: lang,
+        ),
+        reason: '$label privateChat',
+      );
+      expect(
+        CharacterConversationSkill.buildMainChatParticipationPrompt(
+          [char],
+          userName: 'Alex',
+          calledByUser: true,
+          pilotVoiceEnabled: true,
+          languageCode: lang,
+        ),
+        CharacterConversationSkill.buildMainChatParticipationPrompt(
+          [char],
+          userName: 'Alex',
+          calledByUser: true,
+          pilotVoiceEnabled: false,
+          languageCode: lang,
+        ),
+        reason: '$label mainChat',
+      );
+      expect(
+        CharacterConversationSkill.buildMissingChatReplyPrompt(
+          char,
+          UserStorage.l10n.commentLanguageInstruction,
+          userName: 'Alex',
+          pilotVoiceEnabled: true,
+          languageCode: lang,
+        ),
+        CharacterConversationSkill.buildMissingChatReplyPrompt(
+          char,
+          UserStorage.l10n.commentLanguageInstruction,
+          userName: 'Alex',
+          pilotVoiceEnabled: false,
+          languageCode: lang,
+        ),
+        reason: '$label missingChatReply',
+      );
+      expect(
+        buildDiscussionReplySystemPrompt(
+          character: char,
+          languageInstruction: UserStorage.l10n.commentLanguageInstruction,
+          reason: InviteReason.coverage,
+          userName: 'Alex',
+          pilotVoiceEnabled: true,
+          languageCode: lang,
+        ),
+        buildDiscussionReplySystemPrompt(
+          character: char,
+          languageInstruction: UserStorage.l10n.commentLanguageInstruction,
+          reason: InviteReason.coverage,
+          userName: 'Alex',
+          pilotVoiceEnabled: false,
+          languageCode: lang,
+        ),
+        reason: '$label discussionReply',
+      );
+      expect(
+        CommentAgentSkill(
+          character: char,
+          factId: '2026/12/29.md#ts_1',
+          workingDirectory: tempDir.path,
+          userId: 'f21_vc',
+          userName: 'Alex',
+          forceReply: true,
+          pilotVoiceEnabled: true,
+          languageCode: lang,
+        ).systemPrompt,
+        CommentAgentSkill(
+          character: char,
+          factId: '2026/12/29.md#ts_1',
+          workingDirectory: tempDir.path,
+          userId: 'f21_vc',
+          userName: 'Alex',
+          forceReply: true,
+          pilotVoiceEnabled: false,
+          languageCode: lang,
+        ).systemPrompt,
+        reason: '$label comment',
+      );
+      expect(
+        CharacterInitiativeSkill.buildSystemPrompt(
+          char,
+          initiativeCtx,
+          'Alex',
+          pilotVoiceEnabled: true,
+          languageCode: lang,
+        ),
+        CharacterInitiativeSkill.buildSystemPrompt(
+          char,
+          initiativeCtx,
+          'Alex',
+          pilotVoiceEnabled: false,
+          languageCode: lang,
+        ),
+        reason: '$label initiative',
+      );
+      expect(
+        PersonaDailyContextRanker.buildContextPrompt(
+          character: char,
+          candidate: candidate,
+          languageCode: lang,
+          now: now,
+          pilotVoiceEnabled: true,
+        ),
+        PersonaDailyContextRanker.buildContextPrompt(
+          character: char,
+          candidate: candidate,
+          languageCode: lang,
+          now: now,
+          pilotVoiceEnabled: false,
+        ),
+        reason: '$label daily',
+      );
+    }
+  });
 }

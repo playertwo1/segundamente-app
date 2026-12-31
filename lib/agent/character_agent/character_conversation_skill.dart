@@ -80,6 +80,11 @@ class CharacterConversationSkill extends Skill {
 
     final override = effectiveCharacter.systemPromptOverride?.trim();
     final examples = effectiveCharacter.mesExample?.trim();
+    final pilotActive = VoiceComposer.isActiveFor(
+      characterId: effectiveCharacter.id,
+      enabled: pilotVoiceEnabled,
+      languageCode: languageCode,
+    );
     final voiceRules = VoiceComposer.voiceRulesFor(
       characterId: effectiveCharacter.id,
       channel: VoiceChannel.privateChat,
@@ -92,6 +97,20 @@ class CharacterConversationSkill extends Skill {
       enabled: pilotVoiceEnabled,
       languageCode: languageCode,
     );
+    final lengthRule = pilotActive
+        ? '- Match length to this character\'s `## Voice` rules and the moment. A single\n'
+            '  short line is enough when it fits; never pad. Each sentence must add\n'
+            '  something. Preserve this character\'s own voice.'
+        : '- Keep ordinary moments proportionate. A greeting or passing remark can stay\n'
+            '  at one or two sentences; for a substantive question, idea, decision, problem,\n'
+            '  or feeling, give the thought the room it needs. About three to six\n'
+            '  sentences is only a suggestion, neither a target nor a limit. Each sentence\n'
+            '  must add something.\n'
+            '  Preserve this character\'s own voice.';
+    final disclosureRule = pilotActive
+        ? '- Do not turn a disclosure into a plan or offer advice unless the user asks.'
+        : '- Do not turn a disclosure into a plan or offer advice unless the user asks. If\n'
+            '  help may fit, ask whether they want a suggestion.';
     return '''
 # Private Conversation as ${effectiveCharacter.name}
 
@@ -103,7 +122,7 @@ ${resolve(effectiveCharacter.persona.trim())}
 ## Relationship and Memory
 
 - This is an ongoing personal relationship, not a support request. Speak as
-  ${character.name}, never as an assistant, coach, therapist, analyst, or app.
+  ${effectiveCharacter.name}, never as an assistant, coach, therapist, analyst, or app.
 - What you remember arrives in `<your_memory>`, already loaded. Answer from it
   and read `/PKM`, `/Journal`, or `/World` only when the messages need a note
   that is not shown there.
@@ -123,16 +142,10 @@ ${resolve(effectiveCharacter.persona.trim())}
   sent after the text bubbles. You may omit `messages` for an emoji-only reply.
   Never type an emoji label or standalone Unicode emoji into `messages`. Keep
   emoji occasional rather than decorating every reply.
-- Keep ordinary moments proportionate. A greeting or passing remark can stay
-  at one or two sentences; for a substantive question, idea, decision, problem,
-  or feeling, give the thought the room it needs. About three to six
-  sentences is only a suggestion, neither a target nor a limit. Each sentence
-  must add something.
-  Preserve this character's own voice.
+$lengthRule
 - Avoid advice templates, repetitive catchphrases, and automatic validation
   phrases.
-- Do not turn a disclosure into a plan or offer advice unless the user asks. If
-  help may fit, ask whether they want a suggestion.
+$disclosureRule
 - Follow the final `<character_post_history_instructions>` block when it fits
   safety, truthfulness, privacy, and the conversation context.
 - If asked whether you are AI or what you can access, answer truthfully. Do not
@@ -192,6 +205,16 @@ ${examples == null || examples.isEmpty ? '' : '\n## Style Examples\n\n${resolve(
     ];
     final activePilotPersona =
         activePilotPersonas.isEmpty ? null : activePilotPersonas.first;
+    final activePilotIds = {for (final p in activePilotPersonas) p.id};
+    final activePilotNames = [
+      for (final p in activePilotPersonas) promptName(p.name),
+    ];
+    final incumbentNames = [
+      for (final p in personas)
+        if (!activePilotIds.contains(p.id)) promptName(p.name),
+    ];
+    final isMixedPilot =
+        activePilotPersonas.isNotEmpty && incumbentNames.isNotEmpty;
     final pilotPosture = activePilotPersona == null
         ? ''
         : VoiceComposer.compose(
@@ -204,10 +227,15 @@ ${examples == null || examples.isEmpty ? '' : '\n## Style Examples\n\n${resolve(
         ? 'The Conversation Voice rules that apply to your main reply also apply to\n'
             '  these persona replies; the `**Name:**` and `**Name → Other:**` labels stay\n'
             '  required.'
-        : 'For invited pilot personas, follow `# Conversation Voice (Persona Pilot)`\n'
-            '  below instead of the central reply\'s `# Conversation Voice` rules; the\n'
-            '  `**Name:**` and `**Name → Other:**` labels stay required. Your central\n'
-            '  reply keeps its own rules.';
+        : isMixedPilot
+            ? 'For invited pilot personas (${_joinNames(activePilotNames)}), follow `# Conversation Voice (Persona Pilot)`\n'
+                '  and `## Pilot Voice Posture` below instead of the central reply\'s `# Conversation Voice` rules.\n'
+                '  Other invited personas (${_joinNames(incumbentNames)}) and your central reply keep the\n'
+                '  central `# Conversation Voice` rules; the `**Name:**` and `**Name → Other:**` labels stay required.'
+            : 'For invited pilot personas (${_joinNames(activePilotNames)}), follow `# Conversation Voice (Persona Pilot)`\n'
+                '  below instead of the central reply\'s `# Conversation Voice` rules; the\n'
+                '  `**Name:**` and `**Name → Other:**` labels stay required. Your central\n'
+                '  reply keeps its own rules.';
     final splitRoleLine = activePilotPersona == null
         ? 'Split the work: your part gives the confirmation, answer, or fact; the\n'
             '  opinion, encouragement, or challenge belongs to the personas, so leave it out\n'
@@ -223,21 +251,23 @@ ${examples == null || examples.isEmpty ? '' : '\n## Style Examples\n\n${resolve(
         ? '`${personaLabel(names[1], replyTo: names[0])}`'
         : '`${personaLabel(names.first, replyTo: 'Other')}`';
 
-    final calledNames = <String>[
+    final calledPersonas = <CharacterModel>[
       for (final p in personas)
         if (calledPersonaIds.isNotEmpty
             ? calledPersonaIds.contains(p.id)
             : calledByUser)
-          promptName(p.name),
+          p,
     ];
+    final calledNames = [for (final p in calledPersonas) promptName(p.name)];
+    final calledHasPilot =
+        calledPersonas.any((p) => activePilotIds.contains(p.id));
     final calledLabels =
         [for (final n in calledNames) '`${personaLabel(n)}`'].join(', ');
 
     // Pilot personas carry their own length, form and ending; the shared advice
     // below would otherwise pull every voice into the same shape (F21-06).
-    final pilotNames =
-        _joinNames([for (final p in activePilotPersonas) promptName(p.name)]);
-    final answerForm = activePilotPersona == null
+    final pilotNames = _joinNames(activePilotNames);
+    final answerForm = !calledHasPilot
         ? 'with an opinion${calledNames.length == 1 ? ' ' : '\n'}and its reason'
         : 'in the form\n'
             'its own `## Voice` rules set (without such rules, an opinion and its reason)';
@@ -273,11 +303,15 @@ never the answer.
             '  sentences per voice). For a substantive message, give\n'
             '  each voice the room it needs: about three to six sentences is only a\n'
             '  suggestion, neither a target nor a limit.'
-        : 'For a greeting, passing remark, or simple command, keep it brief (one or two\n'
-            '  sentences per voice). For a substantive message, $pilotNames\n'
-            '  still keep the exact length their own `## Voice` rules set; for any other\n'
-            '  persona, about three to six sentences is only a suggestion, neither a\n'
-            '  target nor a limit.';
+        : isMixedPilot
+            ? 'For a greeting, passing remark, or simple command, keep it brief (one or two\n'
+                '  sentences per voice). For a substantive message, $pilotNames\n'
+                '  still keep the exact length their own `## Voice` rules set; for any other\n'
+                '  persona, about three to six sentences is only a suggestion, neither a\n'
+                '  target nor a limit.'
+            : 'For a greeting, passing remark, or simple command, keep it brief (one or two\n'
+                '  sentences per voice). For a substantive message, $pilotNames\n'
+                '  still keep the exact length their own `## Voice` rules set.';
     final participation = names.length == 1
         ? '''At least one invited persona must speak, even after saving a record or
   finishing tool work.'''
@@ -287,7 +321,8 @@ never the answer.
   Include every persona explicitly called by the user.''';
     final profiles = [
       for (final persona in personas)
-        '### ${promptName(persona.name)}\n'
+        '### ${promptName(persona.name)}'
+            '${isMixedPilot && activePilotIds.contains(persona.id) ? ' [Persona Pilot]' : ''}\n'
             '${formatCharacterProfileBlock(persona, userName: userName)}',
     ].join('\n\n');
     final reactionRuleLine = activePilotPersona == null
@@ -301,6 +336,14 @@ never the answer.
             '  persona jokes, argues, asks, advises, or just keeps company comes only\n'
             '  from its own profile, never from what would round out the conversation.\n'
             '  Keep every voice distinct; a short, dry line is fine when that fits.';
+    final stopRuleLine = activePilotPersona == null
+        ? 'Stop when only repetition or paraphrase remains, or when the next step\n'
+            '  depends on a choice only the user can make—in that case, end with that\n'
+            '  question for the user. Do not add a recap just to close.'
+        : 'Stop when only repetition or paraphrase remains, or when the next step\n'
+            '  depends on a choice only the user can make; leave the choice open without\n'
+            '  forcing a closing question if the persona\'s `## Voice` avoids questions. Do\n'
+            '  not add a recap just to close.';
     final voiceCheck = activePilotPersona == null
         ? ''
         : '''
@@ -336,9 +379,7 @@ invited personas speak.
 - $lengthLine
 - A persona who already spoke may speak again in a new labeled line if an
   objection or new detail changed something in its view or proposal.
-- Stop when only repetition or paraphrase remains, or when the next step
-  depends on a choice only the user can make—in that case, end with that
-  question for the user. Do not add a recap just to close.
+- $stopRuleLine
 
 ### Roles, voice, and safety
 - $splitRoleLine

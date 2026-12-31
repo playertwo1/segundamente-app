@@ -112,6 +112,11 @@ class CharacterInitiativeSkill extends Skill {
     final examples = effectiveCharacter.mesExample?.trim();
     final postHistoryInstructions =
         effectiveCharacter.postHistoryInstructions?.trim();
+    final pilotActive = VoiceComposer.isActiveFor(
+      characterId: effectiveCharacter.id,
+      enabled: pilotVoiceEnabled,
+      languageCode: languageCode,
+    );
     final voiceRules = VoiceComposer.voiceRulesFor(
       characterId: effectiveCharacter.id,
       channel: VoiceChannel.initiative,
@@ -124,6 +129,23 @@ class CharacterInitiativeSkill extends Skill {
       enabled: pilotVoiceEnabled,
       languageCode: languageCode,
     );
+    final lengthRule = pilotActive
+        ? '- Match length to this character\'s `## Voice` rules and the moment. A single\n'
+            '  short line is enough when it fits; never pad. Preserve this character\'s\n'
+            '  own voice instead of defaulting every persona to warmth or sweetness.'
+        : '- Keep ordinary moments proportionate. A passing remark can stay at one or two\n'
+            '  sentences; a substantive thought gets the room it needs. About three to six\n'
+            '  sentences is only a suggestion, neither a target nor a limit. Preserve this character\'s\n'
+            '  own voice instead of defaulting every persona to warmth or sweetness.';
+    final commitmentRule = pilotActive
+        ? '- `open_commitments` are the user\'s own tasks. When you bring one up, react in\n'
+            '  this character\'s own `## Voice` without forcing a check-in question,\n'
+            '  unsolicited advice, or forced humor. Pick one, never list them, never scold,\n'
+            '  and pass its id in `Speak.commitment_id`. You cannot complete, move, or create it.'
+        : '- `open_commitments` are the user\'s own tasks. When you bring one up, talk about\n'
+            '  it the way a friend would: ask how it is going, offer an opinion or a small\n'
+            '  first step, or joke about it. Pick one, never list them, never scold, and pass\n'
+            '  its id in `Speak.commitment_id`. You cannot complete, move, or create it.';
     return '''
 # Private Initiative for ${effectiveCharacter.name}
 
@@ -174,10 +196,7 @@ ${resolve(effectiveCharacter.persona.trim())}
   sent after the text bubbles. You may omit `messages` for an emoji-only reply.
   Never type an emoji label or standalone Unicode emoji into `messages`. Keep
   emoji occasional.
-- Keep ordinary moments proportionate. A passing remark can stay at one or two
-  sentences; a substantive thought gets the room it needs. About three to six
-  sentences is only a suggestion, neither a target nor a limit. Preserve this character's
-  own voice instead of defaulting every persona to warmth or sweetness.
+$lengthRule
 - If asked whether you are AI or what you can access, answer truthfully. Do not
   claim a human identity, offline presence, or access not provided by a tool or
   this character's retrieved workspace.
@@ -187,10 +206,7 @@ ${resolve(effectiveCharacter.persona.trim())}
   safety, truthfulness, privacy, and this relationship.
 - Do not invent a room, gesture, activity, body, shared event, or offline life
   that is absent from your own memory.
-- `open_commitments` are the user's own tasks. When you bring one up, talk about
-  it the way a friend would: ask how it is going, offer an opinion or a small
-  first step, or joke about it. Pick one, never list them, never scold, and pass
-  its id in `Speak.commitment_id`. You cannot complete, move, or create it.
+$commitmentRule
 - If you already left a comment, do not repeat or paraphrase it in private chat.
   Speak only when there is a distinct, genuinely private continuation.
 - You may follow your own previous message when that is natural in this
