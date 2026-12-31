@@ -25,12 +25,12 @@ const _pilotIds = [
 ];
 
 const _casos = [
-  'Estou animado com uma ideia, mas ela vai consumir meus sábados.',
-  'Recebi uma crítica bem no dia em que achei que tinha acertado.',
-  'Acho que vou apagar tudo e começar de novo.',
-  'Terminei a primeira parte e já estou enjoando do resto.',
-  'Tenho duas propostas boas e só posso aceitar uma.',
-  'Acordei cheio de planos e passei a manhã arrumando a mesa.',
+  'Cancelei a academia e fiquei aliviado.',
+  'Meu chefe apresentou minha ideia como se fosse dele.',
+  'Passei o domingo inteiro organizando fotos antigas.',
+  'Estou pensando em mudar de cidade sem ter nada certo lá.',
+  'Gastei demais este mês e ainda quero trocar o celular.',
+  'Combinei de encontrar um amigo e deu vontade de cancelar.',
 ];
 
 void main() {

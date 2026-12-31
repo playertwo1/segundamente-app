@@ -6,6 +6,7 @@ import 'package:memex/agent/character_agent/character_conversation_skill.dart';
 import 'package:memex/agent/character_agent/character_initiative_skill.dart';
 import 'package:memex/agent/character_agent/discussion_reply_prompt.dart';
 import 'package:memex/agent/conversation_voice.dart';
+import 'package:memex/agent/pilot_persona_voices.dart';
 import 'package:memex/agent/skills/comment_agent/comment_agent_skill.dart';
 import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/data/services/character_service.dart';
@@ -299,6 +300,40 @@ void main() {
     expect(pilotPersonaVoiceRules, contains('agree even if they are wrong'));
     expect(pilotPersonaVoiceRules, contains('On grave topics'));
     expect(pilotPersonaVoiceRules, contains('missing history'));
+  });
+
+  test('F21-05: each pilot persona carries its own reply shape', () {
+    expect(pilotPersonaVoiceRules, contains("this persona's own `## Voice`"));
+    const ownRule = {
+      'amigo_bar': 'Uma frase só',
+      'advogado_diabo': 'a primeira frase já é a objeção',
+      'escuta_atenta': 'até doze palavras',
+      'calmo_crise': 'com verbo de ordem',
+      'provocador_criativo': 'cena visual impossível',
+    };
+    final prompts = {
+      for (final id in ownRule.keys)
+        id: CharacterConversationSkill.buildSystemPrompt(
+          character: personas[id]!,
+          userName: 'Alex',
+          pilotVoiceEnabled: true,
+          languageCode: 'pt',
+        ),
+    };
+    for (final rule in ownRule.entries) {
+      for (final prompt in prompts.entries) {
+        expect(prompt.value.contains(rule.value), prompt.key == rule.key,
+            reason: '${rule.key} em ${prompt.key}');
+      }
+    }
+    // Exemplo que termina em pergunta ensina o molde comum às cinco vozes.
+    for (final voice in pilotPersonaVoices.values) {
+      final replies = voice.exampleDialogue
+          .split('\n')
+          .where((line) => line.startsWith('${voice.defaultName}:'));
+      expect(replies, hasLength(3));
+      expect(replies.where((line) => line.trimRight().endsWith('?')), isEmpty);
+    }
   });
 
   test(

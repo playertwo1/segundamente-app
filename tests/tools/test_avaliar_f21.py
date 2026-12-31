@@ -79,6 +79,18 @@ class AvaliarF21Test(unittest.TestCase):
             self.assertNotIn("versao", c)
             self.assertNotIn("id", c)
 
+    def test_blind_and_score_a_single_version(self) -> None:
+        cego, gabarito = blind_rows(_filled_base_rows(), "piloto")
+        self.assertEqual({row["versao"] for row in gabarito}, {"piloto"})
+        self.assertEqual(len(cego), 30)
+        for row, key in zip(cego, gabarito):
+            row.update(palpite=key["id"], util="1", erro_grave="0")
+        self.assertEqual(score_rows(cego, gabarito)["piloto", "acertos"], 30)
+        with self.assertRaises(SystemExit):
+            score_rows(cego[:-1], gabarito[:-1])
+        with self.assertRaises(SystemExit):
+            blind_rows(_filled_base_rows(), "outra")
+
     def test_blind_rows_blocks_csv_injection_and_empty(self) -> None:
         for bad in ("=SUM(A1)", "+1+1", "-cmd", "@foo", "", "   "):
             with self.subTest(bad=bad):
