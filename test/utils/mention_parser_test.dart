@@ -155,4 +155,150 @@ void main() {
       );
     });
   });
+
+  group('detectActiveMentionQuery', () {
+    test('detects bare @ and active query at start, after space, or newline',
+        () {
+      expect(
+        detectActiveMentionQuery('@', 1),
+        (start: 0, end: 1, query: ''),
+      );
+      expect(
+        detectActiveMentionQuery('Oi @cur', 7),
+        (start: 3, end: 7, query: 'cur'),
+      );
+      expect(
+        detectActiveMentionQuery('Linha 1\n@memória', 16),
+        (start: 8, end: 16, query: 'memória'),
+      );
+      expect(
+        detectActiveMentionQuery('(@advogado_diabo', 16),
+        (start: 1, end: 16, query: 'advogado_diabo'),
+      );
+    });
+
+    test('detects active query in the middle of a draft', () {
+      const text = 'Fala @li sobre isso';
+      expect(
+        detectActiveMentionQuery(text, 8),
+        (start: 5, end: 8, query: 'li'),
+      );
+    });
+
+    test('ignores email addresses and word-preceded @ tokens', () {
+      expect(detectActiveMentionQuery('user@', 5), isNull);
+      expect(detectActiveMentionQuery('user@domain', 11), isNull);
+      expect(detectActiveMentionQuery('user@domain.com', 15), isNull);
+      expect(detectActiveMentionQuery('abc123@lia', 10), isNull);
+      expect(detectActiveMentionQuery('@@lia', 5), isNull);
+    });
+
+    test('returns null after whitespace, punctuation, or invalid offset', () {
+      expect(detectActiveMentionQuery('Oi @lia ', 8), isNull);
+      expect(detectActiveMentionQuery('Oi @lia,', 8), isNull);
+      expect(detectActiveMentionQuery('Oi @lia.', 8), isNull);
+      expect(detectActiveMentionQuery('@lia', 0), isNull);
+      expect(detectActiveMentionQuery('@lia', -1), isNull);
+      expect(detectActiveMentionQuery('@lia', 10), isNull);
+      expect(detectActiveMentionQuery('', 0), isNull);
+    });
+  });
+
+  group('filterMentionCandidates', () {
+    final candidates = [
+      (id: 'advogado_diabo', name: 'Advogado do diabo'),
+      (id: 'memoria_projeto', name: 'Memória do projeto'),
+      (id: 'cassia', name: 'Cássia'),
+      (id: 'curador', name: 'Curador'),
+    ];
+
+    test('returns all candidates in order when query is empty', () {
+      final result = filterMentionCandidates(
+        '',
+        candidates,
+        idOf: (c) => c.id,
+        nameOf: (c) => c.name,
+      );
+      expect(result.map((c) => c.id).toList(), [
+        'advogado_diabo',
+        'memoria_projeto',
+        'cassia',
+        'curador',
+      ]);
+    });
+
+    test('matches Portuguese accents and case insensitively by name and id',
+        () {
+      final byAccent = filterMentionCandidates(
+        'memoria',
+        candidates,
+        idOf: (c) => c.id,
+        nameOf: (c) => c.name,
+      );
+      expect(byAccent.map((c) => c.id).toList(), ['memoria_projeto']);
+
+      final byAccentedQuery = filterMentionCandidates(
+        'Cáss',
+        candidates,
+        idOf: (c) => c.id,
+        nameOf: (c) => c.name,
+      );
+      expect(byAccentedQuery.map((c) => c.id).toList(), ['cassia']);
+
+      final byId = filterMentionCandidates(
+        'advogado_d',
+        candidates,
+        idOf: (c) => c.id,
+        nameOf: (c) => c.name,
+      );
+      expect(byId.map((c) => c.id).toList(), ['advogado_diabo']);
+    });
+
+    test('ranks prefix matches ahead of substring matches', () {
+      final result = filterMentionCandidates(
+        'ca',
+        [
+          (id: 'educacao', name: 'Educação'),
+          (id: 'cassia', name: 'Cássia'),
+        ],
+        idOf: (c) => c.id,
+        nameOf: (c) => c.name,
+      );
+      expect(result.map((c) => c.id).toList(), ['cassia', 'educacao']);
+    });
+  });
+
+  group('replaceActiveMentionQuery', () {
+    test('replaces @query at end of text with trailing space and cursor offset',
+        () {
+      const text = 'Oi @mem';
+      final active = detectActiveMentionQuery(text, text.length)!;
+      final replaced =
+          replaceActiveMentionQuery(text, active, 'Memória do projeto');
+      expect(replaced.text, 'Oi @Memória do projeto ');
+      expect(replaced.cursorOffset, replaced.text.length);
+    });
+
+    test(
+        'preserves surrounding text when inserting mid-draft without double space',
+        () {
+      const text = 'Pergunta @li sobre o plano';
+      final active = detectActiveMentionQuery(text, 12)!;
+      final replaced = replaceActiveMentionQuery(text, active, 'Lia');
+      expect(replaced.text, 'Pergunta @Lia sobre o plano');
+      expect(replaced.cursorOffset, 14);
+      expect(
+        replaced.text.substring(replaced.cursorOffset),
+        'sobre o plano',
+      );
+    });
+
+    test('inserts trailing space when suffix starts with non-space text', () {
+      const text = 'Oi @li, tudo bem?';
+      final active = detectActiveMentionQuery(text, 6)!;
+      final replaced = replaceActiveMentionQuery(text, active, 'Lia');
+      expect(replaced.text, 'Oi @Lia , tudo bem?');
+      expect(replaced.cursorOffset, 8);
+    });
+  });
 }
