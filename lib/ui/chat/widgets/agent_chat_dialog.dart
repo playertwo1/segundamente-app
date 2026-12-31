@@ -36,6 +36,7 @@ import 'package:memex/data/services/input_draft_service.dart';
 import 'package:memex/data/services/speech_transcription_service.dart';
 import 'package:memex/ui/card_attachments/widgets/system_action_card.dart';
 import 'package:memex/ui/chat/widgets/discussion_reply_view.dart';
+import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/ui/core/widgets/content_notice.dart';
 import 'package:memex/ui/core/widgets/icon_action_button.dart';
 import 'package:memex/ui/floating_chat/floating_chat_host.dart';
@@ -55,6 +56,7 @@ import 'package:memex/domain/models/character_model.dart';
 import 'package:memex/domain/models/discussion_segment.dart';
 import 'package:memex/domain/models/llm_config.dart';
 import 'package:memex/utils/logger.dart';
+import 'package:memex/utils/mention_parser.dart';
 import 'package:memex/utils/result.dart';
 import 'package:memex/utils/user_storage.dart';
 import 'package:memex/ui/core/themes/app_colors.dart';
@@ -631,6 +633,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
   /// Items already on screen once; only the others play the entrance.
   final Set<ChatDisplayItem> _settledItems = Set.identity();
   List<CharacterModel> _personas = const [];
+  ActiveMentionQuery? _activeMentionQuery;
+  List<CharacterModel> _mentionSuggestions = const [];
   String? _currentSessionId;
   bool _isLoading = false;
   bool _isPreparingVoice = false;
@@ -751,6 +755,7 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       _messageController.selection = TextSelection.collapsed(
         offset: initialDraftText.length,
       );
+      _syncMentionSuggestions(notify: false);
     }
     _messageController.addListener(_handleDraftTextChanged);
     _scrollController.addListener(_handleHistoryScroll);
@@ -1201,16 +1206,76 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       offset: _messageController.text.length,
     );
     _isApplyingDraft = false;
+    _syncMentionSuggestions(notify: false);
     setState(() {});
   }
 
   void _handleDraftTextChanged() {
     if (_isApplyingDraft) return;
+    _syncMentionSuggestions();
     _preservedFailedDraftText = null;
     // Typing takes over from a listen in progress (F15-02).
     unawaited(_listenOnce?.cancel());
     if (!_shouldPersistDraft) return;
     _scheduleDraftSave();
+  }
+
+  void _syncMentionSuggestions({bool notify = true}) {
+    final enabledPersonas =
+        _personas.where((p) => p.enabled).toList(growable: false);
+    final selection = _messageController.selection;
+    final ActiveMentionQuery? nextQuery =
+        enabledPersonas.isNotEmpty && selection.isValid && selection.isCollapsed
+            ? detectActiveMentionQuery(
+                _messageController.text,
+                selection.baseOffset,
+              )
+            : null;
+    final List<CharacterModel> nextSuggestions = nextQuery == null
+        ? const []
+        : filterMentionCandidates<CharacterModel>(
+            nextQuery.query,
+            enabledPersonas,
+            idOf: (p) => p.id,
+            nameOf: (p) => p.name,
+          );
+
+    final queryChanged = nextQuery != _activeMentionQuery;
+    final suggestionsChanged =
+        nextSuggestions.length != _mentionSuggestions.length ||
+            [
+              for (var i = 0; i < nextSuggestions.length; i++)
+                nextSuggestions[i].id != _mentionSuggestions[i].id,
+            ].any((diff) => diff);
+
+    if (!queryChanged && !suggestionsChanged) return;
+
+    void apply() {
+      _activeMentionQuery = nextQuery;
+      _mentionSuggestions = nextSuggestions;
+    }
+
+    if (notify && mounted) {
+      setState(apply);
+    } else {
+      apply();
+    }
+  }
+
+  void _applyMentionSuggestion(CharacterModel persona) {
+    final active = _activeMentionQuery;
+    if (active == null) return;
+
+    final replaced = replaceActiveMentionQuery(
+      _messageController.text,
+      active,
+      persona.name,
+    );
+    _messageController.value = TextEditingValue(
+      text: replaced.text,
+      selection: TextSelection.collapsed(offset: replaced.cursorOffset),
+    );
+    _messageFocusNode.requestFocus();
   }
 
   void _scheduleDraftSave() {
@@ -1447,6 +1512,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
         _isApplyingDraft = true;
         _messageController.clear();
         _isApplyingDraft = false;
+        _activeMentionQuery = null;
+        _mentionSuggestions = const [];
         _attachedFiles.clear();
         if (snapshotImages.isNotEmpty) {
           _selectedImages.clear();
@@ -1828,6 +1895,8 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     demo.tryAdvance(DemoStep.tapSend);
     _messageFocusNode.unfocus();
     _messageController.clear();
+    _activeMentionQuery = null;
+    _mentionSuggestions = const [];
     _selectedImages.clear();
     _galleryAttachments?.clear();
     _originalFilenames.clear();
@@ -2946,7 +3015,12 @@ class _AgentChatDialogState extends State<AgentChatDialog>
       final result = await _router.fetchCharacters();
       result.when(
         onOk: (personas) {
-          if (mounted) setState(() => _personas = personas);
+          if (mounted) {
+            setState(() {
+              _personas = personas;
+              _syncMentionSuggestions(notify: false);
+            });
+          }
         },
         onError: (e, _) => _logger.warning('Personas unavailable: $e'),
       );
@@ -3086,6 +3160,92 @@ class _AgentChatDialogState extends State<AgentChatDialog>
     return _buildSuperAgentInput();
   }
 
+  Widget _buildMentionSuggestionBar() {
+    return Material(
+      key: const ValueKey('chat_mention_suggestions'),
+      color: HorizonteTokens.surfaceRaised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: AppColors.divider),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 168),
+        child: ListView.separated(
+          shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          itemCount: _mentionSuggestions.length,
+          separatorBuilder: (_, __) => const Divider(
+            height: 1,
+            color: AppColors.divider,
+          ),
+          itemBuilder: (context, index) {
+            final persona = _mentionSuggestions[index];
+            final showIdHint = foldPtAscii(persona.id.trim()) !=
+                foldPtAscii(persona.name.trim());
+            return Semantics(
+              button: true,
+              label: '@${persona.name}',
+              excludeSemantics: true,
+              onTap: () => _applyMentionSuggestion(persona),
+              child: InkWell(
+                key: ValueKey('chat_mention_suggestion_${persona.id}'),
+                onTap: () => _applyMentionSuggestion(persona),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        ExcludeSemantics(
+                          child: CharacterAvatar(
+                            avatar: persona.avatar,
+                            name: persona.name,
+                            size: 28,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            persona.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (showIdHint) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              '@${persona.id}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textTertiary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _buildSuperAgentInput() {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
@@ -3183,6 +3343,11 @@ class _AgentChatDialogState extends State<AgentChatDialog>
               );
             },
           ),
+          if (_activeMentionQuery != null &&
+              _mentionSuggestions.isNotEmpty) ...[
+            _buildMentionSuggestionBar(),
+            const SizedBox(height: 8),
+          ],
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
