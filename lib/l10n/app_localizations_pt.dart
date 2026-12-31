@@ -7404,4 +7404,16 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get captureTalk => 'Conversar com a Segunda Mente';
+
+  @override
+  String get entryEditTime => 'Mudar data e hora';
+
+  @override
+  String get entryEditPlace => 'Mudar local';
+
+  @override
+  String get entryConversation => 'Conversa';
+
+  @override
+  String get entryPhoto => 'Foto do registro';
 }

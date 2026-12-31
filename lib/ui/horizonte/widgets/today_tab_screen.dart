@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import 'package:memex/l10n/app_localizations.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
+import 'package:memex/ui/core/widgets/grow_transition.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/horizonte/widgets/focus_screen.dart';
 import 'package:memex/ui/horizonte/widgets/horizonte_header.dart';
@@ -32,7 +33,9 @@ class TodayEntry {
 
   final String title;
   final String meta;
-  final VoidCallback? onOpen;
+
+  /// Called with where the row is, so the entry can grow out of it.
+  final ValueChanged<Rect?>? onOpen;
 }
 
 /// "Hoje": the landscape at the hour of the day, one sentence about the day,
@@ -146,13 +149,21 @@ class _TodayTabScreenState extends State<TodayTabScreen> {
             )
           else
             for (final (index, entry) in widget.entries.indexed)
-              _row(
-                key: index == 0
-                    ? const Key('horizonte_today_shortcut_journal')
-                    : null,
-                title: entry.title,
-                subtitle: entry.meta,
-                onTap: entry.onOpen ?? widget.onOpenJournal,
+              Builder(
+                builder: (rowContext) => _row(
+                  key: index == 0
+                      ? const Key('horizonte_today_shortcut_journal')
+                      : null,
+                  title: entry.title,
+                  subtitle: entry.meta,
+                  onTap: () {
+                    if (entry.onOpen case final open?) {
+                      open(growOriginOf(rowContext));
+                    } else {
+                      widget.onOpenJournal();
+                    }
+                  },
+                ),
               ),
           const SizedBox(height: 24),
           if (widget.onOpenChat case final openChat?)

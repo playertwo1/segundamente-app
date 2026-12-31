@@ -28,6 +28,7 @@ import 'package:memex/domain/models/todo_item.dart';
 import 'package:memex/ui/todo/view_models/todo_viewmodel.dart';
 import 'package:memex/ui/todo/widgets/todo_add_button.dart';
 import 'package:memex/ui/todo/widgets/todo_screen.dart';
+import 'package:memex/ui/horizonte/widgets/tab_shift.dart';
 import 'package:memex/ui/horizonte/widgets/today_tab_screen.dart';
 import 'package:memex/ui/horizonte/widgets/inbox_tab_screen.dart';
 import 'package:memex/ui/horizonte/view_models/inbox_viewmodel.dart';
@@ -2424,84 +2425,93 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                                         _isQuickCalibrating ||
                                         _activeBackgroundTasks > 0 ||
                                         _foregroundTaskSnapshot.hasActiveTasks;
-                                    return IndexedStack(
+                                    return TabShift(
                                       index: _currentTab,
-                                      children: [
-                                        TodayTabScreen(
-                                          onMenuTap: _handleMenuTap,
-                                          onOpenSearch: () =>
-                                              context.push(AppRoutes.search),
-                                          onOrbitTap: _openHorizonteActivity,
-                                          isOrbitActive: orbitActive,
-                                          onOpenChat: _openSuperAgentDialog,
-                                          onOpenJournal: () =>
-                                              _handleHorizonteTabTap(
-                                            HorizonteBottomNavBar.journalIndex,
-                                          ),
-                                          onOpenTasks: () =>
-                                              _handleHorizonteTabTap(
-                                            HorizonteBottomNavBar.tasksIndex,
-                                          ),
-                                          onOpenCalendar: () => context.push(
-                                            AppRoutes.calendar,
-                                            extra: DateTime.now(),
-                                          ),
-                                          tasks: [
-                                            for (final item
-                                                in todayOrOverdueTasks)
-                                              _todayTask(todoViewModel, item),
-                                          ],
-                                          overdueCount:
-                                              todoViewModel.overdueCount,
-                                          entries: [
-                                            for (final card in timelineViewModel
-                                                .cards
-                                                .take(3))
-                                              _todayEntry(card),
-                                          ],
-                                          entriesToday: timelineViewModel.cards
-                                              .where((card) =>
-                                                  DateUtils.isSameDay(
-                                                      card.timestamp.toLocal(),
-                                                      DateTime.now()))
-                                              .length,
-                                        ),
-                                        TodoScreen(
-                                          key: _todoScreenKey,
-                                          viewModel: todoViewModel,
-                                          showAddButton: false,
-                                          onOrbitTap: _openHorizonteActivity,
-                                          isOrbitActive: orbitActive,
-                                        ),
-                                        TimelineScreen(
-                                          key: _timelineKey,
-                                          viewModel: timelineViewModel,
-                                          insightViewModel:
-                                              context.read<InsightViewModel>(),
-                                          personaAvatarViewModel: context
-                                              .read<PersonaAvatarViewModel>(),
-                                          onMenuTap: _handleMenuTap,
-                                          menuButtonKey: DemoService
-                                              .instance.knowledgeTabKey,
-                                          onOrbitTap: _openHorizonteActivity,
-                                          isOrbitActive: orbitActive,
-                                        ),
-                                        ListenableBuilder(
-                                          listenable:
-                                              context.read<InboxViewModel>(),
-                                          builder: (context, _) =>
-                                              InboxTabScreen(
-                                            items: _inboxItems(
-                                                context.read<InboxViewModel>(),
-                                                todayOrOverdueTasks),
+                                      child: IndexedStack(
+                                        index: _currentTab,
+                                        children: [
+                                          TodayTabScreen(
                                             onMenuTap: _handleMenuTap,
                                             onOpenSearch: () =>
                                                 context.push(AppRoutes.search),
                                             onOrbitTap: _openHorizonteActivity,
                                             isOrbitActive: orbitActive,
+                                            onOpenChat: _openSuperAgentDialog,
+                                            onOpenJournal: () =>
+                                                _handleHorizonteTabTap(
+                                              HorizonteBottomNavBar
+                                                  .journalIndex,
+                                            ),
+                                            onOpenTasks: () =>
+                                                _handleHorizonteTabTap(
+                                              HorizonteBottomNavBar.tasksIndex,
+                                            ),
+                                            onOpenCalendar: () => context.push(
+                                              AppRoutes.calendar,
+                                              extra: DateTime.now(),
+                                            ),
+                                            tasks: [
+                                              for (final item
+                                                  in todayOrOverdueTasks)
+                                                _todayTask(todoViewModel, item),
+                                            ],
+                                            overdueCount:
+                                                todoViewModel.overdueCount,
+                                            entries: [
+                                              for (final card
+                                                  in timelineViewModel.cards
+                                                      .take(3))
+                                                _todayEntry(card),
+                                            ],
+                                            entriesToday: timelineViewModel
+                                                .cards
+                                                .where((card) =>
+                                                    DateUtils.isSameDay(
+                                                        card.timestamp
+                                                            .toLocal(),
+                                                        DateTime.now()))
+                                                .length,
                                           ),
-                                        ),
-                                      ],
+                                          TodoScreen(
+                                            key: _todoScreenKey,
+                                            viewModel: todoViewModel,
+                                            showAddButton: false,
+                                            onMenuTap: _handleMenuTap,
+                                            onOrbitTap: _openHorizonteActivity,
+                                            isOrbitActive: orbitActive,
+                                          ),
+                                          TimelineScreen(
+                                            key: _timelineKey,
+                                            viewModel: timelineViewModel,
+                                            insightViewModel: context
+                                                .read<InsightViewModel>(),
+                                            personaAvatarViewModel: context
+                                                .read<PersonaAvatarViewModel>(),
+                                            onMenuTap: _handleMenuTap,
+                                            menuButtonKey: DemoService
+                                                .instance.knowledgeTabKey,
+                                            onOrbitTap: _openHorizonteActivity,
+                                            isOrbitActive: orbitActive,
+                                          ),
+                                          ListenableBuilder(
+                                            listenable:
+                                                context.read<InboxViewModel>(),
+                                            builder: (context, _) =>
+                                                InboxTabScreen(
+                                              items: _inboxItems(
+                                                  context
+                                                      .read<InboxViewModel>(),
+                                                  todayOrOverdueTasks),
+                                              onMenuTap: _handleMenuTap,
+                                              onOpenSearch: () => context
+                                                  .push(AppRoutes.search),
+                                              onOrbitTap:
+                                                  _openHorizonteActivity,
+                                              isOrbitActive: orbitActive,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     );
                                   },
                                 ),
@@ -2594,7 +2604,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       // Without a title or text the date is the only name it has.
       title: title.isNotEmpty ? title : (text.isNotEmpty ? text : date),
       meta: date,
-      onOpen: () => context.push(AppRoutes.timelineCardDetailFor(card.id)),
+      onOpen: (origin) => context.push(
+        AppRoutes.timelineCardDetailFor(card.id),
+        extra: origin,
+      ),
     );
   }
 

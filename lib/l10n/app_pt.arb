@@ -2970,5 +2970,9 @@
   "inboxOverdueTask": "Tarefa atrasada · {date}",
   "@inboxOverdueTask": {"placeholders": {"date": {}}},
   "inboxPhotoOrAction": "Mandou algo novo",
-  "captureTalk": "Conversar com a Segunda Mente"
+  "captureTalk": "Conversar com a Segunda Mente",
+  "entryEditTime": "Mudar data e hora",
+  "entryEditPlace": "Mudar local",
+  "entryConversation": "Conversa",
+  "entryPhoto": "Foto do registro"
 }

@@ -23,7 +23,7 @@ bool shouldShowTodoSyncStatus(TodoSyncStatus status) =>
     status.conflicts.isNotEmpty;
 
 const _enterCurve = Cubic(0.16, 1, 0.3, 1);
-const _completeExitMs = 1080;
+const _completeExitMs = 670;
 const _reducedExitMs = 150;
 const _enterMs = 820;
 const _cardEnterMs = 380;
@@ -172,20 +172,21 @@ class _TodoTaskRowState extends State<TodoTaskRow>
         ? 1
         : ((_exit.value * exitMs - start) / (end - start)).clamp(0.0, 1.0);
     final staticDone = item.done ? 1.0 : 0.0;
-    final fillT = completing ? _enterCurve.transform(seg(0, 180)) : staticDone;
-    final tickT = completing ? _enterCurve.transform(seg(120, 340)) : staticDone;
+    final fillT = completing ? _enterCurve.transform(seg(0, 140)) : staticDone;
+    final tickT =
+        completing ? _enterCurve.transform(seg(100, 260)) : staticDone;
     final strikeT =
-        completing ? _enterCurve.transform(seg(200, 500)) : staticDone;
+        completing ? _enterCurve.transform(seg(140, 320)) : staticDone;
     final gradFade =
-        completing ? _enterCurve.transform(seg(260, 780)) : staticDone;
+        completing ? _enterCurve.transform(seg(160, 420)) : staticDone;
     final pulse = completing && !reduced ? _pulse(seg(0, 320)) : 0.0;
     final collapse = completing && !reduced && widget.animated
-        ? 1 - _enterCurve.transform(seg(760, 1080))
+        ? 1 - _enterCurve.transform(seg(320, 670))
         : 1.0;
     final exitOpacity = reduced
         ? 1 - _exit.value
         : completing && widget.animated
-            ? 1 - seg(760, 980)
+            ? 1 - seg(320, 560)
             : 1.0;
 
     // Entry values: card growth, slide, scale and fade, then the light sweep.
@@ -202,7 +203,7 @@ class _TodoTaskRowState extends State<TodoTaskRow>
     final dueState = viewModel.placementStateFor(item);
     final overdue = !showDoneMeta && dueState == TodoTaskState.overdue;
     final metaStyle = textTheme.bodySmall?.copyWith(
-      fontSize: 12,
+      fontSize: 13,
       color: AppColors.textSecondary,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
@@ -246,7 +247,7 @@ class _TodoTaskRowState extends State<TodoTaskRow>
             todoPriorityLabel(l10n, item.priority),
             key: ValueKey('todo_priority_${item.id}'),
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               fontWeight: FontWeight.w500,
               color: pillText,
             ),
@@ -287,7 +288,7 @@ class _TodoTaskRowState extends State<TodoTaskRow>
                 ? TodoHorizonteCopy.plannedForToday(context)
                 : TodoHorizonteCopy.plannedForDate(context, plannedDay),
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               fontWeight: FontWeight.w500,
               color: HorizonteTokens.copperSoft,
             ),
@@ -470,8 +471,7 @@ class _TodoTaskRowState extends State<TodoTaskRow>
                                         child: Text(
                                           '${l10n.todoOpenSource}: ${source.clock ?? ''} '
                                           '"${source.excerpt}"',
-                                          style:
-                                              textTheme.bodySmall?.copyWith(
+                                          style: textTheme.bodySmall?.copyWith(
                                             color: AppColors.textSecondary,
                                           ),
                                         ),

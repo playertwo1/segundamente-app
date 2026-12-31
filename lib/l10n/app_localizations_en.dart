@@ -7326,4 +7326,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get captureTalk => 'Talk to Segunda Mente';
+
+  @override
+  String get entryEditTime => 'Change date and time';
+
+  @override
+  String get entryEditPlace => 'Change place';
+
+  @override
+  String get entryConversation => 'Conversation';
+
+  @override
+  String get entryPhoto => 'Photo from the entry';
 }

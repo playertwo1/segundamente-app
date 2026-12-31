@@ -9,6 +9,7 @@ import 'package:memex/routing/routes.dart';
 import 'package:intl/intl.dart';
 import 'package:memex/domain/models/document_request.dart';
 import 'package:memex/utils/result.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/thread_document/widgets/thread_document_prompts.dart';
 import 'package:memex/ui/thread_document/widgets/thread_documents_section.dart';
 import 'package:memex/ui/timeline/widgets/location_picker_page.dart';
@@ -55,10 +56,14 @@ class TimelineCardDetailScreen extends StatefulWidget {
   final String cardId;
   final bool showDemoHint;
 
+  /// The app router by default; tests pass their own.
+  final MemexRouter? router;
+
   const TimelineCardDetailScreen({
     super.key,
     required this.cardId,
     this.showDemoHint = false,
+    this.router,
   });
 
   @override
@@ -96,7 +101,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
     super.initState();
     _showDemoHint = widget.showDemoHint &&
         DemoService.instance.currentStep == DemoStep.tapCard;
-    _memexRouter = MemexRouter();
+    _memexRouter = widget.router ?? MemexRouter();
     _todoProposalViewModel = TodoProposalViewModel(router: _memexRouter);
     _memexRouter.registerCardDetailForeground(widget.cardId);
     _fetchDetail();
@@ -1162,16 +1167,31 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                             height: 20,
                           ),
                         ),
-                        IconButton(
-                          tooltip: UserStorage.l10n.delete,
-                          onPressed: _deleteCard,
-                          constraints:
-                              const BoxConstraints(minWidth: 48, minHeight: 48),
-                          icon: SvgPicture.asset(
-                            'assets/icons/btn_delete.svg',
-                            width: 24,
-                            height: 24,
+                        PopupMenuButton<VoidCallback>(
+                          key: const ValueKey('card_detail_more'),
+                          tooltip: UserStorage.l10n.moreActions,
+                          icon: const Icon(
+                            Icons.more_vert,
+                            color: AppColors.textPrimary,
                           ),
+                          onSelected: (action) => action(),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: _editTime,
+                              child: Text(UserStorage.l10n.entryEditTime),
+                            ),
+                            PopupMenuItem(
+                              value: _editLocation,
+                              child: Text(UserStorage.l10n.entryEditPlace),
+                            ),
+                            PopupMenuItem(
+                              value: _deleteCard,
+                              child: Text(
+                                UserStorage.l10n.delete,
+                                style: const TextStyle(color: AppColors.danger),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -1198,7 +1218,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                           SliverToBoxAdapter(
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 16.0,
+                                horizontal: 24,
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1208,6 +1228,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                                     const CardProcessingBanner(),
                                     const SizedBox(height: 16),
                                   ],
+                                  _buildWhenAndWhere(detail),
                                   // Title
                                   if (detail.title.isNotEmpty)
                                     Padding(
@@ -1217,12 +1238,8 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                                       child: SelectionArea(
                                         child: Text(
                                           detail.title,
-                                          style: const TextStyle(
-                                            fontSize: 24,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.textPrimary,
-                                            height: 1.375, // 33/24
-                                            letterSpacing: -0.45,
+                                          style: HorizonteTokens.displayStyle(
+                                            fontSize: 32,
                                           ),
                                         ),
                                       ),
@@ -1240,45 +1257,6 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                                         'tag': tag,
                                       });
                                     },
-                                  ),
-
-                                  const SizedBox(height: 16),
-
-                                  // Date and Location
-                                  Wrap(
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      GestureDetector(
-                                        onTap: _openCalendar,
-                                        onLongPress: _editTime,
-                                        child: Text(
-                                          DateFormat(
-                                            'MM-dd',
-                                          ).format(detail.timestamp),
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            color: AppColors.textTertiary,
-                                          ),
-                                        ),
-                                      ),
-                                      if (shouldShowCardAddress(
-                                          detail.address)) ...[
-                                        const SizedBox(width: 6),
-                                        GestureDetector(
-                                          onLongPress: _editLocation,
-                                          child: Text(
-                                            detail.address,
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              color: AppColors.textTertiary,
-                                            ),
-                                            maxLines: null,
-                                            softWrap: true,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
                                   ),
 
                                   if (_cardTasksViewModel case final tasks?)
@@ -1324,6 +1302,21 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                                   ],
                                   const SizedBox(height: 16),
 
+                                  if (detail.insight.comments.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: Semantics(
+                                        header: true,
+                                        child: Text(
+                                          UserStorage.l10n.entryConversation,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: HorizonteTokens.copperSoft,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   // Display Comments
                                   _buildCommentsList(detail),
                                   ThreadDocumentsSection(
@@ -1357,6 +1350,46 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Date, time and place. The date opens the calendar.
+  Widget _buildWhenAndWhere(CardDetailModel detail) {
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final at = detail.timestamp;
+    final when = '${DateFormat.yMMMMd(locale).format(at)} · '
+        '${DateFormat.Hm(locale).format(at)}';
+    const style = TextStyle(
+      fontSize: 14,
+      color: AppColors.textSecondary,
+      height: 1.4,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          button: true,
+          child: GestureDetector(
+            key: const ValueKey('card_detail_when'),
+            behavior: HitTestBehavior.opaque,
+            onTap: _openCalendar,
+            onLongPress: _editTime,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(when, style: style),
+            ),
+          ),
+        ),
+        if (shouldShowCardAddress(detail.address))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: GestureDetector(
+              onLongPress: _editLocation,
+              child: Text(detail.address, style: style),
+            ),
+          ),
+      ],
     );
   }
 
@@ -1422,13 +1455,16 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
     if (detail.assets.isNotEmpty) {
       final screenHeight = MediaQuery.of(context).size.height;
       final topPadding = MediaQuery.of(context).padding.top;
-      final containerWidth = MediaQuery.of(context).size.width -
-          32; // minus horizontal padding 16*2
+      final containerWidth = MediaQuery.of(context).size.width;
       // Max: screen - status bar - nav bar(52) - bottom input bar(76) - title area(~60)
       final maxHeight = screenHeight - topPadding - 52 - 76 - 60;
       // Calculate height from first image aspect ratio
       final double imageHeight;
-      if (_firstImageAspectRatio != null && _firstImageAspectRatio! > 0) {
+      if (!detail.assets.any((asset) => asset.isImage)) {
+        // Only sound: room for the player, not for a picture.
+        imageHeight = 96;
+      } else if (_firstImageAspectRatio != null &&
+          _firstImageAspectRatio! > 0) {
         final naturalHeight = containerWidth / _firstImageAspectRatio!;
         imageHeight = naturalHeight.clamp(150.0, maxHeight);
       } else {
@@ -1437,7 +1473,8 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
 
       // Asset Gallery
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        // The photo goes from edge to edge.
+        padding: EdgeInsets.zero,
         child: Column(
           children: [
             SizedBox(
@@ -1445,7 +1482,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
               child: GestureDetector(
                 onTap: _showFullScreenGallery,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.zero,
                   child: PageView.builder(
                     itemCount: detail.assets.length,
                     onPageChanged: (index) {
@@ -1463,7 +1500,7 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                         );
                       } else if (asset.isAudio) {
                         return Container(
-                          color: AppColors.textPrimary,
+                          color: AppColors.surface,
                           child: Center(
                             child: AudioPlayerWidget(url: asset.url),
                           ),
@@ -1738,11 +1775,11 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
               child: GestureDetector(
                 onTap: () => _showInputModal(detail.id),
                 child: Container(
-                  height: 36,
+                  constraints: const BoxConstraints(minHeight: 48),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   decoration: BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius: BorderRadius.circular(18),
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(24),
                   ),
                   child: Row(
                     children: [
@@ -1752,11 +1789,13 @@ class _TimelineCardDetailScreenState extends State<TimelineCardDetailScreen> {
                         color: AppColors.textTertiary,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        UserStorage.l10n.saySomething,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textTertiary,
+                      Expanded(
+                        child: Text(
+                          UserStorage.l10n.saySomething,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ),
                     ],
@@ -2222,8 +2261,8 @@ class TimelineCardDetailBodySection extends StatelessWidget {
             TextSpan(
               text: detail.rawContent,
               style: const TextStyle(
-                fontSize: 16,
-                color: AppColors.textSecondary,
+                fontSize: 17,
+                color: AppColors.textPrimary,
                 height: 1.6,
               ),
             ),

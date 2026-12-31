@@ -2979,5 +2979,9 @@
   "inboxOverdueTask": "Overdue task · {date}",
   "@inboxOverdueTask": {"placeholders": {"date": {}}},
   "inboxPhotoOrAction": "Sent something new",
-  "captureTalk": "Talk to Segunda Mente"
+  "captureTalk": "Talk to Segunda Mente",
+  "entryEditTime": "Change date and time",
+  "entryEditPlace": "Change place",
+  "entryConversation": "Conversation",
+  "entryPhoto": "Photo from the entry"
 }

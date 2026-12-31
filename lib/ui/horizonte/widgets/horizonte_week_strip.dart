@@ -5,10 +5,10 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 /// Horizonte "Semana elástica" horizontal week strip matching the V3 reference
 /// (`docs/v3/imagens/02-11.png` and `docs/v3/palco.html`).
 ///
-/// Renders a row of days (typically 7) with the weekday initial, highlighted
-/// day number, vertical copper pill ([AppColors.primary]) with black text
-/// ([AppColors.onPrimary]) for the selected day, and a small copper dot below
-/// days that have tasks.
+/// Renders a row of days (typically 7) with the weekday initial and the day
+/// number. One vertical copper pill ([AppColors.primary]) slides to the
+/// selected day, whose text turns black ([AppColors.onPrimary]); days that have
+/// tasks get a small copper dot below.
 class HorizonteWeekStrip extends StatelessWidget {
   const HorizonteWeekStrip({
     super.key,
@@ -28,25 +28,65 @@ class HorizonteWeekStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final isEnglish = Localizations.maybeLocaleOf(context)?.languageCode == 'en';
+    final isEnglish =
+        Localizations.maybeLocaleOf(context)?.languageCode == 'en';
     final duration = disableAnimations ? Duration.zero : animationDuration;
+
+    final selectedIndex =
+        days.indexWhere((day) => _isSameDay(day, selectedDate));
+
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final day in days)
+          Expanded(
+            child: _WeekDayItem(
+              day: day,
+              selected: _isSameDay(day, selectedDate),
+              hasItems: hasItemsForDay?.call(day) ?? false,
+              isEnglish: isEnglish,
+              duration: duration,
+              onTap: () => onSelectDate(day),
+            ),
+          ),
+      ],
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          for (final day in days)
-            Expanded(
-              child: _WeekDayItem(
-                day: day,
-                selected: _isSameDay(day, selectedDate),
-                hasItems: hasItemsForDay?.call(day) ?? false,
-                isEnglish: isEnglish,
-                duration: duration,
-                onTap: () => onSelectDate(day),
+          if (selectedIndex >= 0)
+            Positioned.fill(
+              bottom: _WeekDayItem.dotSpace,
+              child: IgnorePointer(
+                child: AnimatedAlign(
+                  duration: duration,
+                  curve: Curves.easeOutCubic,
+                  alignment: AlignmentDirectional(
+                    days.length < 2
+                        ? 0
+                        : selectedIndex * 2 / (days.length - 1) - 1,
+                    0,
+                  ),
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / days.length,
+                    heightFactor: 1,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: DecoratedBox(
+                        key: const Key('horizonte_week_pill'),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(28),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
+          row,
         ],
       ),
     );
@@ -65,6 +105,9 @@ class _WeekDayItem extends StatelessWidget {
     required this.duration,
     required this.onTap,
   });
+
+  /// The dot and its margins, below the pill.
+  static const double dotSpace = 13;
 
   final DateTime day;
   final bool selected;
@@ -104,8 +147,10 @@ class _WeekDayItem extends StatelessWidget {
         ? '$weekdayName, ${day.day}, ${isEnglish ? 'with tasks' : 'com tarefas'}'
         : '$weekdayName, ${day.day}';
 
-    final weekdayColor = selected ? AppColors.onPrimary : AppColors.textSecondary;
-    final dayNumberColor = selected ? AppColors.onPrimary : AppColors.textPrimary;
+    final weekdayColor =
+        selected ? AppColors.onPrimary : AppColors.textSecondary;
+    final dayNumberColor =
+        selected ? AppColors.onPrimary : AppColors.textPrimary;
 
     return Semantics(
       button: true,
@@ -123,18 +168,10 @@ class _WeekDayItem extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AnimatedContainer(
-                  duration: duration,
-                  curve: Curves.easeOutCubic,
-                  width: double.infinity,
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  padding: EdgeInsets.symmetric(
-                    vertical: selected ? 14 : 12,
-                    horizontal: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected ? AppColors.primary : Colors.transparent,
-                    borderRadius: BorderRadius.circular(28),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 14,
+                    horizontal: 4,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -147,7 +184,7 @@ class _WeekDayItem extends StatelessWidget {
                           softWrap: false,
                           style: TextStyle(
                             color: weekdayColor,
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w500,
                             height: 1.1,
                           ),

@@ -9,6 +9,7 @@ import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/character_avatar.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
+import 'package:memex/ui/core/widgets/grow_transition.dart';
 import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/horizonte/widgets/horizonte_header.dart';
 import 'package:memex/data/repositories/memex_router.dart';
@@ -125,16 +126,17 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
     ChatViewModel vm,
     String sessionId,
     Map<String, dynamic> session,
+    Rect? origin,
   ) async {
     if (session['agent_name'] == 'memex_agent' &&
         canResumeSuperAgentSession(session)) {
       await UserStorage.setLatestSuperAgentHomeSessionId(sessionId);
       if (!mounted) return;
     }
-    _openChat(vm, sessionId);
+    _openChat(vm, sessionId, origin);
   }
 
-  void _openChat(ChatViewModel vm, String? sessionId) {
+  void _openChat(ChatViewModel vm, String? sessionId, [Rect? origin]) {
     showGeneralDialog(
       context: context,
       barrierDismissible: true,
@@ -142,7 +144,8 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
       barrierColor: Colors.transparent,
       transitionDuration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
-          : HorizonteTokens.pageDuration,
+          : HorizonteTokens.growDuration,
+      transitionBuilder: GrowTransition.builder(origin),
       pageBuilder: (context, animation, secondaryAnimation) {
         return AgentChatDialog(
           initialSessionId: sessionId,
@@ -223,20 +226,24 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
   Widget _buildRow(ChatViewModel vm, Map<String, dynamic> session) {
     final sessionId = session['session_id'] as String? ?? '';
     final open = _openSessionId == sessionId;
-    return _ConversationRow(
-      key: ValueKey('conversation_$sessionId'),
-      sessionId: sessionId,
-      title: session['title'] as String? ?? UserStorage.l10n.newChat,
-      preview: session['last_message_preview'] as String? ?? '',
-      when: formatChatHistoryDateTime(session['updated_at'] as String?),
-      readOnly: session['is_quick_query'] == true,
-      participants: vm.participantsOf(session),
-      open: open,
-      onOpen: () => _openSession(vm, sessionId, session),
-      onToggleActions: () =>
-          setState(() => _openSessionId = open ? null : sessionId),
-      onReport: () => _openReport(sessionId),
-      onDelete: () => _deleteSession(vm, sessionId),
+    return Builder(
+      key: ValueKey('conversation_row_$sessionId'),
+      builder: (rowContext) => _ConversationRow(
+        key: ValueKey('conversation_$sessionId'),
+        sessionId: sessionId,
+        title: session['title'] as String? ?? UserStorage.l10n.newChat,
+        preview: session['last_message_preview'] as String? ?? '',
+        when: formatChatHistoryDateTime(session['updated_at'] as String?),
+        readOnly: session['is_quick_query'] == true,
+        participants: vm.participantsOf(session),
+        open: open,
+        onOpen: () =>
+            _openSession(vm, sessionId, session, growOriginOf(rowContext)),
+        onToggleActions: () =>
+            setState(() => _openSessionId = open ? null : sessionId),
+        onReport: () => _openReport(sessionId),
+        onDelete: () => _deleteSession(vm, sessionId),
+      ),
     );
   }
 }

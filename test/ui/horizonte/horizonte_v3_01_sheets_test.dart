@@ -316,7 +316,7 @@ void main() {
                 TodayEntry(
                   title: 'Caminhada no parque',
                   meta: 'Diário',
-                  onOpen: () => calls.add('latest'),
+                  onOpen: (_) => calls.add('latest'),
                 ),
               ],
               onOpenJournal: () => calls.add('journal'),

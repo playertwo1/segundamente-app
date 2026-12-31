@@ -12655,6 +12655,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Talk to Segunda Mente'**
   String get captureTalk;
+
+  /// No description provided for @entryEditTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Change date and time'**
+  String get entryEditTime;
+
+  /// No description provided for @entryEditPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Change place'**
+  String get entryEditPlace;
+
+  /// No description provided for @entryConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get entryConversation;
+
+  /// No description provided for @entryPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo from the entry'**
+  String get entryPhoto;
 }
 
 class _AppLocalizationsDelegate
