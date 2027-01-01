@@ -6,6 +6,7 @@ import 'package:memex/ui/core/themes/app_colors.dart';
 import 'package:memex/ui/core/widgets/agent_logo_loading.dart';
 import 'package:memex/ui/core/widgets/editorial_scaffold.dart';
 import 'package:memex/ui/core/widgets/editorial_state_view.dart';
+import 'package:memex/ui/horizonte/motion/horizonte_motion.dart';
 import 'package:memex/ui/memory/view_models/memory_viewmodel.dart';
 import 'package:memex/ui/timeline/widgets/timeline_card_detail_screen.dart';
 import 'package:memex/utils/toast_helper.dart';
@@ -29,6 +30,9 @@ class MemoryScreen extends StatefulWidget {
 class _MemoryScreenState extends State<MemoryScreen> {
   static const _updateId = 'update';
 
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+
   /// The one open line.
   String? _openId;
 
@@ -43,11 +47,28 @@ class _MemoryScreenState extends State<MemoryScreen> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _vm,
       builder: (context, _) => EditorialScaffold(
         title: UserStorage.l10n.memoryTitle,
+        actions: [
+          IconButton(
+            key: const ValueKey('memory_add_action'),
+            tooltip: UserStorage.l10n.memoryAdd,
+            onPressed: _add,
+            icon: const Icon(
+              Icons.add,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
         body: _buildBody(),
       ),
     );
@@ -70,23 +91,47 @@ class _MemoryScreenState extends State<MemoryScreen> {
     if (memory.isEmpty && memory.update == null) {
       return EditorialStateView(
         message: l10n.memoryEmptyBody,
+        actionLabel: l10n.memoryAdd,
+        onAction: _add,
         onRefresh: _vm.loadMemory,
       );
     }
 
+    final hasMemories = memory.recent.isNotEmpty || memory.profile.isNotEmpty;
+    final normalizedQuery = _query.trim().toLowerCase();
+    final isSearching = normalizedQuery.isNotEmpty;
+    final recent = isSearching
+        ? memory.recent.where((e) => _matches(e, normalizedQuery)).toList()
+        : memory.recent;
+    final profile = isSearching
+        ? memory.profile.where((e) => _matches(e, normalizedQuery)).toList()
+        : memory.profile;
+
     final rows = <Widget>[
-      if (memory.update case final update?) _buildUpdate(update),
-      if (memory.recent.isNotEmpty) ...[
+      if (!isSearching && memory.update != null) _buildUpdate(memory.update!),
+      if (recent.isNotEmpty) ...[
         EditorialSectionLabel(l10n.memoryRecentSection),
-        for (final entry in memory.recent) _buildEntry(entry),
+        for (final entry in recent) _buildEntry(entry),
       ],
-      for (final (index, entry) in memory.profile.indexed) ...[
-        if (index == 0 || entry.section != memory.profile[index - 1].section)
+      for (final (index, entry) in profile.indexed) ...[
+        if (index == 0 || entry.section != profile[index - 1].section)
           EditorialSectionLabel(entry.section ?? l10n.longTermProfile),
         _buildEntry(entry),
       ],
+      if (isSearching && recent.isEmpty && profile.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+          child: Text(
+            l10n.memorySearchNoResults,
+            style: const TextStyle(
+              fontSize: 16,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
     ];
-    return RefreshIndicator(
+
+    final list = RefreshIndicator(
       onRefresh: _vm.loadMemory,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -95,6 +140,36 @@ class _MemoryScreenState extends State<MemoryScreen> {
         itemBuilder: (_, index) => rows[index],
       ),
     );
+
+    if (!hasMemories) return list;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: _MemorySearchField(
+            controller: _searchController,
+            hint: l10n.memorySearchHint,
+            clearTooltip: l10n.clearSearchTooltip,
+            hasQuery: _query.isNotEmpty,
+            onChanged: (value) => setState(() => _query = value),
+            onClear: _clearSearch,
+          ),
+        ),
+        Expanded(child: list),
+      ],
+    );
+  }
+
+  bool _matches(UserMemoryEntry entry, String query) {
+    if (entry.text.toLowerCase().contains(query)) return true;
+    final section = entry.section;
+    return section != null && section.toLowerCase().contains(query);
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
   }
 
   void _toggle(String id) =>
@@ -226,10 +301,25 @@ class _MemoryScreenState extends State<MemoryScreen> {
     setState(() => _openId = null);
   }
 
+  Future<void> _add() async {
+    final text = await showDialog<String>(
+      context: context,
+      builder: (_) => _MemoryEditDialog(title: UserStorage.l10n.memoryAdd),
+    );
+    if (text == null || text.trim().isEmpty || !mounted) return;
+    final saved = await _vm.add(text);
+    if (!mounted) return;
+    if (!saved) return _showFailure();
+    setState(() => _openId = null);
+  }
+
   Future<void> _correct(UserMemoryEntry entry) async {
     final text = await showDialog<String>(
       context: context,
-      builder: (_) => _CorrectDialog(initial: entry.text),
+      builder: (_) => _MemoryEditDialog(
+        title: UserStorage.l10n.memoryCorrect,
+        initial: entry.text,
+      ),
     );
     if (text == null || text.trim().isEmpty || !mounted) return;
     final saved = await _vm.correct(entry, text);
@@ -330,17 +420,77 @@ class _UpdatePart extends StatelessWidget {
   }
 }
 
-/// Owns its controller, so it lives until the dialog is off the screen.
-class _CorrectDialog extends StatefulWidget {
-  const _CorrectDialog({required this.initial});
+class _MemorySearchField extends StatelessWidget {
+  const _MemorySearchField({
+    required this.controller,
+    required this.hint,
+    required this.clearTooltip,
+    required this.hasQuery,
+    required this.onChanged,
+    required this.onClear,
+  });
 
+  final TextEditingController controller;
+  final String hint;
+  final String clearTooltip;
+  final bool hasQuery;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      key: const ValueKey('memory_search_field'),
+      controller: controller,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      style: const TextStyle(fontSize: 16, color: AppColors.textPrimary),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: AppColors.textSecondary),
+        prefixIcon: const Icon(
+          Icons.search,
+          color: AppColors.textSecondary,
+        ),
+        suffixIcon: hasQuery
+            ? IconButton(
+                key: const ValueKey('memory_search_clear'),
+                tooltip: clearTooltip,
+                onPressed: onClear,
+                icon: const Icon(
+                  Icons.close,
+                  color: AppColors.textPrimary,
+                ),
+              )
+            : null,
+        filled: true,
+        fillColor: HorizonteTokens.surfaceRaised,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        enabledBorder: _border(Colors.transparent),
+        focusedBorder: _border(HorizonteTokens.copperSoft),
+      ),
+    );
+  }
+
+  static OutlineInputBorder _border(Color color) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(28),
+        borderSide: BorderSide(color: color, width: 2),
+      );
+}
+
+/// Owns its controller, so it lives until the dialog is off the screen.
+class _MemoryEditDialog extends StatefulWidget {
+  const _MemoryEditDialog({required this.title, this.initial = ''});
+
+  final String title;
   final String initial;
 
   @override
-  State<_CorrectDialog> createState() => _CorrectDialogState();
+  State<_MemoryEditDialog> createState() => _MemoryEditDialogState();
 }
 
-class _CorrectDialogState extends State<_CorrectDialog> {
+class _MemoryEditDialogState extends State<_MemoryEditDialog> {
   late final _controller = TextEditingController(text: widget.initial);
 
   @override
@@ -353,7 +503,7 @@ class _CorrectDialogState extends State<_CorrectDialog> {
   Widget build(BuildContext context) {
     final l10n = UserStorage.l10n;
     return AlertDialog(
-      title: Text(l10n.memoryCorrect),
+      title: Text(widget.title),
       content: TextField(
         controller: _controller,
         autofocus: true,

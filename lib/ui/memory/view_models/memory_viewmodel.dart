@@ -38,6 +38,8 @@ class MemoryViewModel extends ChangeNotifier {
   }
 
   /// Each change answers whether it was saved, and shows what is stored now.
+  Future<bool> add(String text) async => _done(await _router.addMemory(text));
+
   Future<bool> correct(UserMemoryEntry entry, String text) async =>
       _done(await _router.correctMemory(entry, text));
 

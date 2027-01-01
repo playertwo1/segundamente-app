@@ -237,7 +237,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.memoryCorrect));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Has two cats');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'Has two cats',
+      );
       await tester.tap(find.text(l10n.save));
       await tester.pumpAndSettle();
       expect(router.corrected, [('mem_102', 'Has two cats')]);
@@ -280,6 +286,131 @@ void main() {
       expect(router.kept, isFalse);
       expect(find.text(l10n.memoryUpdateTitle), findsNothing);
     });
+
+    testWidgets('adds a new memory from the header action and rejects blanks',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester);
+      final l10n = UserStorage.l10n;
+
+      final addButton = find.byKey(const ValueKey('memory_add_action'));
+      expect(addButton, findsOneWidget);
+      expect(find.byTooltip(l10n.memoryAdd), findsOneWidget);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+      // Whitespace-only input is ignored without mutating router.
+      await tester.tap(addButton);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        '   ',
+      );
+      await tester.tap(find.text(l10n.save));
+      await tester.pumpAndSettle();
+      expect(router.added, isEmpty);
+
+      // Valid memory is saved and shown immediately.
+      await tester.tap(addButton);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'Prefers morning workouts',
+      );
+      await tester.tap(find.text(l10n.save));
+      await tester.pumpAndSettle();
+
+      expect(router.added, ['Prefers morning workouts']);
+      expect(find.text('Prefers morning workouts'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('adds a new memory from the empty state', (tester) async {
+      final emptyRouter = _MemoryRouter({
+        'archived_memory': '',
+        'recent_buffer': <Map<String, dynamic>>[],
+      });
+      final vm = MemoryViewModel(router: emptyRouter);
+      addTearDown(vm.dispose);
+      await tester.pumpWidget(MaterialApp(home: MemoryScreen(viewModel: vm)));
+      await tester.pumpAndSettle();
+
+      final l10n = UserStorage.l10n;
+      expect(find.text(l10n.memoryEmptyBody), findsOneWidget);
+      expect(find.byKey(const ValueKey('memory_search_field')), findsNothing);
+
+      final emptyAddButton = find.widgetWithText(TextButton, l10n.memoryAdd);
+      expect(emptyAddButton, findsOneWidget);
+      await tester.tap(emptyAddButton);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'Drinks green tea',
+      );
+      await tester.tap(find.text(l10n.save));
+      await tester.pumpAndSettle();
+
+      expect(emptyRouter.added, ['Drinks green tea']);
+      expect(find.text('Drinks green tea'), findsOneWidget);
+      expect(find.byKey(const ValueKey('memory_search_field')), findsOneWidget);
+    });
+
+    testWidgets('filters live by text and section and clears cleanly',
+        (tester) async {
+      router.data['profile_review'] = {
+        'at': '2026-01-22T12:00:00',
+        'previous_profile': '## Food\n- Likes coffee',
+        'because': [
+          {'content': 'Changed to tea'},
+        ],
+      };
+      await pump(tester);
+      final l10n = UserStorage.l10n;
+      final searchField = find.byKey(const ValueKey('memory_search_field'));
+      expect(searchField, findsOneWidget);
+      expect(find.text(l10n.memoryUpdateTitle), findsOneWidget);
+
+      // Filter by text (case-insensitive)
+      await tester.enterText(searchField, 'CAT');
+      await tester.pump();
+      expect(find.text('Has a cat'), findsOneWidget);
+      expect(find.text('Runs at night'), findsNothing);
+      expect(find.text('Likes tea'), findsNothing);
+      expect(find.text(l10n.memoryUpdateTitle), findsNothing);
+
+      // Filter by section (case-insensitive)
+      await tester.enterText(searchField, 'food');
+      await tester.pump();
+      expect(find.text('Likes tea'), findsOneWidget);
+      expect(find.text('Has a cat'), findsNothing);
+      expect(find.text('Runs at night'), findsNothing);
+
+      // No results message when nothing matches
+      await tester.enterText(searchField, 'nonexistent');
+      await tester.pump();
+      expect(find.text(l10n.memorySearchNoResults), findsOneWidget);
+      expect(find.text('Likes tea'), findsNothing);
+
+      // Clear button restores full list and pending update banner
+      final clearButton = find.byKey(const ValueKey('memory_search_clear'));
+      expect(clearButton, findsOneWidget);
+      await tester.tap(clearButton);
+      await tester.pump();
+      expect(find.text('Runs at night'), findsOneWidget);
+      expect(find.text('Has a cat'), findsOneWidget);
+      expect(find.text('Likes tea'), findsOneWidget);
+      expect(find.text(l10n.memoryUpdateTitle), findsOneWidget);
+      expect(find.text(l10n.memorySearchNoResults), findsNothing);
+    });
   });
 }
 
@@ -287,6 +418,7 @@ class _MemoryRouter extends _FakeMemoryRouter {
   _MemoryRouter(this.data) : super(const []);
 
   final Map<String, dynamic> data;
+  final added = <String>[];
   final corrected = <(String?, String)>[];
   bool? kept;
   Object? _removed;
@@ -295,6 +427,23 @@ class _MemoryRouter extends _FakeMemoryRouter {
 
   @override
   Future<Result<Map<String, dynamic>>> getMemory() async => Ok(data);
+
+  @override
+  Future<Result<void>> addMemory(String text) async {
+    final clean = text.trim();
+    if (clean.isEmpty) return const Ok.v();
+    added.add(clean);
+    data['recent_buffer'] = <Object?>[
+      ..._recent,
+      <String, dynamic>{
+        'memory_id': 'mem_${200 + added.length}',
+        'content': clean,
+        'declared': true,
+        'created_at': '2026-01-23T12:00:00.000Z',
+      },
+    ];
+    return const Ok.v();
+  }
 
   @override
   Future<Result<void>> correctMemory(UserMemoryEntry entry, String text) async {

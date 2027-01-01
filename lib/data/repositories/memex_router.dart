@@ -2505,6 +2505,9 @@ class MemexRouter {
     return UserMemoryStore(userId: userId, fileSystem: fileSystemService);
   }
 
+  Future<Result<void>> addMemory(String text) =>
+      runResult(() async => (await _userMemoryStore()).add(text));
+
   Future<Result<void>> correctMemory(UserMemoryEntry entry, String text) =>
       runResult(() async => (await _userMemoryStore()).correct(entry, text));
 

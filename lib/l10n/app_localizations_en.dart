@@ -7192,6 +7192,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Nothing remembered yet. What lasts from your entries will appear here.';
 
   @override
+  String get memoryAdd => 'Add memory';
+
+  @override
+  String get memorySearchHint => 'Search memories';
+
+  @override
+  String get memorySearchNoResults => 'No matching memories.';
+
+  @override
   String knowledgeChangedOn(Object date) {
     return 'Changed on $date';
   }

@@ -12470,6 +12470,24 @@ abstract class AppLocalizations {
   /// **'Nothing remembered yet. What lasts from your entries will appear here.'**
   String get memoryEmptyBody;
 
+  /// No description provided for @memoryAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add memory'**
+  String get memoryAdd;
+
+  /// No description provided for @memorySearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search memories'**
+  String get memorySearchHint;
+
+  /// No description provided for @memorySearchNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching memories.'**
+  String get memorySearchNoResults;
+
   /// No description provided for @knowledgeChangedOn.
   ///
   /// In en, this message translates to:
