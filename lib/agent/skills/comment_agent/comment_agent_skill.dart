@@ -255,8 +255,18 @@ class CommentAgentSkill extends Skill {
 
     final postHistoryInstructions =
         effectiveCharacter?.postHistoryInstructions?.trim();
+    final agentsMdTurnInstructions = pilotActive
+        ? _extractAgentsMdSectionBody(
+            effectiveAgentsMd,
+            _agentsMdTurnInstructionsHeading,
+          )
+        : null;
+    final turnInstructionsOverriddenInAgentsMd =
+        agentsMdTurnInstructions != null &&
+            agentsMdTurnInstructions != postHistoryInstructions;
     if (effectiveCharacter != null &&
-        postHistoryInstructions?.isNotEmpty == true) {
+        postHistoryInstructions?.isNotEmpty == true &&
+        !turnInstructionsOverriddenInAgentsMd) {
       b.writeln('');
       b.writeln('<character_post_history_instructions>');
       b.writeln(
@@ -275,22 +285,31 @@ class CommentAgentSkill extends Skill {
   static const String _agentsMdPersonaHeading =
       '## Identidade e política de atuação (SOUL & AGENTS)';
   static const String _agentsMdExamplesHeading = '## Exemplos de diálogo';
+  static const String _agentsMdTurnInstructionsHeading =
+      '## Instruções de turno';
 
-  static bool _hasNonEmptyAgentsMdSection(String? agentsMd, String heading) {
-    if (agentsMd == null || agentsMd.isEmpty) return false;
-    final lines = agentsMd.split('\n');
+  static String? _extractAgentsMdSectionBody(
+    String? agentsMd,
+    String heading,
+  ) {
+    if (agentsMd == null || agentsMd.isEmpty) return null;
+    final lines = agentsMd.replaceAll('\r\n', '\n').split('\n');
     for (var i = 0; i < lines.length; i++) {
       if (lines[i].trim() == heading) {
-        for (var j = i + 1; j < lines.length; j++) {
-          final next = lines[j].trim();
-          if (next.startsWith('## ')) return false;
-          if (next.isNotEmpty) return true;
+        var end = i + 1;
+        while (end < lines.length) {
+          if (lines[end].trim().startsWith('## ')) break;
+          end++;
         }
-        return false;
+        final body = lines.sublist(i + 1, end).join('\n').trim();
+        return body.isEmpty ? null : body;
       }
     }
-    return false;
+    return null;
   }
+
+  static bool _hasNonEmptyAgentsMdSection(String? agentsMd, String heading) =>
+      _extractAgentsMdSectionBody(agentsMd, heading) != null;
 
   static String _replaceSectionBodyIfExact(
     String agentsMd,
@@ -370,6 +389,12 @@ class CommentAgentSkill extends Skill {
       _agentsMdExamplesHeading,
       original.mesExample ?? '',
       effective.mesExample ?? '',
+    );
+    updated = _replaceSectionBodyIfExact(
+      updated,
+      _agentsMdTurnInstructionsHeading,
+      original.postHistoryInstructions ?? '',
+      effective.postHistoryInstructions ?? '',
     );
     return updated;
   }

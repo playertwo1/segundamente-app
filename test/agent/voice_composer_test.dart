@@ -10,6 +10,7 @@ import 'package:memex/agent/pilot_persona_voices.dart';
 import 'package:memex/agent/skills/comment_agent/comment_agent_skill.dart';
 import 'package:memex/agent/voice_composer.dart';
 import 'package:memex/data/services/character_service.dart';
+import 'package:memex/data/services/character_workspace_service.dart';
 import 'package:memex/data/services/file_system_service.dart';
 import 'package:memex/domain/models/character_initiative.dart';
 import 'package:memex/domain/models/character_model.dart';
@@ -496,20 +497,20 @@ void main() {
     expect(provocador.postHistoryInstructions, contains('perigo físico'));
 
     // Audit fix #2 & #3: comment channel removes Rule 3/4 fullness & warmth
-    // contradictions and replaces unmodified default persona/examples sections
-    // inside AGENTS.md in-memory without duplicating or losing custom notes.
+    // contradictions and replaces unmodified default persona/examples/turn
+    // instruction sections inside AGENTS.md in-memory without duplicating or
+    // losing custom notes.
     final oldAgentsMd = '''
-# Amigo de bar (@amigo_bar)
-
-## Identidade e política de atuação (SOUL & AGENTS)
-${amigo.persona}
-
-## Exemplos de diálogo
-${amigo.mesExample}
+${CharacterWorkspaceService.renderPersonaAgentsMd(amigo).trim()}
 
 ## Custom User Note
 Keep this note intact.
 ''';
+    final pilotAmigo = VoiceComposer.resolveCharacter(
+      amigo,
+      enabled: true,
+      languageCode: 'pt',
+    );
     final commentWithAgentsMd = CommentAgentSkill(
       character: amigo,
       factId: '2026/12/29.md#ts_1',
@@ -533,7 +534,79 @@ Keep this note intact.
     expect(commentWithAgentsMd, isNot(contains(amigo.mesExample!.trim())));
     expect(
       commentWithAgentsMd,
+      isNot(contains(amigo.postHistoryInstructions!.trim())),
+    );
+    expect(
+      commentWithAgentsMd,
+      contains(
+          '## Instruções de turno\n${pilotAmigo.postHistoryInstructions!.trim()}'),
+    );
+    expect(
+      commentWithAgentsMd,
+      contains('</character_post_history_instructions>'),
+    );
+    expect(
+      commentWithAgentsMd,
       contains('described in `<persona_agents_md>` below.'),
+    );
+
+    // Unmodified provocador_criativo AGENTS.md receives F21 turn instructions
+    // instead of the legacy pre-F21 instruction asking for a question.
+    final rawProvocador = personas['provocador_criativo']!;
+    final provocadorAgentsMd =
+        CharacterWorkspaceService.renderPersonaAgentsMd(rawProvocador);
+    final provocadorCommentPrompt = CommentAgentSkill(
+      character: rawProvocador,
+      factId: '2026/12/29.md#ts_prov_1',
+      workingDirectory: tempDir.path,
+      userId: 'f21_vc',
+      userName: 'Alex',
+      forceReply: true,
+      agentsMd: provocadorAgentsMd,
+      pilotVoiceEnabled: true,
+      languageCode: 'pt',
+    ).systemPrompt;
+    expect(
+      provocadorCommentPrompt,
+      isNot(contains(rawProvocador.postHistoryInstructions!.trim())),
+    );
+    expect(
+      provocadorCommentPrompt,
+      contains(
+        '## Instruções de turno\n${provocador.postHistoryInstructions!.trim()}',
+      ),
+    );
+    expect(
+      provocadorCommentPrompt,
+      contains('</character_post_history_instructions>'),
+    );
+
+    // When AGENTS.md omits ## Instruções de turno, buildSystemPrompt continues
+    // appending <character_post_history_instructions> as before.
+    final agentsMdWithoutTurnSection = '''
+# Amigo de bar (@amigo_bar)
+
+## Identidade e política de atuação (SOUL & AGENTS)
+${amigo.persona}
+''';
+    final commentWithoutTurnSection = CommentAgentSkill(
+      character: amigo,
+      factId: '2026/12/29.md#ts_no_turn',
+      workingDirectory: tempDir.path,
+      userId: 'f21_vc',
+      userName: 'Alex',
+      forceReply: true,
+      agentsMd: agentsMdWithoutTurnSection,
+      pilotVoiceEnabled: true,
+      languageCode: 'pt',
+    ).systemPrompt;
+    expect(
+      commentWithoutTurnSection,
+      contains('</character_post_history_instructions>'),
+    );
+    expect(
+      commentWithoutTurnSection,
+      contains(pilotAmigo.postHistoryInstructions!.trim()),
     );
 
     // Round 2 & 3 audit fix: inline user edits inside AGENTS.md sections
@@ -550,6 +623,10 @@ Nota extra adicionada pelo dono nesta seção.
 ${amigo.mesExample}
 {{user}}: teste extra
 {{char}}: resposta customizada pelo dono.
+
+## Instruções de turno
+${amigo.postHistoryInstructions}
+Regra extra do dono para este turno.
 ''';
     final commentWithAppendedEdits = CommentAgentSkill(
       character: amigo,
@@ -562,11 +639,6 @@ ${amigo.mesExample}
       pilotVoiceEnabled: true,
       languageCode: 'pt',
     ).systemPrompt;
-    final pilotAmigo = VoiceComposer.resolveCharacter(
-      amigo,
-      enabled: true,
-      languageCode: 'pt',
-    );
     expect(
       commentWithAppendedEdits,
       contains('Nota extra adicionada pelo dono nesta seção.'),
@@ -581,8 +653,72 @@ ${amigo.mesExample}
     );
     expect(
       commentWithAppendedEdits,
+      contains('Regra extra do dono para este turno.'),
+    );
+    expect(
+      commentWithAppendedEdits,
+      isNot(contains(pilotAmigo.postHistoryInstructions!.trim())),
+    );
+    expect(
+      commentWithAppendedEdits,
+      isNot(contains('</character_post_history_instructions>')),
+    );
+    expect(
+      commentWithAppendedEdits,
       contains('described in `<persona_agents_md>` below.'),
     );
     expect(commentWithAppendedEdits, isNot(contains('## Style Examples')));
+
+    // Inline replacement of ## Instruções de turno for provocador_criativo stays
+    // intact and uncontradicted by the pilot post-history block.
+    final replacedTurnAgentsMd = provocadorAgentsMd.replaceFirst(
+      rawProvocador.postHistoryInstructions!.trim(),
+      'Sempre feche com uma pergunta curta escolhida pelo dono.',
+    );
+    final provocadorWithCustomTurn = CommentAgentSkill(
+      character: rawProvocador,
+      factId: '2026/12/29.md#ts_prov_custom',
+      workingDirectory: tempDir.path,
+      userId: 'f21_vc',
+      userName: 'Alex',
+      forceReply: true,
+      agentsMd: replacedTurnAgentsMd,
+      pilotVoiceEnabled: true,
+      languageCode: 'pt',
+    ).systemPrompt;
+    expect(
+      provocadorWithCustomTurn,
+      contains('Sempre feche com uma pergunta curta escolhida pelo dono.'),
+    );
+    expect(
+      provocadorWithCustomTurn,
+      isNot(contains(provocador.postHistoryInstructions!.trim())),
+    );
+    expect(
+      provocadorWithCustomTurn,
+      isNot(contains('</character_post_history_instructions>')),
+    );
+
+    // Pilot disabled leaves AGENTS.md turn instructions and post-history block
+    // untouched.
+    final provocadorPilotOff = CommentAgentSkill(
+      character: rawProvocador,
+      factId: '2026/12/29.md#ts_prov_off',
+      workingDirectory: tempDir.path,
+      userId: 'f21_vc',
+      userName: 'Alex',
+      forceReply: true,
+      agentsMd: provocadorAgentsMd,
+      pilotVoiceEnabled: false,
+      languageCode: 'pt',
+    ).systemPrompt;
+    expect(
+      provocadorPilotOff,
+      contains(rawProvocador.postHistoryInstructions!.trim()),
+    );
+    expect(
+      provocadorPilotOff,
+      contains('</character_post_history_instructions>'),
+    );
   });
 }
