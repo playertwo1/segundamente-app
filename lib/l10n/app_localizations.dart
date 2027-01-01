@@ -12602,6 +12602,42 @@ abstract class AppLocalizations {
   /// **'{time} remaining'**
   String focusRemaining(Object time);
 
+  /// No description provided for @focusPresetMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m'**
+  String focusPresetMinutes(int minutes);
+
+  /// No description provided for @focusPresetTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Set focus duration to {minutes} minutes'**
+  String focusPresetTooltip(int minutes);
+
+  /// No description provided for @focusSubtractFive.
+  ///
+  /// In en, this message translates to:
+  /// **'-5 min'**
+  String get focusSubtractFive;
+
+  /// No description provided for @focusAddFive.
+  ///
+  /// In en, this message translates to:
+  /// **'+5 min'**
+  String get focusAddFive;
+
+  /// No description provided for @focusSubtractFiveTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtract 5 minutes'**
+  String get focusSubtractFiveTooltip;
+
+  /// No description provided for @focusAddFiveTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Add 5 minutes'**
+  String get focusAddFiveTooltip;
+
   /// No description provided for @inboxFilterAll.
   ///
   /// In en, this message translates to:

@@ -7368,6 +7368,28 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String focusPresetMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String focusPresetTooltip(int minutes) {
+    return 'Definir duração do foco para $minutes minutos';
+  }
+
+  @override
+  String get focusSubtractFive => '-5 min';
+
+  @override
+  String get focusAddFive => '+5 min';
+
+  @override
+  String get focusSubtractFiveTooltip => 'Diminuir 5 minutos';
+
+  @override
+  String get focusAddFiveTooltip => 'Adicionar 5 minutos';
+
+  @override
   String get inboxFilterAll => 'Todos';
 
   @override
