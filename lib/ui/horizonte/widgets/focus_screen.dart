@@ -101,7 +101,10 @@ class _FocusScreenState extends State<FocusScreen>
                           child: Text(l10n.focusExit),
                         ),
                       ),
-                      _buildCenter(l10n),
+                      _buildCenter(
+                        l10n,
+                        compactHeight: constraints.maxHeight < 680,
+                      ),
                       _buildActions(l10n),
                     ],
                   ),
@@ -114,14 +117,17 @@ class _FocusScreenState extends State<FocusScreen>
     );
   }
 
-  Widget _buildCenter(AppLocalizations l10n) {
+  static const Duration _adjustStep = Duration(minutes: 5);
+
+  Widget _buildCenter(AppLocalizations l10n, {bool compactHeight = false}) {
+    final discSize = compactHeight ? 220.0 : 280.0;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: EdgeInsets.symmetric(vertical: compactHeight ? 8 : 20),
       child: Column(
         children: [
           SizedBox(
-            width: 280,
-            height: 280,
+            width: discSize,
+            height: discSize,
             child: AnimatedBuilder(
               animation: _eclipse,
               builder: (context, child) => CustomPaint(
@@ -140,7 +146,9 @@ class _FocusScreenState extends State<FocusScreen>
                     // Fits inside the disc at any text size.
                     textScaler: MediaQuery.textScalerOf(context)
                         .clamp(maxScaleFactor: 1.3),
-                    style: HorizonteTokens.displayStyle(fontSize: 52).copyWith(
+                    style: HorizonteTokens.displayStyle(
+                      fontSize: compactHeight ? 44 : 52,
+                    ).copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -148,7 +156,9 @@ class _FocusScreenState extends State<FocusScreen>
               ),
             ),
           ),
-          const SizedBox(height: 32),
+          SizedBox(height: compactHeight ? 8 : 16),
+          _buildDurationControls(l10n),
+          SizedBox(height: compactHeight ? 12 : 24),
           Semantics(
             header: true,
             child: Text(
@@ -173,6 +183,109 @@ class _FocusScreenState extends State<FocusScreen>
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildDurationControls(AppLocalizations l10n) {
+    final canDecrease = _viewModel.remaining > _adjustStep;
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final preset in FocusViewModel.presetDurations)
+              _buildPresetChip(l10n, preset),
+          ],
+        ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _buildAdjustButton(
+              key: const ValueKey<String>('focus_adjust_minus_5'),
+              label: l10n.focusSubtractFive,
+              tooltip: l10n.focusSubtractFiveTooltip,
+              onPressed:
+                  canDecrease ? () => _viewModel.adjust(-_adjustStep) : null,
+            ),
+            _buildAdjustButton(
+              key: const ValueKey<String>('focus_adjust_plus_5'),
+              label: l10n.focusAddFive,
+              tooltip: l10n.focusAddFiveTooltip,
+              onPressed: () => _viewModel.adjust(_adjustStep),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPresetChip(AppLocalizations l10n, Duration preset) {
+    final minutes = preset.inMinutes;
+    final selected = _viewModel.total == preset;
+    return ChoiceChip(
+      key: ValueKey<String>('focus_preset_$minutes'),
+      label: Text(l10n.focusPresetMinutes(minutes)),
+      tooltip: l10n.focusPresetTooltip(minutes),
+      selected: selected,
+      onSelected: (_) => _viewModel.setDuration(preset),
+      backgroundColor: HorizonteTokens.surface,
+      selectedColor: HorizonteTokens.copper,
+      shape: const StadiumBorder(),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      side: BorderSide(
+        color: selected ? HorizonteTokens.copper : HorizonteTokens.divider,
+      ),
+      labelStyle: TextStyle(
+        color: selected ? HorizonteTokens.bg : HorizonteTokens.ivory,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        fontSize: 14,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+      showCheckmark: false,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+    );
+  }
+
+  Widget _buildAdjustButton({
+    required Key key,
+    required String label,
+    required String tooltip,
+    required VoidCallback? onPressed,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: OutlinedButton(
+        key: key,
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: HorizonteTokens.ivory,
+          disabledForegroundColor:
+              HorizonteTokens.muted.withValues(alpha: 0.45),
+          backgroundColor: HorizonteTokens.surface,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          shape: const StadiumBorder(),
+          side: BorderSide(
+            color: onPressed != null
+                ? HorizonteTokens.divider
+                : HorizonteTokens.divider.withValues(alpha: 0.4),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+        child: Text(label),
       ),
     );
   }
