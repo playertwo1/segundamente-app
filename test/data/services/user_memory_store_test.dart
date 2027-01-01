@@ -253,4 +253,57 @@ void main() {
     final tool = agent().buildMemoryManagementTools().single;
     expect((tool.parameters['properties'] as Map).keys, ['memories']);
   });
+
+  group('adding a declared memory', () {
+    test('persists a trimmed declared entry with sequential id and UTC time',
+        () async {
+      await store.add('  Prefers   dark\nmode  ');
+      await store.add('Allergic to peanuts');
+
+      final raw = await stored();
+      expect(raw['next_mem_id'], 103);
+      final buffer =
+          (raw['recent_buffer'] as List).cast<Map<String, dynamic>>();
+      expect(buffer, hasLength(2));
+      expect(buffer[0]['memory_id'], 'mem_101');
+      expect(buffer[0]['content'], 'Prefers dark mode');
+      expect(buffer[0]['declared'], isTrue);
+      expect(buffer[0]['created_at'], endsWith('Z'));
+      expect(DateTime.parse(buffer[0]['created_at'] as String).isUtc, isTrue);
+      expect(buffer[1]['memory_id'], 'mem_102');
+      expect(buffer[1]['content'], 'Allergic to peanuts');
+      expect(buffer[1]['declared'], isTrue);
+
+      final memory = await read();
+      expect(
+          texts(memory.recent), ['Allergic to peanuts', 'Prefers dark mode']);
+      expect(memory.recent.every((e) => e.declared), isTrue);
+    });
+
+    test('rejects whitespace-only input without writing memory.json', () async {
+      expect(await file.exists(), isFalse);
+      await store.add('   \n\t  ');
+      expect(await file.exists(), isFalse);
+
+      await seed({'archived_memory': profile, 'recent_buffer': []});
+      final before = await file.readAsString();
+      await store.add('   ');
+      expect(await file.readAsString(), before);
+    });
+
+    test('survives profile summarization even when the summary drops it',
+        () async {
+      await seed({'archived_memory': profile, 'recent_buffer': []});
+      await store.add('Prefere reuniões pela manhã');
+      client.profile = '## Identidade\n- Mora no Recife';
+
+      await agent(threshold: 1).appendMemories(['Mora no Recife']);
+
+      final memory = await read();
+      expect(memory.recent, isEmpty);
+      final kept = memory.profile
+          .singleWhere((e) => e.text == 'Prefere reuniões pela manhã');
+      expect(kept.declared, isTrue);
+    });
+  });
 }

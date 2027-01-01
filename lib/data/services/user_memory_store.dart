@@ -98,6 +98,25 @@ class UserMemoryStore {
     }
   }
 
+  /// Appends a user-declared memory to `recent_buffer`. From then on a new
+  /// summary of the profile may not drop it.
+  Future<void> add(String text) => locked(() async {
+        final clean = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+        if (clean.isEmpty) return;
+        final memory = await load();
+        final nextId = (memory['next_mem_id'] as int?) ?? 101;
+        final items = _recent(memory);
+        items.add({
+          'memory_id': 'mem_$nextId',
+          'content': clean,
+          'declared': true,
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+        memory['next_mem_id'] = nextId + 1;
+        memory['recent_buffer'] = items;
+        await write(memory);
+      });
+
   /// Replaces the text of [entry] with what the person wrote. From then on a
   /// new summary of the profile may not drop it.
   Future<void> correct(UserMemoryEntry entry, String text) => locked(() async {

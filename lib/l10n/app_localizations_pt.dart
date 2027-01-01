@@ -7270,6 +7270,15 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nada lembrado ainda. O que for duradouro nos seus registros aparece aqui.';
 
   @override
+  String get memoryAdd => 'Adicionar lembrança';
+
+  @override
+  String get memorySearchHint => 'Buscar lembranças';
+
+  @override
+  String get memorySearchNoResults => 'Nenhuma lembrança encontrada.';
+
+  @override
   String knowledgeChangedOn(Object date) {
     return 'Mudou em $date';
   }
